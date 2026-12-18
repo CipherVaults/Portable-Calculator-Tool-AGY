@@ -4,6 +4,7 @@ These changes are on the development branch. For the published build and its kno
 
 ## Phone layout
 
+- History measures the height of each entry on the current page. In a long list, a button could move away from a finger during a tap. This affected actions such as **Recalculate now**.
 - Date shows all six modes and Percentage shows all eight formulas as buttons above the form. Tap a different button to switch. Entries stay in place when you come back. A physical keyboard can use the arrow keys, Home and End.
 - A magnifying glass opens command search on phones. At the default text size, Percentage keeps Calculate, Copy and Clear in one row wherever the labels fit.
 - Date and time pickers stay inside their rows when the phone adds its own padding. This covers the target time, a custom start, Birth date and the custom holiday editor.
@@ -45,6 +46,10 @@ These changes are on the development branch. For the published build and its kno
 - When a previous plot stays visible, the calculator now keeps it marked as busy for assistive technology until it draws the new result. A fast redraw could previously signal that an intersection was ready while the calculation was still running.
 - The calculator explains out-of-range requests in all 12 languages. If a search ends without a match, the message now says that no solution was found. The manual now includes a worked example. Sampling still cannot guarantee every solution, and differences lost when values round to the same number may remain invisible.
 
-[Solver regression tests](../crates/pcalc-api/tests/graph_wave_1.rs) · [Native and web comparisons](../scripts/check-wasm.mjs)
+- The LCD, linked view and History keep nearby solutions distinct when seven significant digits would make them look identical. Arabic labels keep the numbers in the order `(x, y)`.
+- Use the left and right keys to step through both points and intervals. For two copies of `1/x` over `[-2,2]`, the sampled overlap excludes zero. History now records `[-2, 0)` and `(0, 2]`. An unsuccessful search also saves its outcome.
+- Long History previews show the selected point and warn when the search limit was reached. **Restore original** reopens the saved selection in a list. The manual explains the brackets, extra digits and search limit in all 12 languages.
+
+[Display and History tests](../scripts/graph-answers.test.mjs) · [Solver regression tests](../crates/pcalc-api/tests/graph_wave_1.rs) · [Native and web comparisons](../scripts/check-wasm.mjs)
 
 [Line template tests](../scripts/graph-lines-qa.mjs) · [Row and list tests](../scripts/graph-rows-qa.mjs) · [Review index](pbs/V3_REVIEW_INDEX.md)

@@ -286,6 +286,8 @@
     "rule": "The table accepts up to three rules and 999 rows. The step must be nonzero. A negative step reads the table backwards. No requested index may come before the first defined value. A rule cannot read a future value."
   },
   "scientific-graph-table": {
+    "overlap": "With `y₁ = 1/x` and `y₂ = 1/x [-2,2]`, the sampled overlap is `[-2, 0)` and `(0, 2]`. A square bracket includes an endpoint. A parenthesis excludes it. Neither curve has a value at zero.",
+    "answers": "Press `←` or `→` to move between answers. Extra digits help tell nearby points apart. `2/128+` means you are viewing the second of 128 results and the search reached its limit. Sampling can miss crossings. Choose {savePlot} and then {original} in History to see the saved answer again.",
     "rootTitle": "Roots of negative numbers",
     "root": "At `x = −8`, `x^(1/3)` gives `−2` and `x^(2/3)` gives `4`. Enter the fraction in parentheses. `0.3333333333333333` is a different exponent and can leave a gap on the negative side of the graph.",
     "title": "Graph and table",

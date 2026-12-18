@@ -276,8 +276,101 @@ export async function verifyGraphRows(browser, server, languages = ["en", "ar", 
       assert.match(await result.innerText(), /\([1١], [1١]\)/);
       await edit({y0:"x", y1:"x+1e-12"});
       await compare("graph.intersect", "f2", t["graph.noSolution"]);
+      // Determine what was painted. A DOM string such as "(2, 4)" can
+      // actually be painted as "(4, 2)" by the surrounding Arabic menu.
+      const digits = text => lang === "ar" ? text.replace(/[0-9]/g, n => "٠١٢٣٤٥٦٧٨٩"[n]) : text;
+      const answer = async (expected, node = result.locator(".ig-answer")) => {
+        assert.equal(await node.textContent(), digits(expected));
+        assert.ok(await node.evaluate(el => {
+          const range = document.createRange();
+          const host = el.closest("#sciLcdViewport").getBoundingClientRect();
+          let last;
+          for (let i = 0; i < el.textContent.length; ++i) {
+            range.setStart(el.firstChild, i);
+            range.setEnd(el.firstChild, i + 1);
+            const r = range.getBoundingClientRect();
+            if (!r.width) continue;
+            if (r.left < host.left - 1 || r.right > host.right + 1 || r.top < host.top - 1 ||
+                r.bottom > host.bottom + 1 || (last && Math.abs(last.top - r.top) < 1 && r.left < last.left - 1))
+              return false;
+            last = r;
+          }
+          return !!last;
+        }), lang + " misplaced digits in " + expected);
+      };
+      if (lang === "ar") {
+        await page.evaluate(() => document.querySelector('#settingsDigitsToggle [data-digits-choice="arabic-indic"]').click());
+        await page.waitForSelector('html[data-digits="arabic-indic"]');
+        await plot();
+      }
+      const history = page.locator("#historyList [data-entry-id]");
+      const save = async expected => {
+        const ids = await history.evaluateAll(nodes => nodes.map(node => node.dataset.entryId));
+        await tool(t["graph.saveHistory"]);
+        const id = await page.waitForFunction(old =>
+          [...document.querySelectorAll("#historyList [data-entry-id]")].find(node =>
+            !old.includes(node.dataset.entryId))?.dataset.entryId, ids);
+        const row = page.locator('#historyList [data-entry-id="' + await id.jsonValue() + '"]');
+        const actual = await row.locator(".history-result").textContent();
+        if (typeof expected === "string") assert.equal(actual, digits(expected));
+        else expected(actual);
+        return row;
+      };
+      const intersect = async (y0, y1) => {
+        await edit({y0, y1});
+        await solve("graph.intersect", ["f1","f2"]);
+        await control("selected").selectOption("f1");
+        await key("exe");
+        await plot();
+      };
+      const openHistory = async () => {
+        if (!await page.locator("#rightHistoryDock").isVisible())
+          await press(page.locator("#historyDockToggleBtn:visible, #phoneHistoryBtn:visible").first());
+        await press(page.locator("#dockTabHistoryBtn"));
+      };
+      await save(t["graph.noSolution"]);
+      await intersect("(x-1.000000001)*(x-1.000000003)", "0 [1.0000000005,1.0000000035]");
+      await answer("(1.000000001, 0) · 1/2");
+      await key("right");
+      await answer("(1.000000003, 0) · 2/2");
+      const pair = await save("(1.000000001, 0) · (1.000000003, 0)");
+      await intersect("1/x", "1/x [-2,2]");
+      assert.ok((await result.textContent()).includes(t["graph.sampledOverlap"]));
+      await answer("x ∈ [-2, 0) · 1/2");
+      await key("right");
+      await answer("x ∈ (0, 2] · 2/2");
+      const split = await save("x ∈ [-2, 0) · x ∈ (0, 2]");
+      await intersect("sin(200*x)", "0");
+      await key("right");
+      const many = await save(text => {
+        assert.ok(text.startsWith(digits("2/128+")) && text.endsWith(t["graph.truncated"]) && text.length < 512);
+      });
+      await page.reload();
+      await page.waitForSelector('html[data-engine-ready="true"]');
+      await plot();
+      for (const [row, line, count] of [[split,"x ∈ (0, 2]",2], [pair,"(1.000000003, 0)",2], [many,null,128]]) {
+        await openHistory();
+        assert.ok((await row.innerText()).includes(t["graph.samplingLimit"]));
+        await press(row.locator(".hcard-replay-btn").first());
+        await menu.waitFor();
+        assert.equal(await menu.locator(".ig-answer").count(), count);
+        const selected = menu.locator('button[aria-current="true"] .ig-answer');
+        if (line) await answer(line, selected);
+        else assert.equal(await selected.textContent(), await menu.locator(".ig-answer").nth(1).textContent());
+        await key("down");
+        await key("prev");
+        await plot();
+        if (line) await answer(line + " · 2/2");
+        if (touch) assert.equal(await page.locator("#rightHistoryDock").isVisible(), false);
+      }
+      await openHistory();
+      const prior = await history.count();
+      await press(pair.locator(".hcard-replay-btn").last());
+      await page.waitForFunction(n => document.querySelectorAll("#historyList [data-entry-id]").length > n, prior);
+      await plot();
+      await answer("(1.000000003, 0) · 2/2");
       assert.deepEqual(faults, []);
-      console.log("Graph rows OK", lang, "· visibility, curve bounds in both orders, derivatives, list, CSV, SVG and reload");
+      console.log("Graph rows OK", lang, "· visibility, curve bounds in both orders, derivatives, list, CSV, SVG, close solutions, intervals, original answers and replay");
     } finally {
       await page.close();
     }

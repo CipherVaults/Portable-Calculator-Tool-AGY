@@ -1946,6 +1946,7 @@
   "graph.gauss": "Adaptive Gauss–Kronrod",
   "graph.residual": "Sampled residual search",
   "graph.extremum": "Refinement of sampled extrema",
+  "graph.sampledOverlap": "Sampled overlap",
   "graph.common": "Sampling the common domain",
   "graph.direct": "Direct evaluation",
   "graph.principal": "Principal axis reduction",

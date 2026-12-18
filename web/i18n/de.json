@@ -1946,6 +1946,7 @@
   "graph.gauss": "Adaptives Gauß–Kronrod-Verfahren",
   "graph.residual": "Residuensuche an Stützstellen",
   "graph.extremum": "Verfeinerung abgetasteter Extremwerte",
+  "graph.sampledOverlap": "Überlappung (Stichprobe)",
   "graph.common": "Abtastung des gemeinsamen Definitionsbereichs",
   "graph.direct": "Direkte Auswertung",
   "graph.principal": "Hauptachsentransformation",

@@ -286,6 +286,8 @@
     "rule": "La tabella accetta fino a tre regole e 999 righe. Il passo deve essere diverso da zero. Un passo negativo percorre le righe a ritroso. Nessun indice può precedere il primo valore definito. Una regola non può leggere un valore futuro."
   },
   "scientific-graph-table": {
+    "overlap": "Per `y₁ = 1/x` e `y₂ = 1/x [-2,2]`, il campionamento indica che le curve coincidono in `[-2, 0)` e `(0, 2]`. La parentesi quadra include l’estremo, quella tonda lo esclude. Nessuna delle due funzioni è definita in zero.",
+    "answers": "Premi `←` o `→` per scorrere i risultati. Le cifre aggiuntive aiutano a distinguere punti vicini. `2/128+` indica che stai vedendo il secondo di 128 risultati e che la ricerca ha raggiunto il limite. Il campionamento può tralasciare alcune intersezioni. Scegli {savePlot} e poi {original} nella cronologia per rivedere il risultato salvato.",
     "rootTitle": "Radici di numeri negativi",
     "root": "Con `x = −8`, `x^(1/3)` dà `−2` e `x^(2/3)` dà `4`. Inserisci la frazione tra parentesi. L’esponente `0.3333333333333333` è diverso e può lasciare un vuoto nel grafico per i valori negativi di `x`.",
     "title": "Grafico e tabella",

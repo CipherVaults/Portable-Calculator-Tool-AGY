@@ -286,6 +286,8 @@
     "rule": "La tabla admite hasta tres reglas y 999 filas. El paso debe ser distinto de cero. Un paso negativo recorre las filas al revés. Ningún índice puede preceder al primer valor definido. Una regla no puede leer un valor futuro."
   },
   "scientific-graph-table": {
+    "overlap": "Con `y₁ = 1/x` e `y₂ = 1/x [-2,2]`, el muestreo indica que las curvas coinciden en `[-2, 0)` y `(0, 2]`. El corchete incluye el extremo y el paréntesis lo excluye. Ninguna función está definida en cero.",
+    "answers": "Pulsa `←` o `→` para pasar de un resultado a otro. Las cifras adicionales ayudan a distinguir puntos cercanos. `2/128+` indica que ves el segundo de 128 resultados y que la búsqueda alcanzó su límite. El muestreo puede omitir intersecciones. Elige {savePlot} y luego {original} en el historial para consultar el resultado guardado.",
     "rootTitle": "Raíces de números negativos",
     "root": "Para `x = −8`, `x^(1/3)` da `−2` y `x^(2/3)` da `4`. Escribe la fracción entre paréntesis. El exponente `0.3333333333333333` es diferente y puede dejar un hueco en la gráfica para valores negativos de `x`.",
     "title": "Gráfico y tabla",

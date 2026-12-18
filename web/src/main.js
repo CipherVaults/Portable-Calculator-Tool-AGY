@@ -13,7 +13,7 @@ import { savedWarnings } from "./tools/scientific-errors.js";
 import { drawSignature, savedWorksheetSource, worksheetApproximate, worksheetPreview, worksheetRelation } from "./tools/worksheet.js";
 import { drawGuideParagraph } from "./tools/worksheet-view.js";
 import { graphInputs, graphWorkingLines, savedFunctionGraph } from "./tools/function-recall.js";
-import { graphDiagnosticLabel } from "./tools/instrument-graph.js";
+import { graphDiagnosticLabel } from "./tools/graph-answers.js";
 import { connectDesktop } from "./desktop-session.js";
 import { byId, copyToClipboard, downloadTextFile, el, installCompositionHandling, percentageText, trapTabKey } from "./dom.js";
 import { platformCapabilities, observePlatform, unsupportedPlatform } from "./platform-capabilities.js";

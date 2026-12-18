@@ -133,8 +133,9 @@ async function openRoot({tool,page}) {
   await page.evaluate('[...sciLcdMenu.querySelectorAll("button")].find(b => b.getAttribute("aria-label")==="Root").click()');
 }
 
-async function expectRoot({page}, x, index) {
-  await page.waitFor('(' + readout + ')?.replace(/\\s+/g, " ") === "Root (' + x + ', 0)" && ' +
+async function expectRoot({page}, x, index, count = 3) {
+  const position = count > 1 ? " · " + (index + 1) + "/" + count : "";
+  await page.waitFor('(' + readout + ')?.replace(/\\s+/g, " ") === "Root (' + x + ', 0)' + position + '" && ' +
     '((d) => d?.action==="root" && !d.traceActive && d.selected===0 && d.solutionIndex===' + index + ')(' + doc + ')');
 }
 
@@ -260,9 +261,9 @@ const extended = [
       await page.send("Input.insertText",{text});
     }
     await tap("exe");
-    await expectRoot(ctx,-1,0);
+    await expectRoot(ctx,-1,0,1);
     await tap("right");
-    await expectRoot(ctx,-1,0);
+    await expectRoot(ctx,-1,0,1);
   }],
   ["Back dismisses a restored Root result without opening Home", async ctx => {
     const {page,tap,read} = ctx;

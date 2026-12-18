@@ -1962,6 +1962,7 @@
   "graph.gauss": "غاوس–كرونرود التكيفية",
   "graph.residual": "البحث في بواقي العينات",
   "graph.extremum": "تحسين تقدير القيم القصوى بالعينات",
+  "graph.sampledOverlap": "تداخل بالعيّنات",
   "graph.common": "أخذ عينات من المجال المشترك",
   "graph.direct": "حساب مباشر",
   "graph.principal": "التحويل إلى المحاور الرئيسية",

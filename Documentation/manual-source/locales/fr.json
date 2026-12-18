@@ -286,6 +286,8 @@
     "rule": "La table accepte au plus trois règles et 999 lignes. Le pas doit être non nul. Un pas négatif parcourt les lignes en sens inverse. Aucun indice ne peut précéder la première valeur définie. Une règle ne peut pas lire une valeur future."
   },
   "scientific-graph-table": {
+    "overlap": "Pour `y₁ = 1/x` et `y₂ = 1/x [-2,2]`, les échantillons indiquent que les courbes se confondent sur `[-2, 0)` et `(0, 2]`. Le crochet inclut la borne et la parenthèse l’exclut. Aucune des deux fonctions n’est définie en zéro.",
+    "answers": "Appuyez sur `←` ou `→` pour parcourir les résultats. Les chiffres supplémentaires permettent de distinguer deux points proches. `2/128+` indique le deuxième des 128 résultats et signale que la recherche a atteint sa limite. L’échantillonnage peut manquer des intersections. Choisissez {savePlot}, puis {original} dans l’historique pour revoir le résultat enregistré.",
     "rootTitle": "Racines de nombres négatifs",
     "root": "Pour `x = −8`, `x^(1/3)` donne `−2` et `x^(2/3)` donne `4`. Saisissez la fraction entre parenthèses. L’exposant `0.3333333333333333` est différent et peut interrompre la courbe pour les valeurs négatives de `x`.",
     "title": "Graphique et tableau",

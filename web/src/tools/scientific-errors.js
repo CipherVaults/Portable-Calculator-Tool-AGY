@@ -1,6 +1,7 @@
 /* Scientific operations can share the same domain_error code. Translate
  * recognized diagnostics at presentation time only. Keep new or unfamiliar
  * messages intact so a more specific explanation is never lost. */
+import { graphDiagnosticLabel } from "./graph-answers.js";
 import { calcErrorMessage, localizeDigits, t } from "../i18n.js";
 
 // Use the same language for the live result, History card and Copy.
@@ -42,7 +43,8 @@ export function savedWarnings(capsule, included = "") {
   const entries = Array.isArray(source) ? source : [source];
   const lines = entries.filter(item => typeof item === "string" && item.trim());
   if (lines.length !== entries.length) lines.push(t("history.warningUnreadable"));
-  return lines.filter(line => !included.includes(line)).map(statNote).filter(line => !included.includes(line));
+  return lines.filter(line => !included.includes(line)).map(line => graphDiagnosticLabel(statNote(line), t))
+    .filter(line => !included.includes(line));
 }
 
 const scientificMessages = new Map([

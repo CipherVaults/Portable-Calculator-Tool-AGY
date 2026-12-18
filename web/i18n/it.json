@@ -1946,6 +1946,7 @@
   "graph.gauss": "Gauss–Kronrod adattivo",
   "graph.residual": "Ricerca dei residui per campionamento",
   "graph.extremum": "Affinamento degli estremi campionati",
+  "graph.sampledOverlap": "Sovrapposizione campionata",
   "graph.common": "Campionamento del dominio comune",
   "graph.direct": "Valutazione diretta",
   "graph.principal": "Riduzione agli assi principali",

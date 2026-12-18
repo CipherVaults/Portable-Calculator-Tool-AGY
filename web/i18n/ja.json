@@ -1942,6 +1942,7 @@
   "graph.gauss": "適応型ガウス・クロンロッド法",
   "graph.residual": "標本点での残差探索",
   "graph.extremum": "標本点から極値を精密化",
+  "graph.sampledOverlap": "標本点での重なり",
   "graph.common": "共通定義域のサンプリング",
   "graph.direct": "直接計算",
   "graph.principal": "主軸変換",

@@ -1,3 +1,4 @@
+import { originalGraphAnswers } from "./graph-answers.js";
 import { plotDefaults } from "./plot-preferences.js";
 import { engineCall, fullHistoryResult, historySnapshot } from "../engine.js";
 import { calculationNotice, normalTailLimit, savedWarnings, scaledResultNote, scientificErrorMessage } from "./scientific-errors.js";
@@ -1592,7 +1593,7 @@ export function initScientificTool({
       const f = activeField();
       opener = f ? { node: f, start: f.selectionStart, end: f.selectionEnd, direction: f.selectionDirection } : null;
     }
-    if (items.length > LCD_OPTION_KEYS.length) {
+    if (origin !== "graph-answers" && items.length > LCD_OPTION_KEYS.length) {
       const tail = items.slice(20);
       items = [...items.slice(0, 20), { label: tail[0].label + " …", items: tail }];
     }
@@ -1609,7 +1610,7 @@ export function initScientificTool({
       items = [{ label: "List Ans", run: () => insert("List Ans") }, ...items];
       selected = 1;
     }
-    const shortcuts = kind === "catalog" || kind === "list-result" || includeLastList || origin === "settings" || functions.length
+    const shortcuts = origin === "graph-answers" ? "" : kind === "catalog" || kind === "list-result" || includeLastList || origin === "settings" || functions.length
       ? "0" + LCD_OPTION_KEYS : LCD_OPTION_KEYS;
     lcdScreenStack.push({ kind, label, items, shortcuts, index: selected ?? index, origin });
     drawChrome();
@@ -1805,6 +1806,7 @@ export function initScientificTool({
         b.setAttribute("aria-keyshortcuts", f.shortcuts[i]);
         if (showOptionNumbers) b.dataset.option = f.shortcuts[i];
       }
+      if (item.coordinate) b.replaceChildren(el("bdi", { className: "ig-answer", text:item.label, attrs:{ dir:"ltr" } }));
       if (item.copyText && item.value) {
         b.replaceChildren(
           el("span", { text: t("action.copy") }),
@@ -1908,7 +1910,7 @@ export function initScientificTool({
         selectRecent(f, f.index, document.activeElement?.classList.contains("catalog-pin"));
         return true;
       }
-      const grid = f.kind === "home" && byId("sciHomeGrid");
+      const grid = f.origin === "graph-answers" ? byId("sciLcdMenu") : f.kind === "home" && byId("sciHomeGrid");
       if (grid) {
         // Keep the same nodes and scroll offset across key repeats.
         const previous = grid.querySelector('[aria-current="true"]');
@@ -1917,7 +1919,7 @@ export function initScientificTool({
         grid.children[f.index].setAttribute("aria-current", "true");
         grid.children[f.index].tabIndex = 0;
         revealOption(grid, f.index, true);
-        syncHomeHighlight();
+        if (f.kind === "home") syncHomeHighlight();
       } else drawOverlay(true);
     }
     return true;
@@ -3429,8 +3431,16 @@ export function initScientificTool({
     restoreEntry,
     showOriginal(entry) {
       const snap = historySnapshot(entry);
-      const lines = [snap?.result || entry.result, ...savedWarnings(snap?.inputs?.capsule)];
-      frame("menu", t("math.restore"), lines.map(label => ({ label })));
+      const value = snap?.result || entry.result;
+      const warnings = savedWarnings(snap?.inputs?.capsule, value);
+      if (entry.tool === "graphing" && snap?.inputs?.solve?.mode) {
+        const saved = originalGraphAnswers(value, snap.inputs.solve.index, warnings);
+        if (saved) {
+          frame("menu", t("math.restore"), saved.items, true, saved.index, "graph-answers");
+          return;
+        }
+      }
+      frame("menu", t("math.restore"), [value, ...warnings].map(label => ({ label })));
     },
     graph,
     captureProjectSession: captureSession,

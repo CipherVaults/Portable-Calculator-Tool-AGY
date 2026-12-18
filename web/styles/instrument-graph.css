@@ -213,6 +213,7 @@
 }
 /* Arithmetic retains its written order, including two adjacent signed
    Arabic-Indic numbers. Interface labels still follow the document. */
+.ig-answer,
 .ig-readout[dir="ltr"],
 .ig-trace-entry :is(input, output[dir="ltr"]),
 .ig-trace-pin,
@@ -663,6 +664,7 @@
   align-content: start;
   gap: 0.45em;
 }
+.ig-analysis .ig-coordinate { overflow-wrap: anywhere; }
 .ig-analysis output {
   font: 600 1.4em var(--font-mono);
 }

@@ -286,6 +286,8 @@
     "rule": "Die Tabelle erlaubt bis zu drei Regeln und 999 Zeilen. Die Schrittweite darf nicht null sein. Eine negative Schrittweite ergibt die umgekehrte Reihenfolge. Kein Index darf vor dem ersten definierten Wert liegen. Eine Regel kann nicht auf künftige Werte zugreifen."
   },
   "scientific-graph-table": {
+    "overlap": "Für `y₁ = 1/x` und `y₂ = 1/x [-2,2]` zeigen die Stichproben eine Überlappung auf `[-2, 0)` und `(0, 2]`. Eckige Klammern schließen den Randpunkt ein. Runde Klammern schließen ihn aus. Bei null sind beide Funktionen undefiniert.",
+    "answers": "Mit `←` und `→` wechseln Sie zwischen den Ergebnissen. Zusätzliche Stellen helfen, nahe Punkte zu unterscheiden. `2/128+` zeigt das zweite von 128 Ergebnissen an. Das Suchlimit wurde erreicht. Stichproben können Schnittpunkte übersehen. Wählen Sie {savePlot} und im Verlauf {original}, um das gespeicherte Ergebnis erneut zu sehen.",
     "rootTitle": "Wurzeln negativer Zahlen",
     "root": "Für `x = −8` ergibt `x^(1/3)` den Wert `−2` und `x^(2/3)` den Wert `4`. Setzen Sie den Bruch in Klammern. Der Exponent `0.3333333333333333` ist ein anderer Wert und kann bei negativem `x` eine Lücke im Graphen verursachen.",
     "title": "Graph und Tabelle",

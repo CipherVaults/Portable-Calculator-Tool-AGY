@@ -1946,6 +1946,7 @@
   "graph.gauss": "Gauss–Kronrod adaptativo",
   "graph.residual": "Búsqueda de residuos por muestreo",
   "graph.extremum": "Refinamiento de extremos muestreados",
+  "graph.sampledOverlap": "Solapamiento por muestreo",
   "graph.common": "Muestreo del dominio común",
   "graph.direct": "Evaluación directa",
   "graph.principal": "Reducción a ejes principales",

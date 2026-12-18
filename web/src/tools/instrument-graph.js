@@ -6,6 +6,7 @@ import { SVG_NS, buildIcon } from "../icons.js";
 import { copyToClipboard, downloadTextFile, relabelControls, trackDraftComposition, updateDraftText } from "../dom.js";
 import { coefficientValue, coefficientNames, coefficientBindings, substituteCoefficients,
   modifyRows, coefficientStep } from "./graph-coefficients.js";
+import { graphAnswers, graphDiagnosticLabel, graphHistory, graphPosition } from "./graph-answers.js";
 import { graphPowerText } from "./graph-notation.js";
 import { createSweepPlayer, fixedBindings, rememberSweep, sweepInputError, sweepRows } from "./dynamic-graph.js";
 import { graphCorrection, graphErrorText, graphIssue, markGraphField } from "./graph-correction.js";
@@ -50,27 +51,6 @@ function igElement(tag, cls, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
-// Keep the engine's method identifiers and limitations intact in History.
-// Translate them when presenting the graph or reading an older result.
-const graphDiagnosticKeys = new Map([
-  ["adaptive_gauss_kronrod", "graph.gauss"],
-  ["periodic_wave_area", "graph.waveArea"],
-  ["Too many cycles to shade reliably. Reduce the interval to inspect the curve.", "graph.denseCycles"],
-  ["sampled_residual_search", "graph.residual"],
-  ["sampled_extremum_refinement", "graph.extremum"],
-  ["sampled_common_domain", "graph.common"],
-  ["principal_axis_reduction", "graph.principal"],
-  ["direct_evaluation", "graph.direct"],
-  ["Finite sampling can miss narrow features, isolated roots and domain breaks.", "graph.samplingLimit"],
-  ["Values are rounded to binary64 precision.", "graph.binaryRounding"],
-  ["Classification uses floating-point tolerances. Segments are samples for display.", "graph.conicLimit"],
-]);
-
-export function graphDiagnosticLabel(value, translate) {
-  const key = graphDiagnosticKeys.get(value);
-  return key ? translate(key) : value;
-}
-
 function igNumber(value) {
   if (!Number.isFinite(value)) return "—";
   return localizeDigits(String(Number(value.toPrecision(7))));
@@ -904,8 +884,8 @@ export function createInstrumentGraph({
           solution = { error: capability.reason, points: [], intervals: [], polygons: [] };
         } else {
           try {
-            solution = await call("graph.solve", capability.request);
-            if (capability.boundary) solution = { ...solution, boundary:true };
+            const solved = await call("graph.solve", capability.request);
+            solution = { ...solved, answers: graphAnswers(solved), boundary: !!capability.boundary };
           } catch (err) {
             solution = { error: String(err.message || err), points: [], intervals: [], polygons: [] };
           }
@@ -925,7 +905,7 @@ export function createInstrumentGraph({
       }
       d.result = { sample, table, solution, conic, frames, tracePoint, explore };
       if (d.action) {
-        const count = solution?.points?.length ?? 0;
+        const count = solution?.answers?.length ?? 0;
         let index = d.solutionIndex < count ? d.solutionIndex : 0;
         for (const step of request.steps) index = Math.max(0, Math.min(count - 1, index + step));
         if (d.solutionIndex !== index) {
@@ -1416,23 +1396,22 @@ export function createInstrumentGraph({
     const d = getDoc(),
       sol = d.action ? d.result?.solution : null;
     const point = d.action ? sol?.points?.[d.solutionIndex] : d.result?.tracePoint;
-    let readout = "", coordinate = false;
+    let readout = "", coordinate = false, answer = "";
     if (d.sketchNotice) readout = t(d.sketchNotice === "dense" ? "graph.waveRange" : "graph.noTangent");
     else if (d.sketchMode) readout = t("bundle." + d.sketchMode);
     else if (modifying(d)) coefficientStrip(wrap, d, compact);
     else if (sol?.error) readout = sol.error;
     else if (d.showSolution && sol?.integral != null) readout = "∫ = " + igNumber(sol.integral);
     else if (d.result?.frames) readout = sweepCaption(d);
-    else if (d.action && sol && sol.integral == null)
-      readout = sol.intervals.length
-        ? "≡"
-        : point && sol.points.length
-          ? label(d.action) +
-            (sol.boundary ? " (" + t("graph.boundaryTag") + ")" : "") +
-            "  (" +
-            point.map(igNumber).join(", ") +
-            ")"
-          : t("graph.noSolution");
+    else if (d.action && sol && sol.integral == null) {
+      const current = sol.answers[d.solutionIndex];
+      if (current) {
+        const position = graphPosition(sol, d.solutionIndex);
+        readout = (point ? label(d.action) : t("graph.sampledOverlap")) +
+          (sol.boundary ? " (" + t("graph.boundaryTag") + ")" : "");
+        answer = localizeDigits(current + (position ? " · " + position : ""));
+      } else readout = t("graph.noSolution");
+    }
     else if (tracing(d) && d.pinFull) readout = t("graph.pinLimit");
     else if (d.traceActive && !d.action && point) {
       const axis = igTraceAxis(d);
@@ -1443,6 +1422,12 @@ export function createInstrumentGraph({
     else if (tracing(d) && !d.loading && d.result) readout = t("graph.traceUndefined");
     if (readout) {
       const output = igElement("output", "ig-readout", readout);
+      if (answer) {
+        const value = igElement("bdi", "ig-answer", answer);
+        value.dir = "ltr";
+        output.append("  ", value);
+        if (sol.truncated) output.title = t("graph.truncated");
+      }
       if (sol?.integral != null && d.showSolution) output.dir = "ltr";
       if (d.result?.frames) {
         output.dir = "ltr";
@@ -2609,11 +2594,11 @@ export function createInstrumentGraph({
         );
       }
       // A remembered trace point is not an answer to an integral.
-      const coordinate = d.action && d.showSolution
-        ? d.result?.solution?.points?.[d.solutionIndex] : d.traceActive && !d.action ? d.result?.tracePoint : null;
-      if (!preview && !regionZoom && coordinate) {
-        const value = igElement("div", "ig-coordinate", pointLabel(coordinate));
-        if (!(d.action && d.showSolution)) {
+      const answer = d.action && d.showSolution && d.result?.solution?.answers?.[d.solutionIndex];
+      const trace = d.traceActive && !d.action && d.result?.tracePoint;
+      if (!preview && !regionZoom && (answer || trace)) {
+        const value = igElement("div", "ig-coordinate", answer ? localizeDigits(answer) : pointLabel(trace));
+        if (trace) {
           value.dataset.plotLabel = "coordinates";
           value.hidden = !plotStyle().coordinates;
         }
@@ -3074,10 +3059,10 @@ export function createInstrumentGraph({
         if (steps && steps.length < 128) steps.push(delta);
         return true;
       }
-      if (!d.result?.solution?.points?.length) return true;
+      if (!d.result?.solution?.answers?.length) return true;
       d.solutionIndex = Math.max(
         0,
-        Math.min(d.result.solution.points.length - 1, d.solutionIndex + delta),
+        Math.min(d.result.solution.answers.length - 1, d.solutionIndex + delta),
       );
       render();
       onTraceChange();
@@ -3360,15 +3345,15 @@ export function createInstrumentGraph({
         : d.sweepRow ? d.functions.find(f => f.id === d.sweepRow)?.expression || ""
         : d.functions.map((f) => f.expression).join("; ");
     const solution = d.result.solution;
+    const saved = tab !== "table" && solution && solution.integral == null
+      ? graphHistory(solution, d.solutionIndex, localizeDigits, t) : null;
     const result =
       tab === "table"
         ? t("sci.table") + " · " + d.count
         : d.result.frames ? sweepCaption(d)
         : solution?.integral != null
           ? "∫ = " + igNumber(solution.integral)
-          : solution?.points?.length
-            ? solution.points.map((p) => "(" + p.map(igNumber).join(", ") + ")").join(" · ")
-            : t("lcd.graph");
+          : saved?.full ?? t("lcd.graph");
     const diagnostic = solution || d.result.conic || d.result.frames || d.result.sample;
     if (capsule) inputs.capsule = capsule({ ...diagnostic, unit:d.angleUnit,
       warnings:[...(diagnostic?.warnings || []), ...(diagnostic?.truncated ? [t("graph.truncated")] : [])] });
@@ -3380,7 +3365,7 @@ export function createInstrumentGraph({
       surface,
       savedBy: "manual",
       expression,
-      result,
+      result: saved?.brief ?? result,
       inputs,
       instrumentState: {
         version: 1,

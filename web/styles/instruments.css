@@ -1354,9 +1354,6 @@
 }
 
 .dock-cd-card {
-  /* Notes and multi-line date ranges change row height. An estimated
-     height could move Open between pointer down and release in WebKit. */
-  content-visibility: visible;
   cursor: pointer;
 }
 

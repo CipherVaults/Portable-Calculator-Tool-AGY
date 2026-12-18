@@ -452,7 +452,8 @@ export function renderBook(ctx) {
           h("visibility", app("graph.visible") + " · G-Solv") +
           p(c.graphVisibility, { plotType:app("graph.plotType"), visible:app("graph.visible") }) +
           p(c.graphCompare, { intersect:app("graph.intersect") }) +
-          p(c.graphDomains) +
+          p(c.graphDomains) + p(c.overlap) +
+          p(c.answers, { savePlot:app("graph.saveHistory"), original:app("math.restore") }) +
           table("G-Solv", [u.action, app("graph.firstCurve"), app("graph.secondCurve"), u.output], [
             [esc(app("graph.intersect")), math("y₁ = x + 1"), math("y₂ = 2x"), math("(1, 2)")],
             [esc(app("lcd.areaBetween")) + "<br>" + math("a = −1, b = 0"), math("y₂ = 2x"),

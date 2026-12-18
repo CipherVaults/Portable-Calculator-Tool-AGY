@@ -649,8 +649,8 @@
 }
 
 .history-item {
-  content-visibility: auto;
-  contain-intrinsic-block-size: auto 7rem;
+  /* History is paged. Using an estimated card height can move a different
+     action under a finger between pointerdown and click in a scrolled list. */
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -663,10 +663,6 @@
   font-size: var(--text-sm);
   min-inline-size: 0;
   transition: border-color var(--transition), background var(--transition);
-}
-
-.history-item.is-expanded {
-  content-visibility: visible;
 }
 
 .history-item:hover {

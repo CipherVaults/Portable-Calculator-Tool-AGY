@@ -1942,6 +1942,7 @@
   "graph.gauss": "적응형 가우스–크론로드 적분",
   "graph.residual": "표본 잔차 탐색",
   "graph.extremum": "표본 극값 보정",
+  "graph.sampledOverlap": "표본에서 겹치는 구간",
   "graph.common": "공통 정의역 표본 추출",
   "graph.direct": "직접 계산",
   "graph.principal": "주축 변환",

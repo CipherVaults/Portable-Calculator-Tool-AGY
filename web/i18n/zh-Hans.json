@@ -1942,6 +1942,7 @@
   "graph.gauss": "自适应高斯–克朗罗德法",
   "graph.residual": "采样残差搜索",
   "graph.extremum": "细化采样极值",
+  "graph.sampledOverlap": "采样重合区间",
   "graph.common": "在公共定义域内采样",
   "graph.direct": "直接求值",
   "graph.principal": "主轴变换",

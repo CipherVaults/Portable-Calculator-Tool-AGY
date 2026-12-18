@@ -1946,6 +1946,7 @@
   "graph.gauss": "Uyarlamalı Gauss–Kronrod",
   "graph.residual": "Örneklenmiş artık araması",
   "graph.extremum": "Örneklenmiş uç değerleri iyileştirme",
+  "graph.sampledOverlap": "Örneklenen örtüşme",
   "graph.common": "Ortak tanım kümesini örnekleme",
   "graph.direct": "Doğrudan hesaplama",
   "graph.principal": "Asal eksenlere indirgeme",

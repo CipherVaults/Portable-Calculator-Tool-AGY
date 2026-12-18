@@ -1946,6 +1946,7 @@
   "graph.gauss": "Gauss–Kronrod adaptatif",
   "graph.residual": "Recherche de résidus par échantillonnage",
   "graph.extremum": "Affinage des extrema échantillonnés",
+  "graph.sampledOverlap": "Recouvrement échantillonné",
   "graph.common": "Échantillonnage du domaine commun",
   "graph.direct": "Évaluation directe",
   "graph.principal": "Réduction aux axes principaux",

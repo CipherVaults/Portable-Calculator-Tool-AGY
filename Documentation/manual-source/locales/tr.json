@@ -286,6 +286,8 @@
     "rule": "Tablo en fazla üç kural ve 999 satır kabul eder. Adım sıfır olamaz. Negatif adım satırları ters sırada okur. İstenen hiçbir indis tanımlı ilk değerden önce gelemez. Bir kural gelecekteki bir değeri okuyamaz."
   },
   "scientific-graph-table": {
+    "overlap": "`y₁ = 1/x` ve `y₂ = 1/x [-2,2]` için örnekler eğrilerin `[-2, 0)` ve `(0, 2]` aralıklarında çakıştığını gösterir. Köşeli ayraç uç noktayı içerir, normal ayraç dışarıda bırakır. İki fonksiyon da sıfırda tanımsızdır.",
+    "answers": "Sonuçlar arasında geçiş yapmak için `←` veya `→` tuşuna basın. Ek basamaklar yakın noktaları ayırt etmeye yardımcı olur. `2/128+` ifadesi 128 sonuçtan ikincisini gördüğünüzü ve arama sınırına ulaşıldığını gösterir. Örnekleme bazı kesişimleri kaçırabilir. Kaydedilen yanıtı görmek için {savePlot} seçeneğini, ardından geçmişte {original} seçeneğini seçin.",
     "rootTitle": "Negatif sayıların kökleri",
     "root": "`x = −8` için `x^(1/3)` sonucu `−2`, `x^(2/3)` sonucu `4` olur. Kesri parantez içinde yazın. `0.3333333333333333` farklı bir üstür ve grafikte negatif `x` değerlerinde boşluk bırakabilir.",
     "title": "Grafik ve tablo",
