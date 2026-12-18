@@ -67,14 +67,13 @@ async function walkthrough(config) {
           if (el.scrollWidth > el.clientWidth + 2) throw Error("Clipped label: " + el.textContent);
         };
         const strip = (attr, expected) => {
-          const picker = q({ "data-unit-cat": "#phoneUnitCategory", "data-pct-mode": "#phonePctMode",
-            "data-dct-mode": "#phoneDateMode" }[attr]);
+          const picker = attr === "data-unit-cat" ? q("#phoneUnitCategory") : null;
           const keys = all("[" + attr + "]").map(n => n.getAttribute(attr));
           if (keys.length !== expected) throw Error("Unexpected control count: " + attr);
           for (const key of keys) {
             const selector = "[" + attr + '="' + key + '"]';
             const control = q(selector);
-            if (picker.getClientRects().length) {
+            if (picker?.getClientRects().length) {
               picker.value = key;
               if (picker.value !== key) throw Error("Missing selector option " + key);
               picker.dispatchEvent(new Event("change", { bubbles: true }));
@@ -110,8 +109,7 @@ async function walkthrough(config) {
       }, { tool, catalog });
       assert.ok(tested);
       if (tool === "percent") {
-        if (await page.locator("#phonePctMode").isVisible()) await page.selectOption("#phonePctMode", "change");
-        else await page.locator("[data-pct-mode=change]").click();
+        await page.locator("[data-pct-mode=change]").click();
         await page.locator("#changeOrig").fill("-100");
         await page.locator("#changeNew").fill("-50");
         await page.locator('#changeRatioBar[data-ratio-dir="neg"]').waitFor();

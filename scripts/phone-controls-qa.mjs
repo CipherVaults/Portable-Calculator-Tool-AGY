@@ -74,3 +74,73 @@ export async function verifyPhoneControls(browser, server, { mobile = true } = {
     await page.close();
   }
 }
+
+// The menu at the top changes the workspace. All choices inside Date and
+// Percentage must be visible together, with one corresponding form.
+export async function verifyModeTabs(browser, server, { mobile = true } = {}) {
+  const page = await browser.newPage({ viewport: { width: 414, height: 896 }, isMobile: mobile, hasTouch: true });
+  const errors = [];
+  page.on("pageerror", error => errors.push(String(error)));
+  try {
+    await page.goto(server.url + "/?view=date&lang=en");
+    await page.waitForSelector('html[data-engine-ready="true"]');
+    for (const [lang, width, height, scale] of [["en", 414, 896, 100], ["ar", 360, 780, 150]]) {
+      await page.setViewportSize({ width, height });
+      await page.selectOption("#settingsLangSelect", lang, { force: true });
+      await page.locator('[data-scale-choice="' + scale + '"]').evaluate(button => button.click());
+      await page.waitForFunction(([code, size]) => document.documentElement.lang === code &&
+        document.documentElement.dataset.scale === String(size), [lang, scale]);
+      for (const [tool, stripId, count, field, sample] of [
+        ["date", "#dctModeStrip", 6, "#cdTime", "14:25"],
+        ["percent", "#pctModeStrip", 8, "#changeOrig", "217"],
+      ]) {
+        await page.selectOption("#phoneWorkspace", tool);
+        const strip = page.locator(stripId);
+        const tabs = strip.getByRole("tab");
+        const active = strip.getByRole("tab", { selected: true });
+        await strip.waitFor();
+        await tabs.first().tap();
+        await page.locator(field).fill(sample);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        assert.equal(await tabs.count(), count);
+        const geometry = () => tabs.evaluateAll(buttons => buttons.map(tab => {
+          const { left, top, width, height } = tab.getBoundingClientRect();
+          const visible = left >= 0 && top >= 0 && left + width <= innerWidth + 1 && top + height <= innerHeight + 1;
+          return { left, top, width, height, fits: visible && width >= 44 && height >= 44 &&
+            tab.scrollWidth <= tab.clientWidth + 1 && tab.scrollHeight <= tab.clientHeight + 1 };
+        }));
+        const initial = await geometry();
+        assert(initial.every(box => box.fits), lang + " / " + tool + " mode visibility");
+        for (let index = count - 1; index >= 0; --index) {
+          const tab = tabs.nth(index);
+          const control = await tab.getAttribute("aria-controls");
+          const id = await tab.getAttribute("id");
+          await tab.tap();
+          assert.equal(await active.getAttribute("id"), id);
+          assert.equal(await strip.locator('[tabindex="0"]').getAttribute("id"), id);
+          const panel = page.locator("#tool-" + tool + ' article[role="tabpanel"]:visible');
+          assert.equal(await panel.getAttribute("id"), control);
+          assert.equal(await panel.getAttribute("aria-labelledby"), id);
+          assert.deepEqual(await geometry(), initial, "Mode selection kept buttons in place in " + lang);
+        }
+        assert.equal(await page.inputValue(field), sample, "Kept the original draft");
+        const columns = initial.filter(box => box.top === initial[0].top).length;
+        await active.focus();
+        const step = async (key, index) => {
+          await page.keyboard.press(key);
+          assert.equal(await tabs.nth(index).evaluate(tab =>
+            document.activeElement === tab && tab.getAttribute("aria-selected") === "true"), true, lang + " " + tool + " " + key);
+        };
+        await step(lang === "ar" ? "ArrowLeft" : "ArrowRight", 1);
+        await step("ArrowDown", columns + 1);
+        await step("ArrowUp", 1);
+        await step("End", count - 1);
+        await step("Home", 0);
+      }
+    }
+    assert.deepEqual(errors, []);
+    console.log("Phone modes OK. All 14 tabs, one active form, stable positions, drafts, arrow keys and Arabic at 150%.");
+  } finally {
+    await page.close();
+  }
+}

@@ -30,6 +30,11 @@ export function buildIcon(name, size = 16) {
   };
 
   switch (name) {
+    case "find":
+      return svgEl("svg", attrs, [
+        svgEl("circle", { class: "ico-stroke", cx: 21, cy: 21, r: 12 }),
+        svgEl("path", { class: "ico-stroke", d: "M30 30 L40 40" }),
+      ]);
     case "home":
       return svgEl("svg", attrs, [
         svgEl("path", { class: "ico-stroke", d: "M10 23 L24 11 L38 23 V37 H29 V28 H19 V37 H10 Z" }),

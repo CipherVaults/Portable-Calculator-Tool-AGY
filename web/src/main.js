@@ -650,6 +650,7 @@ async function boot() {
   document.documentElement.dataset.surface = isMiniMode ? "mini" : "main";
 
   // The shell glyphs follow CSS tokens. Keep the current maximize/restore glyph on theme changes.
+  mountIcon(byId("paletteBtnIcon"), "find", 23);
   mountIcon(byId("settingsBtnIcon"), "gear", 15);
   mountIcon(byId("manualTopIcon"), "manual", 14);
   mountIcon(byId("dockToggleIcon"), "clock", 15);
@@ -2865,17 +2866,11 @@ async function boot() {
   document.addEventListener("focusout", event => {
     const old = event.target;
     if (isMiniMode || event.relatedTarget || old.getClientRects().length) return;
-    const switches = "#phoneWorkspace, #mainToolTabs [data-tool-tab], #sciPhoneWorkspaces, #phonePctMode, #pctModeStrip [data-pct-mode], #phoneDateMode, #dctModeStrip [data-dct-mode], #phoneUnitCategory, #unitsCatPills [data-unit-cat]";
+    const switches = "#phoneWorkspace, #mainToolTabs [data-tool-tab], #sciPhoneWorkspaces, #phoneUnitCategory, #unitsCatPills [data-unit-cat]";
     if (!old.matches(switches)) return;
     requestAnimationFrame(() => {
       if (document.activeElement !== document.body || old.getClientRects().length) return;
-      const isPercent = old.matches("#phonePctMode, [data-pct-mode]") && activeTool === "percent";
-      const isDate = old.matches("#phoneDateMode, [data-dct-mode]") && activeTool === "date";
-      if (isPercent || isDate) {
-        const phone = byId(isDate ? "phoneDateMode" : "phonePctMode");
-        const active = byId(isDate ? "dctModeStrip" : "pctModeStrip").querySelector('[aria-selected="true"]');
-        (phone.getClientRects().length ? phone : active)?.focus();
-      } else if (old.matches("#phoneUnitCategory, [data-unit-cat]") && activeTool === "units") {
+      if (old.matches("#phoneUnitCategory, [data-unit-cat]") && activeTool === "units") {
         unitsTool.focusCategory();
       } else {
         focusWorkspaceControl();

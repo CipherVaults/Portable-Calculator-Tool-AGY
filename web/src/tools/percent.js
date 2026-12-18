@@ -7,6 +7,7 @@
 
 import { engineCall } from "../engine.js";
 import {
+  bindModeTabs,
   byId,
   clearCardFieldErrors,
   clearFieldError,
@@ -1186,30 +1187,8 @@ export function initPercentTool({
     byId("resetTipBtn").click();
   }
 
-  // PCT Mode Switcher (Zero-Scroll 8-mode pill strip)
   const PCT_MODES = ["change", "percent", "what", "discount", "base", "markup", "tax", "tip"];
-  function setActiveMode(nextMode) {
-    const mode = PCT_MODES.includes(nextMode) ? nextMode : "change";
-    byId("phonePctMode").value = mode;
-    document.querySelectorAll("#pctModeStrip [data-pct-mode]").forEach((btn) => {
-      const active = btn.dataset.pctMode === mode;
-      btn.classList.toggle("is-active", active);
-      btn.setAttribute("aria-selected", String(active));
-    });
-    document.querySelectorAll("#tool-percent .calc-section[data-calc]").forEach((card) => {
-      card.classList.toggle("is-active-mode", card.dataset.calc === mode);
-    });
-  }
-
-  const phoneMode = byId("phonePctMode");
-  document.querySelectorAll("#pctModeStrip [data-pct-mode]").forEach((btn) => {
-    const caption = btn.querySelector("[data-i18n]");
-    const option = new Option(caption.textContent, btn.dataset.pctMode);
-    option.dataset.i18n = caption.dataset.i18n;
-    phoneMode.add(option);
-    btn.addEventListener("click", () => setActiveMode(btn.dataset.pctMode));
-  });
-  phoneMode.addEventListener("change", () => setActiveMode(phoneMode.value));
+  const setActiveMode = bindModeTabs(byId("pctModeStrip"), "pctMode");
 
   // Keep reading and tab order aligned, retaining all bound fields and buttons.
   const compact = window.matchMedia("(max-width: 640px)");

@@ -1,3 +1,65 @@
+#paletteBtnIcon { display: none; }
+
+/* The shortcut stays available to a keyboard. On a phone the same button
+   uses the Find icon. Let large text wrap a whole button if necessary. */
+@media (max-width: 640px) {
+  :root[data-layout="phone"] body:not(.is-tauri-desktop) .desktop-titlebar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+    padding: 4px;
+  }
+  :root[data-layout="phone"] body:not(.is-tauri-desktop) #titlebarDragRegion {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) fit-content(36%);
+    grid-column: 1 / -1;
+    gap: 6px;
+    padding: 0;
+  }
+  :root[data-layout="phone"] body:not(.is-tauri-desktop) #phoneWorkspace { inline-size: 100%; }
+  :root[data-layout="phone"] #focusProfileChipBtn {
+    min-inline-size: 0;
+    padding-inline: .45rem;
+    line-height: 1.15;
+    justify-content: center;
+    gap: 4px;
+  }
+  :root[data-layout="phone"] body:not(.is-tauri-desktop) #desktopToolbar {
+    grid-column: 1 / -1;
+    display: block;
+    padding: 0;
+  }
+  :root[data-layout="phone"] #paletteBtnIcon { display: inline-flex; }
+  :root[data-layout="phone"] #paletteBtn .palette-trigger-label { display: none; }
+  :root[data-layout="phone"] body:not(.is-tauri-desktop) #desktopToolbar .header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: stretch;
+  }
+  :root[data-layout="phone"] body:not(.is-tauri-desktop) #desktopToolbar .utility-btn {
+    inline-size: auto;
+    min-inline-size: 44px;
+    flex: 1 0 auto;
+    padding-inline: 2px;
+    font-size: max(.76rem, 13px);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  :root[data-layout="phone"] #desktopToolbar :is(#settingsBtn, #historyDockToggleBtn, #paletteBtn) {
+    flex: 1 0 44px;
+  }
+  :root[data-layout="phone"] #desktopToolbar :is(#settingsBtn, #historyDockToggleBtn, #paletteBtn) svg {
+    inline-size: 27px;
+    block-size: 27px;
+  }
+  :root[data-layout="phone"] #manualTopIcon { display: none; }
+  @media (max-width: 359px) {
+    :root[data-layout="phone"] body:not(.is-tauri-desktop) #phoneWorkspace { font-size: max(.8rem, 16px); }
+  }
+}
+
 .companion-header {
   display: flex;
   align-items: center;

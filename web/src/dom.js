@@ -9,6 +9,61 @@ export function byId(id) {
   return document.getElementById(id);
 }
 
+// One set of controls survives changes of size and language. Keep each
+// form mounted so drafts, calendars and saved countdowns stay in place.
+export function bindModeTabs(strip, key, onSelect) {
+  const tabs = [...strip.querySelectorAll('[role="tab"]')];
+  const panels = tabs.map(tab => byId("card-" + tab.dataset[key]));
+
+  function select(requested) {
+    const match = tabs.find(tab => tab.dataset[key] === requested) || tabs[0];
+    for (const [index, tab] of tabs.entries()) {
+      const active = tab === match;
+      tab.tabIndex = active ? 0 : -1;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", String(active));
+      panels[index].classList.toggle("is-active-mode", active);
+    }
+    onSelect?.(match.dataset[key]);
+  }
+
+  tabs.forEach((tab, index) => {
+    const panel = panels[index];
+    tab.id = strip.id + "-" + tab.dataset[key];
+    tab.setAttribute("aria-controls", panel.id);
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", tab.id);
+    tab.addEventListener("click", () => select(tab.dataset[key]));
+    tab.addEventListener("keydown", event => {
+      if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+      const forward = document.documentElement.dir === "rtl" ? -1 : 1;
+      let next;
+      switch (event.key) {
+        case "Home": next = 0; break;
+        case "End": next = tabs.length - 1; break;
+        case "ArrowLeft": next = index - forward; break;
+        case "ArrowRight": next = index + forward; break;
+        case "ArrowUp":
+        case "ArrowDown": {
+          // Read the actual row on demand, including when larger text reflows it.
+          const columns = tabs.findIndex(item => item.offsetTop !== tabs[0].offsetTop);
+          const step = columns > 0 ? columns : 1;
+          next = index + (event.key === "ArrowUp" ? -step : step);
+          if (next < 0) next = index + Math.floor((tabs.length - 1 - index) / step) * step;
+          if (next >= tabs.length) next = index % step;
+          break;
+        }
+        default: return;
+      }
+      event.preventDefault();
+      const target = tabs[(next + tabs.length) % tabs.length];
+      select(target.dataset[key]);
+      target.focus();
+    });
+  });
+  return select;
+}
+
 export function el(tag, opts = {}, children = []) {
   const node = document.createElement(tag);
   if (opts.className) node.className = opts.className;

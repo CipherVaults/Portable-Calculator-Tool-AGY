@@ -56,7 +56,7 @@
         </div>
         <div class="header-actions">
           <template data-native-controls><button class="utility-btn mini-launch-btn" id="miniPopoutBtn" type="button" title="Open Mini Calculator Pop-Out (Ctrl+Shift+M)" data-i18n-title="access.miniPopOut" data-i18n="action.mini">Mini ↗</button></template>
-          <button class="utility-btn palette-trigger-btn" id="paletteBtn" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Find (Ctrl+K)" data-i18n-title="access.find" data-i18n-aria-label="palette.trigger"><span class="palette-trigger-label">Ctrl+K</span></button>
+          <button class="utility-btn palette-trigger-btn" id="paletteBtn" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Find (Ctrl+K)" data-i18n-title="access.find" data-i18n-aria-label="palette.trigger"><span class="btn-icon-slot" id="paletteBtnIcon" aria-hidden="true"></span><span class="palette-trigger-label">Ctrl+K</span></button>
           <button class="utility-btn dock-toggle-btn" id="historyDockToggleBtn" type="button" aria-expanded="true" aria-controls="rightHistoryDock" title="Toggle History &amp; Memory Dock (Ctrl+H)" data-i18n-title="access.dockToggle" data-i18n-aria-label="dock.toggle"><span class="dock-toggle-icon" id="dockToggleIcon" aria-hidden="true"></span></button>
           <button class="utility-btn icon-only-btn" id="settingsBtn" type="button" title="Settings" data-i18n-title="modal.settings.title" aria-label="Settings" data-i18n-aria-label="action.settings"><span class="btn-icon-slot" id="settingsBtnIcon" aria-hidden="true"></span></button>
           <button class="utility-btn" id="shortcutsBtn" type="button" aria-label="Help and Shortcuts" data-i18n-aria-label="access.help" title="Keyboard Shortcuts &amp; Quick Help (?)" data-i18n-title="access.helpShortcut" data-i18n="action.help">Help</button>
@@ -699,7 +699,6 @@
           <span class="inst-shell-title" id="dctHeaderTitle" data-i18n="date.countdown.title">Countdown</span>
           <span class="inst-shell-sub" id="dctHeaderSub" data-i18n="date.countdown.subtitle">Live time remaining from now until a target date and optional local time, with saved countdowns and mini calendar.</span>
         </div>
-        <select id="phoneDateMode" class="phone-switch" data-i18n-aria-label="access.dateModes" aria-label="Date calculator modes"></select>
         <div class="inst-mode-strip inst-mode-strip-dct" id="dctModeStrip" role="tablist" aria-label="Date calculator modes" data-i18n-aria-label="access.dateModes">
           <button class="inst-mode-pill is-active" type="button" role="tab" aria-selected="true" data-dct-mode="countdown"><span class="mode-dot mode-dot-indigo" aria-hidden="true"></span><span data-i18n="nav.countdown">Countdown</span></button>
           <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-dct-mode="between"><span class="mode-dot mode-dot-blue" aria-hidden="true"></span><span data-i18n="nav.between">Date Diff</span></button>
@@ -1178,7 +1177,6 @@
         <div class="inst-shell-head">
           <span class="inst-shell-title" data-i18n="tool.percent">Percentage</span>
         </div>
-        <select id="phonePctMode" class="phone-switch" aria-label="Percentage calculator modes" data-i18n-aria-label="access.pctModes"></select>
         <div class="inst-mode-strip inst-mode-strip-pct" id="pctModeStrip" role="tablist" aria-label="Percentage calculator modes" data-i18n-aria-label="access.pctModes">
           <button class="inst-mode-pill is-active" type="button" role="tab" aria-selected="true" data-pct-mode="change"><span class="mode-dot mode-dot-gold" aria-hidden="true"></span><span data-i18n="nav.change">% Change</span></button>
           <button class="inst-mode-pill" type="button" role="tab" aria-selected="false" data-pct-mode="percent"><span class="mode-dot mode-dot-indigo" aria-hidden="true"></span><span data-i18n="nav.percent">X is % of Y</span></button>

@@ -95,6 +95,8 @@
   transition: border-color var(--transition), color var(--transition), background var(--transition);
 }
 
+.inst-mode-pill:lang(ko) { word-break: keep-all; }
+
 .inst-mode-pill:hover,
 .inst-mode-pill:focus-visible {
   border-color: var(--border-strong);
@@ -2506,8 +2508,47 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
 .phone-switch { display: none; }
 @media (max-width: 640px) {
   :root[data-layout="phone"] body:not(.is-mini-mode) #mainToolTabs,
-  #tool-percent .inst-shell-head, #pctModeStrip,
-  #tool-date .inst-shell-head, #dctModeStrip { display: none; }
+  #tool-percent .inst-shell-head, #tool-date .inst-shell-head { display: none; }
+  /* Give longer translated labels extra room before wrapping. Mode changes
+     only switch the form. The buttons themselves stay in the page flow. */
+  :is(#dctModeStrip, #pctModeStrip) {
+    grid-template-columns: repeat(2, minmax(min-content, 1fr));
+    gap: 4px;
+  }
+  :is(#dctModeStrip, #pctModeStrip) .inst-mode-pill {
+    justify-content: center;
+    min-block-size: 44px;
+    padding: .22rem 4px;
+    color: var(--text-primary);
+    background: var(--plate-cap), var(--plate-button);
+    border-color: var(--plate-edge);
+    box-shadow: var(--plate-lift);
+    font-size: max(.81rem, 13px);
+    line-height: 1.18;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+    transition: none;
+  }
+  :is(#dctModeStrip, #pctModeStrip) .mode-dot { display: none; }
+  :is(#dctModeStrip, #pctModeStrip) .inst-mode-pill.is-active {
+    background: var(--plate-key);
+    color: var(--plate-key-ink);
+    border-color: var(--plate-key);
+    box-shadow: var(--plate-socket);
+    font-weight: 600;
+  }
+  :is(#dctModeStrip, #pctModeStrip) .inst-mode-pill:active { box-shadow: var(--plate-socket); }
+  :is(#dctModeStrip, #pctModeStrip) .inst-mode-pill:focus-visible { outline-offset: 0; }
+  @media (min-width: 360px) {
+    :root[data-scale="100"] #dctModeStrip { grid-template-columns: repeat(3, minmax(min-content, 1fr)); }
+  }
+  @media (min-width: 390px) {
+    :root[data-scale="100"] #pctModeStrip { grid-template-columns: repeat(4, minmax(min-content, 1fr)); }
+  }
+  @media (forced-colors: active) {
+    .inst-mode-pill[aria-selected="true"] { text-decoration: underline; }
+  }
   :root[data-layout="phone"] body:not(.is-mini-mode) .header-brand-text {
     position: absolute;
     clip-path: inset(50%);
@@ -2518,7 +2559,7 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
     gap: .4rem;
   }
   :root[data-layout="phone"] body:not(.is-mini-mode) #phoneWorkspace,
-  #phonePctMode, #phoneUnitCategory, #phoneDateMode {
+  #phoneUnitCategory {
     display: block;
     min-inline-size: 0;
     min-block-size: 44px;
@@ -2531,7 +2572,7 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
     border: 1px solid var(--inst-subcard-border);
     border-radius: var(--radius-key);
   }
-  #phonePctMode, #phoneUnitCategory, #phoneDateMode { inline-size: 100%; color: var(--accent-gold); font-size: max(1rem, 16px); }
+  #phoneUnitCategory { inline-size: 100%; color: var(--accent-gold); font-size: max(1rem, 16px); }
   #phoneWorkspace { flex: 1 1 9.2rem; inline-size: 9.2rem; }
   #focusProfileChipBtn { max-inline-size: 100%; min-block-size: 44px; }
   #focusProfileChipLabel { white-space: normal; overflow-wrap: anywhere; }
@@ -2612,6 +2653,17 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
     overflow-wrap: anywhere;
     padding-inline: .45rem;
   }
+  :root[data-scale="100"] #tool-percent .pct-action-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .3rem;
+  }
+  :root[data-scale="100"] #tool-percent .pct-action-bar button {
+    flex: 1 1 max-content;
+    min-inline-size: 44px;
+    padding-inline: .25rem;
+  }
+  :root[data-scale="100"] #tool-percent .pct-action-bar .pct-cta-primary { flex-grow: 2; }
   #tool-percent .pct-handoff-pills { justify-content: center; align-items: stretch; }
   #tool-percent .pct-handoff-btn { flex: 1 1 auto; }
   #tool-percent .pct-hero-result .result-sub {
@@ -2645,7 +2697,6 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
     font-size: max(.9rem, 16px);
     padding-inline: .2rem;
   }
-  #phonePctMode { font-size: max(.78rem, 16px); padding-inline: .15rem; }
 }
 @media (max-width: 359px) {
   #tool-percent .pct-quick-chips { grid-template-columns: repeat(2,minmax(0,1fr)); }

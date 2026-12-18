@@ -4,6 +4,9 @@ These changes are on the development branch. For the published build and its kno
 
 ## Phone layout
 
+- Date shows all six modes and Percentage shows all eight formulas as buttons above the form. Tap a different button to switch. Entries stay in place when you come back. A physical keyboard can use the arrow keys, Home and End.
+- A magnifying glass opens command search on phones. At the default text size, Percentage keeps Calculate, Copy and Clear in one row wherever the labels fit.
+
 - Date and time pickers stay inside their rows when the phone adds its own padding. This covers the target time, a custom start, Birth date and the custom holiday editor.
 - Settings keeps vertical scrolling inside the panel on touch devices. Its controls have more room for a fingertip. The panel respects the space reserved for the status bar and home gesture, including when the phone turns sideways.
 

@@ -7,6 +7,7 @@
 
 import { engineCall } from "../engine.js";
 import {
+  bindModeTabs,
   byId,
   clearCardFieldErrors,
   clearFieldError,
@@ -2165,49 +2166,14 @@ export function initDateTool({
     byId("resetInfoBtn").click();
   }
 
-  // A single selection drives both the phone picker and the wider tab strip.
-  const phoneMode = byId("phoneDateMode");
-  const tabs = [...document.querySelectorAll("#dctModeStrip [data-dct-mode]")];
-  function setActiveMode(nextMode) {
-    const mode = DCT_MODES.includes(nextMode) ? nextMode : "countdown";
+  const setActiveMode = bindModeTabs(byId("dctModeStrip"), "dctMode", mode => {
     currentDctMode = mode;
-    phoneMode.value = mode;
-    tabs.forEach((btn) => {
-      const active = btn.dataset.dctMode === mode;
-      btn.tabIndex = active ? 0 : -1;
-      btn.classList.toggle("is-active", active);
-      btn.setAttribute("aria-selected", String(active));
-    });
-    document.querySelectorAll("#tool-date .calc-section[data-calc]").forEach((card) => {
-      card.classList.toggle("is-active-mode", card.dataset.calc === mode);
-    });
     syncDctHeader(mode);
     if (mode === "countdown") cdCal.render();
     else if (mode === "business") bizCal.render();
     else if (mode === "info") infoCal.render();
     onModeChanged?.(mode);
-  }
-
-  tabs.forEach((btn, index) => {
-    const caption = btn.querySelector("[data-i18n]");
-    const option = new Option(caption.textContent, btn.dataset.dctMode);
-    option.dataset.i18n = caption.dataset.i18n;
-    phoneMode.add(option);
-    btn.setAttribute("aria-controls", "card-" + btn.dataset.dctMode);
-    btn.addEventListener("click", () => setActiveMode(btn.dataset.dctMode));
-    btn.addEventListener("keydown", event => {
-      if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
-      const forward = document.documentElement.dir === "rtl" ? -1 : 1;
-      const offset = { ArrowRight: forward, ArrowLeft: -forward, ArrowUp: -1, ArrowDown: 1 }[event.key];
-      const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
-        : offset ? (index + offset + tabs.length) % tabs.length : -1;
-      if (next < 0) return;
-      event.preventDefault();
-      setActiveMode(tabs[next].dataset.dctMode);
-      tabs[next].focus();
-    });
   });
-  phoneMode.addEventListener("change", () => setActiveMode(phoneMode.value));
 
   async function restoreEntry(entry) {
     const inp = entry.inputs || {};

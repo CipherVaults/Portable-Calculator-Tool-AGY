@@ -3,7 +3,7 @@ import { chromium } from "playwright-core";
 import { languageMenu } from "../Documentation/manual-source/examples.mjs";
 import { findLocalBrowser } from "./browser-boot.mjs";
 import { startStaticServer } from "./serve-web.mjs";
-import { verifyPhoneControls } from "./phone-controls-qa.mjs";
+import { verifyModeTabs, verifyPhoneControls } from "./phone-controls-qa.mjs";
 import { I18N_CATALOGS } from "../web/src/i18n-catalogs.js";
 
 const cases = [
@@ -96,6 +96,7 @@ try {
   }
   await verifyPhoneCalendar(browser, server, errors);
   await verifyPhoneControls(browser, server);
+  await verifyModeTabs(browser, server);
   // A saved record keeps the original computation; replay uses the current language.
   const replay = await browser.newPage();
   replay.on("pageerror", (err) => errors.push(String(err)));
@@ -133,7 +134,8 @@ async function verifyPhoneCalendar(browser, server, errors) {
   phone.on("pageerror", err => errors.push(String(err)));
   await phone.goto(server.url + "/?view=date&lang=fr&scale=150");
   await phone.waitForFunction(() => document.documentElement.dataset.engineReady === "true");
-  const mode = phone.locator("#phoneDateMode");
+  const modes = phone.locator("#dctModeStrip");
+  const mode = modes.locator('[role="tab"][aria-selected="true"]');
   const day = date => phone.locator('#infoCalGrid [data-date="' + date + '"]');
   const focusDay = async date => {
     await phone.waitForFunction(iso => document.activeElement?.dataset?.date === iso, date);
@@ -149,10 +151,10 @@ async function verifyPhoneCalendar(browser, server, errors) {
     await phone.waitForFunction(code => document.documentElement.lang === code, lang);
   };
 
-  assert.equal(await mode.locator("option").count(), 6);
-  assert.equal(await phone.locator("#dctModeStrip").isVisible(), false);
+  assert.equal(await modes.locator('[role="tab"]:visible').count(), 6);
+  assert.equal(await mode.count(), 1);
   await phone.locator("#cdMarkSelect").selectOption("event");
-  await mode.selectOption("info");
+  await modes.locator('[data-dct-mode="info"]').tap();
   await phone.locator("#infoDate").fill("2024-01-31");
   await phone.waitForSelector('#infoCalGrid .selected[data-date="2024-01-31"]');
   await day("2024-01-31").focus();
@@ -183,8 +185,8 @@ async function verifyPhoneCalendar(browser, server, errors) {
     assert.equal(await phone.getByRole("button", { name: label, exact: true }).count(), 1, lang + " date name");
     assert.equal(await phone.inputValue("#cdMarkSelect"), "event");
     assert((await phone.locator("#cdMarkSelect option:checked").textContent()).includes(catalog["mark.event"]));
-    assert.equal(await mode.inputValue(), "info");
-    assert.equal(await mode.locator("option:checked").textContent(), catalog["nav.info"]);
+    assert.equal(await mode.getAttribute("data-dct-mode"), "info");
+    assert.equal(await mode.textContent(), catalog["nav.info"]);
     assert.equal(await phone.inputValue("#infoDate"), "2024-02-29");
     const fit = await phone.evaluate(() => {
       const buttons = [...infoCalGrid.querySelectorAll("button")];
@@ -210,8 +212,8 @@ async function verifyPhoneCalendar(browser, server, errors) {
   await phone.keyboard.press("Home");
   await phone.waitForFunction(() => document.activeElement?.dataset.dctMode === "countdown");
   await phone.setViewportSize({ width: 360, height: 780 });
-  await phone.waitForFunction(() => document.activeElement === phoneDateMode);
-  assert.equal(await mode.inputValue(), "countdown");
+  await phone.waitForFunction(() => document.activeElement === dctModeStrip.querySelector('[aria-selected="true"]'));
+  assert.equal(await mode.getAttribute("data-dct-mode"), "countdown");
   assert.equal(await phone.inputValue("#cdMarkSelect"), "event");
   // A complete result should fit on the first phone screen. Inspect glyph
   // positions too. The text alone is correct even if bidi reverses the date.

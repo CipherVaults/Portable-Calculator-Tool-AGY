@@ -26,8 +26,9 @@ export async function verifyPhoneWorkspaces(browser) {
       const issues = await read(`(() => {
         const errors = [];
         if (document.documentElement.scrollWidth > innerWidth + 1) errors.push("page overflow");
-        if (mainToolTabs.offsetWidth || pctModeStrip.offsetWidth) errors.push("duplicate tabs");
-        for (const el of [phoneWorkspace, phonePctMode, changeOrig, changeNew, swapChangeBtn,
+        const modes = [...pctModeStrip.querySelectorAll('[role="tab"]')];
+        if (mainToolTabs.offsetWidth || modes.length !== 8 || modes.some(b => b.offsetHeight < 44)) errors.push("mode buttons");
+        for (const el of [phoneWorkspace, ...modes, changeOrig, changeNew, swapChangeBtn,
           changeResult, ...document.querySelectorAll("#card-change .sign-toggle-btn"), copyChangeBtn]) {
           const b = el.getBoundingClientRect();
           if (!b.width || !b.height || b.left < -1 || b.right > innerWidth + 1 ||
@@ -60,7 +61,7 @@ export async function verifyPhoneWorkspaces(browser) {
       assert.deepEqual(await read("[document.activeElement.id, changeOrig.selectionStart, changeOrig.selectionEnd, changeOrig.value, changeNew.value]"),
         ["changeOrig", 1, 2, "150", "180"], "Resizing retained the edited field");
     }
-    await read("phonePctMode.focus()");
+    await read('pctModeStrip.querySelector("[aria-selected=true]").focus()');
     await resize(1024);
     await page.waitFor('document.activeElement === pctModeStrip.querySelector("[aria-selected=true]")');
     await read("tabPercentBtn.focus()");

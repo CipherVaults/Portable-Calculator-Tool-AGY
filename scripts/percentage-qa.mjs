@@ -48,7 +48,7 @@ async function historyRows(legacy) {
 // Text order alone cannot detect a detached percent mark in a mixed RTL
 // sentence. Check the actual glyphs at both digit settings.
 async function checkArabicSign(page) {
-  await page.selectOption("#phonePctMode", "change");
+  await page.locator('[data-pct-mode="change"]').click();
   const location = await page.locator("#changeResult .pct-number").first().evaluate(number => {
     const t = number.firstChild;
     const end = t.data.indexOf("٪");
@@ -69,7 +69,7 @@ async function checkArabicSign(page) {
 
 async function checkPhoneForms(page, lang) {
   for (const [mode, left] of cards) {
-    await page.selectOption("#phonePctMode", mode);
+    await page.locator('[data-pct-mode="' + mode + '"]').click();
     const issue = await page.locator("#card-" + mode).evaluate((card, field) => {
       const bounds = card.getBoundingClientRect();
       if (document.documentElement.scrollWidth > innerWidth + 1) return "page overflow";
@@ -158,7 +158,7 @@ export async function verifyPercentageLocales(browser, server) {
         await verify(lang);
       }
     }
-    await page.selectOption("#phonePctMode", "tax");
+    await page.locator('[data-pct-mode="tax"]').click();
     await page.focus("#taxAmount");
     await page.locator("#taxAmount").evaluate(input => input.setSelectionRange(1, 4));
     await page.setViewportSize({ width: 1366, height: 860 });
@@ -342,7 +342,7 @@ async function checkBillPayments(page, choose, digits) {
   assert.ok(!oldIds.includes(String(row.id)));
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.selectOption("#phonePctMode", "tip");
+  await page.locator('[data-pct-mode="tip"]').click();
   const check = async (lang, eastern = false) => {
     const show = n => format(n, lang, eastern);
     const expected = show("1") + " × " + show("3.34") + " + " + show("2") + " × " + show("3.33");
