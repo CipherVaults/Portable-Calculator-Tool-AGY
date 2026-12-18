@@ -189,6 +189,9 @@ async function persistence(page, context, url) {
     await peer.addInitScript(observeSound);
     await peer.goto(url);
     await ready(peer);
+    // A new window can calculate before its samples are decoded. Here
+    // we need a known audible stroke to check the subsequent mute.
+    await decoded(peer, 1);
     await peer.locator('[data-std-key="5"]').click();
     await peer.waitForFunction(() => window.keyProbe.starts.length === 2);
     await open(peer);
@@ -210,6 +213,40 @@ async function persistence(page, context, url) {
     assert.deepEqual(banks, [], "muted reload skips the sound bank");
   } finally {
     await peer.close();
+  }
+}
+
+async function delayedKeyBank(browser, url) {
+  const page = await browser.newPage({ serviceWorkers: "block" });
+  let unblock;
+  const gate = new Promise(resolve => { unblock = resolve; });
+  try {
+    await page.addInitScript(observeSound);
+    // Hold only the lazy sound module. The keypad and engine must still
+    // work, and an old press must not sound after a later calculation.
+    await page.route("**/key-samples.js", async route => {
+      await gate;
+      await route.continue();
+    });
+    await page.goto(url);
+    await ready(page);
+    await page.locator('[data-std-key="5"]').click();
+    await page.waitForFunction(() => document.getElementById("stdDisplay").textContent.trim() === "5");
+    assert.equal((await trace(page)).decoded, 0);
+    assert.equal(await count(page), 0);
+    // Release the module beyond the player's 130 ms stale-stroke limit.
+    await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 180)));
+    unblock();
+    await decoded(page, 1);
+    assert.equal(await count(page), 0, "no late playback of the first press");
+    await page.locator('[data-std-key="7"]').click();
+    await page.waitForFunction(() => document.getElementById("stdDisplay").textContent.trim() === "57");
+    const result = await trace(page);
+    assert.equal(result.starts.length, 2, "only the second press and return should sound");
+    assert.deepEqual(result.failures, []);
+  } finally {
+    unblock();
+    await page.close();
   }
 }
 
@@ -290,6 +327,7 @@ export async function verifyKeySounds(browser, server, languages = SHIPPING_LOCA
       await context.close();
     }
   }
+  await delayedKeyBank(browser, server.url + "/?view=standard");
   await offlineAndFaults(browser, server.url + "/?view=standard");
-  console.log("Key sounds OK. " + languages.length + " languages, held and overlapping keys, release, mute, offline, saved controls and unavailable audio.");
+  console.log("Key sounds OK. " + languages.length + " languages, held and overlapping keys, release, mute, delayed samples, offline, saved controls and unavailable audio.");
 }
