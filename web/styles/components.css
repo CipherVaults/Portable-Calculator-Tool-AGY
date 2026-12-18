@@ -2636,8 +2636,8 @@ body.is-mini-mode .history-result {
   block-size: min(48rem, calc(100dvb - 2rem));
   max-block-size: none;
   padding: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow: hidden auto;
+  overscroll-behavior: none contain;
   scrollbar-gutter: stable;
   background: var(--settings-page);
   color: var(--text-primary);
@@ -2749,7 +2749,11 @@ body.is-mini-mode .history-result {
 .settings-category .focus-card-btn.active { background: var(--settings-selection); border-color: var(--settings-selection-ink); color: var(--settings-selection-ink); }
 .settings-category .focus-card-btn.active .focus-card-title { color: var(--settings-selection-ink); }
 .settings-category .utility-btn { align-self: flex-start; }
-#settingsModal .settings-category select { max-inline-size: 100%; }
+#settingsModal :is(.settings-field, .settings-pref-control, .settings-category select, .settings-input) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+#settingsModal .settings-field > input.date-input { inline-size: auto; align-self: stretch; }
 #settingsModal .mode-toggle:not(.focus-preset-grid) .mode-btn {
   border-color: var(--border-strong);
   border-radius: .28rem;
@@ -2847,8 +2851,21 @@ body.is-mini-mode .history-result {
 .settings-format-sample output { font-size: 1.55rem; font-variant-numeric: tabular-nums; }
 .settings-privacy { padding-block-start: 1rem; border-block-start: 1px solid var(--border-default); color: var(--text-secondary); }
 #settingsModal [hidden] { display: none; }
+@media (pointer: coarse), (max-width: 46rem) {
+  #settingsModal select.history-filter, #settingsModal input.settings-input {
+    font-size: max(16px, .78rem);
+    min-block-size: max(44px, var(--settings-touch));
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  #settingsModal.modal-backdrop {
+    padding-inline: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+    padding-block: max(.7rem, env(safe-area-inset-top)) max(.7rem, env(safe-area-inset-bottom));
+  }
+  #settingsModal .settings-shell { max-block-size: 100%; min-inline-size: 0; }
+}
 @media (max-width: 46rem) {
-  #settingsModal {
+  #settingsModal.modal-backdrop {
     padding-block: max(.375rem, env(safe-area-inset-top)) max(.375rem, env(safe-area-inset-bottom));
     padding-inline: max(.375rem, env(safe-area-inset-left), env(safe-area-inset-right));
   }

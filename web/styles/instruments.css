@@ -2687,9 +2687,21 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
   flex-wrap: wrap;
   gap: .3rem;
 }
+/* A native picker can add its padding to a percentage width on iOS.
+   Size it from the space available in its row, including the Today button. */
+#tool-date .input-row:has(> input.date-input) {
+  display: flex;
+  flex-direction: column;
+}
+#tool-date .input-row > input.date-input {
+  inline-size: auto;
+  align-self: stretch;
+  min-inline-size: 0;
+}
 #tool-date .date-row input {
   flex: 1 1 10.5rem;
-  min-inline-size: min(100%, 10.5rem);
+  inline-size: auto;
+  min-inline-size: 0;
   max-inline-size: 100%;
 }
 #tool-date :is(.input-row, .date-row, .dct-seg-box, .dct-info-hero, .dct-hero-summary, .dct-cal-chip, .dct-cal-chip span) {

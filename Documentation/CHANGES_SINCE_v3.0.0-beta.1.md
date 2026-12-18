@@ -2,6 +2,11 @@
 
 These changes are on the development branch. For the published build and its known limits, see [3.0 Beta 1](RELEASE_NOTES_v3.0.0-beta.1.md).
 
+## Phone layout
+
+- Date and time pickers stay inside their rows when the phone adds its own padding. This covers the target time, a custom start, Birth date and the custom holiday editor.
+- Settings keeps vertical scrolling inside the panel on touch devices. Its controls have more room for a fingertip. The panel respects the space reserved for the status bar and home gesture, including when the phone turns sideways.
+
 ## Manual
 
 - Firefox can show the bundled PCT icon while the manual opens. This prevents a blocked request for a site icon before the reader applies your chosen finish or launcher icon.

@@ -143,12 +143,26 @@ canvas:focus-visible,
   transform: scaleX(-1);
 }
 
+/* Keep side swipes inside wide instruments. The page still allows pinch zoom. */
+@media (pointer: coarse), (display-mode: standalone) {
+  html { overscroll-behavior-x: none; }
+  html:has(#settingsModal:not(.hidden)) { overflow: hidden; overscroll-behavior: none; }
+}
+
 @media (max-width: 440px) {
   body {
     padding-block-start: calc(0.85rem + env(safe-area-inset-top, 0px));
     padding-block-end: calc(1.25rem + env(safe-area-inset-bottom, 0px));
     padding-inline-start: calc(0.65rem + env(safe-area-inset-left, 0px));
     padding-inline-end: calc(0.65rem + env(safe-area-inset-right, 0px));
+  }
+}
+
+/* Keep rotated phones clear of the sensor housing in either reading direction. */
+@media (pointer: coarse) and (orientation: landscape) {
+  body:not(.is-mini-mode) {
+    padding-inline: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+    padding-block-end: env(safe-area-inset-bottom, 0px);
   }
 }
 
