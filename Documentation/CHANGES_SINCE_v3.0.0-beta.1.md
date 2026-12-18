@@ -6,12 +6,14 @@ These changes are on the development branch. For the published build and its kno
 
 - Date shows all six modes and Percentage shows all eight formulas as buttons above the form. Tap a different button to switch. Entries stay in place when you come back. A physical keyboard can use the arrow keys, Home and End.
 - A magnifying glass opens command search on phones. At the default text size, Percentage keeps Calculate, Copy and Clear in one row wherever the labels fit.
-
 - Date and time pickers stay inside their rows when the phone adds its own padding. This covers the target time, a custom start, Birth date and the custom holiday editor.
 - Settings keeps vertical scrolling inside the panel on touch devices. Its controls have more room for a fingertip. The panel respects the space reserved for the status bar and home gesture, including when the phone turns sideways.
+- **Saved** below the countdown clock shows the number of saved events. Tap it to open one or start another with **+ New**. The empty list and the name field explain how to save. Saving the first event no longer inserts a picker above the mobile form.
+- Opening a saved countdown now closes the temporary list, brings the selected result into view and returns keyboard focus. The desktop side panel stays open. The list shows both times for a custom start, wraps long note titles and keeps the Open button in place while scrolling. Arabic text keeps the original order of a name such as “Signal Variation 42”.
 
 ## Manual
 
+- The Date and Percentage chapters explain how to change modes on a phone, how to choose between two similar percentage formulas and how to save and reopen countdowns. The instructions use the actual button names in all 12 languages.
 - Firefox can show the bundled PCT icon while the manual opens. This prevents a blocked request for a site icon before the reader applies your chosen finish or launcher icon.
 
 ## Database

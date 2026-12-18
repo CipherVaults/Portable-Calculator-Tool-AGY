@@ -335,6 +335,8 @@
   "date.result.relative": "Относительно сегодняшнего дня",
   "date.countdown.title": "Обратный отсчёт",
   "date.countdown.subtitle": "Живой отсчёт до целевой даты и локального времени с сохранёнными таймерами и мини-календарём.",
+  "date.countdown.saved": "Сохранённые",
+  "date.countdown.saveHint": "Укажите дату окончания и название для автоматического сохранения.",
   "date.countdown.savedLabel": "Сохранённый отсчёт",
   "date.countdown.noneSaved": "Нет сохранённых отсчётов",
   "date.countdown.markLabel": "Метка",

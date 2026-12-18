@@ -192,7 +192,8 @@ export function renderBook(ctx) {
         break;
       case "percentage": {
         const split = "1 × 3.34 + 2 × 3.33 = 10.00".replaceAll(".", getLocaleMeta(lang).decimal);
-        body = p(c.check) + screen("percent", "80 → 100 · +25%", app("percent.change.title")) +
+        body = p(c.modes, { tool: app("tool.percent"), part: app("nav.percent"), amount: app("nav.what") }) +
+          p(c.check) + screen("percent", "80 → 100 · +25%", app("percent.change.title")) +
           h("which", c.choose) + p(c.body) + p(c.tip) + p(c.negative) +
           h("rate", app("percent.change.digits")) +
           p(c.precision, { digits: app("percent.change.digits") }) +
@@ -211,8 +212,11 @@ export function renderBook(ctx) {
           h("conversion", app("units.cat.speed")) + p(c.check) + appendices() + more(c.tip) + p(c.recover);
         break;
       case "date-countdown":
-        body = p(c.check) + screen("date", "2024-01-31 → 2024-02-29", app("date.add.title")) +
-          h("count", app("date.countdown.title")) + p(c.body) +
+        body = p(c.modes, { tool: app("tool.date"), between: app("nav.between"), add: app("nav.add") }) +
+          p(c.check) + screen("date", "2024-01-31 → 2024-02-29", app("date.add.title")) +
+          h("count", app("date.countdown.title")) + p(c.saved, {
+            saved: app("date.countdown.saved"), open: app("palette.hintOpen"), new: app("action.new"),
+          }) + p(c.body) +
           h("business", app("date.business.title")) + p(c.tip) + p(c.closures) + p(app("date.info.subtitle")) +
           appendices() + more(c.recover);
         break;

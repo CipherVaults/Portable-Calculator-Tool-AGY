@@ -335,6 +335,8 @@
   "date.result.relative": "今日との差",
   "date.countdown.title": "カウントダウン",
   "date.countdown.subtitle": "現在時刻から目標日時までの残り時間をリアルタイム表示。保存機能とミニカレンダー付き。",
+  "date.countdown.saved": "保存済み",
+  "date.countdown.saveHint": "目標日と名前を入力すると自動で保存されます。",
   "date.countdown.savedLabel": "保存済みカウントダウン",
   "date.countdown.noneSaved": "保存済みカウントダウンなし",
   "date.countdown.markLabel": "マーク",

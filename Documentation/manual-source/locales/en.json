@@ -100,6 +100,7 @@
     "compare": "If you mistype the last number, use CE and retype it. Use C to start over. A stored memory value is separate from the number on screen."
   },
   "percentage": {
+    "modes": "On a phone, choose {tool} next to the PCT logo. Tap one of the eight buttons above the fields. Use {part} to find what percentage 25 is of 200 (12.5%). Use {amount} to find 15% of 80 (12).",
     "choose": "Which percentage calculation fits?",
     "payments": "Enter `10` for the bill, `0` for the tip and `3` for the number of people. Under {payments}, the first number in each pair counts people. One pays `3.34` and two pay `3.33`. The three payments add up to `10.00`.",
     "average": "Use the {copy} button to copy both amounts. {average} is the total divided by three. Sending the result to {standard} or {scientific} keeps the extra digits of that average.",
@@ -120,6 +121,8 @@
     "recover": "For storage, check the prefix. A kilobyte (kB) is 1,000 bytes. A kibibyte (KiB) is 1,024 bytes. The difference grows with the file."
   },
   "date-countdown": {
+    "modes": "On a phone, choose {tool} next to the PCT logo. The six buttons above the form switch modes. Choose {between} to measure a span or {add} to find a new date. Switching back brings back your entries.",
+    "saved": "Set the target date, enter a name and leave the name field to save on this device. On a phone, tap {saved} below the clock, then {open} beside the name. On a computer, use the list above the target date. Choose {new} to start a separate countdown.",
     "title": "Dates and countdowns",
     "body": "For a reproducible countdown, choose a custom start, set both dates and times, then save the countdown with a name. A live countdown instead measures from the local clock. When changing a protected saved countdown, choose whether to update it or start a separate one.",
     "tip": "Choose the first weekday, weekends and holiday region before counting business days. Add custom days for local closures. The end-date switch includes the later day. Use the examples below to distinguish calendar arithmetic from elapsed time.",

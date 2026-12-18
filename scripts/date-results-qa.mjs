@@ -3,7 +3,7 @@ import { chromium } from "playwright-core";
 import { languageMenu } from "../Documentation/manual-source/examples.mjs";
 import { findLocalBrowser } from "./browser-boot.mjs";
 import { startStaticServer } from "./serve-web.mjs";
-import { verifyModeTabs, verifyPhoneControls } from "./phone-controls-qa.mjs";
+import { verifyModeTabs, verifyPhoneControls, verifySavedCountdowns } from "./phone-controls-qa.mjs";
 import { I18N_CATALOGS } from "../web/src/i18n-catalogs.js";
 
 const cases = [
@@ -97,6 +97,7 @@ try {
   await verifyPhoneCalendar(browser, server, errors);
   await verifyPhoneControls(browser, server);
   await verifyModeTabs(browser, server);
+  await verifySavedCountdowns(browser, server);
   // A saved record keeps the original computation; replay uses the current language.
   const replay = await browser.newPage();
   replay.on("pageerror", (err) => errors.push(String(err)));

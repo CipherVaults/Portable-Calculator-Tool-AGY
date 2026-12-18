@@ -335,6 +335,8 @@
   "date.result.relative": "Em relação a hoje",
   "date.countdown.title": "Contagem Regressiva",
   "date.countdown.subtitle": "Tempo restante ao vivo até uma data-alvo e hora local opcional, com contagens salvas e minicalendário.",
+  "date.countdown.saved": "Salvos",
+  "date.countdown.saveHint": "Defina a data final e digite um nome para salvar automaticamente.",
   "date.countdown.savedLabel": "Contagem salva",
   "date.countdown.noneSaved": "Nenhuma contagem salva",
   "date.countdown.markLabel": "Marca",

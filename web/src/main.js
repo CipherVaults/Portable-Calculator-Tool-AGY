@@ -2866,11 +2866,13 @@ async function boot() {
   document.addEventListener("focusout", event => {
     const old = event.target;
     if (isMiniMode || event.relatedTarget || old.getClientRects().length) return;
-    const switches = "#phoneWorkspace, #mainToolTabs [data-tool-tab], #sciPhoneWorkspaces, #phoneUnitCategory, #unitsCatPills [data-unit-cat]";
+    const switches = "#phoneWorkspace, #mainToolTabs [data-tool-tab], #sciPhoneWorkspaces, #phoneUnitCategory, #unitsCatPills [data-unit-cat], #cdPhoneSavedBtn, #cdSavedSelect";
     if (!old.matches(switches)) return;
     requestAnimationFrame(() => {
       if (document.activeElement !== document.body || old.getClientRects().length) return;
-      if (old.matches("#phoneUnitCategory, [data-unit-cat]") && activeTool === "units") {
+      if (old.matches("#cdPhoneSavedBtn, #cdSavedSelect")) {
+        if (activeTool === "date") dateTool.focusCountdownPicker();
+      } else if (old.matches("#phoneUnitCategory, [data-unit-cat]") && activeTool === "units") {
         unitsTool.focusCategory();
       } else {
         focusWorkspaceControl();
@@ -3474,8 +3476,9 @@ async function boot() {
         options.onCommitted();
       },
     }),
+    onOpenCountdown: () => historyDock?.dismissForRestore(),
     onCountdownsChanged: (count) => {
-      historyDock?.setContextLabel("date", t("nav.countdown") + " (" + count + ")");
+      historyDock?.setContextLabel("date", t("nav.countdown") + " (" + localizeDigits(String(count)) + ")");
     },
     onModeChanged: (mode) => {
       historyDock?.setDctSubmode(mode);

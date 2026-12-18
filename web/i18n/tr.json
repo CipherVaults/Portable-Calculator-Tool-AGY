@@ -335,6 +335,8 @@
   "date.result.relative": "Bugüne göre",
   "date.countdown.title": "Geri Sayım",
   "date.countdown.subtitle": "Hedef tarih ve isteğe bağlı yerel saate kalan canlı süre; kayıtlı geri sayımlar ve mini takvimle.",
+  "date.countdown.saved": "Kayıtlı",
+  "date.countdown.saveHint": "Otomatik kaydetmek için hedef tarihi seçin ve bir ad girin.",
   "date.countdown.savedLabel": "Kayıtlı geri sayım",
   "date.countdown.noneSaved": "Kayıtlı geri sayım yok",
   "date.countdown.markLabel": "İşaret",

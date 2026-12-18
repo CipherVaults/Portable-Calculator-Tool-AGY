@@ -100,6 +100,7 @@
     "compare": "Haben Sie die letzte Zahl falsch eingegeben, drücken Sie CE und geben sie erneut ein. Mit C beginnen Sie von vorn. Der Speicherwert ist unabhängig von der Anzeige."
   },
   "percentage": {
+    "modes": "Wählen Sie auf dem Smartphone {tool} neben dem PCT-Logo. Tippen Sie auf eine der acht Schaltflächen über den Feldern. Mit {part} ermitteln Sie, wie viel Prozent 25 von 200 sind (12,5 %). Mit {amount} berechnen Sie 15 % von 80 (12).",
     "choose": "Welche Prozentrechnung passt?",
     "payments": "Geben Sie `10` als Rechnungsbetrag, `0` als Trinkgeld und `3` als Personenzahl ein. Unter {payments} steht die erste Zahl jedes Paares für die Anzahl der Personen. Eine Person zahlt `3,34`, die beiden anderen jeweils `3,33`. Das ergibt zusammen `10,00`.",
     "average": "Mit {copy} kopieren Sie beide Beträge. Das Feld {average} zeigt die Summe geteilt durch drei. Bei der Übergabe an {standard} oder {scientific} bleiben die weiteren Nachkommastellen des Durchschnitts erhalten.",
@@ -120,6 +121,8 @@
     "recover": "Achten Sie bei Datenmengen auf die Vorsilbe. Ein Kilobyte (kB) hat 1 000 Byte, ein Kibibyte (KiB) 1 024 Byte. Mit der Dateigröße wächst die Differenz."
   },
   "date-countdown": {
+    "modes": "Wählen Sie auf dem Smartphone {tool} neben dem PCT-Logo. Mit den sechs Schaltflächen über den Feldern wechseln Sie den Modus. {between} berechnet eine Zeitspanne, {add} ein neues Datum. Beim Zurückwechseln bleiben Ihre Eingaben erhalten.",
+    "saved": "Geben Sie Zieldatum und Namen ein. Wenn Sie das Namensfeld verlassen, wird der Countdown auf diesem Gerät gespeichert. Tippen Sie auf dem Smartphone unter der Uhr auf {saved} und neben dem Namen auf {open}. Am Computer finden Sie die Liste über dem Zieldatum. Mit {new} starten Sie einen weiteren Countdown.",
     "title": "Datum und Countdown",
     "body": "Wähle für eine wiederholbare Zeitspanne einen eigenen Start, lege beide Daten und Uhrzeiten fest und speichere den Countdown unter einem Namen. Der Live-Modus beginnt bei der Ortszeit. Beim Ändern eines geschützten Countdowns kannst du ihn aktualisieren oder einen neuen anlegen.",
     "tip": "Lege vor dem Zählen von Arbeitstagen Wochenbeginn, Wochenende und Feiertagsregion fest. Ergänze örtliche Schließtage. Die Option zum Einbeziehen des Enddatums zählt den letzten Tag mit. Die Beispiele unterscheiden Kalenderrechnung und verstrichene Zeit.",

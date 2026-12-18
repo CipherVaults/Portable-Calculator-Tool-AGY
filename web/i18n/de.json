@@ -335,6 +335,8 @@
   "date.result.relative": "Bezogen auf heute",
   "date.countdown.title": "Countdown-Zähler",
   "date.countdown.subtitle": "Verbleibende Live-Zeit bis zu einem Zieldatum mit optionaler Ortszeit, gespeicherten Countdowns und Minikalender.",
+  "date.countdown.saved": "Gespeichert",
+  "date.countdown.saveHint": "Zieldatum und Namen eingeben, um automatisch zu speichern.",
   "date.countdown.savedLabel": "Gespeicherter Countdown",
   "date.countdown.noneSaved": "Keine gespeicherten Countdowns",
   "date.countdown.markLabel": "Markierung",

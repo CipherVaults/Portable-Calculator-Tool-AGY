@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { records } from "./note-attachments-qa.mjs";
 
 // Desktop WebKit and Chromium generally include padding in the picker size.
 // Repeat with content-box to catch the iOS overhang even on non-Apple CI.
@@ -65,7 +66,7 @@ export async function verifyPhoneControls(browser, server, { mobile = true } = {
         await page.locator("#settingsScroll").waitFor({ state: "hidden" });
         assert.equal(await page.evaluate(() => document.activeElement === settingsBtn &&
           document.documentElement.scrollHeight > innerHeight && getComputedStyle(document.documentElement).overflowY !== "hidden"), true,
-        where + " / return to the scrollable calculator");
+          where + " / return to the scrollable calculator");
       }
     }
     assert.deepEqual(errors, []);
@@ -140,6 +141,133 @@ export async function verifyModeTabs(browser, server, { mobile = true } = {}) {
     }
     assert.deepEqual(errors, []);
     console.log("Phone modes OK. All 14 tabs, one active form, stable positions, drafts, arrow keys and Arabic at 150%.");
+  } finally {
+    await page.close();
+  }
+}
+
+// Follow the same route a first-time phone user can take. No seeded
+// countdowns or application APIs. Inspect the database only for readback.
+export async function verifySavedCountdowns(browser, server, { mobile = true } = {}) {
+  const page = await browser.newPage({ viewport: { width: 414, height: 896 }, isMobile: mobile, hasTouch: true });
+  const errors = [];
+  page.on("pageerror", error => errors.push(String(error)));
+  const saved = page.locator("#cdPhoneSavedBtn");
+  const drawer = page.locator("#rightHistoryDock");
+  const name = page.locator("#cdLabel");
+  const ready = () => page.waitForSelector('html[data-engine-ready="true"]');
+  const focused = id => page.waitForFunction(id => document.activeElement.id === id, id);
+  const list = async () => {
+    await saved.tap();
+    await focused("dockTabContextBtn");
+    assert.equal(await drawer.getAttribute("role"), "dialog");
+    assert.equal(await saved.getAttribute("aria-expanded"), "true");
+  };
+  const remember = async (label, n) => {
+    await name.fill(label);
+    await page.locator("#cdMarkSelect").focus();
+    await page.waitForFunction(([label, n]) =>
+      cdSavedCount.textContent === "(" + n + ")" && cdSavedSelect.selectedOptions[0]?.textContent.includes(label), [label, n]);
+    await page.waitForFunction(label => cdStatus.textContent.includes(label), label);
+  };
+  try {
+    await page.goto(server.url + "/?view=date&lang=en");
+    await ready();
+    assert.equal(await saved.innerText().then(text => text.trim()), "Saved (0)");
+    await list();
+    assert.match(await drawer.innerText(), /enter a name to save automatically/i);
+    await page.keyboard.press("Escape");
+    await focused("cdPhoneSavedBtn");
+
+    await page.locator("#cdTarget").fill("2030-01-05");
+    await page.locator("#cdTime").fill("12:20");
+    await page.waitForFunction(() => cdStatus.textContent.includes("12:20"));
+    const gap = () => page.evaluate(() => calcCdBtn.getBoundingClientRect().top -
+      document.querySelector(".dct-hero-clock-card").getBoundingClientRect().bottom);
+    const before = await gap();
+    await remember("First launch", 1);
+    assert.equal(await gap(), before, "Saving does not insert a new picker above the form");
+    assert.equal(await page.locator("#cdSavedSelect").isVisible(), false);
+    await list();
+    await page.locator("#dockNewCountdownBtn").tap();
+    await focused("cdLabel");
+    assert.equal(await drawer.isVisible(), false);
+    assert.equal(await name.inputValue(), "");
+    await remember("Second launch", 2);
+
+    await page.reload();
+    await ready();
+    assert.equal(await name.inputValue(), "Second launch");
+    const stored = await page.evaluate(records);
+    assert.deepEqual(JSON.parse(stored.calendar).items.map(item => item.title), ["Second launch", "First launch"]);
+    await list();
+    const choice = drawer.getByRole("button", { name: /Open First launch.*2030-01-05/ });
+    assert.equal(await choice.count(), 1);
+    await choice.tap();
+    await focused("cdPhoneSavedBtn");
+    assert.equal(await saved.getAttribute("aria-expanded"), "false");
+    assert.equal(await drawer.isVisible(), false);
+    await page.waitForFunction(() => cdStatus.textContent.includes("First launch") && cdTime.value === "12:20");
+    assert.equal(await page.inputValue("#cdTarget"), "2030-01-05");
+    assert.equal(await page.evaluate(() => {
+      const r = cdStatus.getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= innerHeight && !scrollX;
+    }), true, "The selected countdown is on screen");
+    await page.locator("#historyDockToggleBtn").tap();
+    await drawer.locator(".dock-cd-title", { hasText: "Second launch" }).tap();
+    await focused("cdPhoneSavedBtn");
+    assert.equal(await name.inputValue(), "Second launch");
+    assert.equal(await drawer.isVisible(), false);
+    assert.deepEqual(await page.evaluate(records), stored, "Opening saved items left the local records alone");
+
+    // Mixed-direction event titles, long note headlines and two time
+    // stamps must all be readable on a narrow screen with enlarged type.
+    await page.locator("#cdNewBtn").tap();
+    await page.locator("#cdStartCustomBtn").tap();
+    await page.locator("#cdStartDate").fill("2028-11-03");
+    await page.locator("#cdStartTime").fill("19:45");
+    await page.locator("#cdTarget").fill("2030-12-29");
+    await page.locator("#cdTime").fill("21:26");
+    await remember("Signal Variation 42", 3);
+    // Finish the edit's History write before checking passive restores.
+    await page.locator("#calcCdBtn").tap();
+    await page.waitForFunction(() => historyList.textContent.includes("Signal Variation 42"));
+    await page.locator("#cdNoteBtn").tap();
+    await page.locator("#noteBodyInput").fill("InstrumentManualNumber".repeat(4));
+    await page.locator("#saveNoteBtn").tap();
+    await page.locator("#noteModal").waitFor({ state: "hidden" });
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.selectOption("#settingsLangSelect", "ar", { force: true });
+    await page.evaluate(() => {
+      document.querySelector('[data-scale-choice="150"]').click();
+      document.querySelector('#settingsDigitsToggle [data-digits-choice="arabic-indic"]').click();
+    });
+    await page.waitForFunction(() => cdStatus.textContent.includes("٢٠٣٠-١٢-٢٩"));
+    assert.equal(await page.locator("#cdStatus > bdi").textContent(), "Signal Variation 42");
+    assert.equal(await page.locator("#cdSavedCount").textContent(), "(٣)");
+    await list();
+    const active = drawer.locator(".dock-cd-card.is-latest");
+    assert.match(await active.locator(".history-inputs").textContent(), /١٩:٤٥.*٢١:٢٦/);
+    assert.equal(await active.locator(".history-time").count(), 1);
+    assert.equal(await active.evaluate(card => [card, ...card.querySelectorAll(".history-time, .history-inputs, .dock-cd-title")]
+      .every(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)), true);
+    await active.locator("button").tap();
+    await focused("cdPhoneSavedBtn");
+    await page.selectOption("#settingsLangSelect", "en", { force: true });
+    await page.waitForFunction(() => document.documentElement.lang === "en");
+    const afterNote = await page.evaluate(records);
+
+    await page.setViewportSize({ width: 1366, height: 820 });
+    await page.waitForSelector("#cdSavedSelect");
+    assert.equal(await saved.isVisible(), false);
+    if (!await drawer.isVisible()) await page.locator("#historyDockToggleBtn").click();
+    await drawer.getByRole("button", { name: /Open First launch/ }).click();
+    await focused("cdSavedSelect");
+    assert.equal(await drawer.isVisible(), true, "The desktop pane stays open");
+    assert.equal(await name.inputValue(), "First launch");
+    assert.deepEqual(await page.evaluate(records), afterNote);
+    assert.deepEqual(errors, []);
+    console.log("Saved countdowns OK. Empty list, saving, New, reload, tap, Escape, focus, passive reads and desktop pane.");
   } finally {
     await page.close();
   }

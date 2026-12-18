@@ -335,6 +335,8 @@
   "date.result.relative": "Par rapport à aujourd’hui",
   "date.countdown.title": "Compte à Rebours",
   "date.countdown.subtitle": "Temps restant en direct jusqu'à une date cible et heure locale facultative, avec favoris et minicalendrier.",
+  "date.countdown.saved": "Enregistrés",
+  "date.countdown.saveHint": "Indiquez une date cible et un nom pour enregistrer automatiquement.",
   "date.countdown.savedLabel": "Compte à rebours enregistré",
   "date.countdown.noneSaved": "Aucun compte à rebours enregistré",
   "date.countdown.markLabel": "Marque",

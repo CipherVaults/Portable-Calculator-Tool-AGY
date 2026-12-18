@@ -335,6 +335,8 @@
   "date.result.relative": "오늘과의 차이",
   "date.countdown.title": "카운트다운",
   "date.countdown.subtitle": "목표 날짜와 선택적 현지 시각까지 남은 시간을 실시간 표시합니다. 저장 및 미니 달력 포함.",
+  "date.countdown.saved": "저장 목록",
+  "date.countdown.saveHint": "목표 날짜와 이름을 입력하면 자동으로 저장됩니다.",
   "date.countdown.savedLabel": "저장된 카운트다운",
   "date.countdown.noneSaved": "저장된 카운트다운 없음",
   "date.countdown.markLabel": "표시",

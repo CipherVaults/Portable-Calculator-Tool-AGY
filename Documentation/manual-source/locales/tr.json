@@ -100,6 +100,7 @@
     "compare": "Son sayıyı yanlış girdiyseniz CE ile silip yeniden yazın. Baştan başlamak için C kullanın. Bellekteki değer ekrandaki sayıdan bağımsızdır."
   },
   "percentage": {
+    "modes": "Telefonda PCT logosunun yanından {tool} seçeneğini seçip alanların üstündeki sekiz düğmeden birine dokunun. 25’in 200’ün yüzde kaçı olduğunu bulmak için {part} düğmesini kullanın. Sonuç %12,5 olur. 80’in %15’ini bulmak için {amount} düğmesini kullanın. Sonuç 12 olur.",
     "choose": "Hangi yüzde hesabını seçmeliyim?",
     "payments": "Hesap tutarına `10`, bahşiş oranına `0`, kişi sayısına `3` girin. {payments} satırındaki her çiftin ilk sayısı kişi sayısını gösterir. Bir kişi `3,34`, diğer iki kişi ise kişi başına `3,33` öder. Toplam `10,00` olur.",
     "average": "Her iki tutarı da kopyalamak için {copy} seçeneğini kullanın. {average} alanı, toplamın üçe bölümünü gösterir. Sonucu {standard} veya {scientific} ekranına aktarırken ortalamanın diğer ondalık basamakları da korunur.",
@@ -120,6 +121,8 @@
     "recover": "Depolama için ön eke bakın. Bir kilobayt (kB) 1.000 bayt, bir kibibayt (KiB) 1.024 bayttır. Dosya büyüdükçe fark artar."
   },
   "date-countdown": {
+    "modes": "Telefonda PCT logosunun yanından {tool} seçeneğini seçin. Formun üstündeki altı düğme arasında geçiş yapabilirsiniz. Süreyi bulmak için {between}, yeni bir tarih bulmak için {add} düğmesini kullanın. Geri döndüğünüzde girdiğiniz değerler korunur.",
+    "saved": "Hedef tarihi belirleyip bir ad girin. Ad alanından çıktığınızda geri sayım bu cihaza kaydedilir. Telefonda saatin altındaki {saved} düğmesine, ardından adın yanındaki {open} düğmesine dokunun. Bilgisayarda hedef tarihin üstündeki listeyi kullanın. Ayrı bir geri sayım başlatmak için {new} düğmesini seçin.",
     "title": "Tarihler ve geri sayım",
     "body": "Aynı süreyi yeniden hesaplayabilmek için özel başlangıç seçin, iki tarih ve saati girin, sonra geri sayımı adlandırıp kaydedin. Canlı geri sayım yerel saatten başlar. Korumalı bir kaydı düzenlerken o kaydı güncelleyebilir veya yeni bir sayaç oluşturabilirsiniz.",
     "tip": "İş günlerini saymadan önce haftanın başlangıcını, hafta sonunu ve tatil bölgesini seçin. Yerel tatilleri ekleyin. Bitiş tarihini dahil etme seçeneği son günü de sayar. Örnekler takvim hesabı ile geçen süreyi karşılaştırır.",

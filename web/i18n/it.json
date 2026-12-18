@@ -335,6 +335,8 @@
   "date.result.relative": "Rispetto a oggi",
   "date.countdown.title": "Conto alla Rovescia",
   "date.countdown.subtitle": "Tempo rimanente dal vivo fino a una data obiettivo e ora locale facoltativa, con elementi salvati e minicalendario.",
+  "date.countdown.saved": "Salvati",
+  "date.countdown.saveHint": "Imposta la data finale e inserisci un nome per salvare in automatico.",
   "date.countdown.savedLabel": "Conto alla rovescia salvato",
   "date.countdown.noneSaved": "Nessun conto alla rovescia salvato",
   "date.countdown.markLabel": "Simbolo",

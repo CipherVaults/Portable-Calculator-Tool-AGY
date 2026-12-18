@@ -119,6 +119,7 @@ export function initDateTool({
   openSettings,
   openNoteEditor,
   onCountdownsChanged,
+  onOpenCountdown,
   onModeChanged,
   onUpdateConfirmPref,
 }) {
@@ -254,6 +255,8 @@ export function initDateTool({
   // 1. COUNTDOWN (Live / Custom Start + Protected Saved Items + Confirm Modal)
   // =========================================================================
   const cdSelect = byId("cdSavedSelect");
+  const cdPhoneSavedBtn = byId("cdPhoneSavedBtn");
+  const dockNewCountdownBtn = byId("dockNewCountdownBtn");
   const cdNewBtn = byId("cdNewBtn");
   const cdDupBtn = byId("cdDuplicateBtn");
   const cdNoteBtn = byId("cdNoteBtn");
@@ -648,24 +651,37 @@ export function initDateTool({
     }
   }
 
+  // Keep each date with its time and preserve any custom start when two
+  // countdowns have the same title or end on the same day.
+  function countdownDates(item) {
+    const stamp = (date, time) => localizeDigits(date + (time ? " " + time : ""));
+    const dates = [stamp(item.targetDate, item.targetTime)];
+    if (item.startDate) dates.unshift(stamp(item.startDate, item.startTime));
+    return dates;
+  }
+
+  function focusCountdownPicker() {
+    const picker = cdPhoneSavedBtn.getClientRects().length ? cdPhoneSavedBtn : cdSelect;
+    (picker.getClientRects().length ? picker : cdNewBtn).focus();
+  }
+
   function renderCountdownSelect() {
     const doc = getCountdowns();
     const items = Array.isArray(doc.items) ? doc.items : [];
     const options = [];
     cdSelect.classList.toggle("hidden", !items.length);
+    byId("cdSavedCount").textContent = "(" + formatLocaleNumber(items.length) + ")";
     if (items.length === 0) {
       options.push(el("option", { value: "", text: t("date.countdown.noneSaved") }));
     } else {
       for (const item of items) {
         const meta = getMarkMeta(item.mark);
         const prefix = meta ? meta.glyph + " " : "";
-        const startPrefix = item.startDate ? item.startDate + " → " : "";
-        const suffix = item.targetTime ? " " + item.targetTime : "";
         const noteTag = item.note ? " · " + t("action.noteAttached") : "";
         options.push(
           el("option", {
             value: item.id,
-            text: prefix + item.title + " · " + startPrefix + item.targetDate + suffix + noteTag,
+            text: prefix + item.title + " · " + countdownDates(item).join(" → ") + noteTag,
           })
         );
       }
@@ -695,7 +711,10 @@ export function initDateTool({
     if (dockCountdownsList) {
       if (list.length === 0) {
         dockCountdownsList.replaceChildren(
-          el("div", { className: "history-empty", text: t("rail.noSavedCountdowns") })
+          el("div", { className: "history-empty" }, [
+            el("div", { text: t("rail.noSavedCountdowns") }),
+            el("p", { text: t("date.countdown.saveHint") }),
+          ])
         );
       } else {
         const dockCards = list.map((item) => {
@@ -703,20 +722,18 @@ export function initDateTool({
           const isActive = item.id === activeCountdownId;
           const tagLabel = (meta ? meta.glyph + " " + t(meta.labelKey) : t("nav.countdown"))
             + (isActive ? " · " + t("date.countdown.phaseActive") : "");
-          const dateLine =
-            (item.startDate ? item.startDate + " → " : "") +
-            item.targetDate +
-            (item.targetTime ? " · " + item.targetTime : "");
+          const dates = countdownDates(item);
+          const dateLine = dates.join(" → ");
           const openBtn = el("button", {
             type: "button",
             className: "hcard-replay-btn",
-            text: t("palette.hintOpen") + " ↗",
+            text: t("palette.hintOpen"),
+            attrs: {
+              "aria-label": t("palette.hintOpen") + " " + item.title + " · " + dateLine,
+              "aria-current": isActive ? "true" : null,
+            },
           });
-          const activate = () => {
-            setActiveMode("countdown");
-            cdSelect.value = item.id;
-            cdSelect.dispatchEvent(new Event("change", { bubbles: true }));
-          };
+          const activate = () => openSavedCountdown(item.id);
           openBtn.addEventListener("click", (ev) => {
             ev.stopPropagation();
             activate();
@@ -735,14 +752,12 @@ export function initDateTool({
                 el("span", { className: "dock-cd-star", text: isActive ? "★" : "☆", attrs: { "aria-hidden": "true" } }),
               ]),
               el("div", { className: "history-card-body" }, [
-                el("div", {
-                  className: "history-inputs num-ltr",
-                  text: dateLine,
-                }),
+                el("div", { className: "history-inputs num-ltr" },
+                  dates.map((date, index) => el("span", { text: (index ? " → " : "") + date }))),
                 el("div", { className: "history-result dock-cd-title", text: item.title, attrs: { dir: "auto" } }),
               ]),
               el("div", { className: "history-card-foot" }, [
-                el("span", { className: "history-time", text: item.note?.headline || item.targetDate }),
+                item.note?.headline && el("span", { className: "history-time", text: item.note.headline, attrs: { dir: "auto" } }),
                 openBtn,
               ]),
             ]
@@ -764,12 +779,8 @@ export function initDateTool({
     const rows = list.map((item) => {
       const meta = getMarkMeta(item.mark);
       const isActive = item.id === activeCountdownId;
-      const dateSpanText =
-        (item.startDate ? item.startDate + " → " : "") +
-        item.targetDate +
-        (item.targetTime ? " " + item.targetTime : "");
       const metaParts = [
-        el("span", { className: "num-ltr", text: dateSpanText }),
+        el("span", { className: "num-ltr", text: countdownDates(item).join(" → ") }),
       ];
       if (meta) {
         metaParts.unshift(
@@ -787,12 +798,7 @@ export function initDateTool({
           el("span", { className: "rail-cd-meta" }, metaParts),
         ]
       );
-      btn.addEventListener("click", () => {
-        setActiveMode("countdown");
-        cdSelect.value = item.id;
-        cdSelect.dispatchEvent(new Event("change", { bubbles: true }));
-        byId("card-countdown")?.scrollIntoView({ block: "nearest" });
-      });
+      btn.addEventListener("click", () => openSavedCountdown(item.id));
       return btn;
     });
     railCountdownsList.replaceChildren(...rows);
@@ -1072,15 +1078,19 @@ export function initDateTool({
     const label = cdLabel.value.trim();
     delete cdStatus.dataset.i18n;
     const parts = [];
-    if (label) parts.push(label);
     if (isCustomStart) {
       const startStamp = localizeDigits(startDateVal + (startTimeVal ? " " + startTimeVal : ""));
       parts.push(t("date.countdown.fromLabel") + " " + startStamp);
     }
     parts.push(target);
-    if (cdStatus.textContent !== parts.join(" · ")) {
-      cdStatus.textContent = parts.join(" · ");
-      isolateDateNumbers(cdStatus);
+    const description = parts.join(" · ");
+    if (cdStatus.textContent !== (label ? label + " · " : "") + description) {
+      // A digit in the user's title belongs to the title, not to the
+      // surrounding sentence. Isolate only the generated dates and times.
+      const timing = el("span", { text: description });
+      isolateDateNumbers(timing);
+      cdStatus.replaceChildren(timing);
+      if (label) cdStatus.prepend(el("bdi", { text: label }), " · ");
     }
     const view = countdownPresentation(r);
     if (r.status === "future" && r.targetDate >= r.nowDate) {
@@ -1200,16 +1210,29 @@ export function initDateTool({
   cdStartNowBtn?.addEventListener("click", (ev) => handleStartModeSwitch("live", ev.currentTarget));
   cdStartCustomBtn?.addEventListener("click", (ev) => handleStartModeSwitch("custom", ev.currentTarget));
 
-  cdSelect.addEventListener("change", () => {
-    const items = getCountdowns().items || [];
-    const found = items.find((it) => it.id === cdSelect.value);
+  function openSavedCountdown(id, fromList = true) {
+    const found = getCountdowns().items?.find(item => item.id === id);
     if (!found) return;
+    if (fromList) setActiveMode("countdown");
     activeCountdownId = found.id;
     countdownRestored = true;
     applyCountdownItemToForm(found);
     renderCountdownSelect();
-    // Selecting an existing saved countdown is passive: never spam history!
+    // Opening a saved item is passive. Keep the wide dock, but close a
+    // drawer before moving focus so it cannot cover the selected result.
     runCountdown(false, false, false);
+    if (fromList) {
+      onOpenCountdown?.();
+      focusCountdownPicker();
+      byId("card-countdown").querySelector(".dct-hero-clock-card").scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  cdSelect.addEventListener("change", () => openSavedCountdown(cdSelect.value, false));
+  dockNewCountdownBtn.addEventListener("click", () => {
+    setActiveMode("countdown");
+    onOpenCountdown?.();
+    cdNewBtn.click();
   });
 
   cdMarkSelect?.addEventListener("change", async () => {
@@ -1307,7 +1330,8 @@ export function initDateTool({
       applyCountdownItemToForm(next);
       renderCountdownSelect();
       runCountdown(false, false, false);
-      (next ? cdSelect : cdNewBtn).focus();
+      if (next) focusCountdownPicker();
+      else cdNewBtn.focus();
     });
   });
 
@@ -2274,6 +2298,7 @@ export function initDateTool({
   return {
     setActiveMode,
     getActiveMode: () => currentDctMode,
+    focusCountdownPicker,
     onSettingsChanged,
     onCountdownsReplaced,
     clearAll,

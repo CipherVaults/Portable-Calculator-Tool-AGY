@@ -100,6 +100,7 @@
     "compare": "Se sbagli l’ultimo numero, premi CE e riscrivilo. Usa C per ricominciare. La memoria è indipendente dal numero visualizzato."
   },
   "percentage": {
+    "modes": "Sul telefono scegli {tool} accanto al logo PCT e tocca uno degli otto pulsanti sopra i campi. Usa {part} per sapere quale percentuale rappresenta 25 su 200 (12,5%). Usa {amount} per calcolare il 15% di 80 (12).",
     "choose": "Quale calcolo percentuale scegliere?",
     "payments": "Inserisci `10` per il conto, `0` per la mancia e `3` per il numero di persone. In {payments}, il primo numero di ogni coppia indica quante persone pagano quella cifra. Una persona paga `3,34` e le altre due pagano `3,33` a testa. Il totale è `10,00`.",
     "average": "Usa {copy} per copiare entrambi gli importi. Il campo {average} indica il totale diviso per tre. L’invio a {standard} o {scientific} conserva le cifre decimali aggiuntive della media.",
@@ -120,6 +121,8 @@
     "recover": "Per la memoria controlla il prefisso. Un kilobyte (kB) equivale a 1.000 byte, un kibibyte (KiB) a 1.024. La differenza cresce con il file."
   },
   "date-countdown": {
+    "modes": "Sul telefono scegli {tool} accanto al logo PCT. I sei pulsanti sopra i campi cambiano modalità. Usa {between} per misurare un intervallo o {add} per trovare una nuova data. Quando torni ritrovi i dati inseriti.",
+    "saved": "Imposta la data finale e scrivi un nome. Quando esci dal campo del nome, il conto alla rovescia viene salvato sul dispositivo. Sul telefono tocca {saved} sotto l’orologio e poi {open} accanto al nome. Sul computer usa l’elenco sopra la data finale. Scegli {new} per avviare un altro conto alla rovescia.",
     "title": "Date e conti alla rovescia",
     "body": "Per ottenere un intervallo ripetibile, scegli un inizio personalizzato, imposta entrambe le date e gli orari e salva il conto con un nome. Il conteggio in tempo reale parte dall’orologio locale. Modificando un conto protetto puoi aggiornarlo o crearne uno separato.",
     "tip": "Imposta inizio settimana, fine settimana e festività regionali prima di contare i giorni lavorativi. Aggiungi le chiusure locali. L’opzione per la data finale include l’ultimo giorno. Gli esempi distinguono i calcoli di calendario dal tempo trascorso.",

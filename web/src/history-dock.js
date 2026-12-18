@@ -46,6 +46,7 @@ export function initHistoryDock({
   const workspaceShell = document.querySelector(".workspace-shell");
 
   const slotCountdowns = byId("dockContextCountdowns");
+  const savedCountdownsBtn = byId("cdPhoneSavedBtn");
   const slotUnits = byId("dockContextUnits");
   const slotProg = byId("dockContextProgrammer");
 
@@ -198,6 +199,7 @@ export function initHistoryDock({
     historyPane?.classList.toggle("hidden", !isHist);
     memoryPane?.classList.toggle("hidden", !isMem);
     memoryButton?.setAttribute("aria-expanded", String(isMem && computeEffectiveOpen()));
+    savedCountdownsBtn?.setAttribute("aria-expanded", String(isCtx && lastTool === "date" && computeEffectiveOpen()));
 
     if (isMem) renderDockMemory();
   }
@@ -378,13 +380,13 @@ export function initHistoryDock({
     }
   }
 
-  function toggleDock(forceState, { silent = false, restoreFocus = true } = {}) {
+  function toggleDock(forceState, { silent = false, restoreFocus = true, opener = document.activeElement } = {}) {
     const currentlyOpen = computeEffectiveOpen();
     const next = typeof forceState === "boolean" ? forceState : !currentlyOpen;
     const tool = typeof getActiveTool === "function" ? getActiveTool() : "standard";
     const closingDrawer = wasDrawerOpen && !next;
     if (!currentlyOpen && next && isDrawerMode()) {
-      drawerOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      drawerOpener = opener instanceof HTMLElement ? opener : null;
     }
     userOverride = next;
     syncDockState();
@@ -466,6 +468,11 @@ export function initHistoryDock({
     }
   });
 
+  savedCountdownsBtn?.addEventListener("click", () => {
+    setDockTab("context");
+    // Tapping a button in Safari need not focus it. Return here on Escape.
+    toggleDock(true, { silent: true, opener: savedCountdownsBtn });
+  });
   toggleBtn?.addEventListener("click", () => toggleDock());
   closeDrawerBtn?.addEventListener("click", () => toggleDock(false));
   dockBackdrop?.addEventListener("click", () => toggleDock(false));

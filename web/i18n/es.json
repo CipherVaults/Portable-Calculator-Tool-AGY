@@ -335,6 +335,8 @@
   "date.result.relative": "Respecto de hoy",
   "date.countdown.title": "Cuenta Atrás",
   "date.countdown.subtitle": "Tiempo restante en vivo hasta una fecha objetivo y hora local opcional, con cuentas guardadas y minicalendario.",
+  "date.countdown.saved": "Guardados",
+  "date.countdown.saveHint": "Elige la fecha de destino y escribe un nombre para guardar automáticamente.",
   "date.countdown.savedLabel": "Cuenta atrás guardada",
   "date.countdown.noneSaved": "Sin cuentas atrás guardadas",
   "date.countdown.markLabel": "Marca",

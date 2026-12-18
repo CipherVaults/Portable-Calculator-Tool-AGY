@@ -100,6 +100,7 @@
     "compare": "Si te equivocas en el último número, pulsa CE y vuelve a escribirlo. Pulsa C para empezar de nuevo. El valor de la memoria es independiente del número en pantalla."
   },
   "percentage": {
+    "modes": "En el teléfono, elige {tool} junto al logotipo de PCT y pulsa uno de los ocho botones sobre los campos. Usa {part} para saber qué porcentaje representa 25 de 200 (12,5 %). Usa {amount} para calcular el 15 % de 80 (12).",
     "choose": "¿Qué cálculo de porcentajes corresponde?",
     "payments": "Introduce `10` como importe de la cuenta, `0` de propina y `3` personas. En {payments}, el primer número de cada par indica cuántas personas pagan ese importe. Una paga `3,34` y las otras dos pagan `3,33` cada una. En total se pagan `10,00`.",
     "average": "Usa {copy} para copiar ambos importes. El valor de {average} se obtiene al dividir el total entre tres. Al enviarlo a {standard} o a {scientific} se conservan los decimales adicionales de la media.",
@@ -120,6 +121,8 @@
     "recover": "En almacenamiento comprueba el prefijo. Un kilobyte (kB) son 1000 bytes y un kibibyte (KiB), 1024. La diferencia aumenta con el tamaño del archivo."
   },
   "date-countdown": {
+    "modes": "En el teléfono, elige {tool} junto al logotipo de PCT. Los seis botones sobre el formulario cambian de modo. Elige {between} para medir un intervalo o {add} para calcular otra fecha. Al volver se conservan los datos.",
+    "saved": "Indica la fecha de destino y un nombre. Al salir del campo del nombre, la cuenta atrás se guarda en este dispositivo. En el teléfono, pulsa {saved} bajo el reloj y luego {open} junto al nombre. En el ordenador, usa la lista sobre la fecha de destino. Elige {new} para iniciar otra cuenta atrás.",
     "title": "Fechas y cuentas atrás",
     "body": "Para obtener un intervalo reproducible, elige un inicio personalizado, fija las dos fechas y horas y guarda la cuenta atrás con un nombre. La cuenta en vivo parte del reloj local. Si modificas una cuenta protegida, decide si actualizas la existente o creas otra.",
     "tip": "Antes de contar días laborables, configura el primer día de la semana, el fin de semana y la región festiva. Añade los cierres locales. La opción de incluir el final cuenta también el último día. Los ejemplos distinguen el cálculo por calendario del tiempo transcurrido.",

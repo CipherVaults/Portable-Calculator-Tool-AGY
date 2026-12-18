@@ -100,6 +100,7 @@
     "compare": "En cas d’erreur sur le dernier nombre, appuyez sur CE et retapez-le. C permet de tout recommencer. La valeur en mémoire est indépendante du nombre affiché."
   },
   "percentage": {
+    "modes": "Sur téléphone, choisissez {tool} à côté du logo PCT et touchez l’un des huit boutons au-dessus des champs. Avec {part}, calculez le pourcentage que représente 25 sur 200 (12,5 %). Avec {amount}, calculez 15 % de 80 (12).",
     "choose": "Quel calcul de pourcentage choisir ?",
     "payments": "Saisissez `10` pour l’addition, `0` pour le pourboire et `3` pour le nombre de personnes. Sous {payments}, le premier nombre de chaque paire indique combien de personnes paient ce montant. Une personne paie `3,34` et les deux autres paient chacune `3,33`, soit `10,00` au total.",
     "average": "Choisissez {copy} pour copier les deux montants. Le champ {average} indique le total divisé par trois. L’envoi vers {standard} ou {scientific} conserve les décimales supplémentaires de cette moyenne.",
@@ -120,6 +121,8 @@
     "recover": "Pour le stockage, vérifiez le préfixe. Un kilooctet (kB) vaut 1 000 octets et un kibioctet (KiB) en vaut 1 024. L’écart croît avec la taille du fichier."
   },
   "date-countdown": {
+    "modes": "Sur téléphone, choisissez {tool} à côté du logo PCT. Les six boutons au-dessus des champs changent de mode. Choisissez {between} pour mesurer une durée ou {add} pour trouver une autre date. Vos saisies restent disponibles à votre retour.",
+    "saved": "Indiquez la date cible et un nom. En quittant le champ du nom, vous enregistrez le compte à rebours sur cet appareil. Sur téléphone, touchez {saved} sous le cadran, puis {open} à côté du nom. Sur ordinateur, utilisez la liste au-dessus de la date cible. Choisissez {new} pour créer un autre compte à rebours.",
     "title": "Dates et comptes à rebours",
     "body": "Pour reproduire un intervalle, choisissez un départ personnalisé, réglez les deux dates et heures, puis nommez et enregistrez le compte à rebours. En direct, il part de l’horloge locale. En modifiant un compte protégé, choisissez de le mettre à jour ou d’en créer un autre.",
     "tip": "Avant de compter les jours ouvrés, réglez le début de semaine, les jours de repos et la région des jours fériés. Ajoutez les fermetures locales. L’option d’inclusion compte aussi la date de fin. Les exemples distinguent calcul calendaire et durée écoulée.",

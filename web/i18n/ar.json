@@ -335,6 +335,8 @@
   "date.result.relative": "بالنسبة إلى اليوم",
   "date.countdown.title": "العد التنازلي",
   "date.countdown.subtitle": "الوقت المتبقي المباشر من الآن حتى تاريخ مستهدف ووقت محلي اختياري، مع عدادات محفوظة وتقويم مصغر.",
+  "date.countdown.saved": "المحفوظة",
+  "date.countdown.saveHint": "حدّد التاريخ المستهدف وأدخل اسمًا للحفظ تلقائيًا.",
   "date.countdown.savedLabel": "عد تنازلي محفوظ",
   "date.countdown.noneSaved": "لا توجد عدادات محفوظة",
   "date.countdown.markLabel": "العلامة",

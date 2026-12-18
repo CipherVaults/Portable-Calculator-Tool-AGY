@@ -335,6 +335,8 @@
   "date.result.relative": "Relative to today",
   "date.countdown.title": "Countdown",
   "date.countdown.subtitle": "Live time remaining from now until a target date and optional local time, with saved countdowns and mini calendar.",
+  "date.countdown.saved": "Saved",
+  "date.countdown.saveHint": "Set a target date and enter a name to save automatically.",
   "date.countdown.savedLabel": "Saved countdown",
   "date.countdown.noneSaved": "No saved countdowns",
   "date.countdown.markLabel": "Mark",

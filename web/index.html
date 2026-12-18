@@ -743,7 +743,12 @@
                   <div class="dct-hero-summary">
                     <div class="countdown-big is-idle num-ltr sr-only" id="cdClock" role="timer" aria-labelledby="cdTitle">—</div>
                     <span class="sr-only" id="cdAnnouncement" role="status" aria-atomic="true"></span>
-                    <button class="link-btn hidden" type="button" id="cdDetailsBtn" aria-controls="cdDetails" aria-expanded="false" data-i18n="date.countdown.showDetails">Show details</button>
+                    <div class="cd-hero-actions">
+                      <button class="link-btn" type="button" id="cdPhoneSavedBtn" aria-haspopup="dialog" aria-controls="rightHistoryDock" aria-expanded="false" data-i18n-title="rail.savedCountdowns">
+                        <span data-i18n="date.countdown.saved">Saved</span> <bdi id="cdSavedCount">(0)</bdi>
+                      </button>
+                      <button class="link-btn hidden" type="button" id="cdDetailsBtn" aria-controls="cdDetails" aria-expanded="false" data-i18n="date.countdown.showDetails">Show details</button>
+                    </div>
                     <div id="cdDetails" hidden>
                       <div class="result dct-inline-summary" id="cdResult"></div>
                     </div>
@@ -802,7 +807,8 @@
                   <div class="cd-label-mark-row">
                     <div class="input-row">
                       <label for="cdLabel" data-i18n="date.countdown.nameLabel">Countdown name</label>
-                      <input type="text" id="cdLabel" dir="auto" maxlength="120" autocomplete="off" spellcheck="false" data-i18n-placeholder="date.countdown.namePlaceholder" placeholder="e.g., Release day or Milestone">
+                      <input type="text" id="cdLabel" dir="auto" aria-describedby="cdNameHelp" maxlength="120" autocomplete="off" spellcheck="false" data-i18n-placeholder="date.countdown.namePlaceholder" placeholder="e.g., Release day or Milestone">
+                      <span class="dock-context-sub" id="cdNameHelp" data-i18n="date.countdown.saveHint">Set a target date and enter a name to save automatically.</span>
                     </div>
                     <div class="input-row">
                       <label for="cdMarkSelect" data-i18n="date.countdown.markLabel">Mark</label>
@@ -1601,6 +1607,7 @@
 
         <section class="dock-pane hidden" id="dockContextPane" role="tabpanel" aria-labelledby="dockTabContextBtn">
           <div class="dock-context-slot hidden" id="dockContextCountdowns">
+            <button class="dct-pill-btn dct-pill-new" type="button" id="dockNewCountdownBtn" data-i18n="action.new">+ New</button>
             <div class="dock-context-list" id="dockCountdownsList"></div>
           </div>
           <div class="dock-context-slot hidden" id="dockContextUnits">

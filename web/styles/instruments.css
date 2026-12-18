@@ -1354,6 +1354,9 @@
 }
 
 .dock-cd-card {
+  /* Notes and multi-line date ranges change row height. An estimated
+     height could move Open between pointer down and release in WebKit. */
+  content-visibility: visible;
   cursor: pointer;
 }
 
@@ -1364,7 +1367,24 @@
 
 .dock-cd-title {
   font-size: 0.96rem;
+  line-height: 1.36;
 }
+.dock-cd-card :is(.history-time, .history-inputs, .history-calc, .hcard-replay-btn) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.dock-cd-card .history-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: .5ch;
+}
+.dock-cd-card .history-inputs span {
+  max-inline-size: 100%;
+  unicode-bidi: isolate-override;
+}
+.dock-cd-card .hcard-replay-btn { margin-inline-start: auto; }
 
 /* ========================================================================= */
 /* 06A: UNIT CONVERTER WORKBENCH + RIGHT ALL-UNITS MATRIX                    */
@@ -2866,7 +2886,8 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
   font: inherit;
   padding-inline: .38rem;
 }
-#cdDetailsBtn {
+#cdPhoneSavedBtn, #cdNameHelp, #dockNewCountdownBtn { display: none; }
+:is(#cdDetailsBtn, #cdPhoneSavedBtn) {
   margin-block-start: .25rem;
   min-block-size: 32px;
   padding-inline: .7rem;
@@ -2889,9 +2910,33 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
   #tool-date .dct-bottom-cta .calc-btn { grid-column: 1 / -1; }
   #tool-date .dct-seg-box { padding-block: .3rem; }
   #tool-date .dct-hero-summary { text-align: center; }
+  /* Reserve the picker beside the clock even with an empty list. The first
+     successful save must not move a button underneath a tapping finger. */
+  #cdSavedSelect { display: none; }
+  #cdNameHelp { display: block; line-height: 1.35; }
+  .cd-hero-actions {
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    gap: .4rem;
+  }
+  #cdPhoneSavedBtn, #cdDetailsBtn, #dockNewCountdownBtn {
+    display: block;
+    min-inline-size: 0;
+    min-block-size: 44px;
+    padding-inline: .45rem;
+    font-size: max(.8rem, 13px);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  #cdPhoneSavedBtn { font-weight: 600; }
+  #dockCountdownsList .hcard-replay-btn { min-block-size: 44px; min-inline-size: 44px; }
+  #dockCountdownsList .dock-cd-star { display: none; }
+  #dockCountdownsList .dock-cd-title { order: -1; }
   #tool-date .dct-hero-row { gap: .1rem; }
 }
-#cdDetailsBtn:hover, #cdDetailsBtn[aria-expanded="true"] { border-color: var(--accent-gold); color: var(--accent-gold); }
+:is(#cdPhoneSavedBtn, #cdDetailsBtn):is(:hover, [aria-expanded="true"]) { border-color: var(--accent-gold); color: var(--accent-gold); }
 :root[dir="rtl"] #tool-date :is(.result-value, .result-sub, .date-working li, .info-val) {
   direction: rtl;
   text-align: start;

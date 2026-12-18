@@ -335,6 +335,8 @@
   "date.result.relative": "相对于今天",
   "date.countdown.title": "倒计时",
   "date.countdown.subtitle": "实时计算距目标日期与可选本地时间的剩余时长，内置多组保存与迷你日历。",
+  "date.countdown.saved": "已保存",
+  "date.countdown.saveHint": "设置目标日期并输入名称后会自动保存。",
   "date.countdown.savedLabel": "已保存倒计时",
   "date.countdown.noneSaved": "暂无已保存倒计时",
   "date.countdown.markLabel": "标记",

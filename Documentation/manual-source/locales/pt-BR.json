@@ -100,6 +100,7 @@
     "compare": "Se errar o último número, pressione CE e digite-o outra vez. Use C para recomeçar. O valor na memória é independente do número na tela."
   },
   "percentage": {
+    "modes": "No celular, escolha {tool} ao lado do logotipo do PCT e toque em um dos oito botões acima dos campos. Use {part} para saber qual porcentagem 25 representa de 200 (12,5%). Use {amount} para calcular 15% de 80 (12).",
     "choose": "Qual cálculo de porcentagem usar?",
     "payments": "Informe `10` como valor da conta, `0` de gorjeta e `3` pessoas. Em {payments}, o primeiro número de cada par indica quantas pessoas pagam aquele valor. Uma paga `3,34` e as outras duas pagam `3,33` cada. A soma é `10,00`.",
     "average": "Use {copy} para copiar os dois valores. O campo {average} mostra o total dividido por três. O envio para {standard} ou {scientific} preserva as casas decimais adicionais da média.",
@@ -120,6 +121,8 @@
     "recover": "Para armazenamento, confira o prefixo. Um quilobyte (kB) tem 1.000 bytes e um kibibyte (KiB) tem 1.024 bytes. A diferença aumenta com o tamanho do arquivo."
   },
   "date-countdown": {
+    "modes": "No celular, escolha {tool} ao lado do logotipo do PCT. Use os seis botões acima dos campos para mudar de modo. Escolha {between} para medir um intervalo ou {add} para encontrar outra data. Ao voltar, você verá os dados que digitou.",
+    "saved": "Defina a data final e digite um nome. Ao sair do campo de nome, a contagem regressiva é salva neste dispositivo. No celular, toque em {saved} abaixo do relógio e depois em {open} ao lado do nome. No computador, use a lista acima da data final. Escolha {new} para iniciar outra contagem regressiva.",
     "title": "Datas e contagens regressivas",
     "body": "Para reproduzir um intervalo, escolha um início personalizado, defina as duas datas e horas e salve a contagem com um nome. A contagem ao vivo parte do relógio local. Ao alterar uma contagem protegida, escolha atualizar a existente ou criar outra.",
     "tip": "Antes de contar dias úteis, ajuste o início da semana, o fim de semana e a região dos feriados. Adicione fechamentos locais. A opção de incluir o fim conta o último dia. Os exemplos distinguem operações de calendário de tempo decorrido.",
