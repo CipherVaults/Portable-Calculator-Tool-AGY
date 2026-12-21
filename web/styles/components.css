@@ -2873,6 +2873,8 @@ body.is-mini-mode .history-result {
   .settings-category { padding-block: 1rem 1.5rem; }
   .settings-mobile-nav { display: grid; grid-template-columns: minmax(0, 1fr); min-inline-size: 0; padding: .35rem .75rem; background: var(--settings-rail); }
   .settings-category .visible-tools-grid, .settings-category .focus-preset-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+  /* These languages have tool names that a two-column phone layout breaks inside a word. */
+  .settings-category .visible-tools-grid:is(:lang(de), :lang(fr), :lang(it), :lang(pt), :lang(ru)) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
   .settings-category .custom-holiday-form { display: flex; flex-direction: column; align-items: stretch; }
 }
 

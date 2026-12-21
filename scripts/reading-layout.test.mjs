@@ -68,3 +68,8 @@ test("a list cell tells a screen reader its number, not only its place", () => {
   const source = read("src/tools/stat-lab.js");
   assert.match(source, /statCaption\("row"\) \+ " " \+ statNo\(i\) \+ \(shown && ": " \+ shown\)/);
 });
+
+test("phone settings keep long tool names whole", () => {
+  assert.match(css("components"),
+    /\.visible-tools-grid:is\(:lang\(de\), :lang\(fr\), :lang\(it\), :lang\(pt\), :lang\(ru\)\) \{ grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, 13rem\), 1fr\)\)/);
+});
