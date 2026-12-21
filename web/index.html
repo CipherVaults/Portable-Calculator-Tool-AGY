@@ -1631,7 +1631,7 @@
               <span class="history-scope-badge" id="historyScopeBadge">Date</span>
               <span class="history-count" id="historyCount">(0 · 0/2000 std · 0/2000 prot)</span>
               <span class="history-mode-badge is-auto" id="historyAutoBadge" data-i18n="history.modeAutoBadge">auto-save</span>
-              <select class="history-filter" id="historyModeFilter" aria-label="Filter history by mode" data-i18n-aria-label="access.modeFilter">
+              <select class="history-filter" id="historyModeFilter" tabindex="-1" aria-label="Filter history by mode" data-i18n-aria-label="access.modeFilter">
                 <option value="current" data-i18n="history.scopeThisTool">This tool</option>
                 <option value="all" data-i18n="label.allTools">all tools</option>
                 <option value="standard" data-i18n="tool.standard">Standard</option>
@@ -1642,7 +1642,7 @@
                 <option value="percent" data-i18n="tool.percent">Percentage</option>
                 <option value="pinned" data-i18n="label.pinnedOnly">pinned / protected</option>
               </select>
-              <select class="history-filter" id="historyFilter" aria-label="Filter history by calculator" data-i18n-aria-label="access.calcFilter"></select>
+              <select class="history-filter" id="historyFilter" tabindex="-1" aria-label="Filter history by calculator" data-i18n-aria-label="access.calcFilter"></select>
             </div>
           </div>
           <div class="history-import-status hidden" id="historyImportStatus" role="status" aria-live="polite"></div>
@@ -1656,7 +1656,7 @@
                 <button class="dock-mini-link" id="exportJsonBtn" type="button" title="Export JSON bundle" data-i18n-title="access.exportJson">JSON</button>
                 <button class="dock-mini-link" id="exportCsvBtn" type="button" title="Export CSV" data-i18n-title="action.exportCsv">CSV</button>
                 <button class="dock-mini-link" id="importJsonBtn" type="button" data-i18n="action.importJson">Import JSON</button>
-                <input class="sr-only" id="importFileInput" type="file" accept=".json,application/json" aria-label="Import JSON bundle file" data-i18n-aria-label="access.importJson">
+                <input class="sr-only" id="importFileInput" type="file" tabindex="-1" accept=".json,application/json" aria-label="Import JSON bundle file" data-i18n-aria-label="access.importJson">
               </div>
             </div>
             <button class="dock-trash-btn" id="clearHistoryBtn" type="button" title="Clear history" data-i18n-title="action.clearHistory" aria-label="Clear history" data-i18n-aria-label="action.clearHistory"><span class="btn-icon-slot" id="clearHistoryTrashIcon" aria-hidden="true"></span></button>
