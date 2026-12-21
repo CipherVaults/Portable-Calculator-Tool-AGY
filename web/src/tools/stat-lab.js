@@ -589,7 +589,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
           edit: (v) => selected(Number(v), 1),
         }),
       ]),
-      table,
+      companion ? el("div", { className: "stat-table-scroll" }, [table]) : table,
       el("div", { className: "stat-fields" }, [
         selectedRow,
         field("value", statCaption("value"), selection.value, {

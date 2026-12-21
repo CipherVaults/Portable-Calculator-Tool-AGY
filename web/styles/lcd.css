@@ -1386,6 +1386,11 @@
 .stat-data th:first-child { inline-size: 2.1em; }
 .stat-data button { inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stat-data th small { display: block; overflow-wrap: anywhere; }
+/* Share the panel evenly, but never cut a list's own heading: scroll sideways instead. */
+.stat-companion .stat-data { table-layout: auto; }
+.stat-companion .stat-data th:not(:first-child, [scope="row"]) { inline-size: 19%; }
+.stat-companion .stat-data th button { padding-inline: .4em; overflow: visible; }
+.stat-companion .stat-data td button { inline-size: 0; min-inline-size: 100%; }
 .stat-table-scroll { min-inline-size:0; max-inline-size:100%; overflow-x:auto; overscroll-behavior-inline:contain; }
 .stat-numeric :is(td,th) { text-align:end; padding:.28em .45em; overflow-wrap:normal; }
 .stat-lcd .stat-numeric :is(td,th) { padding-inline:.28em; }
