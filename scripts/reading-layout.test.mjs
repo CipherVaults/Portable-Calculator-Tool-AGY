@@ -6,6 +6,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(`../web/${path}`, import.meta.url), "utf8");
+const css = (name) => read(`styles/${name}.css`).replace(/\/\*[\s\S]*?\*\//g, "");
+const rule = (sheet, selector) => {
+  const start = sheet.indexOf(`${selector} {`);
+  assert.notEqual(start, -1, `missing rule: ${selector}`);
+  return sheet.slice(sheet.indexOf("{", start) + 1, sheet.indexOf("}", start));
+};
 
 test("the Tab key never lands on a control that only screen readers can find", () => {
   const html = read("index.html").replace(/<!--[\s\S]*?-->/g, "");
@@ -26,4 +32,9 @@ test("the Tab key never lands on a control that only screen readers can find", (
     if (!empty.has(tag) && !attrs.endsWith("/")) open.push({ tag, hidden });
   }
   assert.deepEqual(lost, []);
+});
+
+test("the element table gives every key its own room and scrolls when the panel is narrow", () => {
+  assert.match(rule(css("lcd"), ".db-companion .db-grid"), /repeat\(18, minmax\(min-content, 1fr\)\)/);
+  assert.match(rule(css("lcd"), ".db-grid-scroll"), /overflow(?:-x)?:\s*auto/);
 });
