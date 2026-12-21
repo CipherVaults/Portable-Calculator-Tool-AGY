@@ -23,6 +23,12 @@ export const UNIT_CATEGORY_DOTS = {
   angle: "rail-dot-personal",
 };
 
+/* A cut tile must never hide how large its number is: an exponent, or a whole part of more than nine digits. */
+export function tileNumberMustWrap(engineText) {
+  const [whole] = engineText.split(".");
+  return /e/i.test(engineText) || whole.replace(/\D/g, "").length > 9;
+}
+
 export function initUnitsTool({
   recordHistory,
   scheduleAutoSave,
@@ -369,7 +375,10 @@ export function initUnitsTool({
         },
         [
           el("div", { className: "units-tile-head" }, headChildren),
-          el("bdi", { className: "units-tile-val num-ltr", text: displayNumber(item.display) }),
+          el("bdi", {
+            className: `units-tile-val num-ltr${tileNumberMustWrap(item.display) ? " is-long" : ""}`,
+            text: displayNumber(item.display),
+          }),
           el("span", { className: "units-tile-name", text: unitName(item) }),
         ]
       );

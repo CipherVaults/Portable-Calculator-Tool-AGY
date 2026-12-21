@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { tileNumberMustWrap } from "../web/src/tools/units.js";
 
 const read = (path) => readFileSync(new URL(`../web/${path}`, import.meta.url), "utf8");
 const css = (name) => read(`styles/${name}.css`).replace(/\/\*[\s\S]*?\*\//g, "");
@@ -37,4 +38,15 @@ test("the Tab key never lands on a control that only screen readers can find", (
 test("the element table gives every key its own room and scrolls when the panel is narrow", () => {
   assert.match(rule(css("lcd"), ".db-companion .db-grid"), /repeat\(18, minmax\(min-content, 1fr\)\)/);
   assert.match(rule(css("lcd"), ".db-grid-scroll"), /overflow(?:-x)?:\s*auto/);
+});
+
+test("a conversion tile never hides how large its number is", () => {
+  for (const [text, wraps] of [
+    ["0.6213711922373339696174341843633182", false], ["39,370.07874015748031496062992125984", false],
+    ["999,999,999", false], ["1,000,000,000", true], ["1,000,000,000,000", true], ["-1,000,000,000,000", true],
+    ["9.5367431640625e-7", true], ["2.246943266805874538799446753134961e+25", true],
+  ]) assert.equal(tileNumberMustWrap(text), wraps, text);
+  const long = rule(css("instruments"), ".units-tile-val.is-long");
+  assert.match(long, /white-space: normal/);
+  assert.match(long, /overflow-wrap: anywhere/);
 });

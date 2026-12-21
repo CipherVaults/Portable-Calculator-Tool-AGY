@@ -1697,6 +1697,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.units-tile-val.is-long {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
 
 .units-tile-name {
   display: block;
