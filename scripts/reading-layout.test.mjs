@@ -50,3 +50,10 @@ test("a conversion tile never hides how large its number is", () => {
   assert.match(long, /white-space: normal/);
   assert.match(long, /overflow-wrap: anywhere/);
 });
+
+test("the panel title moves under its buttons instead of breaking into a narrow column", () => {
+  const sheet = css("scientific");
+  const narrow = sheet.slice(sheet.indexOf("@container (max-width: 29rem)"));
+  assert.match(rule(narrow, ".companion-nav"), /flex-wrap: wrap/);
+  assert.match(rule(narrow, ".companion-header #companionDocument"), /flex: 1 1 8rem/);
+});

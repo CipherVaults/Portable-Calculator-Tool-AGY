@@ -1450,8 +1450,9 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
 }
 @container (max-width: 29rem) {
   .companion-tools { inline-size: 100%; }
-  .companion-nav { flex: 1 1 100%; }
-  .companion-header #companionDocument { display: inline; margin-inline-start: auto; }
+  .companion-nav { flex: 1 1 100%; flex-wrap: wrap; }
+  /* Move a title that has no room beside the buttons to its own line. */
+  .companion-header #companionDocument { display: inline; flex: 1 1 8rem; text-align: end; }
   .companion-modes { flex: 1; }
   .companion-modes button { flex: 1 1 auto; }
 }
