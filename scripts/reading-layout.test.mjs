@@ -63,3 +63,8 @@ test("list headings stay whole and the list table can scroll sideways", () => {
   assert.match(rule(css("lcd"), ".stat-companion .stat-data th button"), /overflow: visible/);
   assert.match(read("src/tools/stat-lab.js"), /companion \? el\("div", \{ className: "stat-table-scroll" \}, \[table\]\) : table/);
 });
+
+test("a list cell tells a screen reader its number, not only its place", () => {
+  const source = read("src/tools/stat-lab.js");
+  assert.match(source, /statCaption\("row"\) \+ " " \+ statNo\(i\) \+ \(shown && ": " \+ shown\)/);
+});

@@ -504,9 +504,10 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       for (const col of columns) {
         const column = entry(col),
           saved = column.values[i - 1];
+        const shown = saved === undefined ? "" : formatLocaleScalarInput(saved);
         const b = listButton(
           "cell",
-          saved === undefined ? "·" : formatLocaleScalarInput(saved),
+          shown || "·",
           () => {
             change(() => selected(col, i));
             (companion ? pane : lcd)?.querySelector(`[data-stat-cell="${s.list},${s.row}"]`)?.focus();
@@ -514,7 +515,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
           {
             dir: "ltr",
             "aria-current": i === row && col === id,
-            "aria-label": t("bundle.list") + " " + statNo(col) + ", " + statCaption("row") + " " + statNo(i),
+            "aria-label": t("bundle.list") + " " + statNo(col) + ", " + statCaption("row") + " " + statNo(i) + (shown && ": " + shown),
           },
         );
         b.dataset.statCell = col + "," + i;
