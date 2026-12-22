@@ -55,7 +55,9 @@ fn disk_edge(a: P, b: P, r: f64) -> f64 {
             let p = add(a, scale(d, ts[0]));
             let q = add(a, scale(d, ts[1]));
             let mid = scale(add(p, q), 0.5);
-            if dot(mid, mid) <= r * r {
+            // Strictly inside: an edge that only touches the circle at its
+            // midpoint (tangent) bounds a sector, not a triangle.
+            if dot(mid, mid) < r * r {
                 cross(p, q) * 0.5
             } else {
                 r * r * angle(p, q) * 0.5
