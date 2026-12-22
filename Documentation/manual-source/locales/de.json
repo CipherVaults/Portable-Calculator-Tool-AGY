@@ -82,15 +82,15 @@
   },
   "quick-start": {
     "title": "Werkzeug finden",
-    "tip": "Wähle ein Profil für die benötigten Arbeitsbereiche. Ausgeblendete Bereiche behalten ihre Daten. Wechsle mit {workspaces} den Bereich und suche mit {palette} nach Befehlen.",
+    "tip": "Wählen Sie ein Profil für die benötigten Arbeitsbereiche. Ausgeblendete Bereiche behalten ihre Daten. Wechseln Sie mit {workspaces} den Bereich und suchen Sie mit {palette} nach Befehlen.",
     "lead": "Das Hauptfenster hat sechs Arbeitsbereiche. Der wissenschaftliche Bereich enthält den AGY-100 PRO mit eigenem {home}-Menü. Die Taste {settings} stellt das Gerät ein. {settingsApp} in der App-Leiste steuert PCT.",
     "recover": "Fehlt ein Arbeitsbereich, öffnen Sie {settingsApp} und prüfen Sie {workspace}. Das Profil bestimmt, welche Registerkarten angezeigt werden.",
-    "phone": "Auf dem Smartphone blendet {switchBar} die Leiste über dem wissenschaftlichen Tastenfeld ein. Wähle {openManual}. In der Einzeldatei führt der Rückpfeil zurück zur Berechnung."
+    "phone": "Auf dem Smartphone blendet {switchBar} die Leiste über dem wissenschaftlichen Tastenfeld ein. Wählen Sie {openManual}. In der Einzeldatei führt der Rückpfeil zurück zur Berechnung."
   },
   "standard": {
     "title": "Standard und gemeinsamer Speicher",
-    "body": "Der Standardrechner führt Rechenschritte in Eingabereihenfolge aus. Probiere {standard}. Drücke nochmals die Gleichheitstaste, um den letzten Schritt zu wiederholen. Gib für einen Aufschlag {percent} ein. Die Prozenttaste berechnet erst ein Zehntel des Ausgangsbetrags und addiert es dann.",
-    "tip": "Speichere das Ergebnis mit {store}, lösche die Anzeige und rufe es mit {recall} ab. Die 20 Plätze findest du in der Speicheransicht oder Seitenleiste. Auch der wissenschaftliche Rechner greift darauf zu. Lösche bei einer Division durch null die Eingabe und verwende einen Divisor ungleich null.",
+    "body": "Der Standardrechner führt Rechenschritte in Eingabereihenfolge aus. Probieren Sie {standard}. Drücken Sie nochmals die Gleichheitstaste, um den letzten Schritt zu wiederholen. Geben Sie für einen Aufschlag {percent} ein. Die Prozenttaste berechnet erst ein Zehntel des Ausgangsbetrags und addiert es dann.",
+    "tip": "Speichern Sie das Ergebnis mit {store}, löschen Sie die Anzeige und rufen Sie es mit {recall} ab. Die 20 Plätze finden Sie in der Speicheransicht oder Seitenleiste. Auch der wissenschaftliche Rechner greift darauf zu. Löschen Sie bei einer Division durch null die Eingabe und verwenden Sie einen Divisor ungleich null.",
     "memory": "Speicher- und Korrekturtasten",
     "recall": "Speicher löschen / obersten Eintrag abrufen",
     "adjust": "Zum Speicher addieren / davon abziehen / Wert speichern",
@@ -111,14 +111,14 @@
     "short": "Unter {part} ergeben `500` von `7000` die Anzeige `≈ 7,14%`. Das Zeichen ≈ steht für einen gerundeten Wert. Sehr lange Werte erscheinen als Zehnerpotenz, zum Beispiel `1e+22%`. Unter {digits} sehen Sie den vollständigen Wert. {history} und {copy} behalten alle Stellen.",
     "tiny": "Ein Betrag, der gerundet null ergäbe, erscheint als Grenze: {below} oder bei negativen Werten {above}. {history} und {copy} behalten seine Stellen.",
     "record": "Mit {copy} kopieren Sie den Prozentsatz samt Vorzeichen. Öffnen Sie in {history} bei einer Prozentrechnung `≡` und wählen Sie {steps}, um den gespeicherten Rechenweg zu kopieren. Ältere Einträge behalten ihr Ergebnis. Mit `↺` berechnen Sie die gespeicherten Eingaben erneut.",
-    "tip": "Die Beispiele folgen der Feldreihenfolge. Bei einem Ausgangswert von null ist die prozentuale Änderung undefiniert. Für den Aufschlag teilst du den Gewinn durch die Kosten, für die Marge durch den Verkaufspreis.",
+    "tip": "Die Beispiele folgen der Feldreihenfolge. Bei einem Ausgangswert von null ist die prozentuale Änderung undefiniert. Für den Aufschlag teilen Sie den Gewinn durch die Kosten, für die Marge durch den Verkaufspreis.",
     "check": "Eine Fahrkarte wird von 80 auf 100 teurer. Die Erhöhung beträgt 20 von 80, also 25 %. Vertauschen Sie die Preise. Die Senkung beträgt 20 von 100, also 20 %.",
     "recover": "Bei 25 % Rabatt auf 120 ziehen Sie 30 ab und zahlen 90. Ein Aufschlag von 25 % auf 90 ergibt 112,50. Um 120 zurückzurechnen, teilen Sie 90 durch 0,75."
   },
   "units": {
     "title": "Einheiten umrechnen",
-    "body": "Wähle eine der zwölf Größen, dann die Ausgangs- und Zieleinheit und gib den Wert ein. Vertausche die Einheiten zur Gegenprobe. Die Vergleichsansicht zeigt dieselbe Größe in weiteren Einheiten der Kategorie.",
-    "tip": "Eine Temperaturumrechnung braucht neben dem Faktor eine Verschiebung des Nullpunkts. Gib {cold} ein und vergleiche Celsius mit Fahrenheit. Länge und Temperatur lassen sich nicht ineinander umrechnen.",
+    "body": "Wählen Sie eine der zwölf Größen, dann die Ausgangs- und Zieleinheit und geben Sie den Wert ein. Vertauschen Sie die Einheiten zur Gegenprobe. Die Vergleichsansicht zeigt dieselbe Größe in weiteren Einheiten der Kategorie.",
+    "tip": "Eine Temperaturumrechnung braucht neben dem Faktor eine Verschiebung des Nullpunkts. Geben Sie {cold} ein und vergleichen Sie Celsius mit Fahrenheit. Länge und Temperatur lassen sich nicht ineinander umrechnen.",
     "check": "Rechnen Sie 36 km/h in m/s um. Ein Kilometer hat 1 000 Meter und eine Stunde 3 600 Sekunden. 36 000 geteilt durch 3 600 ergibt 10.",
     "recover": "Achten Sie bei Datenmengen auf die Vorsilbe. Ein Kilobyte (kB) hat 1 000 Byte, ein Kibibyte (KiB) 1 024 Byte. Mit der Dateigröße wächst die Differenz."
   },
@@ -126,42 +126,42 @@
     "modes": "Wählen Sie auf dem Smartphone {tool} neben dem PCT-Logo. Mit den sechs Schaltflächen über den Feldern wechseln Sie den Modus. {between} berechnet eine Zeitspanne, {add} ein neues Datum. Beim Zurückwechseln bleiben Ihre Eingaben erhalten.",
     "saved": "Geben Sie Zieldatum und Namen ein. Wenn Sie das Namensfeld verlassen, wird der Countdown auf diesem Gerät gespeichert. Tippen Sie auf dem Smartphone unter der Uhr auf {saved} und neben dem Namen auf {open}. Am Computer finden Sie die Liste über dem Zieldatum. Mit {new} starten Sie einen weiteren Countdown.",
     "title": "Datum und Countdown",
-    "body": "Wähle für eine wiederholbare Zeitspanne einen eigenen Start, lege beide Daten und Uhrzeiten fest und speichere den Countdown unter einem Namen. Der Live-Modus beginnt bei der Ortszeit. Beim Ändern eines geschützten Countdowns kannst du ihn aktualisieren oder einen neuen anlegen.",
-    "tip": "Lege vor dem Zählen von Arbeitstagen Wochenbeginn, Wochenende und Feiertagsregion fest. Ergänze örtliche Schließtage. Die Option zum Einbeziehen des Enddatums zählt den letzten Tag mit. Die Beispiele unterscheiden Kalenderrechnung und verstrichene Zeit.",
-    "closures": "Gib für einen Jahrestag oder Ruhetag unter den eigenen Feiertagen Datum und Namen ein und aktiviere die jährliche Wiederholung. Lass sie bei einmaligen Schließtagen ausgeschaltet. Prüfe im selben Kalender die Wochenendtage.",
+    "body": "Wählen Sie für eine wiederholbare Zeitspanne einen eigenen Start, legen Sie beide Daten und Uhrzeiten fest und speichern Sie den Countdown unter einem Namen. Der Live-Modus beginnt bei der Ortszeit. Beim Ändern eines geschützten Countdowns können Sie ihn aktualisieren oder einen neuen anlegen.",
+    "tip": "Legen Sie vor dem Zählen von Arbeitstagen Wochenbeginn, Wochenende und Feiertagsregion fest. Ergänzen Sie örtliche Schließtage. Die Option zum Einbeziehen des Enddatums zählt den letzten Tag mit. Die Beispiele unterscheiden Kalenderrechnung und verstrichene Zeit.",
+    "closures": "Geben Sie für einen Jahrestag oder Ruhetag unter den eigenen Feiertagen Datum und Namen ein und aktivieren Sie die jährliche Wiederholung. Bei einmaligen Schließtagen lassen Sie diese Option ausgeschaltet. Prüfen Sie im selben Kalender die Wochenendtage.",
     "check": "Addieren Sie einen Monat zum 31. Januar 2024. Der Februar endet am 29., daher ist das Ziel der 29. Februar. Eine feste Zahl von Tagen beantwortet eine andere Frage.",
     "recover": "Bei einem Tag Abweichung prüfen Sie, ob das Enddatum mitzählt. Prüfen Sie bei Arbeitstagen zuerst Wochenenden und Feiertage."
   },
   "programmer": {
     "title": "Programmierer und Bits",
-    "body": "Wähle vor der Eingabe die Wortbreite. Die vier Anzeigen zeigen dasselbe Bitmuster hexadezimal, dezimal, oktal und binär. Gib im Byte-Modus den Hexwert {hex} ein. Alle acht Bits sind gesetzt. Ohne Vorzeichen ist der Wert {u255}, mit Vorzeichen im Zweierkomplement {negOne}.",
-    "tip": "Schalte Bit 7 aus, um das Vorzeichenbit zu löschen. Der Hexwert lautet jetzt {sevenF}. Weitere Wortbreiten sind 16, 32 und 64 Bit. Logisches Rechtsschieben füllt mit Nullen, arithmetisches übernimmt das Vorzeichen und die Rotation durch den Übertrag bezieht das Übertragsbit ein.",
+    "body": "Wählen Sie vor der Eingabe die Wortbreite. Die vier Anzeigen zeigen dasselbe Bitmuster hexadezimal, dezimal, oktal und binär. Geben Sie im Byte-Modus den Hexwert {hex} ein. Alle acht Bits sind gesetzt. Ohne Vorzeichen ist der Wert {u255}, mit Vorzeichen im Zweierkomplement {negOne}.",
+    "tip": "Schalten Sie Bit 7 aus, um das Vorzeichenbit zu löschen. Der Hexwert lautet jetzt {sevenF}. Weitere Wortbreiten sind 16, 32 und 64 Bit. Logisches Rechtsschieben füllt mit Nullen, arithmetisches übernimmt das Vorzeichen und die Rotation durch den Übertrag bezieht das Übertragsbit ein.",
     "details": "XNOR setzt ein Bit, wenn beide Eingangsbits übereinstimmen. Bei acht Bit ergibt XNOR aus 0F und 33 den Hexadezimalwert C3.",
     "check": "Wählen Sie für eine Bitmaske 8 Bit und HEX. Geben Sie 0F ein, wählen Sie AND, geben Sie 33 ein und bestätigen Sie. Nur die beiden niederwertigsten Bits bleiben gesetzt. Das Ergebnis ist 03.",
     "recover": "Ist eine Ziffer nicht verfügbar, prüfen Sie die Basis. Binär sind nur 0 und 1 zulässig. Wählen Sie vor der Eingabe großer Zahlen die passende Wortbreite, damit die hohen Bits Platz haben."
   },
   "scientific": {
     "title": "Orientierung am Rechner",
-    "keys": "Wähle eine LCD-Anwendung mit dem Steuerkreuz und {ok} oder direkt auf dem Bildschirm. {exe} wertet aus, {back} geht eine Ebene zurück und {home} öffnet die Übersicht. Die Seitenwippe blättert weiter. Auf dem Desktop folgt die Begleitansicht dem Gerät.",
+    "keys": "Wählen Sie eine LCD-Anwendung mit dem Steuerkreuz und {ok} oder direkt auf dem Bildschirm. {exe} wertet aus, {back} geht eine Ebene zurück und {home} öffnet die Übersicht. Die Seitenwippe blättert weiter. Auf dem Desktop folgt die Begleitansicht dem Gerät.",
     "deck": "Die Tasten von oben nach unten",
-    "row1": "Wecke den Rechner oder öffne die App-Übersicht. Die äußeren Pfeile wechseln den Reiter. Mit dem Aufwärtspfeil oder der Seitenwippe blätterst du durch eine Liste.",
-    "row2": "Öffne die Geräteeinstellungen, gehe zurück, bewege dich nach links oder rechts, bestätige oder blättere abwärts. Auf der Tastatur helfen Esc, die Pfeiltasten und Bild ab.",
-    "row3": "Wähle eine Zweitfunktion oder einen Buchstaben, verwalte Variablen, gehe abwärts oder öffne den Funktionskatalog oder die Werkzeuge der aktuellen App.",
-    "row4": "Gib x, einen Bruch, eine Quadratwurzel, eine Potenz, ein Quadrat oder die Exponentialfunktion ein.",
-    "row5": "Trenne Argumente, füge eine Winkelfunktion ein oder setze Teile des Ausdrucks in Klammern.",
-    "row6": "Gib Ziffern ein, lösche das vorige Zeichen oder leere die Eingabe. Auch die Rücktaste löscht ein Zeichen.",
-    "row7": "Gib Ziffern ein, multipliziere oder dividiere. Verwende auf der Tastatur * oder /.",
-    "row8": "Gib Ziffern ein, addiere oder subtrahiere. Verwende auf der Tastatur + oder −.",
-    "row9": "Gib eine Null, einen Dezimalpunkt oder einen Zehnerexponenten ein. Wähle das Ergebnisformat oder berechne den Wert mit der Eingabetaste.",
+    "row1": "Wecken Sie den Rechner oder öffnen Sie die App-Übersicht. Die äußeren Pfeile wechseln den Reiter. Mit dem Aufwärtspfeil oder der Seitenwippe blättern Sie durch eine Liste.",
+    "row2": "Öffnen Sie die Geräteeinstellungen, gehen Sie zurück, bewegen Sie sich nach links oder rechts, bestätigen Sie oder blättern Sie abwärts. Auf der Tastatur helfen Esc, die Pfeiltasten und Bild ab.",
+    "row3": "Wählen Sie eine Zweitfunktion oder einen Buchstaben, verwalten Sie Variablen, gehen Sie abwärts oder öffnen Sie den Funktionskatalog oder die Werkzeuge der aktuellen App.",
+    "row4": "Geben Sie x, einen Bruch, eine Quadratwurzel, eine Potenz, ein Quadrat oder die Exponentialfunktion ein.",
+    "row5": "Trennen Sie Argumente, fügen Sie eine Winkelfunktion ein oder setzen Sie Teile des Ausdrucks in Klammern.",
+    "row6": "Geben Sie Ziffern ein, löschen Sie das vorige Zeichen oder leeren Sie die Eingabe. Auch die Rücktaste löscht ein Zeichen.",
+    "row7": "Geben Sie Ziffern ein, multiplizieren oder dividieren Sie. Verwenden Sie auf der Tastatur * oder /.",
+    "row8": "Geben Sie Ziffern ein, addieren oder subtrahieren Sie. Verwenden Sie auf der Tastatur + oder −.",
+    "row9": "Geben Sie eine Null, einen Dezimalpunkt oder einen Zehnerexponenten ein. Wählen Sie das Ergebnisformat oder berechnen Sie den Wert mit der Eingabetaste.",
     "access": "Der wissenschaftliche Rechner öffnet ein Rechenblatt. Tippen Sie direkt los. {home} zeigt die Apps. Wählen Sie mit den Pfeiltasten und {ok}, tippen Sie auf den Namen oder drücken Sie die Ziffer oder den Buchstaben. Auf der Tastatur steht der Buchstabe über der zugehörigen Taste. {alpha} ist hier nicht nötig.",
     "return": "{home} und dann {settingsShortcut} öffnen die Geräteeinstellungen. Mit {back} gelangen Sie zur App-Übersicht und mit einem weiteren Druck zurück zur offenen Rechnung. Die Schiebereglertaste öffnet die Einstellungen direkt."
   },
   "instrument-settings": {
     "title": "Rechnereinstellungen",
     "test": "Öffnen Sie {angle} und wählen Sie DEG. Der Sinus von 30 ergibt {decimal}. In RAD bedeutet dieselbe Zahl 30 Radiant. Stellen Sie danach Ihre ursprüngliche Einheit wieder ein.",
-    "wake": "Drücke {shift} und dann {ac}, um das Display auszuschalten. Das PCT-Logo erscheint kurz in den Farben des Rechners. Die Tasten bewegen sich noch und können Geräusche machen. Nur ON führt einen Befehl aus. ON öffnet jederzeit die gewählte Startansicht. Beim Wechsel des Arbeitsbereichs bleibt deine Arbeit erhalten.",
-    "check": "Probiere FIX 2 mit {third}. Du siehst zwei Nachkommastellen. SCI 2 zeigt zwei signifikante Stellen. ENG verwendet Zehnerpotenzen in Dreierschritten. Stelle danach NORM 1 wieder ein.",
-    "options": "Blende Optionsnummern ein, um die Kürzel zu lernen. Wähle, ob {format} direkt umschaltet oder ein Menü öffnet. Ist ein Graph aktiv, kannst du Achsen, Raster und Beschriftung einstellen."
+    "wake": "Drücken Sie {shift} und dann {ac}, um das Display auszuschalten. Das PCT-Logo erscheint kurz in den Farben des Rechners. Die Tasten bewegen sich noch und können Geräusche machen. Nur ON führt einen Befehl aus. ON öffnet jederzeit die gewählte Startansicht. Beim Wechsel des Arbeitsbereichs bleibt Ihre Arbeit erhalten.",
+    "check": "Probieren Sie FIX 2 mit {third}. Sie sehen zwei Nachkommastellen. SCI 2 zeigt zwei signifikante Stellen. ENG verwendet Zehnerpotenzen in Dreierschritten. Stellen Sie danach NORM 1 wieder ein.",
+    "options": "Blenden Sie Optionsnummern ein, um die Kürzel zu lernen. Wählen Sie, ob {format} direkt umschaltet oder ein Menü öffnet. Ist ein Graph aktiv, können Sie Achsen, Raster und Beschriftung einstellen."
   },
   "worksheet-lists": {
     "title": "Rechnen und korrigieren",
@@ -174,7 +174,7 @@
     "edit": "Öffnen Sie die Zeile im Verlauf zum Bearbeiten. Ändern Sie die Eingabe, drücken Sie {exe} und prüfen Sie die folgenden Zeilen. Zeilen mit Bezug auf die Antwort über {ans} können sich ebenfalls ändern.",
     "recall": "Geben Sie in {graphApp} in der ersten Zeile {triple} ein und zeichnen Sie den Graphen. Drücken Sie in {calculate} die Taste {variable} und wählen Sie erst {functions}, dann {yOne}. Geben Sie die Zahl in die Klammern ein und drücken Sie {exe}. Die Funktion bleibt auch bei ausgeblendeter Kurve verfügbar.",
     "point": "Ohne Klammern nutzt {yOne} den in {capX} gespeicherten Wert. Für das Argument gilt die Winkeleinheit aus {calculate}, für die Kurve die aus {graphApp}. Klappen Sie am Computer neben dem Ergebnis die Zeile mit {approx64} auf, um Gleichung und Koeffizienten zu sehen.",
-    "savedGraph": "Öffne unter {historyName} den Eintrag und wähle {working}. {copyLines} kopiert auch die verwendeten Gleichungen, Grenzen und Koeffizienten. {original} zeigt das gespeicherte Ergebnis. {live} wertet denselben Ausdruck mit dem aktuellen Graphen und den jetzigen Variablenwerten aus.",
+    "savedGraph": "Öffnen Sie unter {historyName} den Eintrag und wählen Sie {working}. {copyLines} kopiert auch die verwendeten Gleichungen, Grenzen und Koeffizienten. {original} zeigt das gespeicherte Ergebnis. {live} wertet denselben Ausdruck mit dem aktuellen Graphen und den jetzigen Variablenwerten aus.",
     "bindings": "Eine neue Rechnung verwendet den aktuellen Graphen. Bei der Korrektur einer früheren Zeile bleiben die gespeicherten Gleichungen, Koeffizienten und die Winkeleinheit des Graphen erhalten, auch wenn sich {capX} ändert. Pro Zeile sind bis zu {sixteen} Aufrufe möglich. Jede Funktion muss an dieser Stelle genau einen reellen Wert liefern. Prüfen Sie bei Fehlern den Definitionsbereich und die Verweise. Geben Sie bei Summen, Folgen, Ableitungen und Integralen die Formel direkt ein.",
     "resources": "Mat A–Z und Vct A–Z speichern Matrizen und Vektoren. Der Katalog zeigt Funktionen und Reihenfolge der Argumente. Die Winkeleinheit gilt auch für Pol und Rec."
   },
@@ -191,7 +191,7 @@
     "screenText": "In {calculate} werden die Formel und das Ergebnis oder die Fehlermeldung als Text kopiert. Wird das Kopieren blockiert, öffnen Sie {catalog} und wählen Sie am Listenende {savedText}, dann {selectAll}.",
     "screenExample": "Das genaue Ergebnis von `1/6+1/3` ist `1/2`. Nach dem Kopieren der Anzeige fügt {pasteExample} nur `1/6+1/3` ein.",
     "title": "Ausdrücke eingeben",
-    "editing": "Mit {shift} oder {alpha} erreichst du die aufgedruckte Zweitbelegung. Gib im gestapelten Bruch den Zähler ein, gehe nach unten zum Nenner und dann nach rechts aus dem Bruch. {format} ändert die Ergebnisdarstellung. {catalog} öffnet die Funktionen, {tools} die Werkzeuge der App. Prüfe die Winkeleinheit in den Geräteeinstellungen.",
+    "editing": "Mit {shift} oder {alpha} erreichen Sie die aufgedruckte Zweitbelegung. Geben Sie im gestapelten Bruch den Zähler ein, gehen Sie nach unten zum Nenner und dann nach rechts aus dem Bruch. {format} ändert die Ergebnisdarstellung. {catalog} öffnet die Funktionen, {tools} die Werkzeuge der App. Prüfen Sie die Winkeleinheit in den Geräteeinstellungen.",
     "orderTitle": "Welche Zahl kommt zuerst?",
     "order": "Geben Sie für {logValue} zuerst die Basis ein. Die Tastenfolge ist {logKeys}. Bei {rootValue} beginnen Sie mit dem Wurzelexponenten und drücken {rootKeys}. Der Rechtspfeil führt zum nächsten Feld.",
     "typed": "Bei direkter Texteingabe steht in {logText} und {rootText} die Zahl an erster Stelle.",
@@ -233,9 +233,9 @@
     "first": "Bringen Sie bei einem Polynom alle Terme auf eine Seite. Wählen Sie den Grad und geben Sie die Koeffizienten bis zur Konstanten in absteigender Reihenfolge ein. Fehlende Potenzen erhalten eine Null. Für {simple} verwenden Sie 1, 0, −4. Drücken Sie {exe} und setzen Sie jede Nullstelle zur Probe ein.",
     "linear": "Für {pair} und {pair2} wählen Sie ein lineares System mit zwei Unbekannten. Geben Sie in A die Zeilen (1, 1) und (1, −1) und in b die Werte 5 und 1 ein. Die Lösung ist x = 3, y = 2. Prüfen Sie beide Gleichungen.",
     "general": "Geben Sie im Solver {linear} ein, wählen Sie x und lösen Sie die Gleichung. Das Ergebnis ist 6. Belegen Sie alle weiteren Variablen mit Werten. Ändern Sie Startwert oder Grenzen, um eine andere Nullstelle zu suchen. Numerische Verfahren können Nullstellen übersehen.",
-    "coefficients": "Gib für {quintic} alle sechs Koeffizienten einschließlich des konstanten Glieds ein. Die Lösungen sind 1, 2, 3, 4 und 5. Ein Wert nahe 1 kann mit einer langen Folge von Neunen enden. Die Tabelle rundet die numerisch bestimmten Nullstellen.",
+    "coefficients": "Geben Sie für {quintic} alle sechs Koeffizienten einschließlich des konstanten Glieds ein. Die Lösungen sind 1, 2, 3, 4 und 5. Ein Wert nahe 1 kann mit einer langen Folge von Neunen enden. Die Tabelle rundet die numerisch bestimmten Nullstellen.",
     "unconfirmed": "{solveStatus} bezieht sich auf diesen Suchlauf. Der Testwert zeigt, welche Stelle geprüft wurde. Bei `X² = 1` ergibt die Differenz `X² − 1` an beiden Grenzen `−2` und `2` den Wert `3`. Es gibt dort keinen Vorzeichenwechsel. Wählen Sie {solveEdit}. Im Intervall `[-2, 0]` finden Sie `−1`, in `[0, 2]` finden Sie `1`.",
-    "bound": "Wähle in {boundEq} die Zielvariable V. Gib im Variablenfeld {bindings} ein und starte bei 1. Die Lösung ist 6. Der Startwert lenkt die Suche. Unter- und Obergrenze schränken sie ein."
+    "bound": "Wählen Sie in {boundEq} die Zielvariable V. Geben Sie im Variablenfeld {bindings} ein und starten Sie bei 1. Die Lösung ist 6. Der Startwert lenkt die Suche. Unter- und Obergrenze schränken sie ein."
   },
   "inequalities": {
     "title": "Ungleichungen",
@@ -263,28 +263,28 @@
   },
   "complex-numbers": {
     "title": "Komplexe Zahlen",
-    "first": "Wähle für {imag} den Betrag von A. Gib für Re(A) die 3 und für Im(A) die 4 ein. Drücke {exe}. Die Komponenten stehen senkrecht zueinander. Der Abstand vom Ursprung ist 5.",
-    "test": "Wähle mit denselben Werten conj(A). Nur der Imaginärteil wechselt das Vorzeichen. Das ergibt {conj}. Prüfe bei arg(A) vor einem Vergleich die Winkeleinheit.",
-    "polar": "In Polarform ist der erste Wert der Abstand zum Ursprung und der zweite der Winkel von der positiven reellen Achse aus. Für {diagPoint} beträgt er 45° in DEG oder etwa 0,785398 in RAD. Prüfe vor der Eingabe die Winkeleinheit."
+    "first": "Wählen Sie für {imag} den Betrag von A. Geben Sie für Re(A) die 3 und für Im(A) die 4 ein. Drücken Sie {exe}. Die Komponenten stehen senkrecht zueinander. Der Abstand vom Ursprung ist 5.",
+    "test": "Wählen Sie mit denselben Werten conj(A). Nur der Imaginärteil wechselt das Vorzeichen. Das ergibt {conj}. Prüfen Sie bei arg(A) vor einem Vergleich die Winkeleinheit.",
+    "polar": "In Polarform ist der erste Wert der Abstand zum Ursprung und der zweite der Winkel von der positiven reellen Achse aus. Für {diagPoint} beträgt er 45° in DEG oder etwa 0,785398 in RAD. Prüfen Sie vor der Eingabe die Winkeleinheit."
   },
   "calculus": {
     "title": "Analysis und Reihen",
-    "first": "Wähle d/dx, gib {quadratic} ein und setze x₀ auf 3. Die Steigung beträgt 6. Wähle dann das Integral mit a = 0 und b = 1. Für {integral} erhältst du ungefähr ein Drittel.",
-    "check": "Die Ableitung misst die Änderung an einer Stelle. Das Integral addiert Flächen mit Vorzeichen. Vertauschte Grenzen kehren das Vorzeichen um. Bei Unstetigkeiten im Intervall prüfe zuerst den Graphen.",
-    "breaks": "Zwischen −1 und 1 ändert {cusp} bei null die Steigung. Gib beim Integral mit endlichen Grenzen 0 als innere Trennstelle ein. Beide Hälften ergeben je 0,5 und zusammen 1. Eine Trennstelle behebt keine Divergenz.",
+    "first": "Wählen Sie d/dx, geben Sie {quadratic} ein und setzen Sie x₀ auf 3. Die Steigung beträgt 6. Wählen Sie dann das Integral mit a = 0 und b = 1. Für {integral} erhalten Sie ungefähr ein Drittel.",
+    "check": "Die Ableitung misst die Änderung an einer Stelle. Das Integral addiert Flächen mit Vorzeichen. Vertauschte Grenzen kehren das Vorzeichen um. Bei Unstetigkeiten im Intervall prüfen Sie zuerst den Graphen.",
+    "breaks": "Zwischen −1 und 1 ändert {cusp} bei null die Steigung. Geben Sie beim Integral mit endlichen Grenzen 0 als innere Trennstelle ein. Beide Hälften ergeben je 0,5 und zusammen 1. Eine Trennstelle behebt keine Divergenz.",
     "endpoints": "Die Funktion `1/sqrt(x)` ist bei null nicht definiert. Ihr Integral von `0` bis `1` ist `2`. Wenn die gewöhnliche Integration hier abbricht, wählen Sie {openEnd}. Formel, Grenzen und Toleranz bleiben erhalten. Drücken Sie zum Berechnen {exe}.",
     "reverseBounds": "Die Option erscheint nur ohne innere Teilungspunkte. Vertauschte Grenzen ergeben `−2`. Das Integral von `1/x` im selben Intervall divergiert.",
     "pole": "Bei {poleFn} im Intervall {poleInterval} wird der Nenner an der Stelle {polePoint} null. Die Integrale auf beiden Seiten divergieren. Auch wenn der Graph ausgeglichen aussieht, existiert kein gewöhnliches Integral. Eine andere Toleranz ändert daran nichts."
   },
   "bases": {
     "title": "Zahlensysteme",
-    "first": "Wähle HEX, 8 Bit und die Umrechnung. Gib bei A den Wert 2A ein und drücke {exe}. DEC zeigt 42, BIN zeigt {eightBits}. Der Buchstabe A steht für zehn. Der Wert ist also 2 × 16 + 10.",
-    "check": "Wird A abgelehnt, prüfe die Basis. Binär sind nur 0 und 1 erlaubt. Die Breite wird in Bit gemessen. Mit 8 Bit ohne Vorzeichen ist der größte Wert 255."
+    "first": "Wählen Sie HEX, 8 Bit und die Umrechnung. Geben Sie bei A den Wert 2A ein und drücken Sie {exe}. DEC zeigt 42, BIN zeigt {eightBits}. Der Buchstabe A steht für zehn. Der Wert ist also 2 × 16 + 10.",
+    "check": "Wird A abgelehnt, prüfen Sie die Basis. Binär sind nur 0 und 1 erlaubt. Die Breite wird in Bit gemessen. Mit 8 Bit ohne Vorzeichen ist der größte Wert 255."
   },
   "recursion": {
     "title": "Folgen",
-    "first": "Gib für {rec} rechts nur {rule} und als einzigen Startwert 1 ein. Lass die Regeln für b und c leer. Setze n₀ und n auf 0, N auf 4 und Δn auf 1.",
-    "check": "Drücke {exe}. Die ersten vier Werte sind {seq}. Jeder ist doppelt so groß wie sein Vorgänger. Zwei Startwerte stehen im Editor für eine Regel zweiter Ordnung.",
+    "first": "Geben Sie für {rec} rechts nur {rule} und als einzigen Startwert 1 ein. Lassen Sie die Regeln für b und c leer. Setzen Sie n₀ und n auf 0, N auf 4 und Δn auf 1.",
+    "check": "Drücken Sie {exe}. Die ersten vier Werte sind {seq}. Jeder ist doppelt so groß wie sein Vorgänger. Zwei Startwerte stehen im Editor für eine Regel zweiter Ordnung.",
     "rule": "Die Tabelle erlaubt bis zu drei Regeln und 999 Zeilen. Die Schrittweite darf nicht null sein. Eine negative Schrittweite ergibt die umgekehrte Reihenfolge. Kein Index darf vor dem ersten definierten Wert liegen. Eine Regel kann nicht auf künftige Werte zugreifen."
   },
   "scientific-graph-table": {
@@ -294,18 +294,18 @@
     "root": "Für `x = −8` ergibt `x^(1/3)` den Wert `−2` und `x^(2/3)` den Wert `4`. Setzen Sie den Bruch in Klammern. Der Exponent `0.3333333333333333` ist ein anderer Wert und kann bei negativem `x` eine Lücke im Graphen verursachen.",
     "title": "Graph und Tabelle",
     "graphTitle": "Graph und Wertetabelle vergleichen",
-    "graphSteps": "Drücke {home} und wähle {graphApp}. Gib unter {functions} die Funktion {curve} ein und leere die zweite Zeile. Drücke {exe}.",
-    "graphRead": "Der Tiefpunkt liegt bei {vertex}. Die Nullstellen sind {roots}. Mit {solve} findest du eine Nullstelle oder das Minimum im Graphen. Liegt eine Lösung außerhalb des Fensters, erweitere die Grenzen und suche erneut.",
-    "graphZoom": "Um einen Schnittpunkt genauer zu betrachten, öffne {tools} und wähle {zoom}, dann {box}. Ziehe ein Rechteck auf oder tippe auf zwei gegenüberliegende Ecken. Mit den Pfeiltasten bestätigst du jede Ecke mit {ok}. Drücke {back}, um die erste Ecke zurückzunehmen, und erneut, um abzubrechen. Mit {previous} kehrst du zur vorherigen Ansicht zurück. Mit {square} ist eine Einheit auf beiden Achsen der Rechneranzeige gleich lang.",
-    "wave": "Zeichne im Modus `Rad` die Funktion `sin(1024*pi*x)` von `x = 0` bis `x = 1`. In diesem Intervall liegen 512 Perioden. Die gestrichelten Linien markieren den kleinsten und den größten Wert. Der Streifen dazwischen zeigt den Wertebereich.",
-    "waveArea": "Wähle {tools} → {solve} → {absolute} mit den Grenzen `0` und `1`. Beide Hälften jeder Periode zählen positiv. Die Fläche beträgt `2/π ≈ 0.6366198`. Beim gewöhnlichen Integral heben sich die beiden Hälften auf. Es ergibt sich null.",
-    "oneCycle": "{cycle} zeigt eine Periode der Länge `T = 1/512`. Das Ergebnis gilt weiter für `[0, 1]`. Mit {previous} kehrst du zurück. Um die Fläche einer einzigen Periode zu berechnen, setze die obere Grenze auf `0,001953125`.",
-    "graphSkip": "Zum direkten Zeichnen öffne in {graphApp} die {settings} am Rechner und deaktiviere {prompt}.",
+    "graphSteps": "Drücken Sie {home} und wählen Sie {graphApp}. Geben Sie unter {functions} die Funktion {curve} ein und leeren Sie die zweite Zeile. Drücken Sie {exe}.",
+    "graphRead": "Der Tiefpunkt liegt bei {vertex}. Die Nullstellen sind {roots}. Mit {solve} finden Sie eine Nullstelle oder das Minimum im Graphen. Liegt eine Lösung außerhalb des Fensters, erweitern Sie die Grenzen und suchen Sie erneut.",
+    "graphZoom": "Um einen Schnittpunkt genauer zu betrachten, öffnen Sie {tools} und wählen Sie {zoom}, dann {box}. Ziehen Sie ein Rechteck auf oder tippen Sie auf zwei gegenüberliegende Ecken. Mit den Pfeiltasten bestätigen Sie jede Ecke mit {ok}. Drücken Sie {back}, um die erste Ecke zurückzunehmen, und erneut, um abzubrechen. Mit {previous} kehren Sie zur vorherigen Ansicht zurück. Mit {square} ist eine Einheit auf beiden Achsen der Rechneranzeige gleich lang.",
+    "wave": "Zeichnen Sie im Modus `Rad` die Funktion `sin(1024*pi*x)` von `x = 0` bis `x = 1`. In diesem Intervall liegen 512 Perioden. Die gestrichelten Linien markieren den kleinsten und den größten Wert. Der Streifen dazwischen zeigt den Wertebereich.",
+    "waveArea": "Wählen Sie {tools} → {solve} → {absolute} mit den Grenzen `0` und `1`. Beide Hälften jeder Periode zählen positiv. Die Fläche beträgt `2/π ≈ 0.6366198`. Beim gewöhnlichen Integral heben sich die beiden Hälften auf. Es ergibt sich null.",
+    "oneCycle": "{cycle} zeigt eine Periode der Länge `T = 1/512`. Das Ergebnis gilt weiter für `[0, 1]`. Mit {previous} kehren Sie zurück. Um die Fläche einer einzigen Periode zu berechnen, setzen Sie die obere Grenze auf `0,001953125`.",
+    "graphSkip": "Zum direkten Zeichnen öffnen Sie in {graphApp} die {settings} am Rechner und deaktivieren Sie {prompt}.",
     "graphRange": "Das Minimum liegt bei {vertex}. In {window} zeigen {rangeX} und {rangeY} das Minimum und beide Nullstellen. {exe} zeichnet die Kurve. Der Bereichseditor ist auch in {tools} verfügbar.",
-    "graphVisibility": "Öffne {plotType} unter der Formel. Schalte {visible} aus und drücke {exe}. Formel, Farbe und Linienstil bleiben gespeichert. Graph, Tabelle und CSV überspringen diese Zeile. Wenn du `y₁` ausblendest, behält `y₂` seine Nummer.",
+    "graphVisibility": "Öffnen Sie {plotType} unter der Formel. Schalten Sie {visible} aus und drücken Sie {exe}. Formel, Farbe und Linienstil bleiben gespeichert. Graph, Tabelle und CSV überspringen diese Zeile. Wenn Sie `y₁` ausblenden, behält `y₂` seine Nummer.",
     "graphDomains": "Am Schnittpunkt und im gesamten Intervall für die Fläche müssen beide Funktionen definiert sein. Bei `y₁ = x` und `y₂ = 0 [1,2]` würden sich die Geraden bei `x = 0` schneiden. Das liegt außerhalb von `[1,2]`. `G-Solv` findet daher keinen Schnittpunkt. Die Fläche von `1` bis `2` beträgt `1,5`.",
-    "graphCompare": "Blende für {intersect} zwei Kurven der Form `y = f(x)` ein. Wähle für `y₁ = x + 1` und `y₂ = 2x` beide Kurven in `G-Solv` aus. Sie schneiden sich in `(1, 2)`. Wenn du eine davon ausblendest, endet der Vergleich.",
-    "graphLists": "Wähle {list} und {column} und drücke {replace}. Die Zahlen der Spalte überschreiben den Inhalt der gewählten Liste. Prüfe zuerst die Listennummer. Wenn du die Spalte ausblendest, wähle vor dem Kopieren eine andere aus. Mit {list} → `x` und {exe} verwendest du die Liste als Eingabe für die Tabelle.",
+    "graphCompare": "Blenden Sie für {intersect} zwei Kurven der Form `y = f(x)` ein. Wählen Sie für `y₁ = x + 1` und `y₂ = 2x` beide Kurven in `G-Solv` aus. Sie schneiden sich in `(1, 2)`. Wenn Sie eine davon ausblenden, endet der Vergleich.",
+    "graphLists": "Wählen Sie {list} und {column} und drücken Sie {replace}. Die Zahlen der Spalte überschreiben den Inhalt der gewählten Liste. Prüfen Sie zuerst die Listennummer. Wenn Sie die Spalte ausblenden, wählen Sie vor dem Kopieren eine andere aus. Mit {list} → `x` und {exe} verwenden Sie die Liste als Eingabe für die Tabelle.",
     "graphRows": "Wählen Sie in {tools} den Eintrag {table}. Mit Start {minusTwo}, Schrittweite {one} und {five} Zeilen ergibt sich diese Tabelle, wenn die Liste einzelner x-Werte leer ist. Nullstellen sind {roots}."
   },
   "graph-sketch": {
@@ -316,47 +316,47 @@
     "adjust": "Wählen Sie mit {chooseKeys} einen Buchstaben. Mit {editKeys} verringern oder erhöhen Sie den Wert um einen Schritt. Unter {stepSymbol} legen Sie eine positive Schrittweite fest. Tippen Sie auf den Wert oder geben Sie die Zahl direkt ein und drücken Sie {exe}. Bei der Eingabe verwirft {back} die Änderung. Im Graphen beendet {back} den Modus und behält die Werte bei.",
     "snapshot": "Zum Vergleich zweier Varianten wählen Sie {tools} → {copyLine}. Wählen Sie die Quelle und eine leere Zeile. Die Kopie setzt für die Koeffizienten der Formel die aktuellen Zahlen ein. Verweise auf andere Zeilen bleiben verknüpft.",
     "tip": "Wählen Sie ein Zeichenwerkzeug und klicken Sie in den Graphen. Strecke und Kreis brauchen zwei Punkte. Ziehen zeichnet freihändig. Die gekoppelte Tabelle zeigt Werte auf der Kurve. Die Seitenwippe blendet die Graphreiter ein und aus.",
-    "details": "Zeichne kartesische, polare und parametrische Kurven im selben Fenster. Ändere im dynamischen Graphen B bei festem A. Wähle bei Kegelschnitten eine polare oder parametrische Vorlage und setze die Koordinaten eines Kurvenpunkts zur Probe in die Gleichung ein.",
-    "trace": "Der wissenschaftliche Rechner teilt 20 Funktionsplätze mit dem dynamischen Graphen. Ergänze {secondCurve}, öffne {tools} und aktiviere die Kurvenverfolgung. Bewege den Cursor mit den Pfeiltasten nach links oder rechts und lies die Koordinaten ab. Gib bei aktiver Kurvenverfolgung einen Wert ein und drücke {ok} oder {exe}, um dorthin zu springen. Mit {back} brichst du die Eingabe ab. Drücke an einem Kurvenpunkt {ok}, um ihn zu markieren. Drücke dort erneut {ok}, um die Markierung zu entfernen. Außerhalb der Eingabe beendet {back} die Kurvenverfolgung und löscht alle Markierungen. Wähle in {solve} den Schnittpunkt der ersten beiden Kurven und wechsle zwischen beiden Lösungen.",
-    "input": "Zeichne {curve}, um die Schnittpunkte mit der x-Achse zu finden. Suche zwei Stellen. Wähle in {solve} eine Nullstelle und auf Nachfrage die Kurve. Wechsle mit den Pfeiltasten zur anderen Stelle.",
-    "check": "An jedem Schnittpunkt sollte y gleich null sein. Prüfe beide x-Werte in der Tabelle. Ein senkrechter Sprung kann wie ein Schnitt aussehen. Setze den Wert auch in den ursprünglichen Term ein."
+    "details": "Zeichnen Sie kartesische, polare und parametrische Kurven im selben Fenster. Ändern Sie im dynamischen Graphen B bei festem A. Wählen Sie bei Kegelschnitten eine polare oder parametrische Vorlage und setzen Sie die Koordinaten eines Kurvenpunkts zur Probe in die Gleichung ein.",
+    "trace": "Der wissenschaftliche Rechner teilt 20 Funktionsplätze mit dem dynamischen Graphen. Ergänzen Sie {secondCurve}, öffnen Sie {tools} und aktivieren Sie die Kurvenverfolgung. Bewegen Sie den Cursor mit den Pfeiltasten nach links oder rechts und lesen Sie die Koordinaten ab. Geben Sie bei aktiver Kurvenverfolgung einen Wert ein und drücken Sie {ok} oder {exe}, um dorthin zu springen. Mit {back} brechen Sie die Eingabe ab. Drücken Sie an einem Kurvenpunkt {ok}, um ihn zu markieren. Drücken Sie dort erneut {ok}, um die Markierung zu entfernen. Außerhalb der Eingabe beendet {back} die Kurvenverfolgung und löscht alle Markierungen. Wählen Sie in {solve} den Schnittpunkt der ersten beiden Kurven und wechseln Sie zwischen beiden Lösungen.",
+    "input": "Zeichnen Sie {curve}, um die Schnittpunkte mit der x-Achse zu finden. Suchen Sie zwei Stellen. Wählen Sie in {solve} eine Nullstelle und auf Nachfrage die Kurve. Wechseln Sie mit den Pfeiltasten zur anderen Stelle.",
+    "check": "An jedem Schnittpunkt sollte y gleich null sein. Prüfen Sie beide x-Werte in der Tabelle. Ein senkrechter Sprung kann wie ein Schnitt aussehen. Setzen Sie den Wert auch in den ursprünglichen Term ein."
   },
   "dynamic-graph": {
     "playTitle": "Eine Kurve wählen und die Wiedergabe steuern",
-    "rows": "Wähle in {setup} unter {rows} die Zeile `ƒ₂`, um nur `A+B*x` zu zeichnen. Das geht auch bei ausgeschalteter Zeile. Die Schalter in {graphApp} bleiben unverändert. Mit {all} gelten sie wieder.",
-    "constants": "Wähle unter {letter} den Buchstaben `B` und gib unter {fixed} den Wert `A=1` ein. Gib jeden festen Buchstaben nur einmal an. Trenne die Einträge mit einem Semikolon wie in `A=1; C=2`. Lass den veränderlichen Buchstaben weg.",
-    "counter": "Der Zähler zeigt das aktuelle Bild und die Gesamtzahl. Tippe darauf oder drücke {ok} oder {exe}, um die Wiedergabe zu starten oder anzuhalten. `←` und `→` halten sie an und wechseln um ein Bild. Auch das Öffnen von {tools} hält die Wiedergabe an.",
+    "rows": "Wählen Sie in {setup} unter {rows} die Zeile `ƒ₂`, um nur `A+B*x` zu zeichnen. Das geht auch bei ausgeschalteter Zeile. Die Schalter in {graphApp} bleiben unverändert. Mit {all} gelten sie wieder.",
+    "constants": "Wählen Sie unter {letter} den Buchstaben `B` und geben Sie unter {fixed} den Wert `A=1` ein. Geben Sie jeden festen Buchstaben nur einmal an. Trennen Sie die Einträge mit einem Semikolon wie in `A=1; C=2`. Lassen Sie den veränderlichen Buchstaben weg.",
+    "counter": "Der Zähler zeigt das aktuelle Bild und die Gesamtzahl. Tippen Sie darauf oder drücken Sie {ok} oder {exe}, um die Wiedergabe zu starten oder anzuhalten. `←` und `→` halten sie an und wechseln um ein Bild. Auch das Öffnen von {tools} hält die Wiedergabe an.",
     "once": "Hält beim letzten Bild an. Ein erneuter Start beginnt beim ersten Bild.",
     "reverse": "Kehrt an beiden Enden die Richtung um.",
     "loop": "Nach dem letzten Bild folgt wieder das erste.",
-    "oneStep": "Jeder Tastendruck führt ein Bild weiter. Am Ende gelangst du mit `←` zurück.",
-    "limits": "Wähle eine Schrittweite ungleich null in Richtung des Endwerts. Es sind bis zu 200 verschiedene Bilder möglich. Führt der nächste Schritt über die Grenze, endet die Folge beim letzten Wert im Bereich. Werden zwei aufeinanderfolgende Werte auf dieselbe Zahl gerundet, erhöhe den Betrag der Schrittweite.",
-    "traces": "{trail} bewahrt bis zu 24 frühere Kurven auf. Bei Platzmangel entfallen jeweils ganze Bilder. Wähle in {tools} den Eintrag {clear}, um die Spur zu entfernen.",
+    "oneStep": "Jeder Tastendruck führt ein Bild weiter. Am Ende gelangen Sie mit `←` zurück.",
+    "limits": "Wählen Sie eine Schrittweite ungleich null in Richtung des Endwerts. Es sind bis zu 200 verschiedene Bilder möglich. Führt der nächste Schritt über die Grenze, endet die Folge beim letzten Wert im Bereich. Werden zwei aufeinanderfolgende Werte auf dieselbe Zahl gerundet, erhöhen Sie den Betrag der Schrittweite.",
+    "traces": "{trail} bewahrt bis zu 24 frühere Kurven auf. Bei Platzmangel entfallen jeweils ganze Bilder. Wählen Sie in {tools} den Eintrag {clear}, um die Spur zu entfernen.",
     "rangeTitle": "Die bewegte Fläche ablesen",
     "rangeGuide": "Bei `A = −1` verläuft die gestrichelte Grenze von `(−1, −2)` bis `(1, 0)`. Die schattierte Fläche liegt darüber und schließt die Grenze aus. Die Senkrechte bleibt bei `x = 2`, wenn sich A ändert.",
     "rangeMode": "Unter {region} zeigt `∪` die Punkte, die mindestens eine Ungleichung erfüllen. `∩` zeigt nur die Punkte, die alle erfüllen. Eine Gleichung zeichnet eine Linie ohne zusätzliche Schattierung.",
     "strict": "Bei `x = 0` liegt `(0, 0)` in der Fläche. Der Punkt `(0, −1)` liegt auf dem ausgeschlossenen Rand.",
     "common": "Mit den Zeilengrenzen `−2` und `0` wird nur das gemeinsame Intervall `−1 ≤ x ≤ 0` gezeichnet.",
-    "family": "Zwei Geraden erscheinen, `y = −x + 1` und `y = −x + 2`. Ändere A und lasse B in der Liste der festen Koeffizienten weg.",
+    "family": "Zwei Geraden erscheinen, `y = −x + 1` und `y = −x + 2`. Ändern Sie A und lassen Sie B in der Liste der festen Koeffizienten weg.",
     "sharedTitle": "Zwei Fassungen einer Graphenzeile",
     "shared": "{graphApp} und {dynaApp} teilen sich 20 Zeilen. Wenn Sie vor dem Zeichnen über {home} wechseln, bleibt der Entwurf in seiner App. Änderungen an anderen Zeilen erscheinen in beiden Apps.",
     "compare": "Wenn Sie dieselbe Zeile in beiden Apps bearbeiten, klappen Sie beide Fassungen auf und vergleichen Sie Formel, Stil und Grenzen. Hier ist `A*x^2` die aktuelle Formel und `x+4` Ihr Entwurf.",
     "keepRow": "`x+4` bleibt im Editor. Mit {exe} übernehmen Sie die Änderung.",
     "loadRow": "Diese Änderung verwerfen und zu `A*x^2` zurückkehren. Andere Entwürfe bleiben erhalten.",
     "title": "Dynamische Graphen",
-    "first": "Gib in einer freien Zeile {dynExpr} für {dynamic} ein. Wähle in den Parametern A von −1 bis 1 mit Schrittweite 1. Gehe Bild für Bild weiter.",
-    "check": "Bei x = 2 sind die drei Höhen −4, 0 und 4. A bestimmt die Richtung der Krümmung. Steht das Bild still, prüfe, ob der aktive Term den gewählten Buchstaben enthält."
+    "first": "Geben Sie in einer freien Zeile {dynExpr} für {dynamic} ein. Wählen Sie in den Parametern A von −1 bis 1 mit Schrittweite 1. Gehen Sie Bild für Bild weiter.",
+    "check": "Bei x = 2 sind die drei Höhen −4, 0 und 4. A bestimmt die Richtung der Krümmung. Steht das Bild still, prüfen Sie, ob der aktive Term den gewählten Buchstaben enthält."
   },
   "conics": {
     "title": "Kegelschnitte",
-    "first": "Wähle die Ellipse. Gib für h, k, a und b der Reihe nach 0, 0, 5 und 3 ein. So entsteht {focus}. Hier sind a und b die halbe Breite und die halbe Höhe.",
-    "check": "Die Endpunkte der langen Achse sind {locus}. Die Brennpunkte liegen bei {oval} näher an der Mitte, denn 25 − 9 = 16. Vergleiche dies in der Merkmalsansicht.",
+    "first": "Wählen Sie die Ellipse. Geben Sie für h, k, a und b der Reihe nach 0, 0, 5 und 3 ein. So entsteht {focus}. Hier sind a und b die halbe Breite und die halbe Höhe.",
+    "check": "Die Endpunkte der langen Achse sind {locus}. Die Brennpunkte liegen bei {oval} näher an der Mitte, denn 25 − 9 = 16. Vergleichen Sie dies in der Merkmalsansicht.",
     "syntax": "Geben Sie für die allgemeine Gleichung jeden Koeffizienten in ein eigenes Feld ein. Trennen Sie die Werte bei den anderen Formen durch Semikolons. Im Ergebnis steht C für den Mittelpunkt, R für den Radius, V für einen Scheitelpunkt und F für einen Brennpunkt. Die Eingabefelder verwenden eigene Bezeichnungen."
   },
   "parametric": {
     "title": "Parameter- und Polarkurven",
-    "first": "Wähle in RAD den parametrischen Graphen. Setze {circleX} und {circleY}. Verwende für {period} die Grenzen 0 und etwa 6,283185. Verfolge den Punkt ab (1, 0).",
-    "check": "Bei t = π/2 liegt der Punkt nahe (0, 1). In Polarkoordinaten hat derselbe Kreis für jeden Winkel den Radius 1. Wirkt er oval, vergleiche die Maßstäbe der Achsen."
+    "first": "Wählen Sie in RAD den parametrischen Graphen. Setzen Sie {circleX} und {circleY}. Verwenden Sie für {period} die Grenzen 0 und etwa 6,283185. Verfolgen Sie den Punkt ab (1, 0).",
+    "check": "Bei t = π/2 liegt der Punkt nahe (0, 1). In Polarkoordinaten hat derselbe Kreis für jeden Winkel den Radius 1. Wirkt er oval, vergleichen Sie die Maßstäbe der Achsen."
   },
   "graph-3d": {
     "title": "3D-Graphen",
@@ -366,8 +366,8 @@
     "view": "Ziehen oder Pfeiltasten drehen die Szene. Ändern Sie den Zoom, wählen Sie Isometrie, Vorder-, Seiten- oder Draufsicht oder setzen Sie die Ansicht zurück. Unter {tools} finden Sie die automatische Drehung. Schalten Sie Achsen, Rahmen, Gitter und Transparenz um. Die Spur zeigt Koordinaten. Wechseln Sie mit den Registertasten die Ansicht und kehren Sie mit {back} zurück.",
     "slice": "Wählen Sie Schnitt X, Y oder Z, um eine Koordinate festzulegen. Verschieben Sie den Regler oder geben Sie den Wert ein. Lesen Sie den Umriss in den beiden übrigen Koordinaten. Bei einer Kugel ergibt sich ein Kreis, ein Berührpunkt oder ein leerer Schnitt. Kurven werden durch Polygonzüge dargestellt. Ein feineres Gitter zeigt mehr Details einer abgetasteten Funktion. Bei eingegebenen Funktionen kann ein endliches Gitter kleine Komponenten oder Berührpunkte übersehen. Wenn die Suche bei der aktuellen Auflösung keine Kontur findet, prüfen Sie die Gleichung und das Parameterintervall. Passen Sie die Größe des Sichtfensters an oder erhöhen Sie die Anzahl der Gitterteilungen und führen Sie den Schnitt erneut aus.",
     "relations": "Wählen Sie zwei Geraden, zwei Ebenen oder eine Gerade und eine Ebene. Lesen Sie Schnittpunkt oder Schnittgerade, Winkel in Grad und kürzesten Abstand ab. Ein rechtwinkliger Schnitt ist orthogonal. Nicht parallele Geraden ohne Schnittpunkt sind windschief. Verschiedene parallele Objekte haben positiven Abstand. Deckungsgleiche Objekte bilden dieselbe Gerade oder Ebene. Liegt eine Gerade in einer Ebene, beträgt der Abstand überall null. Die exakten Koordinaten sind Brüche aus den gespeicherten binären 64-Bit-Eingaben. Winkel und Abstand werden für die Anzeige gerundet.",
-    "details": "Stelle die Bereiche für X, Y und Z einzeln ein. Vergleiche dieselbe Fläche bei 2 und 50 Unterteilungen. Dreht sich y=f(x) um Y, beschreibt jeder Punkt einen Kreis mit Radius |x|. Untersuche den Bereich zwischen Gitterlinien mit einem Schnitt.",
-    "check": "Zeichne {circle} mit Mittelpunkt (0, 0, 0) und Radius 5. Schneide bei {slice}. Der Schnittkreis hat Radius {rad}. Bei z = 5 bleibt ein Punkt. Oberhalb von 5 gibt es keinen Schnitt mehr."
+    "details": "Stellen Sie die Bereiche für X, Y und Z einzeln ein. Vergleichen Sie dieselbe Fläche bei 2 und 50 Unterteilungen. Dreht sich y=f(x) um Y, beschreibt jeder Punkt einen Kreis mit Radius |x|. Untersuchen Sie den Bereich zwischen Gitterlinien mit einem Schnitt.",
+    "check": "Zeichnen Sie {circle} mit Mittelpunkt (0, 0, 0) und Radius 5. Schneiden Sie bei {slice}. Der Schnittkreis hat Radius {rad}. Bei z = 5 bleibt ein Punkt. Oberhalb von 5 gibt es keinen Schnitt mehr."
   },
   "geometry": {
     "title": "Geometrie",
@@ -375,29 +375,29 @@
     "construct": "Konstruieren Sie aus vorhandenen Objekten einen Mittelpunkt, einen Schnittpunkt oder eine Tangente. Für eine Abbildung wählen Sie das Objekt und danach Spiegelachse, Zentrum oder Verschiebungsvektor. Drehwinkel werden in Grad angegeben. Eine Streckung mit Faktor 2 vervierfacht den Flächeninhalt.",
     "measure": "Messen Sie Winkel, Längen und Flächen. Für einen rechten Winkel beim Ziehen wählen Sie den Scheitel als zweiten Punkt und fixieren den Winkel auf 90°. @1 und @2 bezeichnen die ersten beiden Messwerte. Die Schnittfläche zweier Kreisscheiben ist ihr gemeinsamer Flächeninhalt.",
     "animate": "Setzen Sie einen Punkt auf eine Bahn und wählen Sie ihn als bewegten Punkt. Wählen Sie den Spurpunkt, fügen Sie seine Koordinaten als Messwerte hinzu und zeichnen Sie die Tabelle auf. Jede Zeile enthält Parameter und Messwerte eines Schritts. Wählen Sie zum Export eine Liste oder eine Startzelle. Der Export ersetzt aufeinanderfolgende Listen ab der gewählten Liste. Im Bereich A1:Z999 dürfen 2048 Zellen belegt sein. Verringern Sie bei Platzmangel die Zahl der Schritte oder Messwerte.",
-    "details": "Benenne die Konstruktion und beschrifte die Messpunkte. Blende eine Hilfslinie aus oder ändere ihre Farbe. Ziehe an einem freien Punkt und beobachte die abhängigen Objekte. Öffne die gespeicherte Konstruktion erneut und prüfe die Darstellung.",
-    "check": "Erstelle das Dreieck ABC. Wähle A, B und C in dieser Reihenfolge und fixiere den Winkel bei B auf 90°. Ziehe einen freien Punkt. Bleibt der Winkel trotz veränderter Seitenlängen gleich?"
+    "details": "Benennen Sie die Konstruktion und beschriften Sie die Messpunkte. Blenden Sie eine Hilfslinie aus oder ändern Sie ihre Farbe. Ziehen Sie an einem freien Punkt und beobachten Sie die abhängigen Objekte. Öffnen Sie die gespeicherte Konstruktion erneut und prüfen Sie die Darstellung.",
+    "check": "Erstellen Sie das Dreieck ABC. Wählen Sie A, B und C in dieser Reihenfolge und fixieren Sie den Winkel bei B auf 90°. Ziehen Sie einen freien Punkt. Bleibt der Winkel trotz veränderter Seitenlängen gleich?"
   },
   "statistics-lab": {
     "title": "Statistik und Datenlabor",
-    "body": "Öffnen Sie Statistik über HOME. Wählen Sie eine der sechs Dateien und eine ihrer 26 Listen. Geben Sie Werte ein, benennen Sie die Liste oder färben Sie Zellen. Beim gekoppelten Sortieren folgen Daten und Farben dem Schlüssel der ersten Liste. Alle beteiligten Listen müssen gleich lang sein. Ein CSV-Import ersetzt die gewählte Datei. Exportieren Sie sie vorher als Kopie.",
+    "body": "Öffnen Sie Statistik über HOME. Wählen Sie eine der sechs Dateien und eine ihrer 26 Listen. Geben Sie Werte ein, benennen Sie die Liste oder färben Sie Zellen. Beim gekoppelten Sortieren folgen Daten und Farben dem Schlüssel der ersten Liste. Alle beteiligten Listen müssen gleich lang sein. Ein CSV-Import ersetzt die gewählte Datei. Exportieren Sie diese Datei vorher als Kopie.",
     "models": "Füllen Sie eine Liste mit {seqLab} oder berechnen Sie mit {doubleList} eine neue Liste. Wählen Sie für die Regression X- und Y-Liste, Modell und Prognosestelle. Speichern Sie die Gleichung auf einem freien Funktionsplatz oder die Residuen (Beobachtung minus Prognose) in einer leeren Liste.",
     "charts": "Wählen Sie Diagramm und Listen. Stellen Sie Klassenbeginn und Breite ein, überlagern Sie die Normaldichte oder markieren Sie im Boxplot Ausreißer jenseits der 1,5-fachen Quartilsabstandsgrenzen. Für Wertepaare sind drei Diagramme möglich. Verfolgen Sie Punkte und ändern Sie den Maßstab mit Zoom.",
     "meanTest": "Für einen zweiseitigen Test mit `μ₀ = 0` tragen Sie `0` und `2` in zwei Zeilen der Liste 1 ein. Wählen Sie unter {tests} den t-Test für eine Stichprobe und {data}. Verwenden Sie Liste 1 ohne Häufigkeitsliste. Mittelwert und Standardfehler betragen jeweils 1. Es gilt `t = 1` bei einem Freiheitsgrad.",
     "meanReading": "Beide schattierten Bereiche umfassen jeweils ein Viertel der Wahrscheinlichkeit, zusammen `p = 0,5`. Die Skala staucht die Randbereiche der Kurve. Die gestrichelten Linien markieren `−1` und `1`. Unter der Nullhypothese wäre die Prüfgröße bei der Hälfte der Stichproben mindestens so weit von null entfernt.",
     "meanInterval": "Wählen Sie unter {intervals} das Z-Intervall für eine Stichprobe und {summary}. Für `n = 4`, `x̄ = 50`, eine bekannte Standardabweichung der Grundgesamtheit `σ = 2` und ein Niveau von `0,95` ist der Standardfehler 1. Das 95-%-Intervall reicht ungefähr von 48,04 bis 51,96. Die schattierten Ränder ergeben die übrigen 5 %.",
-    "trialCounts": "Gib für einen Anteil einen Erfolg als `1` und einen Misserfolg als `0` ein. Die Häufigkeit gibt an, wie viele Versuche eine Zeile umfasst. Drei Erfolge bei fünf Versuchen ergeben `3/5`.",
-    "observedCounts": "Beobachtete Häufigkeiten müssen ganze Zahlen ab null sein. Erwartete Häufigkeiten dürfen Nachkommastellen haben. Gib beim Unabhängigkeitstest jede Zeile getrennt ein und trenne die Spalten durch Leerzeichen. Die Tabelle braucht mindestens zwei Zeilen und zwei Spalten. Jede Zeile muss gleich viele Werte haben.",
-    "oneWayGroups": "Jede Zeile verbindet eine Gruppennummer in `A` mit einem Messwert in `Y`. Wähle unter {tests} die einfaktorielle ANOVA und schalte Welch aus. Die Gruppen unten haben die Mittelwerte 1, 11 und 21. Das Ergebnis ist `F = 100` mit 2 und 3 Freiheitsgraden.",
-    "twoWayGroups": "Behalte `A` bei, ergänze `B` und ersetze `Y` wie in der Tabelle. Wähle die zweifaktorielle ANOVA. Jede Linie verbindet die Mittelwerte für einen Wert von `B`. Bei `A = 2` liegen sie bei 10 und 13.",
+    "trialCounts": "Geben Sie für einen Anteil einen Erfolg als `1` und einen Misserfolg als `0` ein. Die Häufigkeit gibt an, wie viele Versuche eine Zeile umfasst. Drei Erfolge bei fünf Versuchen ergeben `3/5`.",
+    "observedCounts": "Beobachtete Häufigkeiten müssen ganze Zahlen ab null sein. Erwartete Häufigkeiten dürfen Nachkommastellen haben. Geben Sie beim Unabhängigkeitstest jede Zeile getrennt ein und trennen Sie die Spalten durch Leerzeichen. Die Tabelle braucht mindestens zwei Zeilen und zwei Spalten. Jede Zeile muss gleich viele Werte haben.",
+    "oneWayGroups": "Jede Zeile verbindet eine Gruppennummer in `A` mit einem Messwert in `Y`. Wählen Sie unter {tests} die einfaktorielle ANOVA und schalten Sie Welch aus. Die Gruppen unten haben die Mittelwerte 1, 11 und 21. Das Ergebnis ist `F = 100` mit 2 und 3 Freiheitsgraden.",
+    "twoWayGroups": "Behalten Sie `A` bei, ergänzen Sie `B` und ersetzen Sie `Y` wie in der Tabelle. Wählen Sie die zweifaktorielle ANOVA. Jede Linie verbindet die Mittelwerte für einen Wert von `B`. Bei `A = 2` liegen sie bei 10 und 13.",
     "readGroups": "Der erste F-Wert gehört zu `A`. Hier gilt `F = 1201` für `A` und `F = 49` für `B`. Bei nur einer Messung je Kombination setzt das Modell additive Effekte voraus. Um `A × B` getrennt zu prüfen, sind Wiederholungen nötig.",
     "groupCodes": "Gruppennummern dürfen bis zu 34 signifikante Stellen haben. `1` und `1,0` bezeichnen dieselbe Gruppe. Bei langen Nummern verweist `A[1]` im Diagramm auf die erste Datenspalte der Tabelle.",
     "meanPrecision": "Bei Messwerten mit vielen gleichen Anfangsziffern geben Sie alle Stellen der Daten und des Vergleichswerts ein. In einem Mittelwerttest zeigt {gap} die vorzeichenbehaftete Differenz vor der Division durch den Standardfehler. Eine gleich große Verschiebung beider Werte erhält diese Differenz.",
     "inference": "Wählen Sie für Tests und Intervalle Listen oder zusammengefasste Daten, sofern verfügbar. Z-Verfahren für Mittelwerte benötigen bekannte Populationsstreuungen. Verwenden Sie beim Zweistichproben-t-Test eine gepoolte Varianz nur bei angenommener Varianzgleichheit. Wählen Sie die Alternative oder das Konfidenzniveau. Die markierte Fläche gehört zum p-Wert. Im Interaktionsdiagramm verbinden Linien die Zellmittelwerte über die Stufen des ersten Faktors.",
     "csv": "Um nur bestimmte Spalten zu ersetzen, wählen Sie als Importziel die Liste und stellen die erste Zielliste ein. Beim Export sind Komma oder Semikolon als Trennzeichen möglich. Mit Semikolon ist auch das Dezimalkomma verfügbar.",
-    "details": "invNormCenter liefert zwei Grenzen mit gleicher Wahrscheinlichkeit in beiden Randbereichen. Häufigkeit null schließt einen Messpunkt vom gewichteten Fit aus. Wähle für einen Binomialanteil Wilson oder Clopper–Pearson und halte die Methode fest. Verwende bei unabhängigen Gruppen mit ungleichen Varianzen die einfaktorielle Welch-ANOVA.",
-    "test": "Trage {xs} in die X-Liste und {ys} in die Y-Liste ein, je eine Beobachtung pro Zeile. Wähle lineare Regression und eine Vorhersage bei x = 5. Die Gerade ist {model}, also {prediction}.",
-    "check": "Ziehe in jeder Zeile den Modellwert vom Messwert ab. Alle vier Residuen sind hier null. Die Vorhersage liegt trotzdem außerhalb der beobachteten Spanne. Weitere Daten könnten sie ändern."
+    "details": "invNormCenter liefert zwei Grenzen mit gleicher Wahrscheinlichkeit in beiden Randbereichen. Häufigkeit null schließt einen Messpunkt vom gewichteten Fit aus. Wählen Sie für einen Binomialanteil Wilson oder Clopper–Pearson und halten Sie die Methode fest. Verwenden Sie bei unabhängigen Gruppen mit ungleichen Varianzen die einfaktorielle Welch-ANOVA.",
+    "test": "Tragen Sie {xs} in die X-Liste und {ys} in die Y-Liste ein, je eine Beobachtung pro Zeile. Wählen Sie lineare Regression und eine Vorhersage bei x = 5. Die Gerade ist {model}, also {prediction}.",
+    "check": "Ziehen Sie in jeder Zeile den Modellwert vom Messwert ab. Alle vier Residuen sind hier null. Die Vorhersage liegt trotzdem außerhalb der beobachteten Spanne. Weitere Daten könnten sie ändern."
   },
   "distribution": {
     "tailsTitle": "Sehr kleine Wahrscheinlichkeiten",
@@ -406,15 +406,15 @@
     "reuseTail": "In {calculate} ergibt {studentScale} ungefähr {studentResult}. Bei {areaBound} ist die Wahrscheinlichkeit positiv, aber zu klein zum Speichern. Der Rechner löscht dann `p`. Steht diese Angabe bei einem Listeneintrag, lässt sich die gesamte Liste nicht weiterverwenden.",
     "title": "Verteilungen",
     "first": "Bei vier unabhängigen Versuchen mit gleichen Chancen auf Erfolg und Misserfolg beträgt die Wahrscheinlichkeit für genau zwei Erfolge 0,375. Wählen Sie Binomialverteilung und {mass} mit x = 2 und {laws}.",
-    "check": "Ändere nur die Frage zu {tail}. Nun zählen auch null und ein Erfolg. Das Ergebnis ist 0,6875. Verwende für stetige Messwerte ein Intervall. Eine Dichte an einer Stelle ist eine Höhe.",
-    "batch": "Gib für mehrere Werte 1, 2 und 3 durch Semikola getrennt ins x-Feld ein. Lass die Parameter gleich. Im Rechenblatt ruft p[2] die Wahrscheinlichkeit der zweiten Eingabe ab. Bei einem Einzelwert genügt p.",
-    "shape": "Bei einer diskreten Variablen kann ein Einzelwert eine positive Wahrscheinlichkeit haben. Bei einer stetigen Variablen ist sie für jeden Einzelwert null. Wähle für einen Bereich die Intervalloption. Die Umkehrfunktion liefert zu einer Wahrscheinlichkeit einen Wert auf der waagerechten Achse."
+    "check": "Ändern Sie nur die Frage zu {tail}. Nun zählen auch null und ein Erfolg. Das Ergebnis ist 0,6875. Verwenden Sie für stetige Messwerte ein Intervall. Eine Dichte an einer Stelle ist eine Höhe.",
+    "batch": "Geben Sie für mehrere Werte 1, 2 und 3 durch Semikola getrennt ins x-Feld ein. Lassen Sie die Parameter gleich. Im Rechenblatt ruft p[2] die Wahrscheinlichkeit der zweiten Eingabe ab. Bei einem Einzelwert genügt p.",
+    "shape": "Bei einer diskreten Variablen kann ein Einzelwert eine positive Wahrscheinlichkeit haben. Bei einer stetigen Variablen ist sie für jeden Einzelwert null. Wählen Sie für einen Bereich die Intervalloption. Die Umkehrfunktion liefert zu einer Wahrscheinlichkeit einen Wert auf der waagerechten Achse."
   },
   "probability": {
     "title": "Zufallsexperimente",
-    "first": "Wähle Würfel, einen Wurf, sechs Seiten, 60 Versuche und den Startwert {seed}. Lass die Gewichte leer. Wähle {restart}. Die Chance je Seite ist {fair}, der Erwartungswert für ihre Häufigkeit also {totals}.",
+    "first": "Wählen Sie Würfel, einen Wurf, sechs Seiten, 60 Versuche und den Startwert {seed}. Lassen Sie die Gewichte leer. Wählen Sie {restart}. Die Chance je Seite ist {fair}, der Erwartungswert für ihre Häufigkeit also {totals}.",
     "check": "Zehn ist der Durchschnitt vieler Wiederholungen. Eine Serie kann davon abweichen. Ein Neustart mit gleichen Werten wiederholt die Folge. {continueTrial} verlängert sie.",
-    "extra": "Probiere eine Drehscheibe mit zwei Ergebnissen. Trage die Gewichte 1 und 3 durch ein Semikolon getrennt ein. Beim Verhältnis {weights} entfallen drei von vier Anteilen auf das zweite Ergebnis. Wahrscheinlichkeiten müssen zusammen 1 ergeben.",
+    "extra": "Probieren Sie eine Drehscheibe mit zwei Ergebnissen. Tragen Sie die Gewichte 1 und 3 durch ein Semikolon getrennt ein. Beim Verhältnis {weights} entfallen drei von vier Anteilen auf das zweite Ergebnis. Wahrscheinlichkeiten müssen zusammen 1 ergeben.",
     "sum": "Wählen Sie 1 bis 999 Versuche pro Durchlauf. Bei Würfeln und binären Ergebnissen zeigt das Diagramm die Häufigkeit der Summe pro Versuch. Bei zufälligen ganzen Zahlen zählt jede Ziehung einzeln.",
     "replace": "Ohne Zurücklegen nimmt der Vorrat an Karten oder Kugeln von Versuch zu Versuch ab. Jede Kategorie enthält anfangs zehn Kugeln, sofern Sie keine Stückzahlen als Gewichte angeben. Zufällige ganze Zahlen müssen nur innerhalb desselben Versuchs verschieden sein.",
     "export": "Die Spalten werden ab der gewählten Liste in aufeinanderfolgenden Listen gespeichert. Prüfen Sie vorher, welche Listen bereits Daten enthalten. Jede Liste fasst höchstens 999 Einträge."
@@ -428,9 +428,9 @@
     "address": "`=2A1` verdoppelt den Wert in `A1`. Für den doppelten Wert von `E2` geben Sie `=2*E2` ein. Ohne Malzeichen bedeutet `=2E2` so viel wie `2 × 10²`, also `200`.",
     "title": "Tabellenkalkulation",
     "first": "Im Beispielblatt kosten zwei Artikel zu je 6 insgesamt 12. In C1 steht {formula}. Für die erste Zeile auf einem leeren Blatt wählen Sie A1, geben 2 im Formelfeld ein und drücken {exe}. Geben Sie ebenso 6 in B1 und die Formel in C1 ein.",
-    "check": "C1 sollte 12 anzeigen. Ändere A1 auf 3 und prüfe, ob 18 erscheint. Bleibt der alte Wert, wähle {recalc}. Ein Verweis auf die eigene Zelle erzeugt einen Zirkelbezug, auch über eine andere Zelle.",
-    "chart": "Gib drei Zahlenpaare in A und B ein und zeichne {range}. A liefert x, B liefert y. Bei nur einer Spalte entspricht x der Zeilennummer. Zeilen mit fehlenden Zahlen werden übersprungen.",
-    "preserve": "Speichere die Arbeitsmappe vor dem CSV-Import unter einem Namen. Der Import ersetzt das aktuelle Blatt. Exportiere Werte für Ergebnisse oder Formeln für Berechnungen. Sortiere ganze Zeilen, damit Messpaare zusammenbleiben.",
+    "check": "C1 sollte 12 anzeigen. Ändern Sie A1 auf 3 und prüfen Sie, ob 18 erscheint. Bleibt der alte Wert, wählen Sie {recalc}. Ein Verweis auf die eigene Zelle erzeugt einen Zirkelbezug, auch über eine andere Zelle.",
+    "chart": "Geben Sie drei Zahlenpaare in A und B ein und zeichnen Sie {range}. A liefert x, B liefert y. Bei nur einer Spalte entspricht x der Zeilennummer. Zeilen mit fehlenden Zahlen werden übersprungen.",
+    "preserve": "Speichern Sie die Arbeitsmappe vor dem CSV-Import unter einem Namen. Der Import ersetzt das aktuelle Blatt. Exportieren Sie Werte für Ergebnisse oder Formeln für Berechnungen. Sortieren Sie ganze Zeilen, damit Messpaare zusammenbleiben.",
     "cells": "Das Raster reicht von A1 bis Z999 und fasst 2.048 belegte Zellen. Beim Ausfüllen wandert {cell} mit der Formel. {fixedCell} fixiert beide Koordinaten. Die Tabelle verwendet 2, 4 und 6 in A1 bis A3."
   },
   "financial": {
@@ -441,8 +441,8 @@
     "rates": "Wenn Sie heute 100 zahlen, nach einer Periode 230 erhalten und nach zwei Perioden 132 zahlen, ist der Kapitalwert sowohl bei 10 % als auch bei 20 % null. PCT zeigt den Zinssatz mit dem kleinsten Abstand zu null zuerst an. Bei gleichem Abstand steht der niedrigere zuerst. Die Reihenfolge ist keine Empfehlung.",
     "residual": "Die Zeile zum Kapitalwert zeigt den Restbetrag beim angezeigten Zinssatz. Eine mehrfache Nullstelle erscheint nur einmal. Eigene Meldungen weisen darauf hin, wenn es keinen gültigen Zinssatz gibt, alle Beträge null sind oder sich die Zinssätze über −100 % nicht vollständig trennen oder prüfen lassen. Im letzten Fall bleibt die Anzahl der Lösungen offen.",
     "savedRates": "Öffnen Sie {cashSeries}, um die Beträge ab CF0 zu prüfen. Wenn Sie List 1 eingegeben und später geändert haben, zeigt {restoreRate} die ursprünglichen Beträge und Zinssätze. {reprice} verwendet den aktuellen Inhalt von List 1.",
-    "test": "Teste {tvm} mit einem Zinssatz von null. Löse nach {flow} auf. Setze {pay} auf 1200, n auf 24, FV und I% auf null und beide jährlichen Häufigkeiten auf 12. Das ergibt −50 je Rate.",
-    "check": "Du hast 1200 erhalten und 24 Raten zu 50 bezahlt. Diese Zahlungen haben entgegengesetzte Richtungen. Prüfe bei unerwarteten Raten die Vorzeichen, den Jahreszins, die Häufigkeit und den Zahlungszeitpunkt.",
+    "test": "Testen Sie {tvm} mit einem Zinssatz von null. Lösen Sie nach {flow} auf. Setzen Sie {pay} auf 1200, n auf 24, FV und I% auf null und beide jährlichen Häufigkeiten auf 12. Das ergibt −50 je Rate.",
+    "check": "Sie haben 1200 erhalten und 24 Raten zu 50 bezahlt. Diese Zahlungen haben entgegengesetzte Richtungen. Prüfen Sie bei unerwarteten Raten die Vorzeichen, den Jahreszins, die Häufigkeit und den Zahlungszeitpunkt.",
     "glossary": "PV ist der heutige Wert und FV der Endwert. PMT bezeichnet die regelmäßige Zahlung und n die Anzahl der Zahlungen. P/Y gibt die Zahl der Zahlungen pro Jahr an, C/Y die Zahl der Zinsperioden pro Jahr.",
     "rate": "Geben Sie für einen Jahreszins von 5 % den Wert 5 ein. Bei zwei Zinsperioden pro Jahr ergeben 10 % nominal einen Zinssatz von 5 % pro Periode und 10,25 % effektiv im Jahr. Die Beispiele gehen von Zahlungen am Periodenende aus.",
     "methods": "Die Tabelle zeigt Eingaben und gesuchtes Ergebnis für jeden Modus. Das Beispiel zur Tageszählung schließt den 29. Februar ein. Im Anleihebeispiel ist der Abrechnungstag ein Kupontermin und der Kuponzins entspricht der Rendite. Der negative Preis stellt die Zahlung des Käufers dar."
@@ -452,47 +452,47 @@
     "title": "Elemente und Konstanten",
     "body": "Öffnen Sie die Datenbank über HOME. Ein Element zeigt Atomgewicht, Elektronenkonfiguration und Stoffgruppe. Suchen Sie nach Symbol, Name oder Ordnungszahl. Die Gewichtssuche beginnt beim eingegebenen Mindestwert. Mit + vergrößern Sie die Tabelle.",
     "tip": "Eine Konstante zeigt Wert, Einheit und Unsicherheit. Der Stern speichert den Eintrag im persönlichen Fach. Eigene Werte lassen sich speichern und zurücksetzen. Wählen Sie vor dem Übertragen A–Z oder eine Zelladresse. Einfügen übernimmt den Wert ins Rechenfenster.",
-    "details": "Übertrage alle 118 Elemente in einem Schritt ins Tabellenblatt. Jede Zeile enthält Ordnungszahl, Symbol, Elektronenkonfiguration und Atomgewicht. Prüfe vorher das Ziel.",
-    "test": "Suche nach {gold}. Gold hat die Ordnungszahl 79. Die Suche nach 79 sollte zum selben Element führen. Die Atommasse ist eine andere Eigenschaft.",
-    "check": "Vergleiche vor dem Einfügen einer Konstanten ihre Einheit mit denen deines Terms. Hast du einen Wert angepasst, prüfe ihn vor der Wiederverwendung in deiner Sammlung. Zurücksetzen ersetzt deinen Wert."
+    "details": "Übertragen Sie alle 118 Elemente in einem Schritt ins Tabellenblatt. Jede Zeile enthält Ordnungszahl, Symbol, Elektronenkonfiguration und Atomgewicht. Prüfen Sie vorher das Ziel.",
+    "test": "Suchen Sie nach {gold}. Gold hat die Ordnungszahl 79. Die Suche nach 79 sollte zum selben Element führen. Die Atommasse ist eine andere Eigenschaft.",
+    "check": "Vergleichen Sie vor dem Einfügen einer Konstanten ihre Einheit mit denen Ihres Terms. Haben Sie einen Wert angepasst, prüfen Sie ihn vor der Wiederverwendung in Ihrer Sammlung. Zurücksetzen ersetzt Ihren Wert."
   },
   "history": {
     "title": "Verlauf und Notizen",
-    "history": "Durchsuche den Verlauf nach Werkzeug. Öffne einen Eintrag, um Rechenschritte zu lesen oder eine Notiz hinzuzufügen. Durch Anheften bleibt ein Ergebnis erhalten, wenn ältere ungeschützte Einträge ablaufen.",
-    "safe": "Hefte vor dem Löschen wichtige Einträge an und exportiere eine Sicherung. Anheften verhindert den automatischen Ablauf und erstellt keine zweite Kopie.",
-    "find": "Öffne {history}. Fehlt ein Ergebnis, wähle {allTools} und leere die Suche. Notiere die Einheiten oder den Grund für eine Wahl. Suche dann nach einem Wort aus der Notiz."
+    "history": "Durchsuchen Sie den Verlauf nach Werkzeug. Öffnen Sie einen Eintrag, um Rechenschritte zu lesen oder eine Notiz hinzuzufügen. Durch Anheften bleibt ein Ergebnis erhalten, wenn ältere ungeschützte Einträge ablaufen.",
+    "safe": "Heften Sie vor dem Löschen wichtige Einträge an und exportieren Sie eine Sicherung. Anheften verhindert den automatischen Ablauf und erstellt keine zweite Kopie.",
+    "find": "Öffnen Sie {history}. Fehlt ein Ergebnis, wählen Sie {allTools} und leeren Sie die Suche. Notieren Sie die Einheiten oder den Grund für eine Wahl. Suchen Sie dann nach einem Wort aus der Notiz."
   },
   "minis-dock": {
     "title": "Mini-Fenster und Infobereich",
-    "body": "In der Desktop-App öffnet {mini} einen einfachen oder wissenschaftlichen Mini. Unter Windows lässt sich die Rechnertaste einem neuen Mini zuweisen, die Stecknadel hält ihn im Vordergrund. Nutze im Browser und am Telefon den Hauptarbeitsbereich. Eigenständige Minifenster und die Rechnertaste des Betriebssystems gehören zur Desktop-App. Bis zu 50 Minis können gleichzeitig geöffnet sein. Wenn du die Rechnertaste zugewiesen hast, schalte das in den Einstellungen aus, bevor du die App deinstallierst oder löschst. Beim Ausschalten erhält die Taste ihre frühere Funktion zurück, beim Deinstallieren nicht.",
-    "tip": "Der einfache Mini startet auf dem Desktop mit {basic}, mit Verlauf mit {wide}. Größe und Zustand der Leiste bleiben gespeichert. Der wissenschaftliche Mini startet bei genügend Platz mit {sciSize}, einschließlich einer 36 Pixel hohen Titelleiste. Die Starthöhe beträgt höchstens 82% der Monitorhöhe. Ziehe eine Ecke für proportionale Größenänderung. {dock} öffnet Verlauf und Speicher im Hauptfenster.",
-    "tray": "Unter Windows hält {keepTray} nach dem Schließen des letzten Fensters eine Mini bereit. Ändere dies in {settingsApp} unter {advanced}. Klicke vor dem Trennen eines tragbaren Laufwerks mit der rechten Maustaste auf das Symbol im Infobereich und wähle {quit}."
+    "body": "In der Desktop-App öffnet {mini} einen einfachen oder wissenschaftlichen Mini. Unter Windows lässt sich die Rechnertaste einem neuen Mini zuweisen, die Stecknadel hält ihn im Vordergrund. Nutzen Sie im Browser und am Telefon den Hauptarbeitsbereich. Eigenständige Minifenster und die Rechnertaste des Betriebssystems gehören zur Desktop-App. Bis zu 50 Minis können gleichzeitig geöffnet sein. Wenn Sie die Rechnertaste zugewiesen haben, schalten Sie das in den Einstellungen aus, bevor Sie die App deinstallieren oder löschen. Beim Ausschalten erhält die Taste ihre frühere Funktion zurück, beim Deinstallieren nicht.",
+    "tip": "Der einfache Mini startet auf dem Desktop mit {basic}, mit Verlauf mit {wide}. Größe und Zustand der Leiste bleiben gespeichert. Der wissenschaftliche Mini startet bei genügend Platz mit {sciSize}, einschließlich einer 36 Pixel hohen Titelleiste. Die Starthöhe beträgt höchstens 82% der Monitorhöhe. Ziehen Sie eine Ecke für proportionale Größenänderung. {dock} öffnet Verlauf und Speicher im Hauptfenster.",
+    "tray": "Unter Windows hält {keepTray} nach dem Schließen des letzten Fensters eine Mini bereit. Ändern Sie dies in {settingsApp} unter {advanced}. Klicken Sie vor dem Trennen eines tragbaren Laufwerks mit der rechten Maustaste auf das Symbol im Infobereich und wählen Sie {quit}."
   },
   "appearance": {
     "title": "Darstellung, Sprache und Barrierefreiheit",
-    "body": "Wähle Obsidian, Tageslicht, Retro oder das Systemdesign. Hoher Kontrast ist voreingestellt. Standard verwendet die weicheren Farben des Designs. Die Geräteoption übernimmt die Kontrastvorgabe des Systems. Unter „Wissenschaftlich“ wählst du das Gehäuse des AGY-100 Pro, etwa Retrograu für einen dunklen Arbeitsbereich. Beim Wechsel des App-Designs bleibt das Gehäuse gleich. Der wissenschaftliche Minirechner übernimmt dieselbe Einstellung. Das App-Symbol kann dem Design folgen oder gleich bleiben. Der Browser fragt vor dem Ändern eines installierten Symbols eventuell nach. Unter Windows behalten angeheftete Verknüpfungen mitunter das ursprüngliche Symbol.",
+    "body": "Wählen Sie Obsidian, Tageslicht, Retro oder das Systemdesign. Hoher Kontrast ist voreingestellt. Standard verwendet die weicheren Farben des Designs. Die Geräteoption übernimmt die Kontrastvorgabe des Systems. Unter „Wissenschaftlich“ wählen Sie das Gehäuse des AGY-100 Pro, etwa Retrograu für einen dunklen Arbeitsbereich. Beim Wechsel des App-Designs bleibt das Gehäuse gleich. Der wissenschaftliche Minirechner übernimmt dieselbe Einstellung. Das App-Symbol kann dem Design folgen oder gleich bleiben. Der Browser fragt vor dem Ändern eines installierten Symbols eventuell nach. Unter Windows behalten angeheftete Verknüpfungen mitunter das ursprüngliche Symbol.",
     "tip": "Es gibt zwölf Sprachen und Schriftgrößen von 100% bis 150%. Arabisch spiegelt die Navigation und bietet arabisch-indische Ziffern. Formeln behalten ihre Leserichtung. Beim Sprachwechsel im Handbuch bleiben Kapitel und Rechnersprache erhalten.",
-    "after": "Multipliziere im wissenschaftlichen Rechner nach {quick} mit 4. Mit {useResult} erhältst du 20. Mit {editFormula} bleibt der Term stehen und du erhältst 14. Ändere dies unter {scientificSection}."
+    "after": "Multiplizieren Sie im wissenschaftlichen Rechner nach {quick} mit 4. Mit {useResult} erhalten Sie 20. Mit {editFormula} bleibt der Term stehen und Sie erhalten 14. Ändern Sie dies unter {scientificSection}."
   },
   "shortcuts": {
     "title": "Tastenkürzel",
-    "note": "F1 oder ? öffnet die Tastenübersicht. Verlasse vor einem Arbeitsbereichskürzel das Textfeld. Schließe offene Menüs mit Esc. Manche Tasten sind durch Browser oder System belegt."
+    "note": "F1 oder ? öffnet die Tastenübersicht. Verlassen Sie vor einem Arbeitsbereichskürzel das Textfeld. Schließen Sie offene Menüs mit Esc. Manche Tasten sind durch Browser oder System belegt."
   },
   "backup": {
     "title": "Datensicherung und Datenschutz",
-    "body": "Die Anwendung von CipherVaults speichert deine Arbeit lokal ohne Telemetrie. Die Aufbewahrungsfrist betrifft ungeschützte Einträge. Angeheftete, markierte oder kommentierte Einträge bleiben erhalten. Exportiere JSON als Sicherung oder CSV zur Auswertung. Dokumente in einem neueren unbekannten Format bleiben schreibgeschützt.",
-    "do": "Wähle in {settingsApp} unter {historySection} den Eintrag {exportJson}. Die Datei enthält Einstellungen, Countdowns, Verlauf, Notizen, Speicher, wissenschaftliche Sitzung, Statistiklisten und gespeicherte Figuren. Bewahre sie vertraulich auf.",
-    "recover": "Exportiere deine Arbeit vor {importJson}. Der Import kann Einstellungen und Projektdaten ersetzen. Prüfe danach eine Rechnung und eine Notiz. Behalte bei Speicherwarnungen die Originaldatei und exportiere nach Möglichkeit eine Rettungskopie.",
+    "body": "Die Anwendung von CipherVaults speichert Ihre Arbeit lokal ohne Telemetrie. Die Aufbewahrungsfrist betrifft ungeschützte Einträge. Angeheftete, markierte oder kommentierte Einträge bleiben erhalten. Exportieren Sie JSON als Sicherung oder CSV zur Auswertung. Dokumente in einem neueren unbekannten Format bleiben schreibgeschützt.",
+    "do": "Wählen Sie in {settingsApp} unter {historySection} den Eintrag {exportJson}. Die Datei enthält Einstellungen, Countdowns, Verlauf, Notizen, Speicher, wissenschaftliche Sitzung, Statistiklisten und gespeicherte Figuren. Behandeln Sie diese Datei vertraulich.",
+    "recover": "Exportieren Sie Ihre Arbeit vor {importJson}. Der Import kann Einstellungen und Projektdaten ersetzen. Prüfen Sie danach eine Rechnung und eine Notiz. Behalten Sie bei Speicherwarnungen die Originaldatei und exportieren Sie nach Möglichkeit eine Rettungskopie.",
     "size": "Der wissenschaftliche Rechner speichert bis zu `1 MiB` je Sitzung. Wählen Sie bei einer zu großen Sitzung vor dem Schließen {recovery}. Die Datei enthält das Arbeitsblatt, doch beim Import gilt dieselbe Grenze. Nach dem Export können Sie das bestätigte Ergebnis mit {ac} aus der Anzeige löschen. Falls dadurch genug Platz frei wird und die Warnung erlischt, exportieren Sie erneut."
   },
   "troubleshooting": {
     "title": "Fehler beheben",
-    "errors": "Im komplexen Modus liefert {negativeRoot} die Hauptwurzel. Im reellen Modus führt diese Eingabe zu einem Bereichsfehler. Eine singuläre Matrix besitzt keine Inverse. Bewege dich im Menü mit den Pfeiltasten, bestätige mit {enter} und kehre mit Esc zum Editor zurück.",
-    "noTool": "Fehlt ein Rechner-Reiter? Öffne {workspace} in {settingsApp}. Wähle ein Profil mit diesem Werkzeug oder alle sechs Werkzeuge. Eine Mini bietet weniger als das Hauptfenster.",
-    "input": "Prüfe bei einem Fehler leere Kästchen, fehlende Klammern und das Dezimaltrennzeichen. Probiere zuerst {exName}. Erhältst du 3, setze den Term Stück für Stück wieder zusammen.",
-    "graph": "Prüfe bei einem leeren Diagramm die aktive Funktion, ihre Variable und den sichtbaren Bereich. Teste {quadratic} mit beiden Achsen von −5 bis 5. Stehen Werte in der Tabelle, prüfe die senkrechten Grenzen.",
-    "memory": "Ein fehlender Name kann zu einer Liste in einer anderen Datei gehören. Prüfe Dateinummer und Liste vor der Eingabe. Suche alte Ergebnisse in {history}, bevor du den Speicher änderst.",
-    "sleep": "Ist die Anzeige dunkel, drücke ON. Eine geschlossene App kann noch im Windows-Infobereich laufen. Öffne sie dort, bevor du ein zweites Fenster startest."
+    "errors": "Im komplexen Modus liefert {negativeRoot} die Hauptwurzel. Im reellen Modus führt diese Eingabe zu einem Bereichsfehler. Eine singuläre Matrix besitzt keine Inverse. Bewegen Sie sich im Menü mit den Pfeiltasten, bestätigen Sie mit {enter} und kehren Sie mit Esc zum Editor zurück.",
+    "noTool": "Fehlt ein Rechner-Reiter? Öffnen Sie {workspace} in {settingsApp}. Wählen Sie ein Profil mit diesem Werkzeug oder alle sechs Werkzeuge. Eine Mini bietet weniger als das Hauptfenster.",
+    "input": "Prüfen Sie bei einem Fehler leere Kästchen, fehlende Klammern und das Dezimaltrennzeichen. Probieren Sie zuerst {exName}. Erhalten Sie 3, setzen Sie den Term Stück für Stück wieder zusammen.",
+    "graph": "Prüfen Sie bei einem leeren Diagramm die aktive Funktion, ihre Variable und den sichtbaren Bereich. Testen Sie {quadratic} mit beiden Achsen von −5 bis 5. Stehen Werte in der Tabelle, prüfen Sie die senkrechten Grenzen.",
+    "memory": "Ein fehlender Name kann zu einer Liste in einer anderen Datei gehören. Prüfen Sie Dateinummer und Liste vor der Eingabe. Suchen Sie alte Ergebnisse in {history}, bevor Sie den Speicher ändern.",
+    "sleep": "Ist die Anzeige dunkel, drücken Sie ON. Eine geschlossene App kann noch im Windows-Infobereich laufen. Öffnen Sie das Fenster dort, bevor Sie ein zweites starten."
   },
   "limits": {
     "title": "Genauigkeit und Grenzen",
@@ -505,7 +505,7 @@
     "pctMode": "Wissenschaftliche Erweiterungen von PCT",
     "pctRule": "PCT berechnet 0^0 = 1, erweitert die Fakultät mit Γ(x+1), sofern der Wert endlich ist, und erlaubt positive gebrochene Freiheitsgrade bei χ² und F. Würfel können jede ganzzahlige Seitenzahl von 4 bis 20 haben.",
     "details": "FIX bestimmt die Nachkommastellen, SCI die signifikanten Stellen und NORM1/2 den Umschaltpunkt zur Exponentialdarstellung kleiner Werte. Exakte Rechnungen erhalten unterstützte symbolische Formen. decimal34 rundet auf 34 signifikante Stellen. Graphen und statistische Inferenz verwenden binary64. Fehlt eine Fehlerschätzung, ist sie unbekannt. Ein Zahlenwert allein belegt die Eignung eines physikalischen Modells nicht.",
-    "compare": "PCT hat eigene Menüs, Rechenregeln und Speicherfunktionen. Anleitungen für Taschenrechner können abweichen. Prüfe mit den Namen aus dieser Anleitung, welche Funktionen hier verfügbar sind.",
+    "compare": "PCT hat eigene Menüs, Rechenregeln und Speicherfunktionen. Anleitungen für Taschenrechner können abweichen. Prüfen Sie mit den Namen aus dieser Anleitung, welche Funktionen hier verfügbar sind.",
     "exact": "Eine ganze Zahl, ein gekürzter Bruch oder ein unterstützter symbolischer Ausdruck kann exakt sein. So ist {third} exakt. Die Dezimalanzeige ist gerundet. Auch der exakte Speicher ist begrenzt.",
     "decimal": "PCT speichert bis zu 34 signifikante Dezimalstellen mit Exponenten von −9999 bis 9999. Grundrechenarten runden zum nächsten Wert, bei Gleichstand zur geraden Endziffer. Zwischenrundung und Auslöschung können die Genauigkeit verringern.",
     "binary": "Binäre Gleitkommazahlen haben 53 signifikante Bits. Bei {large} beträgt der Abstand benachbarter Werte 2. Graphen, numerische Analysis und viele statistische Verfahren nutzen diese Darstellung.",
@@ -518,7 +518,7 @@
     "statistics": "Die Populationsvarianz teilt durch n. Die übliche Stichprobenvarianz teilt durch n − 1 und erfordert mindestens zwei Beobachtungen. Eine Anpassung hängt von Modell, Reihenfolge, Gewichten und fehlenden Werten ab.",
     "measurement": "Für Temperaturen und Temperaturdifferenzen gelten verschiedene Regeln. Bei {tempAbs} gibt es eine Verschiebung, bei {tempDiff} entfällt sie. Eine gemessene Konstante kann auch bei vollständiger Speicherung der veröffentlichten Stellen unsicher sein.",
     "words": "Eine Ganzzahl fester Breite behält die Bits des gewählten Wortes. Die Anzeigen mit und ohne Vorzeichen deuten dasselbe Bitmuster. Das Maximum ohne Vorzeichen bei b Bits ist {bitLimit}.",
-    "warning": "Halte Warnungen mit den Ergebnissen fest. Eine fehlende Fehler- oder Unsicherheitsangabe ist unbekannt. Nur eine ausdrückliche Null bedeutet null. Eine Iterationsgrenze oder ein Definitionsfehler ist kein Zahlenwert."
+    "warning": "Halten Sie Warnungen mit den Ergebnissen fest. Eine fehlende Fehler- oder Unsicherheitsangabe ist unbekannt. Nur eine ausdrückliche Null bedeutet null. Eine Iterationsgrenze oder ein Definitionsfehler ist kein Zahlenwert."
   },
   "standards": {
     "title": "Normen und Quellen",
@@ -526,7 +526,7 @@
     "format": "Referenz für Rundung, Wertebereiche und Ausnahmen bei Gleitkommazahlen. PCT definiert ein eigenes Profil decimal34. Die Stellenzahl allein belegt keine Konformität mit decimal128.",
     "interval": "Historische Referenz zur Intervallarithmetik mit Status inaktiv und reserviert. Version 3 bietet keine garantierten Intervalleinschlüsse.",
     "si": "Referenz für SI-Definitionen und Dezimalpräfixe. Auch ein definiertes Verhältnis muss für die Anzeige eventuell gerundet werden.",
-    "constants": "Ausgabe für physikalische Konstanten. Bewahre bei einem Messwert Einheit und veröffentlichte Standardunsicherheit auf.",
+    "constants": "Ausgabe für physikalische Konstanten. Bewahren Sie bei einem Messwert Einheit und veröffentlichte Standardunsicherheit auf.",
     "gum": "Leitfaden zu Messmodellen, Eingaben, Nichtlinearität und Berichten. Version 3 trennt Unsicherheit und Rundung. Allgemeine Unsicherheitsfortpflanzung ist nicht enthalten.",
     "multi": "Monte-Carlo-Fortpflanzung und mehrere Ausgangsgrößen sind künftige Bezugspunkte. Zufallsversuche im Wahrscheinlichkeitsrechner liefern keine Messunsicherheitsfortpflanzung.",
     "strd": "Vier statistische Datensätze prüfen ausgewählte Momente, eine quadratische Anpassung und eine Varianzanalyse. Die Referenzwerte gehören zu den Daten und zertifizieren die App nicht.",
@@ -538,17 +538,17 @@
   },
   "verification": {
     "title": "Prüfung und Audit",
-    "lead": "Bestimme Build und Operation genau. Notiere Plattform, Version, Eingaben in Originalreihenfolge, Einheiten, Winkelmodus, Ergebnis, Methode und Warnungen. Bewahre gespeicherten und angezeigten Wert auf.",
+    "lead": "Bestimmen Sie Build und Operation genau. Notieren Sie Plattform, Version, Eingaben in Originalreihenfolge, Einheiten, Winkelmodus, Ergebnis, Methode und Warnungen. Bewahren Sie gespeicherten und angezeigten Wert auf.",
     "compare": "Bei ausgewählten Näherungen ist A der beobachtete Wert und E die unabhängige Referenz. Es gilt {comparison}. Ist E null, zählt nur die absolute Toleranz.",
-    "check": "Diese Schwellen gelten für bestimmte Tests. Einzelregeln haben Vorrang. Exakte Felder und Fehlercodes müssen genau übereinstimmen. Prüfe die kleine Randwahrscheinlichkeit separat, wenn die andere nahe eins liegt.",
+    "check": "Diese Schwellen gelten für bestimmte Tests. Einzelregeln haben Vorrang. Exakte Felder und Fehlercodes müssen genau übereinstimmen. Prüfen Sie die kleine Randwahrscheinlichkeit separat, wenn die andere nahe eins liegt.",
     "versions": "Native Version und WebAssembly teilen sich den Rechencode. Gleiche Ergebnisse zeigen Übereinstimmung für diese Eingabe. Unabhängige Referenzen prüfen die Mathematik gesondert.",
-    "evidence": "Im Quellbaum liegen Methodenhinweise, Abdeckungsmatrix, Testfälle und Auswertungscode. Verwende die Revision des geprüften Builds. Ein dokumentiertes Ziel hat nicht zwingend ein aufgezeichnetes Ergebnis.",
+    "evidence": "Im Quellbaum liegen Methodenhinweise, Abdeckungsmatrix, Testfälle und Auswertungscode. Verwenden Sie die Revision des geprüften Builds. Ein dokumentiertes Ziel hat nicht zwingend ein aufgezeichnetes Ergebnis.",
     "exclusions": "Laborschnittstelle, Programmierumgebung und allgemeine Unsicherheitsfortpflanzung liegen außerhalb dieser Version. Gerätespezifische Anweisungen sind eventuell nicht übertragbar.",
-    "follow": "Sichere bei strittigen Ergebnissen die kleinste reproduzierbare Eingabe und die Quelle des Sollwerts. Vergleiche nach Möglichkeit Anzeige, Begleitbereich, Verlauf und Export.",
+    "follow": "Sichern Sie bei strittigen Ergebnissen die kleinste reproduzierbare Eingabe und die Quelle des Sollwerts. Vergleichen Sie nach Möglichkeit Anzeige, Begleitbereich, Verlauf und Export.",
     "assessment": "Die acht Prüfpunkte benennen die gesuchten Nachweise. Ein bestandener Fall gilt für seine Eingaben, Einstellungen und Plattform. Eine unabhängige Beurteilung steht für sich."
   },
   "about-credits": {
     "title": "Über PCT und Mitwirkende",
-    "build": "PCT nutzt auf dem Desktop und in der WebAssembly-Version denselben Rechencode in Rust. Sobald die App auf deinem Gerät verfügbar ist, kannst du offline arbeiten. Rechner, Anleitung und Versionshinweise gehören zu dieser Version."
+    "build": "PCT nutzt auf dem Desktop und in der WebAssembly-Version denselben Rechencode in Rust. Sobald die App auf Ihrem Gerät verfügbar ist, können Sie offline arbeiten. Rechner, Anleitung und Versionshinweise gehören zu dieser Version."
   }
 }

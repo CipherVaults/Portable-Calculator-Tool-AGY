@@ -25,6 +25,7 @@ These changes are on the development branch. For the published build and its kno
 
 ## Manual
 
+- The German manual now addresses you as Sie throughout and the Spanish manual as tú. Both had switched between two forms. App labels and examples are unchanged.
 - The Date and Percentage chapters explain how to change modes on a phone, how to choose between two similar percentage formulas and how to save and reopen countdowns. The instructions use the actual button names in all 12 languages.
 - Firefox can show the bundled PCT icon while the manual opens. This prevents a blocked request for a site icon before the reader applies your chosen finish or launcher icon.
 
