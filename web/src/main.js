@@ -2228,14 +2228,17 @@ async function boot() {
   clearHistoryBtn.addEventListener("click", () => {
     clearHistoryBtn.classList.add("hidden");
     clearHistoryConfirm.classList.remove("hidden");
+    // The button that had focus is gone. Keep keyboard users in place, on the safe choice.
+    byId("cancelClearHistoryBtn").focus();
   });
-  byId("cancelClearHistoryBtn").addEventListener("click", () => {
+  const closeClearHistoryConfirm = () => {
     clearHistoryConfirm.classList.add("hidden");
     clearHistoryBtn.classList.remove("hidden");
-  });
+    clearHistoryBtn.focus();
+  };
+  byId("cancelClearHistoryBtn").addEventListener("click", closeClearHistoryConfirm);
   byId("confirmClearHistoryBtn").addEventListener("click", async () => {
-    clearHistoryConfirm.classList.add("hidden");
-    clearHistoryBtn.classList.remove("hidden");
+    closeClearHistoryConfirm();
     if (getStoreStatus("history").readOnly) return;
 
     const pinnedScope = historyModeFilter.value === "pinned";
@@ -3177,7 +3180,6 @@ async function boot() {
     onClearHistory: () => {
       historyDock?.openHistory();
       clearHistoryBtn.click();
-      byId("cancelClearHistoryBtn").focus();
     },
     onSelectTheme: handleSelectTheme,
     onSelectLocale: handleSelectLocale,

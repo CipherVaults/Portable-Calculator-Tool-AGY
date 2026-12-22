@@ -80,3 +80,12 @@ test("dropdowns on the light calculator screen are painted light in every theme"
   assert.ok(light.length > 0);
   for (const color of light) assert.ok(parseInt(color.slice(1, 3), 16) > 0xc0, `${color} is not a light screen`);
 });
+
+test("asking to clear History keeps the keyboard focus in place at every step", () => {
+  const source = read("src/main.js");
+  const start = source.indexOf('clearHistoryBtn.addEventListener("click"');
+  const flow = source.slice(start, source.indexOf("const pinnedScope", start));
+  assert.match(flow, /clearHistoryConfirm\.classList\.remove\("hidden"\);[\s\S]*?byId\("cancelClearHistoryBtn"\)\.focus\(\);/);
+  assert.match(flow, /closeClearHistoryConfirm = \(\) => \{[\s\S]*?clearHistoryBtn\.focus\(\);\s*\};/);
+  assert.match(flow, /"confirmClearHistoryBtn"\)\.addEventListener\("click", async \(\) => \{\s*closeClearHistoryConfirm\(\);/);
+});
