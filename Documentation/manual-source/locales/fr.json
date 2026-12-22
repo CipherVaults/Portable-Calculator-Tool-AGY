@@ -159,7 +159,7 @@
     "test": "Ouvrez {angle} et choisissez DEG. Calculez le sinus de 30. Vous devez lire {decimal}. En mode RAD, ce même nombre représente 30 radians. Rétablissez votre unité après cet essai.",
     "wake": "Appuyez sur {shift} puis sur {ac} pour éteindre l’écran. Le logo PCT apparaît brièvement aux couleurs de la calculatrice. Les touches bougent encore et peuvent émettre un son, mais seule la touche ON exécute une commande. ON ouvre à tout moment l’écran de démarrage choisi. Votre travail est conservé quand vous changez d’espace de travail.",
     "check": "Essayez FIX 2 avec {third}. Vous voyez deux décimales. SCI 2 affiche deux chiffres significatifs. ENG utilise des puissances de dix par pas de trois. Revenez à NORM 1 après l’essai.",
-    "hold": "Maintenez DEL (`⌫`) pour continuer à effacer. Après une courte pause, un élément disparaît à la fois, jusqu’à ce que vous relâchiez la touche ou atteigniez le début du texte. Désactivez {hold} à la fin des réglages pour effacer une seule fois par appui. {shift} puis DEL reste INS.",
+    "hold": "Maintenez DEL (`⌫`) enfoncé pour continuer à effacer. Après une courte pause, un élément disparaît à la fois, jusqu’à ce que vous relâchiez la touche ou atteigniez le début du texte. Désactivez {hold} à la fin des réglages pour effacer une seule fois par appui. {shift} puis DEL reste INS.",
     "options": "Affichez les numéros des options pour apprendre les raccourcis. Choisissez si {format} bascule directement ou ouvre un menu. Les options d’un graphique actif permettent de régler axes, grille et légendes."
   },
   "worksheet-lists": {

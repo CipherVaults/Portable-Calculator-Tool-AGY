@@ -1054,7 +1054,7 @@
   "lcd.displayManual": "Ouvrez les paramètres sur la calculatrice ou dans le volet de travail. Affichage permet de changer la police, la taille du texte et la luminosité de l’écran de la calculatrice uniquement. Retour remonte d’un niveau et Terminé vous ramène à votre travail. Réinitialiser l’affichage conserve les calculs et les paramètres mathématiques.",
   "lcd.startManual": "Par défaut, la calculatrice scientifique s’ouvre sur Calcul. Appuyez sur HOME, puis choisissez Réglages (I) et Écran de démarrage. ACCUEIL affiche la grille des applications. Dernière appli rouvre la dernière application sur le même onglet. Votre travail reste intact.",
   "lcd.optionNumbers": "Afficher les numéros des options",
-  "lcd.holdDelete": "Maintenir DEL pour répéter",
+  "lcd.holdDelete": "Maintenir DEL enfoncé pour répéter",
   "lcd.apps": "Applications",
   "lcd.symbols": "Symboles",
   "lcd.calculate": "Calcul",

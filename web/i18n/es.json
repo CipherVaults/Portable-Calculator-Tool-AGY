@@ -1054,7 +1054,7 @@
   "lcd.displayManual": "Abre los ajustes en la calculadora o en el panel de trabajo. En Pantalla puedes cambiar la letra, el tamaño del texto y el brillo de la pantalla de la calculadora. Usa Atrás para subir un nivel o Listo para volver a tu trabajo. Restablecer la pantalla conserva los cálculos y los ajustes matemáticos.",
   "lcd.startManual": "La calculadora científica se abre en Calcular de forma predeterminada. Pulsa HOME y elige Ajustes (I) y luego Pantalla inicial. Selecciona INICIO para ver las aplicaciones o Última app para volver a la aplicación y la pestaña anteriores. El cambio conserva tu trabajo.",
   "lcd.optionNumbers": "Mostrar números de opción",
-  "lcd.holdDelete": "Mantener DEL para repetir",
+  "lcd.holdDelete": "Mantener pulsado DEL para repetir",
   "lcd.apps": "Aplicaciones",
   "lcd.symbols": "Símbolos",
   "lcd.calculate": "Calcular",
