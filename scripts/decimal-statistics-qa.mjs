@@ -218,7 +218,8 @@ async function exercise(browser, url, lang) {
       const saved = scope.locator(".stat-saved");
       await saved.waitFor({ state: "attached" });
       const full = await saved.textContent();
-      assert(full.startsWith(preview.slice(0, -1) + "\n"), lang);
+      // History marks a rounded answer with ≈. The saved text itself has no mark.
+      assert(full.startsWith(preview.replace(/^≈ /, "").slice(0, -1) + "\n"), lang);
       assert(full.includes(messages["lab.meanDifference"]), lang);
       assert(full.includes(messages["lab.scope"]), lang);
       assert.equal(copied, full, lang);
