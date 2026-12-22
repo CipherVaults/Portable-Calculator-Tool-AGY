@@ -824,16 +824,55 @@ fn median_of_integer_range(grouped: &[(f64, f64)], cumulative: &[f64], lo: u64, 
     }
 }
 
-fn weighted_quantile_continuous(grouped: &[(f64, f64)], cumulative: &[f64], target: f64) -> f64 {
-    let idx = cumulative.partition_point(|&c| c < target);
-    if idx >= grouped.len() {
-        return grouped[grouped.len() - 1].0;
+/// The weighted quantile at `quarter`/4 of the total weight: the first value
+/// whose running total reaches that point, or the mean of it and the next
+/// value when the running total lands exactly on it (`on_data` takes the
+/// first value either way). With the typed group totals the comparison is
+/// exact in integers (0.1 + 0.7 is exactly half of 1.6). Without them, a
+/// running total within 1e-12 of the point counts as landing on it, and the
+/// search allows for that before it picks the value.
+fn weighted_quantile(
+    grouped: &[(f64, f64)],
+    cumulative: &[f64],
+    totals: Option<&[u128]>,
+    quarter: u128,
+    on_data: bool,
+) -> f64 {
+    let last = grouped.len() - 1;
+    let pick = |idx: usize, landed: bool| {
+        if idx > last {
+            grouped[last].0
+        } else if landed && !on_data && idx < last {
+            grouped[idx].0 * 0.5 + grouped[idx + 1].0 * 0.5
+        } else {
+            grouped[idx].0
+        }
+    };
+    if let Some(totals) = totals {
+        let mut running = Some(0u128);
+        let scaled: Option<Vec<u128>> = totals
+            .iter()
+            .map(|&t| {
+                running = running?.checked_add(t);
+                running?.checked_mul(4)
+            })
+            .collect();
+        let goal = running.and_then(|w| w.checked_mul(quarter));
+        if let (Some(scaled), Some(goal)) = (scaled, goal) {
+            let idx = scaled.partition_point(|&c| c < goal);
+            return pick(idx, scaled.get(idx) == Some(&goal));
+        }
     }
-    if (cumulative[idx] - target).abs() <= 1e-12 * target.max(1.0) && idx + 1 < grouped.len() {
-        grouped[idx].0 * 0.5 + grouped[idx + 1].0 * 0.5
-    } else {
-        grouped[idx].0
-    }
+    let total = cumulative[last];
+    let target = total * (quarter as f64) / 4.0;
+    let tolerance = 1e-12 * target.max(1.0);
+    let idx = cumulative.partition_point(|&c| c < target - tolerance);
+    pick(
+        idx,
+        cumulative
+            .get(idx)
+            .is_some_and(|&c| (c - target).abs() <= tolerance),
+    )
 }
 
 /// Each distinct value's total frequency as an exact integer count of
@@ -929,7 +968,8 @@ pub(crate) fn summary_weighted(
 
     // Mode, mode count (`Mod:n`), and mode frequency (`Mod:F`)
     let mode_frequency = grouped.iter().map(|&(_, w)| w).fold(0.0_f64, f64::max);
-    let mode: Vec<f64> = match typed_group_totals(values, frequency, &grouped) {
+    let typed = typed_group_totals(values, frequency, &grouped);
+    let mode: Vec<f64> = match typed.as_deref() {
         // Compare each value's total frequency exactly, reading every
         // frequency as typed: 1e12 and 1e12 + 1 are not tied (S-10), while
         // 0.1 + 0.2 and 0.3 are.
@@ -937,7 +977,7 @@ pub(crate) fn summary_weighted(
             let top = totals.iter().copied().max().unwrap_or(0);
             grouped
                 .iter()
-                .zip(&totals)
+                .zip(totals)
                 .filter(|&(_, &t)| t == top)
                 .map(|(&(v, _), _)| v)
                 .collect()
@@ -990,23 +1030,13 @@ pub(crate) fn summary_weighted(
             }
         }
     } else {
-        let med = weighted_quantile_continuous(&grouped, &cumulative, 0.5 * w_total);
-        match quartile_mode {
-            QuartileMode::Standard => (
-                weighted_quantile_continuous(&grouped, &cumulative, 0.25 * w_total),
-                med,
-                weighted_quantile_continuous(&grouped, &cumulative, 0.75 * w_total),
-            ),
-            QuartileMode::OnData => {
-                let i1 = cumulative.partition_point(|&c| c < 0.25 * w_total);
-                let i3 = cumulative.partition_point(|&c| c < 0.75 * w_total);
-                (
-                    grouped[i1.min(grouped.len() - 1)].0,
-                    med,
-                    grouped[i3.min(grouped.len() - 1)].0,
-                )
-            }
-        }
+        // Decimal frequencies: compare running totals of the frequencies as
+        // typed, exactly, as the modes do.
+        let at = |quarter, on_data| {
+            weighted_quantile(&grouped, &cumulative, typed.as_deref(), quarter, on_data)
+        };
+        let on_data = quartile_mode == QuartileMode::OnData;
+        (at(1, on_data), at(2, false), at(3, on_data))
     };
 
     let summary = Summary {

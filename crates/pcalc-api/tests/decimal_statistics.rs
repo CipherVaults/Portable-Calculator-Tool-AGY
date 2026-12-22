@@ -368,3 +368,37 @@ fn weighted_means_and_modes_are_exact_for_any_order_and_weight() {
         assert_eq!(s["result"]["estimate"], mean, "{s}");
     }
 }
+
+#[test]
+fn weighted_quartiles_compare_the_typed_frequencies_exactly() {
+    // Exact fractions with the frequencies as typed: 0.1 + 0.7 is exactly
+    // half of 1.6, so the median averages 2 and 3; 0.6 is exactly three
+    // quarters of 0.8, so q3 averages 1 and 2. Row order and a common scale
+    // (including one with more than 18 decimal places) change nothing.
+    let cases: [(&[f64], &[f64], [f64; 3]); 2] = [
+        (&[1.0, 2.0, 3.0], &[0.1, 0.7, 0.8], [2.0, 2.5, 3.0]),
+        (&[1.0, 2.0, 3.0], &[0.6, 0.1, 0.1], [1.0, 1.0, 1.5]),
+    ];
+    for (values, weights, [q1, median, q3]) in cases {
+        for scale in [1.0, 1e-3, 1.234_567_891_234_5e-7] {
+            for reverse in [false, true] {
+                let mut xs = values.to_vec();
+                let mut ws: Vec<f64> = weights.iter().map(|w| w * scale).collect();
+                if reverse {
+                    xs.reverse();
+                    ws.reverse();
+                }
+                let s = request(
+                    "calc.stats",
+                    json!({"action":"summary","values":xs,"frequency":ws}),
+                );
+                let r = &s["result"];
+                assert_eq!(
+                    [&r["q1"], &r["median"], &r["q3"]],
+                    [q1, median, q3].map(|v| json!(v)).each_ref(),
+                    "{xs:?} {ws:?}: {s}"
+                );
+            }
+        }
+    }
+}
