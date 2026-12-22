@@ -1455,6 +1455,8 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
   .companion-header #companionDocument { display: inline; flex: 1 1 8rem; text-align: end; }
   .companion-modes { flex: 1; }
   .companion-modes button { flex: 1 1 auto; }
+  /* Large text needs this room, or the two words break inside. */
+  .companion-header .companion-modes button { padding-inline: .1rem; }
 }
 @media (forced-colors: active) {
   .companion-modes [aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }

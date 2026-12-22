@@ -169,3 +169,9 @@ test("a deleted History entry never leaves the focus on another delete button", 
     globalThis.document = saved;
   }
 });
+
+test("the panel's two mode words and the Geometry heading stay whole at 150% text", () => {
+  assert.match(css("scientific"), /@container \(max-width: 29rem\) \{[^@]*\.companion-header \.companion-modes button \{ padding-inline: \.1rem; \}/);
+  assert.match(rule(css("lcd"), ".geo-header :is(h2,strong)"), /overflow-wrap: break-word/);
+  assert.match(css("lcd"), /\.geo-header \{ flex-wrap: wrap; \}/);
+});
