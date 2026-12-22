@@ -1396,8 +1396,9 @@
 .stat-companion .stat-data th:not(:first-child, [scope="row"]) { inline-size: 19%; }
 #sciRightWorkbench .stat-companion .stat-data th button { padding-inline: .4em; overflow: visible; }
 #sciRightWorkbench .stat-companion .stat-data td button { inline-size: 0; min-inline-size: 100%; }
-/* Leave room for the focus ring, which the scrolling frame would clip. */
-.stat-companion .stat-table-scroll { margin: -3px; padding: 3px; max-inline-size: calc(100% + 6px); }
+/* Leave room for a list button's focus ring, which the scrolling frame would
+   clip. Result tables have no buttons and stay inside their panel. */
+.stat-companion .stat-table-scroll:has(> .stat-data) { margin: -3px; padding: 3px; max-inline-size: calc(100% + 6px); }
 .stat-table-scroll { min-inline-size:0; max-inline-size:100%; overflow-x:auto; overscroll-behavior-inline:contain; }
 .stat-numeric :is(td,th) { text-align:end; padding:.28em .45em; overflow-wrap:normal; }
 .stat-lcd .stat-numeric :is(td,th) { padding-inline:.28em; }

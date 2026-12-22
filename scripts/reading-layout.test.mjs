@@ -78,6 +78,8 @@ test("list headings stay whole and the list table can scroll sideways", () => {
   // The phone rule for 44-pixel buttons is stronger than a plain class rule.
   assert.match(rule(css("lcd"), "#sciRightWorkbench .stat-companion .stat-data td button"), /min-inline-size: 100%/);
   assert.match(read("src/tools/stat-lab.js"), /companion \? el\("div", \{ className: "stat-table-scroll" \}, \[table\]\) : table/);
+  // Only the list frame may reach past the panel; result tables must not.
+  assert.doesNotMatch(css("lcd"), /\.stat-companion \.stat-table-scroll \{/);
 });
 
 test("a list cell tells a screen reader its number, not only its place", () => {
