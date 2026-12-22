@@ -241,7 +241,13 @@ fn payment_count(
     let pv_i = w(pv).mul(i)?;
     let den = ann.add(pv_i)?;
     let no_count = || invalid("n", "No positive payment count exists.");
-    let largest = ann.sci_exp().max(pv_i.sci_exp());
+    // The size of the larger term. A zero term has no size (sci_exp reports
+    // 0 for it, which would make a tiny loan look like one near 1).
+    let largest = [ann, pv_i]
+        .into_iter()
+        .filter(|v| !v.is_zero())
+        .map(Wide::sci_exp)
+        .max();
     if den.is_zero() {
         // An exact periodic rate makes a zero exact: the payment only covers
         // interest, so no count repays the balance. Otherwise the zero may be
@@ -253,6 +259,9 @@ fn payment_count(
                 == w(rate);
         return Err(if exact { no_count() } else { sensitive_count() });
     }
+    let Some(largest) = largest else {
+        return Err(sensitive_count());
+    };
     if den.sci_exp() <= largest - 60 {
         // |ann + pv i| is within the working error, so even its sign is unsure.
         return Err(sensitive_count());

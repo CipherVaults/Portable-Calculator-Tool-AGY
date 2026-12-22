@@ -209,3 +209,77 @@ fn payment_counts_are_exact_or_refused_when_the_payment_decides() {
     assert_eq!(out["error"]["code"], "domain_error", "{out}");
     assert!(out["result"].is_null(), "{out}");
 }
+
+#[test]
+fn payment_counts_do_not_depend_on_the_scale_of_the_amounts() {
+    // n depends only on the ratios of pv, pmt and fv. A zero amount has no
+    // size, so it must not make tiny amounts look sensitive. mpmath, 120 digits.
+    let solve = |rate: &str, pv: &str, pmt: &str, fv: &str, payments: u16, begin: bool| {
+        call(
+            json!({"mode":"tvm","solve":"n","rate":rate,"pv":pv,"pmt":pmt,"fv":fv,
+            "payments":payments,"compounds":payments,"begin":begin}),
+        )
+    };
+    for (rate, pv, pmt, fv, payments, n) in [
+        (
+            "12",
+            "1",
+            "0",
+            "-2",
+            12,
+            "69.66071689357488922414190002355847",
+        ),
+        (
+            "12",
+            "0",
+            "-1",
+            "2",
+            12,
+            "1.990147623068710371170072513508065",
+        ),
+        (
+            "1e-35",
+            "1",
+            "0",
+            "-2",
+            1,
+            "6.931471805599453094172321214581766e+36",
+        ),
+    ] {
+        for k in [-40, -29, 0, 29, 40] {
+            let scaled = |v: &str| {
+                if v == "0" {
+                    "0".to_owned()
+                } else {
+                    format!("{v}e{k}")
+                }
+            };
+            let out = solve(
+                rate,
+                &scaled(pv),
+                &scaled(pmt),
+                &scaled(fv),
+                payments,
+                false,
+            );
+            assert_eq!(
+                out["result"]["values"]["n"], n,
+                "{rate} {pv} {pmt} {fv} e{k}: {out}"
+            );
+        }
+    }
+    // Codex's begin-mode payment is still refused at every scale: its 34th
+    // digit decides the count (exact 7529.396...).
+    for k in [-40, 0, 40] {
+        let out = solve(
+            "12.5",
+            &format!("3e{}", k + 5),
+            &format!("-3092.783505154639175257731958762887e{k}"),
+            "0",
+            12,
+            true,
+        );
+        assert_eq!(out["error"]["field"], "n", "e{k}: {out}");
+        assert!(out["result"].is_null(), "{out}");
+    }
+}
