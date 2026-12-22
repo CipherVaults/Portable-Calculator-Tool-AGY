@@ -1,6 +1,6 @@
 //! Signed cash-flow calculations. Monetary amounts and rates stay decimal through serialization.
 use crate::ApiError;
-use calc_num::{Dec, NumError};
+use calc_num::{Dec, NumError, Wide};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -197,6 +197,93 @@ fn periodic(rate: Dec, payments: u16, compounds: u16) -> Result<Dec> {
     Ok(sub.compound_growth_minus_one(d(compounds), d(payments))?)
 }
 
+/// The payment count n = ln((ann - fv i) / (ann + pv i)) / ln(1 + i), with the
+/// periodic rate and every step in 63-digit working precision and one final
+/// rounding. The ratio's distance from one is formed directly. When
+/// ann + pv i nearly cancels (an almost interest-only payment), the working
+/// digits may not support 34 correct digits of n; then the count is refused
+/// rather than shown, because the payment's 34th digit decides the answer.
+/// The refusal starts when ann + pv i cancels by about 27 or more digits
+/// (|ann + pv i| below about 1e-27 of the larger term), fewer when ln of the
+/// ratio is itself small. Ordinary loans cancel by a few digits at most.
+fn payment_count(
+    rate: Dec,
+    payments: u16,
+    compounds: u16,
+    pv: Dec,
+    pmt: Dec,
+    fv: Dec,
+    begin: bool,
+) -> Result<Dec> {
+    let w = Wide::from_dec;
+    let sub = w(rate)
+        .div(Wide::from_i64(100))?
+        .div(Wide::from_i64(i64::from(compounds)))?;
+    let i = if payments == compounds || sub.is_zero() {
+        sub
+    } else {
+        sub.ln_1p()?
+            .mul(Wide::from_i64(i64::from(compounds)))?
+            .div(Wide::from_i64(i64::from(payments)))?
+            .exp_m1()?
+    };
+    if i.is_zero() {
+        if pmt.is_zero() {
+            return Err(invalid("n", "No positive payment count exists."));
+        }
+        return Ok(pv.add(fv)?.neg().div(pmt)?);
+    }
+    let ann = if begin {
+        w(pmt).mul(Wide::ONE.add(i)?)?
+    } else {
+        w(pmt)
+    };
+    let pv_i = w(pv).mul(i)?;
+    let den = ann.add(pv_i)?;
+    let no_count = || invalid("n", "No positive payment count exists.");
+    let largest = ann.sci_exp().max(pv_i.sci_exp());
+    if den.is_zero() {
+        // An exact periodic rate makes a zero exact: the payment only covers
+        // interest, so no count repays the balance. Otherwise the zero may be
+        // rounding, and the sign that decides the answer is unknown.
+        let exact = payments == compounds
+            && sub
+                .mul(Wide::from_i64(100))?
+                .mul(Wide::from_i64(i64::from(compounds)))?
+                == w(rate);
+        return Err(if exact { no_count() } else { sensitive_count() });
+    }
+    if den.sci_exp() <= largest - 60 {
+        // |ann + pv i| is within the working error, so even its sign is unsure.
+        return Err(sensitive_count());
+    }
+    let shift = w(fv).add(w(pv))?.mul(i)?.neg().div(den)?;
+    if shift.cmp_val(Wide::ONE.neg()) != core::cmp::Ordering::Greater {
+        return Err(no_count());
+    }
+    let log_ratio = shift.ln_1p()?;
+    if log_ratio.is_zero() {
+        return Err(no_count());
+    }
+    // Error bound, as powers of ten. Each working step is good to about one
+    // part in 1e62, so ann + pv i carries an absolute error near
+    // 10^(largest exponent - 61); relative to the result that is divided by
+    // |den| and scaled by |shift| / (|1 + shift| ln|1 + shift|) in n.
+    let growth = shift.sci_exp() - Wide::ONE.add(shift)?.sci_exp() - log_ratio.sci_exp();
+    let error_exp = (largest - 61 - den.sci_exp()) + growth.max(0) + 1;
+    if error_exp > -33 {
+        return Err(sensitive_count());
+    }
+    Ok(log_ratio.div(i.ln_1p()?)?.to_dec()?)
+}
+
+fn sensitive_count() -> ApiError {
+    invalid(
+        "n",
+        "The payment count cannot be determined reliably. It depends on digits beyond the precision of these inputs.",
+    )
+}
+
 // The (growth, annuity) pair from expm1(n * log1p(rate)) in 63-digit working
 // precision, each rounded once. Repeated 34-digit squaring drifted at very
 // long horizons; this keeps the principal exact at a zero rate as before.
@@ -369,27 +456,15 @@ pub(super) fn calculate(req: Request) -> Result<Output> {
             } else {
                 let i = periodic(require(rate, "rate")?, payments, compounds)?;
                 if matches!(solve, T::N) {
-                    let ann = if begin {
-                        pmt.mul(Dec::ONE.add(i)?)?
-                    } else {
-                        pmt
-                    };
-                    let count = if i.is_zero() {
-                        pv.add(fv)?.neg().div(pmt)?
-                    } else {
-                        // ln((ann - fv i) / (ann + pv i)) / ln(1 + i), with the
-                        // ratio's distance from one formed directly so a tiny
-                        // rate keeps its digits.
-                        let shift = fv.add(pv)?.mul(i)?.neg().div(ann.add(pv.mul(i)?)?)?;
-                        if shift.cmp(&Dec::NEG_ONE) != core::cmp::Ordering::Greater {
-                            return Err(NumError::Domain(
-                                "Natural logarithm is only defined for positive numbers."
-                                    .to_string(),
-                            )
-                            .into());
-                        }
-                        shift.ln_1p()?.div(i.ln_1p()?)?
-                    };
+                    let count = payment_count(
+                        require(rate, "rate")?,
+                        payments,
+                        compounds,
+                        pv,
+                        pmt,
+                        fv,
+                        begin,
+                    )?;
                     if !count.is_positive() {
                         return Err(invalid("n", "No positive payment count exists."));
                     }

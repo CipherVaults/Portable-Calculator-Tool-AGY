@@ -159,3 +159,53 @@ fn rate_conversion_and_long_schedules_keep_34_digits() {
     );
     close(&out["result"]["values"]["n"], "360");
 }
+
+#[test]
+fn payment_counts_are_exact_or_refused_when_the_payment_decides() {
+    use calc_num::Dec;
+    let solve = |rate: &str, pv: &str, pmt: &str, payments: u16, compounds: u16| {
+        call(
+            json!({"mode":"tvm","solve":"n","rate":rate,"pv":pv,"pmt":pmt,"fv":"0",
+            "payments":payments,"compounds":compounds,"begin":false}),
+        )
+    };
+    let close = |got: &Value, want: &str| {
+        let (g, w) = (
+            Dec::parse(got.as_str().unwrap()).unwrap(),
+            Dec::parse(want).unwrap(),
+        );
+        let rel = g.sub(w).unwrap().div(w).unwrap().abs();
+        assert!(rel <= Dec::parse("1e-33").unwrap(), "{got} vs {want}");
+    };
+    // mpmath at 120 digits.
+    let out = solve("12.5", "300000", "-3200", 12, 365);
+    close(
+        &out["result"]["values"]["n"],
+        "383.091323808281334314689756832222",
+    );
+    let out = solve("5", "1e6", "-4166.66666666666666666755828379", 12, 12);
+    close(
+        &out["result"]["values"]["n"],
+        "11999.9999992860587699870761580423",
+    );
+    // An interest-only payment never repays the balance.
+    let out = solve("12", "1000", "-10", 12, 12);
+    assert_eq!(
+        out["error"]["message"], "No positive payment count exists.",
+        "{out}"
+    );
+    // Payment + pv * i is about -2.5e-31 here, about 34 digits of cancellation:
+    // the 34th digit of the payment decides the answer (7538.05...). The
+    // refusal starts near 27 digits of cancellation; loans up to 40 years in
+    // fixFIN_payment_count.py cancel by at most 5.2 digits and none is refused.
+    let out = solve(
+        "12.5",
+        "300000",
+        "-3140.792121219618414315294558343816",
+        12,
+        365,
+    );
+    assert_eq!(out["error"]["field"], "n", "{out}");
+    assert_eq!(out["error"]["code"], "domain_error", "{out}");
+    assert!(out["result"].is_null(), "{out}");
+}

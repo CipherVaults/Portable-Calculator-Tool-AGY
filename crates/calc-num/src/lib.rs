@@ -15,6 +15,7 @@ pub mod positive;
 mod sample;
 mod transcendental;
 mod u256;
+mod wide;
 mod work;
 
 pub use dec::{group_decimal_str, Dec, FormatOptions, PRECISION, SCI_EXP_MAX, SCI_EXP_MIN};
@@ -22,6 +23,7 @@ pub use error::NumError;
 pub use sample::SampleMoments;
 pub use transcendental::AngleUnit;
 pub use u256::pow_mod_u128;
+pub use wide::Wide;
 
 /// Decoupled engine crate version reported by `meta.versions`.
 pub const ENGINE_VERSION: &str = "1.0.0";
