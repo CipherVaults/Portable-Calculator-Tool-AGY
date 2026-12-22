@@ -134,7 +134,11 @@ function physicalKey(id, row, column) {
   return button;
 }
 
-function connectKeypad(deck, onKey, lightKey) {
+const HOLD_DELAY = 450;
+const ARROW_REPEAT = 130;
+const DELETE_REPEAT = 100;
+
+function connectKeypad(deck, onKey, lightKey, eraseTarget) {
   const repeatKeys = new Set(["left", "right", "up", "down"]);
   let held = null;
   let timer = 0;
@@ -154,10 +158,36 @@ function connectKeypad(deck, onKey, lightKey) {
       return;
     }
     held.button.classList.add("is-key-held");
+    if (held.eraseFrom) return repeatErase();
     if (held.passive || !repeatKeys.has(held.button.dataset.keyId)) return;
     held.repeated = true;
     onKey(held.button.dataset.keyId, { touch: held.touch });
-    timer = window.setTimeout(repeat, 130);
+    timer = window.setTimeout(repeat, ARROW_REPEAT);
+  }
+  // A held DEL edits only the field it started in. It ends for good when the text runs out, when
+  // a menu, dialog, modifier or other field takes over, or when something else changes the text,
+  // like an entry opened from History.
+  function repeatErase() {
+    const field = held.eraseFrom;
+    if (eraseTarget() !== field || field.value !== held.text) {
+      held.repeated = true;
+      return;
+    }
+    // After a stall the finger may already be up. Let that arrive first, and never catch up.
+    const late = performance.now() - held.due > DELETE_REPEAT;
+    if (late && !held.waited) held.waited = true;
+    else {
+      held.waited = false;
+      // From here on, letting go adds nothing.
+      held.repeated = true;
+      const before = [field.value, field.selectionStart, field.selectionEnd].join("\n");
+      onKey("delete", { touch: held.touch });
+      if (!held) return;
+      held.text = field.value;
+      if (before === [field.value, field.selectionStart, field.selectionEnd].join("\n")) return;
+    }
+    held.due = performance.now() + DELETE_REPEAT;
+    timer = window.setTimeout(repeat, DELETE_REPEAT);
   }
   deck.addEventListener("pointerdown", (event) => {
     const button = event.target.closest(".instrument-key");
@@ -168,11 +198,13 @@ function connectKeypad(deck, onKey, lightKey) {
     if (pointerKind === "mouse" || pointerKind === "touch") event.preventDefault();
     // If another input wakes the LCD during a hold, releasing the old key
     // must not type a digit into the newly opened worksheet.
+    const field = button.dataset.keyId === "delete" ? eraseTarget() : null;
     held = { button, pointerId: event.pointerId, touch: pointerKind === "touch", repeated: false,
-      passive: button.hasAttribute("aria-disabled") };
+      passive: button.hasAttribute("aria-disabled"), due: performance.now() + HOLD_DELAY, waited: false,
+      eraseFrom: field, text: field?.value };
     lightKey(button, "pointer");
     keySoundDown(button, event);
-    timer = window.setTimeout(repeat, 450);
+    timer = window.setTimeout(repeat, HOLD_DELAY);
   });
   deck.addEventListener("mousedown", (event) => {
     if (pointerKind !== "touch") event.preventDefault();
@@ -245,7 +277,8 @@ function connectKeypad(deck, onKey, lightKey) {
   });
 }
 
-export function mountInstrumentHardware(card, onKey) {
+// eraseTarget returns the text field that a held DEL may keep editing right now, or null.
+export function mountInstrumentHardware(card, onKey, eraseTarget = () => null) {
   const keys = new Map();
   const deck = card.querySelector(".instrument-deck");
   const fragment = document.createDocumentFragment();
@@ -281,7 +314,7 @@ export function mountInstrumentHardware(card, onKey) {
     button.classList.add("is-key-pressed");
     if (source === "flash") flashes.set(button, window.setTimeout(() => clearCue(button), 110));
   }
-  connectKeypad(deck, onKey, lightKey);
+  connectKeypad(deck, onKey, lightKey, eraseTarget);
   let liveRegion = card.querySelector("#sciModifierLive");
   if (!liveRegion) {
     liveRegion = el("span", {

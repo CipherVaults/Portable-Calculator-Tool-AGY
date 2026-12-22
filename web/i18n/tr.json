@@ -1054,6 +1054,7 @@
   "lcd.displayManual": "Hesap makinesinde veya çalışma panelinde ayarları açın. Ekran bölümünde yalnızca hesap makinesi ekranının yazı tipini, yazı boyutunu ve parlaklığını değiştirebilirsiniz. Geri bir üst düzeye, Bitti ise çalışmanıza döner. Ekranı sıfırladığınızda hesaplamalar ve matematik ayarları korunur.",
   "lcd.startManual": "Bilimsel hesap makinesi varsayılan olarak Hesapla ekranında açılır. HOME tuşuna basın. Ayarlar (I) içinden Açılış ekranı seçeneğini açın. Uygulama listesi için ANA MENÜ, önceki uygulamanın son sekmesine dönmek için Son uygulama seçeneğini kullanın. Mevcut çalışmanız korunur.",
   "lcd.optionNumbers": "Seçenek numaralarını göster",
+  "lcd.holdDelete": "Tekrarlamak için DEL tuşunu basılı tut",
   "lcd.apps": "Uygulamalar",
   "lcd.symbols": "Simgeler",
   "lcd.calculate": "Hesapla",

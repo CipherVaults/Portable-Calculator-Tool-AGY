@@ -159,6 +159,7 @@
     "test": "{angle} bölümünü açıp DEG seçin. 30 sayısının sinüsünü hesaplayın. Sonuç {decimal} olmalı. RAD modunda aynı sayı 30 radyanı gösterir. Denemeden sonra eski biriminize dönün.",
     "wake": "Ekranı kapatmak için önce {shift}, sonra {ac} tuşuna basın. PCT logosu kısa süreliğine hesap makinesinin renkleriyle görünür. Tuşlar hareket etmeye ve ses çıkarmaya devam edebilir ancak yalnızca ON komut çalıştırır. Seçtiğiniz başlangıç ekranını istediğiniz zaman ON ile açabilirsiniz. Çalışma alanlarını değiştirdiğinizde çalışmanız korunur.",
     "check": "{third} için FIX 2 iki ondalık basamak, SCI 2 iki anlamlı basamak gösterir. ENG, on kuvvetlerini üçer adımla gruplar. Normal gösterim için NORM 1 seçilir.",
+    "hold": "Silmeyi sürdürmek için DEL (`⌫`) tuşunu basılı tutun. Kısa bir duraklamadan sonra, tuşu bırakana veya metnin başına ulaşana kadar öğeler tek tek silinir. Her basışta yalnızca bir silme istiyorsanız ayarların sonundaki {hold} seçeneğini kapatın. {shift} ve ardından DEL yine INS işlevini görür.",
     "options": "Seçenek numaraları kısayolları gösterir. {format} doğrudan geçiş yapabilir veya menü açabilir. Etkin grafiğin seçenekleri eksenleri, ızgarayı ve etiketleri düzenler."
   },
   "worksheet-lists": {

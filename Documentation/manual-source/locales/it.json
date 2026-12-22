@@ -159,6 +159,7 @@
     "test": "Apri {angle} e scegli DEG. Calcola il seno di 30. Dovresti ottenere {decimal}. In RAD lo stesso numero indica 30 radianti. Ripristina l’unità precedente dopo la prova.",
     "wake": "Premi {shift} e poi {ac} per spegnere lo schermo. Il logo PCT appare brevemente nei colori della calcolatrice. I tasti continuano a muoversi e possono emettere suoni, ma solo ON esegue un comando. Premi ON in qualsiasi momento per aprire la schermata iniziale scelta. Il lavoro resta intatto quando cambi area di lavoro.",
     "check": "Prova FIX 2 con {third}. Vedrai due decimali. SCI 2 mostra due cifre significative. ENG usa potenze di dieci a passi di tre. Alla fine torna a NORM 1.",
+    "hold": "Tieni premuto DEL (`⌫`) per continuare a cancellare. Dopo una breve pausa elimina un elemento alla volta, finché non rilasci il tasto o arrivi all’inizio del testo. Disattiva {hold} in fondo alle impostazioni se vuoi una sola cancellazione per pressione. {shift} e poi DEL resta INS.",
     "options": "Mostra i numeri delle opzioni per imparare le scorciatoie. Scegli se {format} alterna direttamente o apre un menu. Con un grafico attivo puoi regolare assi, griglia ed etichette nelle opzioni."
   },
   "worksheet-lists": {

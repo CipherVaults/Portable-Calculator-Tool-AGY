@@ -1054,6 +1054,7 @@
   "lcd.displayManual": "Abra as configurações na calculadora ou no painel de trabalho. Em Tela, ajuste a fonte, o tamanho do texto e o brilho apenas da tela da calculadora. Voltar sobe um nível e Concluído leva você de volta ao trabalho. Restaurar a tela preserva os cálculos e os ajustes matemáticos.",
   "lcd.startManual": "Por padrão, a calculadora científica abre em Calcular. Pressione HOME e escolha Ajustes (I) e depois Tela inicial. Selecione INÍCIO para ver a grade de apps ou Último app para voltar ao app e à aba anteriores. A mudança preserva seu trabalho.",
   "lcd.optionNumbers": "Mostrar números das opções",
+  "lcd.holdDelete": "Segurar DEL para repetir",
   "lcd.apps": "Aplicativos",
   "lcd.symbols": "Símbolos",
   "lcd.calculate": "Calcular",

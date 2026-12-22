@@ -1,0 +1,266 @@
+import assert from "node:assert/strict";
+import { languageMenu } from "../Documentation/manual-source/examples.mjs";
+
+// Hold DEL to repeat. The page records the time of every edit itself, so the
+// intervals do not include the time that the test driver needs.
+export async function verifyHoldDelete(browser, server) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const source = "123456789012345678901234567890";
+  const pause = ms => page.waitForTimeout(ms);
+  const value = () => page.inputValue("#sciExprInput");
+  const open = async (query = "lang=en") => {
+    await page.goto(server.url + "/?view=scientific&" + query);
+    await page.locator("html[data-engine-ready=true]").waitFor({ state: "attached" });
+    await page.evaluate(() => {
+      window.edits = [];
+      document.addEventListener("input", event => {
+        if (event.target.closest?.("#sciLcdViewport")) window.edits.push(performance.now());
+      }, true);
+    });
+  };
+  const type = (text, start = text.length, end = start) => page.evaluate(([text, start, end]) => {
+    const field = document.getElementById("sciExprInput");
+    field.focus();
+    field.value = text;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    field.setSelectionRange(start, end);
+    window.edits.length = 0;
+  }, [text, start, end]);
+  const centre = id => page.locator('[data-key-id="' + id + '"]').evaluate(node => {
+    node.scrollIntoView({ block: "nearest" });
+    const box = node.getBoundingClientRect();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  });
+  const down = async (id = "delete") => {
+    await page.mouse.move(...await centre(id));
+    await page.evaluate(() => { window.pressed = performance.now(); });
+    await page.mouse.down();
+  };
+  const up = () => page.mouse.up();
+  const hold = async (ms, id) => {
+    await down(id);
+    await pause(ms);
+    await up();
+    await pause(250);
+  };
+  const press = id => page.evaluate(id => document.querySelector('[data-key-id="' + id + '"]').click(), id);
+  // Emulated fingers. A real phone still needs a check by hand.
+  const finger = (type, id, pointerId = 7, primary = true, away = false) => page.evaluate(([type, id, pointerId, primary, away]) => {
+    const node = document.querySelector('[data-key-id="' + id + '"]');
+    const box = node.getBoundingClientRect();
+    node.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true,
+      pointerId, isPrimary: primary, pointerType: "touch", button: type === "pointermove" ? -1 : 0,
+      clientX: box.x + box.width / 2 + (away ? 200 : 0), clientY: box.y + box.height / 2 }));
+  }, [type, id, pointerId, primary, away]);
+  const settled = async () => {
+    const now = await value();
+    await pause(350);
+    assert.equal(await value(), now, "nothing after the hold has ended");
+    return now;
+  };
+  try {
+    await open();
+
+    // A tap and a short hold edit once, on release.
+    await type(source);
+    await hold(40);
+    assert.equal(await value(), source.slice(0, -1));
+    await type(source);
+    await down();
+    await pause(250);
+    assert.equal(await value(), source, "no edit before the hold delay");
+    await up();
+    await pause(400);
+    assert.equal(await value(), source.slice(0, -1));
+
+    // A long hold: first edit after 450 ms, then one every 100 ms, none on release.
+    await type(source);
+    await down();
+    await pause(1650);
+    await up();
+    const left = await settled();
+    const { first, gaps, count } = await page.evaluate(() => ({
+      first: window.edits[0] - window.pressed, count: window.edits.length,
+      gaps: window.edits.slice(1).map((time, i) => time - window.edits[i]),
+    }));
+    assert.equal(left, source.slice(0, -count), "one character for each edit");
+    assert.ok(first >= 445 && first < 700, "first edit after " + first);
+    assert.ok(count >= 6 && count <= 13, "edits " + count);
+    assert.ok(Math.min(...gaps) >= 95, "never faster than 100 ms: " + gaps);
+
+    // It ends where the text ends, without touching anything else.
+    await type("12");
+    await hold(1200);
+    assert.equal(await value(), "");
+    await type("123456", 3);
+    await hold(1300);
+    assert.equal(await value(), "456");
+    await type("123456", 1, 4);
+    await hold(1300);
+    assert.equal(await value(), "56", "the selection goes first");
+    // A fraction comes apart box by box, as with single taps.
+    await type("7+((12)/(34))");
+    const taps = [];
+    for (let i = 0; i < 12 && await value(); i++) {
+      await press("delete");
+      taps.push(await value());
+    }
+    await type("7+((12)/(34))");
+    await page.evaluate(() => {
+      window.steps = [];
+      document.getElementById("sciExprInput").addEventListener("input", event => window.steps.push(event.target.value));
+    });
+    await hold(450 + 100 * 16);
+    const steps = await page.evaluate(() => window.steps);
+    assert.deepEqual(steps, taps.filter((text, i) => text !== (i ? taps[i - 1] : "7+((12)/(34))")));
+    // Each step can be undone on its own.
+    await type("12345");
+    await hold(800);
+    const shorter = await value();
+    assert.ok(shorter.length < 5);
+    await page.locator("#sciExprInput").press("Control+z");
+    assert.equal(await value(), "12345".slice(0, shorter.length + 1));
+
+    // SHIFT then DEL is INS, however long it is held. ALPHA types nothing twice either.
+    await type("12345");
+    await press("shift");
+    await hold(1100);
+    assert.equal(await value(), "12345");
+    await type("12345");
+    await press("alpha");
+    await hold(1100);
+    assert.ok((await value()).length >= 4);
+
+    // Sliding off, a second finger, a cancelled touch and a lost window all stop it at once.
+    for (const stop of [
+      () => page.mouse.move(5, 5),
+      () => page.evaluate(() => window.dispatchEvent(new Event("blur"))),
+      () => press("settings"),
+      async () => { await press("shift"); await press("ac"); },
+      () => page.evaluate(() => document.getElementById("shortcutsBtn").click()),
+      () => page.evaluate(() => document.getElementById("tabUnitsBtn").click()),
+      () => press("shift"),
+      () => press("7"),
+    ]) {
+      await open();
+      await type(source);
+      await down();
+      await pause(700);
+      await stop();
+      const kept = await value();
+      assert.ok(kept.length < source.length, stop + " started");
+      await pause(500);
+      assert.equal(await value(), kept, stop + " stops the hold");
+      await up();
+      await pause(250);
+      assert.equal(await value(), kept, stop + " adds nothing on release");
+    }
+    await open();
+    for (const [type_, id, pointer, primary, away] of [
+      ["pointerdown", "7", 8, false, false], ["pointercancel", "delete", 7, true, false],
+      ["lostpointercapture", "delete", 7, true, false], ["pointermove", "delete", 7, true, true],
+    ]) {
+      await type(source);
+      await finger("pointerdown", "delete");
+      await pause(700);
+      await finger(type_, id, pointer, primary, away);
+      const kept = await value();
+      assert.ok(kept.length < source.length, type_);
+      await pause(400);
+      await finger("pointerup", "delete");
+      assert.equal(await settled(), kept, type_);
+    }
+    await type(source);
+    await finger("pointerdown", "delete");
+    await finger("pointerup", "delete");
+    assert.equal(await settled(), source.slice(0, -1), "a tap with a finger edits once");
+
+    // The text belongs to the hold. Something else that changes it ends the hold.
+    await type(source);
+    await down();
+    await pause(700);
+    await page.evaluate(() => {
+      const field = document.getElementById("sciExprInput");
+      field.value = "987654321";
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await pause(500);
+    await up();
+    assert.equal(await settled(), "987654321");
+
+    // Two boxes on one form. A hold never crosses from one into the other.
+    await press("home");
+    await page.locator("#sciHomeGrid [data-app=equation]").click();
+    const boxes = page.locator("#sciLcdViewport .lcd-content input[type=text]");
+    assert.ok(await boxes.count() > 1);
+    await boxes.nth(0).fill("111111111111");
+    await boxes.nth(1).fill("222222222222");
+    await down();
+    await pause(700);
+    await boxes.nth(0).focus();
+    const kept = [await boxes.nth(0).inputValue(), await boxes.nth(1).inputValue()];
+    assert.ok(kept[1].length < 12 && kept[0].length === 12);
+    await pause(500);
+    await up();
+    await pause(250);
+    assert.deepEqual([await boxes.nth(0).inputValue(), await boxes.nth(1).inputValue()], kept);
+
+    // The arrows keep their own rhythm.
+    await open();
+    await type(source);
+    await page.evaluate(() => {
+      window.moves = [];
+      const field = document.getElementById("sciExprInput");
+      const set = field.setSelectionRange.bind(field);
+      field.setSelectionRange = (...range) => { window.moves.push(performance.now()); return set(...range); };
+    });
+    await hold(1300, "left");
+    const moves = await page.evaluate(() => window.moves);
+    const rhythm = moves.slice(1).map((time, i) => time - moves[i]).filter(gap => gap > 20);
+    assert.ok(moves[0] - await page.evaluate(() => window.pressed) >= 445 && Math.min(...rhythm) >= 125, String(rhythm));
+    assert.equal(await value(), source);
+
+    // Off is a lasting choice. It gives back the single tap.
+    const choose = async () => {
+      await press("settings");
+      const row = page.locator("#sciLcdViewport button", { hasText: "Hold DEL to repeat" });
+      await row.waitFor();
+      await row.evaluate(node => node.click());
+      const on = await row.getAttribute("aria-pressed");
+      await press("settings");
+      return on;
+    };
+    assert.equal(await choose(), "false");
+    await type(source);
+    await hold(1200);
+    assert.equal(await value(), source.slice(0, -1), "off: one edit");
+    await pause(900);
+    await open();
+    await type(source);
+    await hold(1200);
+    assert.equal(await value(), source.slice(0, -1), "off after reopening");
+    assert.equal(await choose(), "true");
+
+    // The same choice on the LCD and in the linked panel, in every language.
+    for (const [lang] of languageMenu) {
+      await open("lang=" + lang + "&scale=150");
+      await press("settings");
+      const rows = await page.evaluate(() => ["#sciLcdViewport", "#sciWbSettings"].map(host => {
+        const row = [...document.querySelectorAll(host + " button")].find(node => node.textContent.includes("DEL"));
+        row?.scrollIntoView({ block: "nearest" });
+        return row && { pressed: row.getAttribute("aria-pressed"), cut: row.scrollWidth > row.clientWidth + 1 };
+      }));
+      for (const row of rows) {
+        assert.ok(row, lang + " has the setting on both screens");
+        assert.equal(row.pressed, "true", lang);
+        assert.equal(row.cut, false, lang + " label fits");
+      }
+      await press("settings");
+    }
+    assert.deepEqual(errors, []);
+    console.log("Hold DEL OK. First edit " + Math.round(first) + " ms, then every " +
+      Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) + " ms. Taps, ends of text, fractions, undo, INS, 12 ways to stop, two fields, arrows, off, 12 languages.");
+  } finally { await page.close(); }
+}

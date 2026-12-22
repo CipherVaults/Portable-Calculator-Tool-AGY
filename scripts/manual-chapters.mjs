@@ -250,7 +250,7 @@ export function renderBook(ctx) {
             [key("5"), esc(app("lcd.optionNumbers")), onOff],
             [key("6"), math("×10ˣ"), math("×10^(□) · a ᴇ n · (a × 10ⁿ)")],
             [key("7"), key("FORMAT"), appList(["sci.exactToggle", "sci.format"])],
-          ]) + p(c.options) + h("angle", mapped.angle) + p(c.test) +
+          ]) + p(c.options) + p(c.hold, { hold: app("lcd.holdDelete") }) + h("angle", mapped.angle) + p(c.test) +
           '<div class="reader-pair">' + shoot("start", app("lcd.startScreen"), "0") +
             shoot("deg", mapped.angle, "2") + '</div>' +
           table(u.defaults, [u.control, u.validRange, "sin(30)"], [

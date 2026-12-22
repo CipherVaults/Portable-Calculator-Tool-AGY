@@ -1054,6 +1054,7 @@
   "lcd.displayManual": "Öffne die Einstellungen am Rechner oder im Arbeitsbereich. Unter Anzeige kannst du Schriftart, Textgröße und Helligkeit des Rechnerdisplays ändern. Zurück führt eine Ebene höher, Fertig zurück zur Arbeit. Beim Zurücksetzen der Anzeige bleiben Rechnungen und mathematische Einstellungen erhalten.",
   "lcd.startManual": "Der wissenschaftliche Rechner startet mit „Berechnen“. Drücke HOME und öffne unter „Optionen“ (I) den „Startbildschirm“. Wähle „START“ für die App-Übersicht oder „Letzte App“ für die zuletzt verwendete App mit ihrem letzten Tab. Deine aktuelle Eingabe bleibt erhalten.",
   "lcd.optionNumbers": "Optionsnummern anzeigen",
+  "lcd.holdDelete": "DEL gedrückt halten zum Wiederholen",
   "lcd.apps": "Apps",
   "lcd.symbols": "Symbole",
   "lcd.calculate": "Berechnen",

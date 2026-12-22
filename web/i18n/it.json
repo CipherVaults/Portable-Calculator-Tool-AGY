@@ -1054,6 +1054,7 @@
   "lcd.displayManual": "Apri le impostazioni sulla calcolatrice o nel pannello di lavoro. In Schermo puoi cambiare il carattere, la dimensione del testo e la luminosità del solo schermo della calcolatrice. Indietro risale di un livello e Fine riporta al lavoro. Il ripristino dello schermo conserva i calcoli e le impostazioni matematiche.",
   "lcd.startManual": "La calcolatrice scientifica si apre su Calcolo. Premi HOME e scegli Opzioni (I), poi Schermata iniziale. Seleziona HOME per vedere la griglia delle app oppure Ultima app per riprendere dall’ultima scheda usata. Il lavoro in corso rimane invariato.",
   "lcd.optionNumbers": "Mostra i numeri delle opzioni",
+  "lcd.holdDelete": "Tieni premuto DEL per ripetere",
   "lcd.apps": "App",
   "lcd.symbols": "Simboli",
   "lcd.calculate": "Calcolo",

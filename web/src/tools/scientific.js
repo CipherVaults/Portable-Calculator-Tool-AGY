@@ -127,7 +127,7 @@ export function initScientificTool({
   surface = "main",
 }) {
   const card = byId("card-scientific");
-  const hw = mountInstrumentHardware(card, dispatch);
+  const hw = mountInstrumentHardware(card, dispatch, eraseTarget);
   const { lcd, viewport, status, softbar } = hw;
   let lastDeckInputWasTouch = false;
   function isTouchHandheld() {
@@ -225,6 +225,7 @@ export function initScientificTool({
     complexMode = "real",
     resultFormat = "exact",
     showOptionNumbers = true,
+    holdDelete = true,
     confirmGraphWindow = true;
   let ans = "0",
     canonical = "0",
@@ -367,6 +368,7 @@ export function initScientificTool({
         complexMode,
         resultFormat,
         showOptionNumbers,
+        holdDelete,
         lcdFont: screenStyle.font,
         lcdSize: screenStyle.size,
         lcdLight: screenStyle.light,
@@ -2137,7 +2139,7 @@ export function initScientificTool({
   function screenOptions() {
     return {
       ...screenStyle,
-      numbers: showOptionNumbers,
+      numbers: showOptionNumbers, holdDelete,
       start: getStartScreen(), startError,
       angle: graphApp() ? graphAngle : angleUnit,
       number: numberFormat, policy: policyLabel(),
@@ -2227,6 +2229,7 @@ export function initScientificTool({
         });
         return;
       case "numbers": showOptionNumbers = value; break;
+      case "holdDelete": holdDelete = value; break;
       case "exponent": exponentKey = value; break;
       case "format": formatKey = value; break;
       case "window": confirmGraphWindow = value; break;
@@ -2426,6 +2429,18 @@ export function initScientificTool({
       if (field.value.slice(start, end) === selected && mathEditor.insert("")) clipboard = selected;
     } });
     frame("menu", t("sci.keyCopy"), actions);
+  }
+
+  // Ordinary editing only. SHIFT+DEL is INS, ALPHA has its own keys, and menus, dialogs,
+  // result lists, a list cell or a pending EXE get one action per press.
+  function eraseTarget() {
+    if (!holdDelete || modifier || clipAnchor !== null || lcdScreenStack.length || !isToolActive() ||
+        waitingForAnswer() || document.activeElement?.dataset.statCell ||
+        document.querySelector(".modal-backdrop:not(.hidden)")) return null;
+    if (app === "calculate" && tab !== "worksheet") return null;
+    const field = activeField();
+    return field && ["text", "search", "textarea"].includes(field.type) && !field.disabled && !field.readOnly &&
+      (field === expression || field.getClientRects().length > 0) && field.value && field.selectionEnd > 0 ? field : null;
   }
 
   function dispatch(key, meta = null) {
@@ -3310,6 +3325,7 @@ export function initScientificTool({
     resultFormat = o.resultFormat;
     approximateDisplay = c.approximate === true;
     showOptionNumbers = o.showOptionNumbers ?? true;
+    holdDelete = o.holdDelete !== false;
     screenStyle = {
       font: o.lcdFont ?? displayDefaults.font,
       size: o.lcdSize ?? displayDefaults.size,
