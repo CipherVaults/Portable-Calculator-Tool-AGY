@@ -414,6 +414,93 @@ fn log_gamma_ratio(large: f64, small: f64) -> f64 {
         - stirling_delta(sum)
 }
 
+/// `lambda^k e^-lambda / Gamma(k + 1)` for real `k >= 0` without forming
+/// `k ln lambda` or `ln Gamma(k + 1)` (C. Loader, "Fast and accurate
+/// computation of binomial probabilities", 2000): `exp(-stirlerr(k) -
+/// bd0(k, lambda)) / sqrt(2 pi k)`.
+fn poisson_raw(k: f64, lambda: f64) -> f64 {
+    if lambda <= 0.0 {
+        return f64::from(k == 0.0);
+    }
+    if k == 0.0 {
+        return libm::exp(-lambda);
+    }
+    if !lambda.is_finite() {
+        return 0.0;
+    }
+    libm::exp(-stirling_error(k) - deviance_term(k, lambda)) * (INV_SQRT_TAU / libm::sqrt(k))
+}
+
+/// `Gamma(n+1) / (Gamma(x+1) Gamma(n-x+1)) p^x q^(n-x)` for real `0 <= x <= n`
+/// with `p + q = 1`, in Loader's saddle-point form (as R's dbinom_raw).
+fn binomial_raw(x: f64, n: f64, p: f64, q: f64) -> f64 {
+    if p == 0.0 {
+        return f64::from(x == 0.0);
+    }
+    if q == 0.0 {
+        return f64::from(x == n);
+    }
+    if x == 0.0 {
+        if n == 0.0 {
+            return 1.0;
+        }
+        return libm::exp(if p < 0.1 {
+            -deviance_term(n, n * q) - n * p
+        } else {
+            n * libm::log(q)
+        });
+    }
+    if x == n {
+        return libm::exp(if q < 0.1 {
+            -deviance_term(n, n * p) - n * q
+        } else {
+            n * libm::log(p)
+        });
+    }
+    if x < 0.0 || x > n {
+        return 0.0;
+    }
+    let lc = stirling_error(n)
+        - stirling_error(x)
+        - stirling_error(n - x)
+        - deviance_term(x, n * p)
+        - deviance_term(n - x, n * q);
+    // ln(n - x) rather than log1p(-x / n): n - x is exact here, while 1 - x/n
+    // loses digits when x is close to n.
+    let lf = libm::log(core::f64::consts::TAU) + libm::log(x) + libm::log(n - x) - libm::log(n);
+    libm::exp(lc - 0.5 * lf)
+}
+
+/// `ln Gamma(k + 1) - (k + 1/2) ln k + k - ln sqrt(2 pi)` for `k > 0`.
+fn stirling_error(k: f64) -> f64 {
+    if k >= 12.0 {
+        return stirling_delta(k);
+    }
+    libm::lgamma(k + 1.0) - (k + 0.5) * libm::log(k) + k - 0.5 * libm::log(core::f64::consts::TAU)
+}
+
+/// `k ln(k / m) + m - k` for `k, m > 0`, summed as a series when `k` is
+/// close to `m` so the cancelling terms never meet.
+fn deviance_term(k: f64, m: f64) -> f64 {
+    let d = k - m;
+    if libm::fabs(d) < 0.1 * (k + m) {
+        let mut v = d / (k + m);
+        let mut sum = d * v;
+        let mut term = 2.0 * k * v;
+        v *= v;
+        for j in 1..1000 {
+            term *= v;
+            let next = sum + term / f64::from(2 * j + 1);
+            if next == sum {
+                return next;
+            }
+            sum = next;
+        }
+        return sum;
+    }
+    k * libm::log(k / m) + m - k
+}
+
 fn stirling_delta(z: f64) -> f64 {
     let inv = 1.0 / z;
     let inv2 = inv * inv;
@@ -927,10 +1014,9 @@ impl Family {
                 if lambda == 0.0 {
                     return Ok(f64::from(x == 0.0));
                 }
-                if x > 1e9 {
-                    return Ok(0.0);
-                }
-                -lambda + x * libm::log(lambda) - libm::lgamma(x + 1.0)
+                // Saddle-point form: -lambda + x ln lambda - ln x! cancels to
+                // nothing near the mode for large lambda (S-03).
+                return Ok(poisson_raw(x, lambda));
             }
             Self::Binomial { n, p } => {
                 let n = f64::from(n);
@@ -943,9 +1029,7 @@ impl Family {
                 if p == 1.0 {
                     return Ok(f64::from(x == n));
                 }
-                libm::lgamma(n + 1.0) - libm::lgamma(x + 1.0) - libm::lgamma(n - x + 1.0)
-                    + x * libm::log(p)
-                    + (n - x) * libm::log1p(-p)
+                return Ok(binomial_raw(x, n, p, 1.0 - p));
             }
             Self::StudentT { df } => student_tail::log_density(df, x),
             Self::ChiSquare { df } => {
@@ -962,6 +1046,12 @@ impl Family {
                     });
                 }
                 let a = df * 0.5;
+                if a >= 1.0 {
+                    // Loader's saddle-point form f = dpois(a - 1, x/2) / 2. The
+                    // direct log form subtracts terms near a ln a, which loses
+                    // every digit at df = 1e15 (S-03).
+                    return Ok(0.5 * poisson_raw(a - 1.0, 0.5 * x));
+                }
                 (a - 1.0) * libm::log(x) - 0.5 * x - a * core::f64::consts::LN_2 - libm::lgamma(a)
             }
             Self::F { df1, df2 } => {
@@ -977,10 +1067,16 @@ impl Family {
                         0.0
                     });
                 }
-                let (a, b) = (df1 * 0.5, df2 * 0.5);
-                a * libm::log(df1 / df2) + (a - 1.0) * libm::log(x)
-                    - log_beta(a, b)
-                    - (a + b) * libm::log1p((df1 / df2) * x)
+                // Loader's form through a binomial mass, as R's df does: the
+                // log form cancels terms of size df ln df (S-03).
+                let (m, n) = (df1, df2);
+                let f = 1.0 / (n + x * m);
+                let (q, p) = (n * f, x * m * f);
+                return Ok(if m >= 2.0 {
+                    m * q * 0.5 * binomial_raw((m - 2.0) * 0.5, (m + n - 2.0) * 0.5, p, q)
+                } else {
+                    m * m * q / (2.0 * p * (m + n)) * binomial_raw(m * 0.5, (m + n) * 0.5, p, q)
+                });
             }
         };
         Ok(libm::exp(log))
@@ -1738,5 +1834,55 @@ mod tests {
             1e-15,
             "log_beta(1e6, 1e6)",
         );
+    }
+    #[test]
+    fn densities_keep_their_digits_at_large_sizes() {
+        // mpmath 1.4.1 at 50 digits from the log-gamma form; inputs are the
+        // exact binary64 values. The old log forms missed these by up to
+        // 2e-9 relative (S-03: chi-square at df = 1e15 was 1.1e-7).
+        let cases = [
+            (
+                Family::ChiSquare { df: 1e15 },
+                1e15,
+                8.920_620_580_763_854e-9,
+            ),
+            (Family::ChiSquare { df: 5.0 }, 3.0, 0.154_180_329_803_769_28),
+            (
+                Family::Binomial { n: 100_000, p: 0.5 },
+                50_000.0,
+                0.002_523_126_214_196_74,
+            ),
+            (
+                Family::Binomial {
+                    n: 99_999,
+                    p: 0.001,
+                },
+                100.0,
+                0.039_880_942_234_625_6,
+            ),
+            (
+                Family::Poisson { lambda: 100_000.0 },
+                100_000.0,
+                0.001_261_565_209_705_300_5,
+            ),
+            (
+                Family::Poisson { lambda: 3.0 },
+                2.0,
+                0.224_041_807_655_387_75,
+            ),
+            (Family::F { df1: 2e6, df2: 2e6 }, 1.0, 282.094_756_512_031_4),
+            (
+                Family::F {
+                    df1: 10.0,
+                    df2: 20.0,
+                },
+                0.5,
+                0.687_881_962_127_36,
+            ),
+        ];
+        for (family, x, expected) in cases {
+            let got = family.density(x).unwrap();
+            assert_rel(got, expected, 1e-12, "density");
+        }
     }
 }
