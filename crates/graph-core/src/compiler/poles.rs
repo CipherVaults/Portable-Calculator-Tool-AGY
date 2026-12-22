@@ -106,11 +106,166 @@ impl CompiledProgram {
                 Add | Sub | Min | Max | Mod => required.extend([false, op == Mod]),
                 _ => required.push(false),
             }
-            if nonzero && operand(i + 1).is_none_or(|d| d.may_vanish(bounds)) {
-                return true;
+            if nonzero {
+                // A zero of a required-nonzero operand is a pole unless it is
+                // a removable point of the integrand.
+                let Some(roots) = operand(i + 1).and_then(|d| {
+                    d.vanishing_roots(bounds)
+                        .or_else(|| d.sampled_roots(bounds))
+                }) else {
+                    return true;
+                };
+                if !roots.into_iter().all(|r| self.removable_at(r)) {
+                    return true;
+                }
             }
         }
         false
+    }
+
+    /// Zeros found by the level solver where the operand vanishes or
+    /// changes sign; `None` when the solver does not support the form.
+    fn vanishing_roots(&self, bounds: [f64; 2]) -> Option<Vec<f64>> {
+        let [lo, hi] = bounds;
+        let (_, roots) = self.levels([bounds; 2], 0.0)?;
+        Some(
+            roots
+                .into_iter()
+                .filter(|&r| {
+                    let zero = self.eval(r) == 0.0;
+                    if (r == lo || r == hi) && zero {
+                        return false;
+                    }
+                    zero || self.eval(r.next_down()).is_sign_negative()
+                        != self.eval(r.next_up()).is_sign_negative()
+                })
+                .collect(),
+        )
+    }
+
+    /// Bounded on both sides of `r`: no non-finite value and no growth
+    /// beyond a factor of 1.25 as the distance shrinks from 2^-12 to 2^-36
+    /// of max(1, |r|). Growth is relative, so a tiny multiplier cannot hide
+    /// a pole, but an added constant can, so `removable_at` also checks
+    /// each quotient. A log singularity grows too, and stays refused.
+    pub(crate) fn bounded_near(&self, r: f64) -> bool {
+        let scale = r.abs().max(1.0);
+        for side in [-1.0, 1.0] {
+            let mut previous: Option<f64> = None;
+            for k in [12, 24, 36] {
+                let v = self.eval(r + side * libm::scalbn(scale, -k));
+                if !v.is_finite() {
+                    return false;
+                }
+                if previous.is_some_and(|p| v.abs() > 1.25 * p.abs() + f64::MIN_POSITIVE) {
+                    return false;
+                }
+                previous = Some(v);
+            }
+        }
+        true
+    }
+
+    /// Zeros of a form the level solver does not support (such as
+    /// exp(x) - 1): exact zeros on a 33-point grid and sign changes between
+    /// neighbours, each refined by bisection. `None` when a sample is not
+    /// finite. Like `may_vanish`, the grid can miss a pair of close zeros.
+    fn sampled_roots(&self, bounds: [f64; 2]) -> Option<Vec<f64>> {
+        let [lo, hi] = bounds;
+        let at = |i: u32| {
+            if i == 32 {
+                hi
+            } else {
+                lo + (hi - lo) * (f64::from(i) / 32.0)
+            }
+        };
+        let mut roots = Vec::new();
+        let mut last: Option<(f64, f64)> = None;
+        for i in 0..=32 {
+            let x = at(i);
+            let v = self.eval(x);
+            if !v.is_finite() {
+                if x > lo && x < hi {
+                    return None;
+                }
+                continue;
+            }
+            if v == 0.0 {
+                if x > lo && x < hi {
+                    roots.push(x);
+                }
+                last = None;
+                continue;
+            }
+            if let Some((px, pv)) = last {
+                if pv.is_sign_negative() != v.is_sign_negative() {
+                    let (mut a, mut b) = (px, x);
+                    for _ in 0..200 {
+                        let m = a + (b - a) * 0.5;
+                        if m <= a || m >= b {
+                            break;
+                        }
+                        let mv = self.eval(m);
+                        if !mv.is_finite() {
+                            return None;
+                        }
+                        if mv == 0.0 {
+                            a = m;
+                            b = m;
+                            break;
+                        }
+                        if mv.is_sign_negative() == pv.is_sign_negative() {
+                            a = m;
+                        } else {
+                            b = m;
+                        }
+                    }
+                    roots.push(if self.eval(a).abs() <= self.eval(b).abs() {
+                        a
+                    } else {
+                        b
+                    });
+                }
+            }
+            last = Some((x, v));
+        }
+        Some(roots)
+    }
+
+    /// A point where the integrand has no value but a limit: every
+    /// division, negative power and modulo stays bounded on both sides of
+    /// it, and so does the whole integrand (sin(x)/x at 0, x*ln|x| at 0).
+    /// A pole hidden under an added constant, as in 1 + 1e-30/(x-0.3)^2,
+    /// fails on its quotient.
+    pub(crate) fn removable_at(&self, x: f64) -> bool {
+        use OpCode::*;
+        for (i, &op) in self.ops.iter().enumerate() {
+            let quotient = match op {
+                Div | Mod => true,
+                Pow | OddPower { .. } => super::levels::operand_start(&self.ops, i)
+                    .map(|s| Self {
+                        ops: self.ops[s..i].to_vec(),
+                        angle_unit: self.angle_unit,
+                    })
+                    .and_then(|e| e.constant())
+                    .is_none_or(|v| v < 0.0),
+                _ => false,
+            };
+            if !quotient {
+                continue;
+            }
+            let Some(start) = super::levels::operand_start(&self.ops, i + 1) else {
+                return false;
+            };
+            let node = Self {
+                ops: self.ops[start..=i].to_vec(),
+                angle_unit: self.angle_unit,
+            };
+            if !node.bounded_near(x) {
+                return false;
+            }
+        }
+        self.bounded_near(x)
     }
 
     fn may_vanish(&self, bounds: [f64; 2]) -> bool {
