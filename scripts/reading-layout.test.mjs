@@ -119,6 +119,7 @@ test("Shift+Tab stays inside a dialog when Linux reports its key as Unidentified
     assert.deepEqual(press({ key: "Tab", shiftKey: false }), [true, "first"]);
     assert.deepEqual(press({ key: "Tab", shiftKey: true }), [true, "last"]);
     assert.deepEqual(press({ key: "a", code: "KeyA", shiftKey: true }), [false, "last"]);
+    assert.deepEqual(press({ key: "Escape", code: "Tab", shiftKey: true }), [false, "last"]);
   } finally {
     globalThis.document = saved;
   }

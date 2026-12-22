@@ -196,7 +196,8 @@ export function installCompositionHandling(doc = document) {
 /** Keydown handler body for a modal: keeps Tab / Shift+Tab inside `container`. */
 export function trapTabKey(container, ev) {
   // On Linux, WebKitGTK reports Shift+Tab with an "Unidentified" key. Its code is still Tab.
-  if ((ev.key !== "Tab" && ev.code !== "Tab") || ev.ctrlKey || ev.altKey || ev.metaKey) return false;
+  const tab = ev.key === "Tab" || (ev.key === "Unidentified" && ev.code === "Tab");
+  if (!tab || ev.ctrlKey || ev.altKey || ev.metaKey) return false;
   const items = focusableWithin(container);
   if (items.length === 0) {
     ev.preventDefault();
