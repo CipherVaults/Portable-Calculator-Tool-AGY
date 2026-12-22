@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { trapTabKey } from "../web/src/dom.js";
 import { tileNumberMustWrap } from "../web/src/tools/units.js";
 
 const read = (path) => readFileSync(new URL(`../web/${path}`, import.meta.url), "utf8");
@@ -93,4 +94,26 @@ test("asking to clear History keeps the keyboard focus in place at every step", 
 test("redrawing History hands the keyboard focus to the matching button", () => {
   const source = read("src/main.js");
   assert.match(source, /function renderHistory\(reuseRows = false\) \{\s*const restoreFocus = holdHistoryFocus\(\);\s*drawHistory\(reuseRows\);\s*restoreFocus\(\);\s*\}/);
+});
+
+test("Shift+Tab stays inside a dialog when Linux reports its key as Unidentified", () => {
+  const box = { clientRects: 1 };
+  const node = (id) => ({ id, tabIndex: 0, matches: () => false, closest: () => null, getClientRects: () => [box], focus() { document.activeElement = this; } });
+  const items = [node("first"), node("middle"), node("last")];
+  const container = { querySelectorAll: () => items, contains: (item) => items.includes(item) };
+  const saved = globalThis.document;
+  globalThis.document = { activeElement: items[0] };
+  try {
+    const press = (fields) => {
+      let stopped = false;
+      trapTabKey(container, { code: "Tab", preventDefault: () => { stopped = true; }, ...fields });
+      return [stopped, document.activeElement.id];
+    };
+    assert.deepEqual(press({ key: "Unidentified", shiftKey: true }), [true, "last"]);
+    assert.deepEqual(press({ key: "Tab", shiftKey: false }), [true, "first"]);
+    assert.deepEqual(press({ key: "Tab", shiftKey: true }), [true, "last"]);
+    assert.deepEqual(press({ key: "a", code: "KeyA", shiftKey: true }), [false, "last"]);
+  } finally {
+    globalThis.document = saved;
+  }
 });
