@@ -1691,7 +1691,18 @@ body.is-mini-mode .history-result {
   box-shadow: var(--key3d-shadow-accent);
 }
 
-#settingsModal select.history-filter {
+.history-filters:focus-within {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.32rem;
+}
+.history-filters select {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+}
+
+#settingsModal select.history-filter,
+.history-filters select {
   background: var(--inst-input-bg);
   border: 1px solid var(--inst-input-border);
   border-radius: 8px;

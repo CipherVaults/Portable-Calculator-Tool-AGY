@@ -26,7 +26,7 @@ test("the Tab key never lands on a control that only screen readers can find", (
       continue;
     }
     const classes = /\bclass="([^"]*)"/.exec(attrs)?.[1].split(/\s+/) ?? [];
-    const hidden = classes.includes("sr-only") || Boolean(open.at(-1)?.hidden);
+    const hidden = (classes.includes("sr-only") && !classes.includes("show-on-focus")) || Boolean(open.at(-1)?.hidden);
     const stop = /^(?:a|button|input|select|textarea)$/i.test(tag) || /\btabindex="0"/.test(attrs);
     if (hidden && stop && !/\btabindex="-1"/.test(attrs) && !/\btype="hidden"/.test(attrs)) {
       lost.push(/\bid="([^"]*)"/.exec(attrs)?.[1] ?? tag);
@@ -34,6 +34,12 @@ test("the Tab key never lands on a control that only screen readers can find", (
     if (!empty.has(tag) && !attrs.endsWith("/")) open.push({ tag, hidden });
   }
   assert.deepEqual(lost, []);
+  // The filters for one tool or one calculator have no button. The keyboard needs them, in sight.
+  for (const id of ["historyModeFilter", "historyFilter"]) {
+    assert.doesNotMatch(new RegExp(`<select[^>]*id="${id}"[^>]*>`).exec(html)[0], /tabindex/);
+  }
+  assert.match(html, /class="history-filters sr-only show-on-focus">\s*<select/);
+  assert.match(rule(css("base"), ".show-on-focus:focus-within"), /position: static;[^]*clip-path: none/);
 });
 
 test("the element table gives every key its own room and scrolls when the panel is narrow", () => {
