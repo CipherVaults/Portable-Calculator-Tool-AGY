@@ -306,7 +306,7 @@ export async function bundleUiCases({ page, loc, key, menu, field, open, tab, ob
       const csv = await readFile(await (await download).path(), "utf8");
       await tab("chart");
       await loc(".lcd-content canvas").waitFor();
-      return [result, true, csv === "PCT-Worksheet,1,rad,value\r\n3,4,12\r\n4,5,0"];
+      return [result, true, csv === "\uFEFFPCT-Worksheet,1,rad,value\r\n3,4,12\r\n4,5,0"];
     },
   );
   await observe(

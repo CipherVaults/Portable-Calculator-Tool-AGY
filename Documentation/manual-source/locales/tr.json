@@ -478,7 +478,7 @@
   },
   "backup": {
     "title": "Yedekleme ve gizlilik",
-    "body": "CipherVaults uygulaması çalışmanızı telemetri göndermeden cihazda saklar. Saklama süresi korumasız geçmişe uygulanır. Sabitlenen, işaretlenen veya not eklenen kayıtlar korunur. Yedek için JSON, geçmişi incelemek için CSV olarak dışa aktarın. Desteklenmeyen yeni sürümlü belgeler salt okunur açılır.",
+    "body": "CipherVaults uygulaması çalışmanızı telemetri göndermeden cihazda saklar. Saklama süresi korumasız geçmişe uygulanır. Sabitlenen, işaretlenen veya not eklenen kayıtlar korunur. Yedek için JSON, geçmişi incelemek için CSV olarak dışa aktarın. Desteklenmeyen yeni sürümlü belgeler salt okunur açılır. Bir hesap tablosu, CSV dosyasını açarken yüzdeleri farklı yorumlayabilir veya uzun sayıları yuvarlayabilir. Tüm basamakları korumak için bu sütunları metin olarak içe aktarın. Çalışmanızı geri yüklemek için JSON yedeğini kullanın.",
     "do": "{settingsApp} içinde {historySection} açıp {exportJson} seçin. Dosya ayarlar, geri sayımlar, geçmiş, notlar, bellek, bilimsel oturum, istatistik listeleri ve kayıtlı şekilleri içerir. Özel bir yerde saklayın.",
     "recover": "{importJson} kullanmadan önce çalışmanızı dışa aktarın. İçe aktarma ayarları ve proje verilerini değiştirebilir. Ardından kayıtlı bir hesabı ve notu denetleyin. Depolama uyarısı görürseniz asıl dosyayı saklayın ve sunulursa kurtarma kopyasını dışa aktarın.",
     "size": "Bilimsel hesap makinesi oturum başına en çok `1 MiB` kaydeder. Oturum bu sınırı aşarsa kapatmadan önce {recovery} seçeneğini kullanın. Dosya çalışma sayfasını saklar, ancak içe aktarırken aynı sınır geçerlidir. Dışa aktardıktan sonra onaylanmış sonucu {ac} ile ekrandan silmek yeterli yer açabilir. Uyarı kaybolursa tekrar dışa aktarın."

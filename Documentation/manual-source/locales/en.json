@@ -478,7 +478,7 @@
   },
   "backup": {
     "title": "Backup and privacy",
-    "body": "CipherVaults stores your work locally without telemetry. Retention applies to unprotected history. Pinned entries and entries with marks or notes are kept. Export JSON for a portable backup or CSV to examine history. A newer unsupported document stays read-only.",
+    "body": "CipherVaults stores your work locally without telemetry. Retention applies to unprotected history. Pinned entries and entries with marks or notes are kept. Export JSON for a portable backup or CSV to examine history. A newer unsupported document stays read-only. A spreadsheet may read percentages differently or round long numbers when it opens a CSV file. Import those columns as text to keep every digit. To restore your work, use the JSON backup.",
     "do": "In {settingsApp}, open {historySection} and choose {exportJson}. The file includes settings, countdowns, history, notes, memory, the Scientific session, statistical lists and saved figures. Keep it private.",
     "recover": "Export your current work before using {importJson}. Imports can replace settings and project data. Check a saved calculation and a note afterwards. If you see a storage warning, keep the original file and export a recovery copy if offered.",
     "size": "Scientific can save `1 MiB` per session. If the session is too large, choose {recovery} before closing. The file keeps the worksheet, but the same size limit applies when you import it. After exporting, {ac} clears a confirmed result from the display and may free enough space. If the warning disappears, export again."

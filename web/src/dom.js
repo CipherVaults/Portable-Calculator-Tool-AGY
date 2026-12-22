@@ -403,8 +403,14 @@ export function toggleInputSign(inputEl) {
   inputEl.focus();
 }
 
+// Excel reads a CSV file in the computer's own code page and garbles ÷ or any
+// non-Latin text, unless the file starts with this UTF-8 signature. It belongs to
+// the saved file alone. The CSV text itself, the clipboard and other files stay as they are.
+const CSV_SIGNATURE = "\uFEFF";
+
 export function downloadTextFile(filename, content, mimeType = "application/json;charset=utf-8") {
-  const blob = new Blob([content], { type: mimeType });
+  const parts = /^text\/csv\b/.test(mimeType) ? [CSV_SIGNATURE, content] : [content];
+  const blob = new Blob(parts, { type: mimeType });
   const url = URL.createObjectURL(blob);
   const a = el("a", {
     href: url,

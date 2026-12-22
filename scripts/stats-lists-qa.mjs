@@ -20,7 +20,10 @@ export async function runListUi(ui, cases) {
     const download = ui.page.waitForEvent("download", { timeout: 5000 });
     await action("export").click();
     const file = await download;
-    return readFile(await file.path(), "utf8");
+    const text = await readFile(await file.path(), "utf8");
+    // The saved file starts with one UTF-8 signature. The oracle hashes the text after it.
+    if (!text.startsWith("\uFEFF")) throw Error("The CSV file has no UTF-8 signature");
+    return text.slice(1);
   }
   for (const c of rows) {
     await ui.observe(c.id, c.equation + " · exported CSV SHA-256", csvHash(c.uiCsv), async () => {

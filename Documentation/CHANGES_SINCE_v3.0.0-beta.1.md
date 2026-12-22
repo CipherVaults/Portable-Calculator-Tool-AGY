@@ -57,3 +57,8 @@ These changes are on the development branch. For the published build and its kno
 [Display and History tests](../scripts/graph-answers.test.mjs) · [Solver regression tests](../crates/pcalc-api/tests/graph_wave_1.rs) · [Native and web comparisons](../scripts/check-wasm.mjs)
 
 [Line template tests](../scripts/graph-lines-qa.mjs) · [Row and list tests](../scripts/graph-rows-qa.mjs) · [Review index](pbs/V3_REVIEW_INDEX.md)
+
+## CSV files
+
+- CSV files saved from History, Statistics and Worksheet now start with a UTF-8 signature, so Excel shows ÷, × and text in every language correctly. The text after it is unchanged, and the app still opens files with or without the signature.
+- A spreadsheet can still change percentages or round long numbers when it opens a CSV file. Import those columns as text to keep every digit, and use the JSON backup to restore your work.
