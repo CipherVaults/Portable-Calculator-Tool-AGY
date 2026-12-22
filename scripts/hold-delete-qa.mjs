@@ -8,6 +8,7 @@ export async function verifyHoldDelete(browser, server) {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   const source = "123456789012345678901234567890";
+  let mini = "main view (no Mini in a browser)";
   const pause = ms => page.waitForTimeout(ms);
   const value = () => page.inputValue("#sciExprInput");
   const open = async (query = "lang=en") => {
@@ -190,6 +191,63 @@ export async function verifyHoldDelete(browser, server) {
     await up();
     assert.equal(await settled(), "987654321");
 
+    // So does moving the caret, the selection or the focus from outside. Ctrl+A during a hold
+    // must not turn the next repeat into "delete everything". A selection made before the press
+    // still goes first, as with a single tap. The Mini window exists only in the desktop app.
+    for (const view of ["", "mini=1&slot=50&"]) {
+      await open(view + "lang=en");
+      if (view && await page.evaluate(() => document.documentElement.dataset.surface) !== "mini") break;
+      if (view) mini = "main view and Mini";
+      const stops = {
+        "select all": () => page.keyboard.press("Control+a"),
+        "arrow left": () => page.keyboard.press("ArrowLeft"),
+        "home key": () => page.keyboard.press("Home"),
+        "other focus": () => page.evaluate(() => document.querySelector('[data-key-id="7"]').focus()),
+        "second mouse button": () => page.evaluate(() => {
+          const node = document.querySelector('[data-key-id="delete"]');
+          const box = node.getBoundingClientRect();
+          node.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, isPrimary: true,
+            pointerType: "mouse", button: 0, buttons: 2, clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 }));
+        }),
+      };
+      for (const [name, stop] of Object.entries(stops)) {
+        await type(source);
+        await down();
+        await page.waitForFunction(text => document.getElementById("sciExprInput").value.length < text.length, source);
+        await stop();
+        const kept = await value();
+        assert.ok(kept.length > 0 && kept.length < source.length, view + name + " kept " + kept);
+        await pause(500);
+        assert.equal(await value(), kept, view + name + " stops the hold");
+        await up();
+        assert.equal(await settled(), kept, view + name + " adds nothing on release");
+      }
+      // Moved before the first repeat: the hold never starts, and a long press is no tap.
+      await type(source);
+      await down();
+      await page.keyboard.press("Control+a");
+      await pause(700);
+      await up();
+      assert.equal(await settled(), source, view + "select all before the first repeat");
+      await type("123456789", 2, 5);
+      await hold(620);
+      assert.match(await value(), /^(?:|1|12)6789$/, view + "a selection made before the press goes first");
+      await type(source, 0, source.length);
+      await hold(700);
+      assert.equal(await value(), "", view + "select all before the press");
+    }
+
+    // A search box is rebuilt around its text after every edit. The hold follows it.
+    await open();
+    await press("home");
+    await page.locator("#sciHomeGrid [data-app=database]").click();
+    const search = page.locator('#sciLcdViewport input[type="search"]');
+    if (!await search.count()) await page.locator("#sciLcdViewport button").first().click();
+    await search.first().fill("hydrogen atom");
+    await hold(1300);
+    const found = await search.first().inputValue();
+    assert.ok(found.length < 11 && "hydrogen atom".startsWith(found), "search keeps repeating: " + found);
+
     // Two boxes on one form. A hold never crosses from one into the other.
     await press("home");
     await page.locator("#sciHomeGrid [data-app=equation]").click();
@@ -261,6 +319,6 @@ export async function verifyHoldDelete(browser, server) {
     }
     assert.deepEqual(errors, []);
     console.log("Hold DEL OK. First edit " + Math.round(first) + " ms, then every " +
-      Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) + " ms. Taps, ends of text, fractions, undo, INS, 12 ways to stop, two fields, arrows, off, 12 languages.");
+      Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) + " ms. Taps, ends of text, fractions, undo, INS, 17 ways to stop in the " + mini + ", search box, two fields, arrows, off, 12 languages.");
   } finally { await page.close(); }
 }

@@ -122,6 +122,8 @@ export async function verifyLcdSettings(browser, server) {
         await settings();
         await pane.waitFor();
         await page.keyboard.press("End");
+        assert.equal(await pane.locator(":focus").getAttribute("data-setting"), "holdDelete");
+        await page.keyboard.press("ArrowUp");
         assert.equal(await pane.locator(":focus").getAttribute("data-setting"), "display");
         await page.keyboard.press("Enter");
         await page.keyboard.press("Escape");

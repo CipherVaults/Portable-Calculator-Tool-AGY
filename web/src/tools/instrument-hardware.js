@@ -158,18 +158,21 @@ function connectKeypad(deck, onKey, lightKey, eraseTarget) {
       return;
     }
     held.button.classList.add("is-key-held");
-    if (held.eraseFrom) return repeatErase();
+    if (held.place) return repeatErase();
     if (held.passive || !repeatKeys.has(held.button.dataset.keyId)) return;
     held.repeated = true;
     onKey(held.button.dataset.keyId, { touch: held.touch });
     timer = window.setTimeout(repeat, ARROW_REPEAT);
   }
-  // A held DEL edits only the field it started in. It ends for good when the text runs out, when
-  // a menu, dialog, modifier or other field takes over, or when something else changes the text,
-  // like an entry opened from History.
+  // A held DEL continues only from the place it left: same field, text, caret or selection, and
+  // focus. Anything else that moves one of them, like Ctrl+A, an arrow key or an entry opened
+  // from History, ends the hold for good. So do a menu, a dialog, a modifier and an empty field.
+  function erasePlace(field) {
+    return [field, field.value, field.selectionStart, field.selectionEnd, document.activeElement];
+  }
   function repeatErase() {
-    const field = held.eraseFrom;
-    if (eraseTarget() !== field || field.value !== held.text) {
+    const field = eraseTarget();
+    if (!field || erasePlace(field).some((part, i) => part !== held.place[i])) {
       held.repeated = true;
       return;
     }
@@ -180,11 +183,14 @@ function connectKeypad(deck, onKey, lightKey, eraseTarget) {
       held.waited = false;
       // From here on, letting go adds nothing.
       held.repeated = true;
-      const before = [field.value, field.selectionStart, field.selectionEnd].join("\n");
       onKey("delete", { touch: held.touch });
       if (!held) return;
-      held.text = field.value;
-      if (before === [field.value, field.selectionStart, field.selectionEnd].join("\n")) return;
+      // A search box is rebuilt around its text after each edit, so follow it there.
+      const next = field.isConnected ? field : eraseTarget();
+      if (!next) return;
+      const place = erasePlace(next);
+      if (place.slice(1, 4).every((part, i) => part === held.place[i + 1])) return;
+      held.place = place;
     }
     held.due = performance.now() + DELETE_REPEAT;
     timer = window.setTimeout(repeat, DELETE_REPEAT);
@@ -201,7 +207,7 @@ function connectKeypad(deck, onKey, lightKey, eraseTarget) {
     const field = button.dataset.keyId === "delete" ? eraseTarget() : null;
     held = { button, pointerId: event.pointerId, touch: pointerKind === "touch", repeated: false,
       passive: button.hasAttribute("aria-disabled"), due: performance.now() + HOLD_DELAY, waited: false,
-      eraseFrom: field, text: field?.value };
+      place: field && erasePlace(field) };
     lightKey(button, "pointer");
     keySoundDown(button, event);
     timer = window.setTimeout(repeat, HOLD_DELAY);
@@ -219,7 +225,10 @@ function connectKeypad(deck, onKey, lightKey, eraseTarget) {
       event.clientY >= box.top && event.clientY <= box.bottom;
   }
   deck.addEventListener("pointermove", (event) => {
-    if (held && event.pointerId === held.pointerId && !inside(held.button, event)) release(true);
+    if (!held || event.pointerId !== held.pointerId) return;
+    // While a second mouse button is down, letting go of the first one is only a move.
+    const chord = event.pointerType === "mouse" && event.buttons !== 1;
+    if (chord || !inside(held.button, event)) release(true);
   });
   deck.addEventListener("pointerout", (event) => {
     if (held && event.pointerId === held.pointerId && !held.button.contains(event.relatedTarget)) release(true);
