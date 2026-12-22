@@ -191,6 +191,13 @@ pub fn calculus(req: CalculusRequest) -> Result<Number> {
     Ok(Number::binary64(value, method))
 }
 
+/// `a + b = s + e` exactly (Knuth's two-sum).
+fn two_sum(a: f64, b: f64) -> (f64, f64) {
+    let s = a + b;
+    let bb = s - a;
+    (s, (a - (s - bb)) + (b - bb))
+}
+
 /// Compensated summation keeps small terms when positive and negative terms cancel.
 #[derive(Default)]
 struct SumAccumulator {
@@ -643,6 +650,8 @@ pub enum Stats {
 pub(crate) struct ShiftedMoments {
     pub origin: f64,
     pub mean_offset: f64,
+    /// Low part of the mean offset: the true offset is `mean_offset + mean_low`.
+    pub mean_low: f64,
     pub total_weight: f64,
     pub m2: f64,
 }
@@ -672,15 +681,23 @@ impl ShiftedMoments {
             return Err(domain("The total frequency must be positive."));
         };
 
+        // Sum the exact offsets and products (two-sum and fma residuals), so
+        // data that cancel, such as [5e15, 3, -5e15, 4], keep their mean (S-09).
         let mut offset_sum = SumAccumulator::default();
         for (i, &v) in values.iter().enumerate() {
             let w = weights.map_or(1.0, |ws| ws[i]);
             if w == 0.0 {
                 continue;
             }
-            offset_sum.add((v - origin) * w);
+            let (dh, dl) = two_sum(v, -origin);
+            let p = dh * w;
+            offset_sum.add(p);
+            offset_sum.add(libm::fma(dh, w, -p) + dl * w);
         }
-        let mean_offset = finite(offset_sum.value() / w_total)?;
+        let (s_hi, s_lo) = two_sum(offset_sum.sum, offset_sum.correction);
+        let mean_offset = finite(s_hi / w_total)?;
+        let mean_low = (libm::fma(-mean_offset, w_total, s_hi) + s_lo) / w_total;
+        let mean_low = if mean_low.is_finite() { mean_low } else { 0.0 };
 
         let mut m2 = SumAccumulator::default();
         for (i, &v) in values.iter().enumerate() {
@@ -688,19 +705,21 @@ impl ShiftedMoments {
             if w == 0.0 {
                 continue;
             }
-            let d = (v - origin) - mean_offset;
+            let d = ((v - origin) - mean_offset) - mean_low;
             m2.add(d * d * w);
         }
         Ok(Self {
             origin,
             mean_offset,
+            mean_low,
             total_weight: w_total,
             m2: finite(m2.value())?,
         })
     }
 
     pub(crate) fn display_mean(&self) -> Result<f64> {
-        finite(self.origin + self.mean_offset)
+        let (hi, lo) = two_sum(self.origin, self.mean_offset);
+        finite(hi + (lo + self.mean_low))
     }
 
     /// Exact shifted deviation `(x - origin) - mean_offset` without collapsing `origin + mean_offset`.
@@ -812,8 +831,12 @@ pub(crate) fn summary_weighted(
     let min = grouped[0].0;
     let max = grouped[grouped.len() - 1].0;
 
-    let is_exact_int =
-        libm::floor(w_total) == w_total && (1.0..=9_007_199_254_740_992.0).contains(&w_total);
+    // Integer ranks need integer counts. Relative frequencies such as 0.25
+    // each can sum to a whole number without being counts (S-06).
+    let counts = frequency.is_none_or(|f| f.iter().all(|&w| libm::floor(w) == w));
+    let is_exact_int = counts
+        && libm::floor(w_total) == w_total
+        && (1.0..=9_007_199_254_740_992.0).contains(&w_total);
     let (q1, med, q3) = if is_exact_int {
         let n_int = w_total as u64;
         let med = median_of_integer_range(&grouped, &cumulative, 1, n_int);

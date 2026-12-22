@@ -281,3 +281,39 @@ fn ambiguous_or_unrepresentable_data_cannot_look_like_success() {
     let r: Value = serde_json::from_str(&pcalc_api::call("calc.stats", dup)).unwrap();
     assert_eq!(r["error"]["code"], "invalid_request");
 }
+
+#[test]
+fn cancelling_data_and_relative_frequencies_summarize_correctly() {
+    // Exact answers by hand: (1e16 + 1 - 1e16) / 3 = 1/3, (1e10 + 6 - 1e10) / 5 = 1.2.
+    for (xs, mean) in [
+        (json!(["1e16", "1", "-1e16"]), 1.0 / 3.0),
+        (json!(["1", "-1e16", "1e16"]), 1.0 / 3.0),
+        (json!(["1e10", "1", "2", "3", "-1e10"]), 1.2),
+    ] {
+        let s = result("calc.stats", json!({"action":"summary","decimalValues":xs}));
+        assert_eq!(s["mean"].as_f64().unwrap(), mean, "{s}");
+    }
+    let s = request(
+        "calc.stats",
+        json!({"action":"summary","values":[5e15, 3, -5e15, 4]}),
+    );
+    assert_eq!(s["result"]["mean"], 1.75, "{s}");
+    // Relative frequencies are weights, not counts: equal weights give the
+    // same quartiles as counts of one each (S-06).
+    for freq in [json!([0.25, 0.25, 0.25, 0.25]), json!([1, 1, 1, 1])] {
+        let s = result(
+            "calc.stats",
+            json!({"action":"summary","decimalValues":["1","2","3","4"],"frequency":freq}),
+        );
+        assert_eq!(
+            (&s["q1"], &s["median"], &s["q3"]),
+            (&json!(1.5), &json!(2.5), &json!(3.5)),
+            "{s}"
+        );
+    }
+    let s = result(
+        "calc.stats",
+        json!({"action":"summary","decimalValues":["1","2","3","4"],"frequency":[0.1,0.2,0.3,0.4]}),
+    );
+    assert_eq!(s["median"], 3.0, "{s}");
+}
