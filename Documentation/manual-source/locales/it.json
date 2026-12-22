@@ -407,7 +407,7 @@
     "first": "In quattro prove indipendenti con uguale probabilità di successo e insuccesso, la probabilità di due successi esatti è 0,375. Scegli la binomiale e {mass} con x = 2 e {laws}.",
     "check": "Cambia solo la domanda in {tail}. Ora contano anche zero e un successo. La risposta è 0,6875. Per misure continue usa un intervallo. La densità in un punto è un’altezza.",
     "batch": "Per più valori, scrivi 1, 2 e 3 separati da punti e virgola nel campo x. Mantieni i parametri fissi. In Calcolo, p[2] richiama la probabilità del secondo dato. Per un risultato solo usa p.",
-    "shape": "Per una variabile discreta un singolo valore può avere probabilità positiva. Per una variabile continua la probabilità di un singolo valore è zero. Per un intervallo scegli l’apposita opzione. L’inversa riceve una probabilità e restituisce un’ascissa."
+    "shape": "Per una variabile discreta un singolo valore può avere probabilità positiva. Per una variabile continua la probabilità di un singolo valore è zero. Per un intervallo scegli l’apposita opzione. L’inversa riceve una probabilità e restituisce un’ascissa. Per le distribuzioni binomiale, di Poisson, geometrica e ipergeometrica, l’inversa legge i numeri fino a 15 cifre esattamente come li scrivi, quindi una probabilità copiata da una tabella dà la risposta di quella tabella. Le ultime cifre di un numero più lungo possono essere arrotondate."
   },
   "probability": {
     "title": "Simulazione di probabilità",

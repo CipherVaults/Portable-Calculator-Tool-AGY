@@ -407,7 +407,7 @@
     "first": "Bei vier unabhängigen Versuchen mit gleichen Chancen auf Erfolg und Misserfolg beträgt die Wahrscheinlichkeit für genau zwei Erfolge 0,375. Wählen Sie Binomialverteilung und {mass} mit x = 2 und {laws}.",
     "check": "Ändere nur die Frage zu {tail}. Nun zählen auch null und ein Erfolg. Das Ergebnis ist 0,6875. Verwende für stetige Messwerte ein Intervall. Eine Dichte an einer Stelle ist eine Höhe.",
     "batch": "Gib für mehrere Werte 1, 2 und 3 durch Semikola getrennt ins x-Feld ein. Lass die Parameter gleich. Im Rechenblatt ruft p[2] die Wahrscheinlichkeit der zweiten Eingabe ab. Bei einem Einzelwert genügt p.",
-    "shape": "Bei einer diskreten Variablen kann ein Einzelwert eine positive Wahrscheinlichkeit haben. Bei einer stetigen Variablen ist sie für jeden Einzelwert null. Wähle für einen Bereich die Intervalloption. Die Umkehrfunktion liefert zu einer Wahrscheinlichkeit einen Wert auf der waagerechten Achse."
+    "shape": "Bei einer diskreten Variablen kann ein Einzelwert eine positive Wahrscheinlichkeit haben. Bei einer stetigen Variablen ist sie für jeden Einzelwert null. Wähle für einen Bereich die Intervalloption. Die Umkehrfunktion liefert zu einer Wahrscheinlichkeit einen Wert auf der waagerechten Achse. Bei der Binomial-, Poisson-, geometrischen und hypergeometrischen Verteilung liest die Umkehrfunktion Zahlen mit bis zu 15 Stellen genau so, wie du sie eingibst. Eine Wahrscheinlichkeit aus einer Tabelle ergibt daher die Antwort dieser Tabelle. Bei längeren Zahlen können die letzten Stellen gerundet werden."
   },
   "probability": {
     "title": "Zufallsexperimente",

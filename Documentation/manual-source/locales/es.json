@@ -407,7 +407,7 @@
     "first": "En cuatro intentos independientes con iguales opciones de éxito y fracaso, la probabilidad de dos éxitos exactos es 0,375. Elige binomial y {mass} con x = 2 y {laws}.",
     "check": "Cambia solo la pregunta a {tail}. Ahora también cuentan cero y un éxito. El resultado es 0,6875. Para mediciones continuas usa un intervalo. La densidad en un punto es una altura.",
     "batch": "Para varios valores, escribe 1, 2 y 3 separados por punto y coma en el campo x. Mantén los parámetros. En Calcular, p[2] recupera la probabilidad de la segunda entrada. Para un único resultado usa p.",
-    "shape": "Para una variable discreta, un valor aislado puede tener probabilidad positiva. Para una continua, la probabilidad de un valor exacto es cero. Usa la opción de intervalo para un rango. La inversa recibe una probabilidad y devuelve un valor del eje horizontal."
+    "shape": "Para una variable discreta, un valor aislado puede tener probabilidad positiva. Para una continua, la probabilidad de un valor exacto es cero. Usa la opción de intervalo para un rango. La inversa recibe una probabilidad y devuelve un valor del eje horizontal. En las distribuciones binomial, de Poisson, geométrica e hipergeométrica, la inversa lee los números de hasta 15 cifras tal como los escribes, así que una probabilidad copiada de una tabla da la respuesta de esa tabla. Las últimas cifras de un número más largo pueden redondearse."
   },
   "probability": {
     "title": "Simulación de probabilidades",

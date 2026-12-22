@@ -407,7 +407,7 @@
     "first": "Başarı ve başarısızlık şansı eşit dört bağımsız denemede tam iki başarı olasılığı 0,375’tir. Binom ve {mass} seçin. x = 2 ve {laws} kullanılır.",
     "check": "Yalnızca soruyu {tail} olarak değiştirin. Artık sıfır ve bir başarı da sayılır. Sonuç 0,6875’tir. Sürekli ölçümlerde aralık kullanın. Bir noktadaki yoğunluk eğrinin yüksekliğidir.",
     "batch": "Birden fazla değer için x alanına 1, 2 ve 3 sayılarını noktalı virgülle ayırarak girin. Parametreler aynı kalsın. Hesaplama ekranında p[2] ikinci girdinin olasılığını getirir. Tek sonuç için p kullanın.",
-    "shape": "Kesikli değişkende tek bir değerin olasılığı pozitif olabilir. Sürekli değişkende tek bir değerin olasılığı sıfırdır. Bir değer aralığı için aralık seçeneğini kullanın. Ters işlev bir olasılık alır ve yatay eksende bir değer verir."
+    "shape": "Kesikli değişkende tek bir değerin olasılığı pozitif olabilir. Sürekli değişkende tek bir değerin olasılığı sıfırdır. Bir değer aralığı için aralık seçeneğini kullanın. Ters işlev bir olasılık alır ve yatay eksende bir değer verir. Binom, Poisson, geometrik ve hipergeometrik dağılımlarda ters işlem, 15 basamağa kadar sayıları tam yazdığınız gibi okur. Bu nedenle bir tablodan alınan olasılık o tablonun yanıtını verir. Daha uzun bir sayının son basamakları yuvarlanabilir."
   },
   "probability": {
     "title": "Olasılık simülasyonu",
