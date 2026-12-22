@@ -275,6 +275,11 @@
   line-height: 1.15;
 }
 
+/* "% of total" readings have at most 13 characters. Size them by their own
+   panel, so the sign, digits and power of ten stay on one line. */
+#tool-percent #percentResult { container-type: inline-size; }
+#tool-percent #percentResult .result-value { font-size: min(2.35rem, 12cqi); }
+
 #tool-percent .pct-hero-result .result-sub {
   font-size: 0.8rem;
   color: var(--text-secondary);
@@ -371,6 +376,9 @@
   inline-size: fit-content;
   padding-block: .3em;
   font-weight: 650;
+}
+@media (pointer: coarse), (max-width: 640px) {
+  .pct-precision summary { min-block-size: 44px; min-inline-size: 44px; padding-block: calc((44px - 1.45em) / 2); }
 }
 .pct-precision .pct-number {
   font-family: var(--font-mono);
@@ -2671,6 +2679,7 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
   }
   #tool-percent .pct-ratio-caption { gap: .5rem; }
   #tool-percent .pct-hero-result .result-value { font-size: 1.85rem; overflow-wrap: anywhere; }
+  #tool-percent #percentResult .result-value { font-size: min(1.85rem, 12cqi); }
   #tool-percent .pct-action-bar { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .45rem; }
   #tool-percent .pct-cta-primary { grid-column: 1 / -1; }
   #tool-percent .pct-action-bar button, #tool-percent .pct-handoff-btn {
@@ -2729,6 +2738,7 @@ body.is-mini-mode #card-standard .std-keypad .calc-key-eq {
 @media (max-width: 359px) {
   #tool-percent .pct-quick-chips { grid-template-columns: repeat(2,minmax(0,1fr)); }
   #tool-percent .pct-hero-result .result-value { font-size: 1.62rem; }
+  #tool-percent #percentResult .result-value { font-size: min(1.62rem, 12cqi); }
   #tool-percent .inst-shell { padding-inline: .25rem; }
   #tool-percent .pct-hero-well { padding-inline: .5rem; }
 }

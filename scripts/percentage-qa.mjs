@@ -433,6 +433,58 @@ export async function verifyTotalPrecision(browser, server) {
           document.documentElement.scrollWidth <= innerWidth;
       }), [query, width, scale].join(" "));
     }
+    // Long whole, signed, tiny and rounded readings: one line on every phone width at the
+    // largest text, with sign and exponent in sight, and an easy target for More digits.
+    const long = [
+      ["100000000000000000000", "1", "1e+22%", "10000000000000000000000%"],
+      ["-125000000000", "1", "-1.25e+13%", "-12500000000000.00%"],
+      ["12345678901234", "300", "≈ 4.12e+12%", "4115226300411.333333333333333333333%"],
+      ["-12345678901234", "300", "≈ -4.12e+12%", "-4115226300411.333333333333333333333%"],
+      ["123456789.015", "1", "≈ 1.23e+10%", "12345678901.50%"],
+      ["123456789", "1", "12345678900%", ""],
+      ["-12345.67891234", "1", "≈ -1.23e+6%", "-1234567.891234%"],
+      ["1234.567891234", "1", "≈ 123456.79%", "123456.7891234%"],
+      ["1", "3000000", "≈ 0.000033%", "0.00003333333333333333333333333333333333%"],
+      ["-1", "30000000000000", "≈ -3.33e-12%", "-3.333333333333333333333333333333333e-12%"],
+    ];
+    for (const lang of ["en", "ar", "de"]) for (const [width, height] of [[360, 640], [390, 844], [414, 896], [768, 1024], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      await open("lang=" + lang + "&scale=150");
+      for (const [part, total, short, more] of long) {
+        const local = text => (lang === "ar" ? text.replace("%", "٪") : lang === "de" ? text.replace(".", ",") : text);
+        await enter(...[part, total].map(text => lang === "de" ? text.replace(".", ",") : text));
+        await shows(local(short));
+        const seen = await page.evaluate(() => {
+          const range = document.createRange();
+          const node = document.querySelector("#percentResult .result-value");
+          range.selectNodeContents(node);
+          const box = range.getBoundingClientRect(), well = document.querySelector("#card-percent .pct-hero-well").getBoundingClientRect();
+          return { line: box.height / parseFloat(getComputedStyle(node).fontSize), inside: box.left >= well.left && box.right <= well.right,
+            page: document.documentElement.scrollWidth <= innerWidth, size: parseFloat(getComputedStyle(node).fontSize),
+            target: document.querySelector("#percentPrecision summary").getBoundingClientRect().height };
+        });
+        const at = [lang, width, short, JSON.stringify(seen)].join(" ");
+        assert.ok(seen.line < 1.9 && seen.inside && seen.page && seen.size >= 24, at);
+        assert.equal(await value.textContent(), more && local(more), at);
+        if (more && width <= 640) assert.ok(seen.target >= 44, at);
+      }
+    }
+    // Copy, History and the handoff keep the whole number behind a power of ten.
+    await page.setViewportSize({ width: 414, height: 896 });
+    await open("lang=en");
+    await enter("12345678901234", "300");
+    await shows("≈ 4.12e+12%");
+    await page.evaluate(() => { window.qaCopy = null; });
+    await page.click("#copyPercentBtn");
+    await page.waitForFunction(() => window.qaCopy);
+    assert.equal(await page.evaluate(() => window.qaCopy), "4115226300411.333333333333333333333%");
+    await page.locator("#historyList [data-entry-id]").filter({ hasText: "4115226300411.333333333333333333333%" }).first().waitFor({ state: "attached" });
+    await page.click('[data-pct-handoff="standard"][data-pct-source="percent"]');
+    await page.waitForFunction(() => stdDisplay.textContent.replace(/[,\s]/g, "").includes("4115226300411.333333333333333333333"));
+
+    await open("lang=ru");
+    await enter("500", "7000");
+    await box.locator("summary").click();
     // The value follows a change of language while it is on screen.
     await page.evaluate(() => settingsBtn.click());
     await page.locator("[data-settings-target=appearance]").evaluate(node => node.click());
@@ -441,7 +493,7 @@ export async function verifyTotalPrecision(browser, server) {
     assert.equal(await value.textContent(), full);
     assert.equal(await box.evaluate(d => d.open), true);
     assert.deepEqual(errors, []);
-    console.log("Percentage of total OK. Short headline, full digits, copy, history, handoff, errors, 3 locales at 4 sizes.");
+    console.log("Percentage of total OK. Short headline, full digits, copy, history, handoff, errors, 3 locales at 4 sizes, 10 long values in 3 locales at 5 sizes.");
   } finally { await page.close(); }
 }
 

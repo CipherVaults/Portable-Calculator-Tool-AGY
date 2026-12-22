@@ -128,32 +128,39 @@ function validateNumericFields(pairs) {
   return firstErrorKey === null;
 }
 
-// A long percentage gets a short reading for the headline. It works on the
-// engine's decimal digits, never on a JavaScript Number. Two decimals, or two
-// digits after the leading zeros, so a nonzero rate never reads as zero.
-// An empty string means that the exact digits are short enough to show.
+// A long percentage gets a short reading for the headline, so that it stays on
+// one line of a phone at the largest text size. It works on the engine's decimal
+// digits, never on a JavaScript Number. Two decimals, or two digits after the
+// leading zeros, so a nonzero rate never reads as zero. Longer readings use three
+// digits and a power of ten. null means that the exact digits are short enough.
+const EXACT_LENGTH = 11;
+const SHORT_LENGTH = 9;
 export function shortPercent(exact) {
   const match = /^(-?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(exact);
-  if (!match || !match[3]) return "";
-  const [, sign, whole, fraction, shift = "0"] = match;
-  const digits = (whole + fraction).replace(/^0+/, "");
-  if (digits.length <= 10 && exact.length <= 14) return "";
-  let power = digits.length - 1 - fraction.length + Number(shift);
+  if (!match || exact.length <= EXACT_LENGTH) return null;
+  const [, sign, whole, fraction = "", shift = "0"] = match;
+  const written = (whole + fraction).replace(/^0+/, "");
+  const digits = written.replace(/0+$/, "");
+  if (!digits) return null;
+  const power = written.length - 1 - fraction.length + Number(shift);
   const round = (kept) => {
     const cut = digits.length - kept;
     if (cut <= 0) return digits.padEnd(kept, "0");
     const unit = 10n ** BigInt(cut);
     return String((BigInt(digits) + unit / 2n) / unit);
   };
-  if (power < -6 || power > 14) {
-    const near = round(3);
-    if (near.length > 3) power++;
-    return sign + near[0] + "." + near.slice(1, 3) + "e" + (power < 0 ? "" : "+") + power;
+  if (power >= -6 && power < SHORT_LENGTH) {
+    const places = power < -1 ? 1 - power : 2;
+    const kept = power + 1 + places;
+    const near = round(kept).padStart(places + 1, "0");
+    const text = sign + near.slice(0, -places) + "." + near.slice(-places);
+    if (text.length <= SHORT_LENGTH) return { text, rounded: digits.length > kept };
   }
-  const places = power < -1 ? 1 - power : 2;
-  const near = round(power + 1 + places).padStart(places + 1, "0");
-  const short = sign + near.slice(0, -places) + "." + near.slice(-places);
-  return short === exact ? "" : short;
+  const near = round(3);
+  const scale = power + near.length - 3;
+  const rounded = digits.length > 3;
+  const rest = rounded ? near.slice(1, 3) : near.slice(1).replace(/0+$/, "");
+  return { text: sign + near[0] + (rest && "." + rest) + "e" + (scale < 0 ? "" : "+") + scale, rounded };
 }
 
 function invalidNumericMessage(inputs) {
@@ -545,7 +552,8 @@ export function initPercentTool({
     handoffValues.percent = r.valueExact;
     // Only the headline is short. Copy, History, working and handoffs keep every digit.
     const near = shortPercent(r.valueExact);
-    renderAmount(percentResult, near ? "≈\u00a0" + formatResult(near + "%") : label);
+    const plain = padded.length > EXACT_LENGTH ? formatResult(r.valueExact + "%") : label;
+    renderAmount(percentResult, near ? (near.rounded ? "≈\u00a0" : "") + formatResult(near.text + "%") : plain);
     if (near) showPercentDigits(r.valueExact, label);
     else showPercentDigits();
     renderTraceList(percentTrace, [exprLine]);

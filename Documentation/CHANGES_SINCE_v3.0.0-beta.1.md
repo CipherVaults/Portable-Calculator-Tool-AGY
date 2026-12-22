@@ -15,6 +15,7 @@ These changes are on the development branch. For the published build and its kno
 ## Percentage
 
 - **% of total** starts with a short reading. 500 out of 7000 shows `≈ 7.14%`. The sign ≈ marks a rounded value, and results with few digits stay exact without it. Open **More digits** for the full value, up to 34 significant digits. Copy, History, the recorded steps and the transfer to Standard or Scientific keep every digit.
+- A very long result uses a power of ten, so its sign, digits and size stay on one line of a phone. 10^20 out of 1 shows `1e+22%`, and 12345678901234 out of 300 shows `≈ 4.12e+12%`.
 - A tiny result keeps its first digits instead of reading as zero. One out of 3,000,000 shows `≈ 0.000033%`.
 
 ## Web app updates
