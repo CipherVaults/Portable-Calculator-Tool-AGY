@@ -492,7 +492,7 @@
   "modal.settings.desktop": "ESCRITORIO Y TECLA DE CALCULADORA",
   "modal.settings.appkeyLabel": "Tecla de Calculadora Windows (AppKey 18)",
   "modal.settings.appkeyToggle": "Abrir Mini ventana con la tecla de Calculadora",
-  "modal.settings.appkeyHint": "Respalda tu asociación anterior de Windows y la restaura al desactivar o desinstalar.",
+  "modal.settings.appkeyHint": "Guarda la asociación anterior de la tecla en Windows y la restaura al desactivar esta opción. Desactívala antes de desinstalar o eliminar la aplicación. La desinstalación no la restaura.",
   "modal.settings.weekend": "FIN DE SEMANA",
   "modal.settings.holidays": "FESTIVOS",
   "modal.settings.holidayPreset": "Preajuste de festivos",

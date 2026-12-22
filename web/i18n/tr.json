@@ -492,7 +492,7 @@
   "modal.settings.desktop": "MASAÜSTÜ VE HESAP MAKİNESİ TUŞU",
   "modal.settings.appkeyLabel": "Windows Hesap Makinesi Tuşu (AppKey 18)",
   "modal.settings.appkeyToggle": "Klavye Hesap Makinesi tuşuyla Mini pencereyi aç",
-  "modal.settings.appkeyHint": "Önceki Windows atamanızı yedekler ve devre dışı bırakıldığında geri yükler.",
+  "modal.settings.appkeyHint": "Tuşun önceki Windows atamasını yedekler ve bu seçeneği kapattığınızda geri yükler. Uygulamayı kaldırmadan veya silmeden önce kapatın. Kaldırma işlemi atamayı geri yüklemez.",
   "modal.settings.weekend": "HAFTA SONU",
   "modal.settings.holidays": "TATİLLER",
   "modal.settings.holidayPreset": "Tatil şablonu",

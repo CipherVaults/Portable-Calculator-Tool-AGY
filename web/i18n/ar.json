@@ -492,7 +492,7 @@
   "modal.settings.desktop": "سطح المكتب ومفتاح الحاسبة",
   "modal.settings.appkeyLabel": "مفتاح حاسبة Windows (AppKey 18)",
   "modal.settings.appkeyToggle": "فتح النافذة المصغرة بمفتاح الحاسبة على لوحة المفاتيح",
-  "modal.settings.appkeyHint": "يحفظ نسخة احتياطية لارتباط حاسبة Windows السابق ويعيدها عند التعطيل أو الإزالة.",
+  "modal.settings.appkeyHint": "يحفظ نسخة احتياطية من ارتباط المفتاح السابق في Windows ويعيده عند إيقاف هذا الخيار. أوقفه قبل إزالة التطبيق أو حذفه، لأن الإزالة لا تعيد الارتباط السابق.",
   "modal.settings.weekend": "عطلة نهاية الأسبوع",
   "modal.settings.holidays": "الإجازات",
   "modal.settings.holidayPreset": "قالب الإجازات",

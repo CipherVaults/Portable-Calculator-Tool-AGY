@@ -492,7 +492,7 @@
   "modal.settings.desktop": "데스크톱 및 계산기 키",
   "modal.settings.appkeyLabel": "Windows 계산기 키 (AppKey 18)",
   "modal.settings.appkeyToggle": "키보드 계산기 키로 미니 팝아웃 열기",
-  "modal.settings.appkeyHint": "기존 Windows 계산기 연결을 백업하고 해제 또는 제거 시 복원합니다.",
+  "modal.settings.appkeyHint": "이 키의 이전 Windows 연결을 백업하고, 이 설정을 끄면 복원합니다. 앱을 제거하거나 삭제하기 전에 끄세요. 앱 제거만으로는 복원되지 않습니다.",
   "modal.settings.weekend": "주말",
   "modal.settings.holidays": "공휴일",
   "modal.settings.holidayPreset": "공휴일 프리셋",

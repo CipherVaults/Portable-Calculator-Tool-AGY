@@ -463,7 +463,7 @@
   },
   "minis-dock": {
     "title": "Miniventanas y bandeja",
-    "body": "En la aplicación de escritorio, {mini} abre una Mini básica o científica. En Windows puedes asignar la tecla Calculadora a una nueva Mini y usar la chincheta para mantenerla en primer plano. En la web y el teléfono se trabaja en la ventana principal. Las Minis independientes y la tecla Calculadora del sistema son funciones de escritorio. Puedes abrir hasta 50 Minis a la vez.",
+    "body": "En la aplicación de escritorio, {mini} abre una Mini básica o científica. En Windows puedes asignar la tecla Calculadora a una nueva Mini y usar la chincheta para mantenerla en primer plano. En la web y el teléfono se trabaja en la ventana principal. Las Minis independientes y la tecla Calculadora del sistema son funciones de escritorio. Puedes abrir hasta 50 Minis a la vez. Si asignaste la tecla Calculadora, desactiva esa opción en los ajustes antes de desinstalar o eliminar la aplicación. Al desactivarla, la tecla recupera su función anterior. Al desinstalar, no.",
     "tip": "La básica se abre a {basic}, o {wide} con el historial, y recuerda su tamaño y el estado del panel. La científica parte de {sciSize} si cabe, incluida una cabecera de 36 píxeles. Al abrirse ocupa como máximo el 82% de la altura del monitor. Arrastra una esquina para mantener la proporción. {dock} abre el panel principal de historial y memoria.",
     "tray": "En Windows, {keepTray} deja una Mini preparada al cerrar la última ventana. Cámbialo en {settingsApp}, en {advanced}. Antes de desconectar una unidad portátil, haz clic derecho en el icono de la bandeja y elige {quit}."
   },

@@ -492,7 +492,7 @@
   "modal.settings.desktop": "DESKTOP & CALCULATOR KEY",
   "modal.settings.appkeyLabel": "Windows Calculator Key (AppKey 18)",
   "modal.settings.appkeyToggle": "Open Mini Pop-Out with the keyboard Calculator key",
-  "modal.settings.appkeyHint": "Backs up your prior Windows calculator binding and restores it when disabled or uninstalled.",
+  "modal.settings.appkeyHint": "Backs up the key’s earlier Windows action and restores it when you turn this off. Turn it off before you uninstall or delete the app. Uninstalling does not restore it.",
   "modal.settings.weekend": "WEEKEND",
   "modal.settings.holidays": "HOLIDAYS",
   "modal.settings.holidayPreset": "Holiday preset",

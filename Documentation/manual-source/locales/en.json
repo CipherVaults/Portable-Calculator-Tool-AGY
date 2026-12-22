@@ -463,7 +463,7 @@
   },
   "minis-dock": {
     "title": "Mini windows and tray",
-    "body": "The native desktop app opens a Basic or Scientific Mini with {mini}. In Windows desktop Settings, bind the Calculator key to open a new Mini. Pin a window to keep it on top. On the web and on phones, use the calculator workspace. Separate Mini windows and the system Calculator key belong to the native desktop app. Up to 50 Minis can open at once.",
+    "body": "The native desktop app opens a Basic or Scientific Mini with {mini}. In Windows desktop Settings, bind the Calculator key to open a new Mini. Pin a window to keep it on top. On the web and on phones, use the calculator workspace. Separate Mini windows and the system Calculator key belong to the native desktop app. Up to 50 Minis can open at once. If you bound the Calculator key, switch that off in Settings before you uninstall or delete the app. Switching it off gives the key its earlier action back. Uninstalling does not.",
     "tip": "On desktop Basic opens at {basic} or {wide} with history. It remembers its size and dock state. Scientific starts at {sciSize} when space permits, including a 36-pixel header. Its initial height fits within 82% of the monitor. Drag a corner to resize proportionally. Use {dock} for the main history and memory dock.",
     "tray": "On Windows, {keepTray} keeps one Mini ready after the last window closes. Change this in {settingsApp} under {advanced}. Before unplugging a portable drive, right-click the tray icon and choose {quit}."
   },

@@ -492,7 +492,7 @@
   "modal.settings.desktop": "BUREAU ET TOUCHE CALCULATRICE",
   "modal.settings.appkeyLabel": "Touche Calculatrice Windows (AppKey 18)",
   "modal.settings.appkeyToggle": "Ouvrir la Mini fenêtre avec la touche Calculatrice",
-  "modal.settings.appkeyHint": "Sauvegarde votre association Windows précédente et la restaure à la désactivation.",
+  "modal.settings.appkeyHint": "Sauvegarde l’association Windows précédente de la touche et la restaure quand vous désactivez cette option. Désactivez-la avant de désinstaller ou de supprimer l’application. La désinstallation ne restaure rien.",
   "modal.settings.weekend": "WEEK-END",
   "modal.settings.holidays": "JOURS FÉRIÉS",
   "modal.settings.holidayPreset": "Calendrier de jours fériés",

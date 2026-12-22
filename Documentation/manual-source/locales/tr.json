@@ -463,7 +463,7 @@
   },
   "minis-dock": {
     "title": "Mini pencereler ve bildirim alanı",
-    "body": "Masaüstü uygulamasında {mini} ile temel veya bilimsel bir Mini açılır. Windows’ta sistem hesap makinesi tuşunu yeni bir Mini açmaya atayabilir, pencereyi önde tutmak için sabitleyebilirsiniz. Tarayıcıda ve telefonda ana çalışma alanını kullanın. Bağımsız Mini pencereleri ve sistem tuşu masaüstü uygulamasına özgüdür. Aynı anda en fazla 50 Mini açılabilir.",
+    "body": "Masaüstü uygulamasında {mini} ile temel veya bilimsel bir Mini açılır. Windows’ta sistem hesap makinesi tuşunu yeni bir Mini açmaya atayabilir, pencereyi önde tutmak için sabitleyebilirsiniz. Tarayıcıda ve telefonda ana çalışma alanını kullanın. Bağımsız Mini pencereleri ve sistem tuşu masaüstü uygulamasına özgüdür. Aynı anda en fazla 50 Mini açılabilir. Hesap makinesi tuşunu atadıysanız uygulamayı kaldırmadan veya silmeden önce bu seçeneği ayarlardan kapatın. Kapattığınızda tuş önceki işlevine döner. Yalnızca uygulamayı kaldırmak bunu sağlamaz.",
     "tip": "Masaüstünde temel Mini {basic}, geçmiş açıkken {wide} boyutunda başlar. Boyutu ve panel durumu saklanır. Bilimsel Mini yeterli yer varsa 36 piksellik başlık dahil {sciSize} boyutunda açılır. İlk yükseklik ekranın %82’sini aşmaz. Oranları koruyarak boyutlandırmak için köşeden sürükleyin. Ana geçmiş ve bellek panelini {dock} ile açın.",
     "tray": "Windows’ta {keepTray} son pencere kapandığında bir Mini’yi hazır tutar. Bunu {settingsApp} içinde {advanced} altında değiştirin. Taşınabilir sürücüyü çıkarmadan önce tepsi simgesine sağ tıklayıp {quit} seçin."
   },

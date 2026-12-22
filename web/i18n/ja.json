@@ -492,7 +492,7 @@
   "modal.settings.desktop": "デスクトップと電卓キー",
   "modal.settings.appkeyLabel": "Windows 電卓キー (AppKey 18)",
   "modal.settings.appkeyToggle": "キーボードの電卓キーでミニ電卓を開く",
-  "modal.settings.appkeyHint": "既存の Windows 電卓設定をバックアップし、無効化またはアンインストール時に復元します。",
+  "modal.settings.appkeyHint": "このキーの以前の Windows 設定をバックアップし、この項目をオフにすると復元します。アプリをアンインストールまたは削除する前にオフにしてください。アンインストールだけでは復元されません。",
   "modal.settings.weekend": "週末",
   "modal.settings.holidays": "祝日",
   "modal.settings.holidayPreset": "祝日プリセット",

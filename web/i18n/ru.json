@@ -492,7 +492,7 @@
   "modal.settings.desktop": "РАБОЧИЙ СТОЛ И КЛАВИША КАЛЬКУЛЯТОРА",
   "modal.settings.appkeyLabel": "Клавиша калькулятора Windows (AppKey 18)",
   "modal.settings.appkeyToggle": "Открывать Мини-окно клавишей Калькулятора",
-  "modal.settings.appkeyHint": "Сохраняет прежнюю привязку Windows и восстанавливает её при отключении.",
+  "modal.settings.appkeyHint": "Сохраняет прежнюю привязку клавиши в Windows и восстанавливает её при отключении этого параметра. Отключите его перед удалением приложения. Само удаление привязку не восстанавливает.",
   "modal.settings.weekend": "ВЫХОДНЫЕ",
   "modal.settings.holidays": "ПРАЗДНИКИ",
   "modal.settings.holidayPreset": "Календарь праздников",

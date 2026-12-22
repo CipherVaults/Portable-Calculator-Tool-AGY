@@ -463,7 +463,7 @@
   },
   "minis-dock": {
     "title": "Minijanelas e área de notificação",
-    "body": "No aplicativo de computador, {mini} abre uma Mini básica ou científica. No Windows, a tecla Calculadora pode abrir uma nova Mini, e o alfinete mantém a janela em primeiro plano. Na web e no celular, use a área principal. As janelas Mini independentes e a tecla Calculadora do sistema são recursos do aplicativo de computador. É possível abrir até 50 Minis ao mesmo tempo.",
+    "body": "No aplicativo de computador, {mini} abre uma Mini básica ou científica. No Windows, a tecla Calculadora pode abrir uma nova Mini, e o alfinete mantém a janela em primeiro plano. Na web e no celular, use a área principal. As janelas Mini independentes e a tecla Calculadora do sistema são recursos do aplicativo de computador. É possível abrir até 50 Minis ao mesmo tempo. Se você associou a tecla Calculadora, desative essa opção nas configurações antes de desinstalar ou excluir o aplicativo. Ao desativá-la, a tecla recupera a função anterior. Só desinstalar não a recupera.",
     "tip": "No computador, a básica abre com {basic} ou {wide} com histórico. Ela lembra o tamanho e o estado do painel. A científica parte de {sciSize} se houver espaço, incluindo a barra de 36 pixels. Ao abrir, a altura fica limitada a 82% da tela. Arraste um canto para redimensionar proporcionalmente. {dock} abre o painel principal de histórico e memória.",
     "tray": "No Windows, {keepTray} mantém uma Mini pronta após fechar a última janela. Altere em {settingsApp}, na seção {advanced}. Antes de desconectar um disco portátil, clique com o botão direito no ícone da bandeja e escolha {quit}."
   },

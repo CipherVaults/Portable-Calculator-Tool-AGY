@@ -492,7 +492,7 @@
   "modal.settings.desktop": "DESKTOP E TASTO CALCOLATRICE",
   "modal.settings.appkeyLabel": "Tasto Calcolatrice Windows (AppKey 18)",
   "modal.settings.appkeyToggle": "Apri la Mini finestra con il tasto Calcolatrice",
-  "modal.settings.appkeyHint": "Salva il collegamento Windows precedente e lo ripristina alla disattivazione.",
+  "modal.settings.appkeyHint": "Salva l’associazione Windows precedente del tasto e la ripristina quando disattivi questa opzione. Disattivala prima di disinstallare o eliminare l’app. La disinstallazione non la ripristina.",
   "modal.settings.weekend": "WEEKEND",
   "modal.settings.holidays": "FESTIVITÀ",
   "modal.settings.holidayPreset": "Preimpostazione festività",

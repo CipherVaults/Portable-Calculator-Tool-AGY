@@ -492,7 +492,7 @@
   "modal.settings.desktop": "DESKTOP & RECHNERTASTE",
   "modal.settings.appkeyLabel": "Windows-Rechnertaste (AppKey 18)",
   "modal.settings.appkeyToggle": "Mini-Fenster mit der Rechnertaste der Tastatur öffnen",
-  "modal.settings.appkeyHint": "Sichert Ihre bisherige Windows-Rechner-Zuordnung und stellt sie beim Deaktivieren wieder her.",
+  "modal.settings.appkeyHint": "Sichert die bisherige Windows-Zuordnung der Taste und stellt sie beim Ausschalten wieder her. Schalten Sie die Option aus, bevor Sie die App deinstallieren oder löschen. Die Deinstallation stellt nichts wieder her.",
   "modal.settings.weekend": "WOCHENENDE",
   "modal.settings.holidays": "FEIERTAGE",
   "modal.settings.holidayPreset": "Feiertagsvorlage",

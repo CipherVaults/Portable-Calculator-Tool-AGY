@@ -463,7 +463,7 @@
   },
   "minis-dock": {
     "title": "Finestre mini e area di notifica",
-    "body": "Nell’app per computer, {mini} apre una Mini di base o scientifica. Su Windows puoi assegnare al tasto Calcolatrice l’apertura di una nuova Mini e usare la puntina per tenerla in primo piano. Sul web e sul telefono usa l’area principale. Le finestre Mini indipendenti e il tasto Calcolatrice del sistema sono funzioni dell’app per computer. Si possono aprire fino a 50 Mini alla volta.",
+    "body": "Nell’app per computer, {mini} apre una Mini di base o scientifica. Su Windows puoi assegnare al tasto Calcolatrice l’apertura di una nuova Mini e usare la puntina per tenerla in primo piano. Sul web e sul telefono usa l’area principale. Le finestre Mini indipendenti e il tasto Calcolatrice del sistema sono funzioni dell’app per computer. Si possono aprire fino a 50 Mini alla volta. Se hai assegnato il tasto Calcolatrice, disattiva l’opzione nelle impostazioni prima di disinstallare o eliminare l’app. Così il tasto riprende la funzione precedente. La sola disinstallazione non la ripristina.",
     "tip": "Sul desktop la Mini di base si apre a {basic}, oppure a {wide} con la cronologia, e ricorda dimensioni e stato del pannello. La scientifica parte da {sciSize} se lo spazio lo consente, inclusa la barra da 36 pixel. All’apertura l’altezza è limitata all’82% dello schermo. Trascina un angolo per mantenere le proporzioni. {dock} apre cronologia e memoria nella finestra principale.",
     "tray": "In Windows, {keepTray} tiene pronta una Mini dopo la chiusura dell’ultima finestra. Puoi cambiarlo in {settingsApp}, sotto {advanced}. Prima di scollegare un’unità portatile, fai clic destro sull’icona di notifica e scegli {quit}."
   },

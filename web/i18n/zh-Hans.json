@@ -492,7 +492,7 @@
   "modal.settings.desktop": "桌面端与计算器快捷键",
   "modal.settings.appkeyLabel": "Windows 计算器按键 (AppKey 18)",
   "modal.settings.appkeyToggle": "按下键盘计算器键时打开迷你浮窗",
-  "modal.settings.appkeyHint": "自动备份原有 Windows 计算器绑定，关闭或卸载时恢复。",
+  "modal.settings.appkeyHint": "备份此按键原有的 Windows 关联，关闭此选项时恢复。请在卸载或删除应用之前关闭此选项，仅卸载不会恢复原有关联。",
   "modal.settings.weekend": "周末设置",
   "modal.settings.holidays": "节假日",
   "modal.settings.holidayPreset": "节假日预设",
