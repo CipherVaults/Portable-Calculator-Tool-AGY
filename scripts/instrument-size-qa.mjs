@@ -8,6 +8,8 @@ export async function verifyInstrumentSize(browser, server) {
     ["zh-Hans", 360, 800, "daylight", false],
     ["ar", 820, 1180, "terminal", false],
     ["ko", 960, 640, "terminal", true],
+    ["ja", 960, 640, "daylight", true],
+    ["es", 960, 640, "retro", true],
     ["de", 1024, 768, "retro", true],
     ["fr", 1366, 768, "daylight", true],
   ]) {
@@ -32,6 +34,7 @@ export async function verifyInstrumentSize(browser, server) {
         overflow: Math.max(document.documentElement.scrollWidth - innerWidth, slot.scrollWidth - slot.clientWidth),
         extra: document.documentElement.scrollHeight - innerHeight,
         status: Math.max(status.scrollWidth - status.clientWidth, status.scrollHeight - status.clientHeight),
+        gap: Math.min(innerHeight, box(slot).bottom) - lcd.bottom,
         lcdVisible: lcd.top >= box(slot).top - 1 && lcd.bottom <= Math.min(innerHeight, box(slot).bottom) + 1,
         focused: document.activeElement.id, text: get("sciExprInput").value,
       };
@@ -60,6 +63,28 @@ export async function verifyInstrumentSize(browser, server) {
       assert(big.top === 0 && big.lcdVisible && big.status <= 1, tag + " show complete display");
       assert(big.overflow <= 1 && big.extra <= 1 && big.nav <= 58, tag + " fit workspace");
       assert.deepEqual(big.companion, normal.companion, tag);
+      if (split && height === 640) {
+        // Fonts differ between systems. Taller lines in the header and buttons
+        // must take room from the display, never push its last row out of view.
+        for (const line of [1.5, 1.8]) {
+          await page.evaluate(value => {
+            const sheet = new CSSStyleSheet();
+            sheet.replaceSync(".header *, .instrument-zoom-bar *, .instrument-brand * { line-height: " + value + " !important; }");
+            window.tallText = sheet;
+            document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+          }, line);
+          const tall = await read();
+          const at = tag + " line height " + line + " gap " + tall.gap;
+          assert(tall.top === 0 && tall.lcdVisible && tall.gap >= 0 && tall.status <= 1, at);
+          // The panels keep their minimum height, so the page itself may scroll.
+          assert(tall.target >= 44 && tall.count === 50 && tall.overflow <= 1, at);
+          assert.equal(tall.focused, "sciRestoreFace", at);
+          await page.evaluate(() => {
+            document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== window.tallText);
+          });
+        }
+        assert(big.gap >= 0, tag + " gap " + big.gap);
+      }
       assert.equal(big.focused, "sciRestoreFace", tag);
       assert.equal(await zoom.getAttribute("aria-pressed"), "true", tag);
       await page.locator('[data-key-id="exe"]').tap();

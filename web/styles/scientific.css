@@ -1197,7 +1197,10 @@ body.is-mini-mode .sci-workbench-layout > :is(.workbench-splitter, .sci-right-wo
   position: relative;
   inset: auto;
   inline-size: 100%;
-  block-size: clamp(13rem, 40dvh, 22rem);
+  /* The keypad scrolls, but the display must open in full. A taller header or
+     wrapped button leaves less of the slot, so the display gives way first.
+     The sum is the button, the brand, the gaps and one spare line of text. */
+  block-size: clamp(9rem, 100cqb - 44px - 4rem - 16 * var(--sci-u), clamp(13rem, 40dvh, 22rem));
   grid-template-rows: 1.6em minmax(0, 1fr) 1.8em;
   font-size: 1rem;
 }

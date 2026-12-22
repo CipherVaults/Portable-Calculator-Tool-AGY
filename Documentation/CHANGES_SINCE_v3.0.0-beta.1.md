@@ -4,6 +4,7 @@ These changes are on the development branch. For the published build and its kno
 
 ## Phone layout
 
+- On a small tablet at 150% text, the enlarged calculator opens with its whole display in view, also with taller Korean, Japanese or system fonts. The display gives up a little height when the header needs more. Keys keep their size.
 - History measures the height of each entry on the current page. In a long list, a button could move away from a finger during a tap. This affected actions such as **Recalculate now**.
 - Date shows all six modes and Percentage shows all eight formulas as buttons above the form. Tap a different button to switch. Entries stay in place when you come back. A physical keyboard can use the arrow keys, Home and End.
 - A magnifying glass opens command search on phones. At the default text size, Percentage keeps Calculate, Copy and Clear in one row wherever the labels fit.
