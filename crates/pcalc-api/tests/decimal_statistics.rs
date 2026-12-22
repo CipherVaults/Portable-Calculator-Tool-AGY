@@ -317,3 +317,54 @@ fn cancelling_data_and_relative_frequencies_summarize_correctly() {
     );
     assert_eq!(s["median"], 3.0, "{s}");
 }
+
+#[test]
+fn weighted_means_and_modes_are_exact_for_any_order_and_weight() {
+    // Exact fractions: (1e16 + 1 - 1e16) w / 3w = 1/3 for any weight w, and
+    // 3 x 0.2 / 0.8 = 0.75 when the 1e20 terms cancel (binary64 weights).
+    let rows = [1e16, 1.0, -1e16];
+    for w in [0.1, 0.2, 0.3, 0.125, 7.7, 1e-300] {
+        for order in [
+            [0, 1, 2],
+            [0, 2, 1],
+            [1, 0, 2],
+            [1, 2, 0],
+            [2, 0, 1],
+            [2, 1, 0],
+        ] {
+            let xs: Vec<f64> = order.iter().map(|&i| rows[i]).collect();
+            let s = request(
+                "calc.stats",
+                json!({"action":"summary","values":xs,"frequency":[w, w, w]}),
+            );
+            assert_eq!(s["result"]["mean"], 1.0 / 3.0, "{w} {xs:?}: {s}");
+        }
+    }
+    let s = request(
+        "calc.stats",
+        json!({"action":"summary","values":[1e20, -1e20, 3],"frequency":[0.3, 0.3, 0.2]}),
+    );
+    assert_eq!(s["result"]["mean"], 0.75, "{s}");
+    // Modes compare total frequencies exactly, read as typed (S-10).
+    let s = request(
+        "calc.stats",
+        json!({"action":"summary","values":[1, 2],"frequency":[1e12, 1e12 + 1.0]}),
+    );
+    assert_eq!(s["result"]["mode"], json!([2.0]), "{s}");
+    let s = request(
+        "calc.stats",
+        json!({"action":"summary","values":[1, 1, 2],"frequency":[0.1, 0.2, 0.3]}),
+    );
+    assert_eq!(s["result"]["mode"], json!([1.0, 2.0]), "{s}");
+    // The t test's sample mean uses the same exact sums.
+    for (xs, mean) in [
+        (json!([1e16, 1, -1e16]), 1.0 / 3.0),
+        (json!([5e15, 3, -5e15, 4]), 1.75),
+    ] {
+        let s = request(
+            "stats.inference",
+            json!({"kind":"t1","sample":{"values":xs},"null":0}),
+        );
+        assert_eq!(s["result"]["estimate"], mean, "{s}");
+    }
+}

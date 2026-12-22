@@ -24,7 +24,7 @@ const EXACT_BUDGET: f64 = 2.0e8;
 /// `v` lies exactly halfway between two shortest decimals, `v` itself (one
 /// digit longer). Rust rounds such ties up and JavaScript and Python to even,
 /// so the typed number is ambiguous there; the exact value is not.
-fn decimal_of(v: f64) -> Option<(u64, u32)> {
+pub(super) fn decimal_of(v: f64) -> Option<(u64, u32)> {
     let (digits, scale) = shortest_of(v)?;
     if !equals_decimal(v, digits, scale) {
         for tie in [

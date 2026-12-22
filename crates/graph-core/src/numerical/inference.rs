@@ -247,18 +247,24 @@ fn frequencies(len: usize, freq: Option<&[u32]>) -> Result<(u32, Vec<u32>)> {
 }
 
 /// Returns `(origin, mean_offset)` where true mean is `origin + mean_offset` without rounding loss.
+/// The origin is the mean rounded once from the exact sum of `v * w`, and the
+/// offset its remainder, so data that cancel (S-09: [5e15, 3, -5e15, 4] has
+/// mean 1.75) keep their mean and deviations stay exact near the mean.
 fn weighted_shifted_mean(values: &[f64], weights: &[u32], n: u32) -> Result<(f64, f64)> {
-    let origin = values
-        .iter()
-        .zip(weights)
-        .find(|(_, w)| **w != 0)
-        .map_or(0.0, |(&v, _)| v);
-    let offset = sum(values
-        .iter()
-        .zip(weights)
-        .filter(|(_, w)| **w != 0)
-        .map(|(&v, &w)| (v - origin) * f64::from(w)))?;
-    Ok((origin, finite(offset / f64::from(n))?))
+    let mut total = super::ExactSum::default();
+    for (&v, &w) in values.iter().zip(weights).filter(|(_, w)| **w != 0) {
+        let p = v * f64::from(w);
+        total.add(p);
+        total.add(libm::fma(v, f64::from(w), -p));
+    }
+    let (hi, lo) = total.value();
+    let count = f64::from(n);
+    let mean = finite(hi / count)?;
+    let low = (libm::fma(-mean, count, hi) + lo) / count;
+    if !low.is_finite() {
+        return Err(domain("The mean is outside the finite binary64 range."));
+    }
+    Ok((mean, low))
 }
 
 /// Compensated TwoSum `(s, err)` with `s + err == a + b` exact.

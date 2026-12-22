@@ -198,6 +198,46 @@ fn two_sum(a: f64, b: f64) -> (f64, f64) {
     (s, (a - (s - bb)) + (b - bb))
 }
 
+/// Exact running sum as non-overlapping partials (Shewchuk; Python's
+/// math.fsum), read back as a double-double `(hi, lo)`.
+#[derive(Default)]
+struct ExactSum {
+    partials: Vec<f64>,
+}
+impl ExactSum {
+    fn add(&mut self, mut x: f64) {
+        let mut kept = 0;
+        for i in 0..self.partials.len() {
+            let y = self.partials[i];
+            let (hi, lo) = if x.abs() < y.abs() {
+                two_sum(y, x)
+            } else {
+                two_sum(x, y)
+            };
+            if lo != 0.0 {
+                self.partials[kept] = lo;
+                kept += 1;
+            }
+            x = hi;
+        }
+        self.partials.truncate(kept);
+        self.partials.push(x);
+    }
+    fn value(&self) -> (f64, f64) {
+        let mut parts = self.partials.iter().rev();
+        let Some(&first) = parts.next() else {
+            return (0.0, 0.0);
+        };
+        let (mut hi, mut lo) = (first, 0.0);
+        for &p in parts {
+            let (s, e) = two_sum(hi, p);
+            hi = s;
+            lo += e;
+        }
+        two_sum(hi, lo)
+    }
+}
+
 /// Compensated summation keeps small terms when positive and negative terms cancel.
 #[derive(Default)]
 struct SumAccumulator {
@@ -650,8 +690,8 @@ pub enum Stats {
 pub(crate) struct ShiftedMoments {
     pub origin: f64,
     pub mean_offset: f64,
-    /// Low part of the mean offset: the true offset is `mean_offset + mean_low`.
-    pub mean_low: f64,
+    /// The weighted mean, rounded once from exact sums.
+    pub mean: f64,
     pub total_weight: f64,
     pub m2: f64,
 }
@@ -659,7 +699,7 @@ pub(crate) struct ShiftedMoments {
 impl ShiftedMoments {
     pub(crate) fn compute(values: &[f64], weights: Option<&[f64]>) -> Result<Self> {
         let mut origin = None;
-        let mut total_weight = SumAccumulator::default();
+        let mut total_weight = ExactSum::default();
         for (i, &v) in values.iter().enumerate() {
             let w = weights.map_or(1.0, |ws| ws[i]);
             if !w.is_finite() || w < 0.0 {
@@ -676,28 +716,57 @@ impl ShiftedMoments {
             }
             total_weight.add(w);
         }
-        let w_total = finite(total_weight.value())?;
+        let (w_hi, w_lo) = total_weight.value();
+        let w_total = finite(w_hi)?;
         let Some(origin) = origin.filter(|_| w_total > 0.0) else {
             return Err(domain("The total frequency must be positive."));
         };
 
         // Sum the exact offsets and products (two-sum and fma residuals), so
         // data that cancel, such as [5e15, 3, -5e15, 4], keep their mean (S-09).
-        let mut offset_sum = SumAccumulator::default();
+        let mut offset_sum = ExactSum::default();
         for (i, &v) in values.iter().enumerate() {
             let w = weights.map_or(1.0, |ws| ws[i]);
             if w == 0.0 {
                 continue;
             }
             let (dh, dl) = two_sum(v, -origin);
-            let p = dh * w;
-            offset_sum.add(p);
-            offset_sum.add(libm::fma(dh, w, -p) + dl * w);
+            for (a, b) in [(dh, w), (dl, w)] {
+                let p = a * b;
+                offset_sum.add(p);
+                offset_sum.add(libm::fma(a, b, -p));
+            }
         }
-        let (s_hi, s_lo) = two_sum(offset_sum.sum, offset_sum.correction);
-        let mean_offset = finite(s_hi / w_total)?;
-        let mean_low = (libm::fma(-mean_offset, w_total, s_hi) + s_lo) / w_total;
+        // Both sums are exact (to double-double); divide keeping the total
+        // weight's remainder: 0.1 + 0.1 + 0.1 is not 3 x 0.1, and that last
+        // digit, multiplied by a large offset, moved the mean by about 1.
+        let (s_hi, s_lo) = offset_sum.value();
+        let mean_offset = finite(s_hi / w_hi)?;
+        let remainder = libm::fma(-mean_offset, w_hi, s_hi) + s_lo - mean_offset * w_lo;
+        let mean_low = remainder / w_hi;
         let mean_low = if mean_low.is_finite() { mean_low } else { 0.0 };
+        // The displayed mean divides the exact sum of v*w by the exact total
+        // weight, so no shift has to cancel: [1e20, -1e20, 3] with weights
+        // [0.3, 0.3, 0.2] gives 0.75. Fall back to the shifted form if a
+        // product overflows.
+        let mut weighted = ExactSum::default();
+        for (i, &v) in values.iter().enumerate() {
+            let w = weights.map_or(1.0, |ws| ws[i]);
+            if w != 0.0 {
+                let p = v * w;
+                weighted.add(p);
+                weighted.add(libm::fma(v, w, -p));
+            }
+        }
+        let (n_hi, n_lo) = weighted.value();
+        let q = n_hi / w_hi;
+        let q_low = (libm::fma(-q, w_hi, n_hi) + n_lo - q * w_lo) / w_hi;
+        let mean = if q.is_finite() && q_low.is_finite() && n_hi.is_finite() {
+            q + q_low
+        } else {
+            let (hi, lo) = two_sum(origin, mean_offset);
+            hi + (lo + mean_low)
+        };
 
         let mut m2 = SumAccumulator::default();
         for (i, &v) in values.iter().enumerate() {
@@ -711,15 +780,14 @@ impl ShiftedMoments {
         Ok(Self {
             origin,
             mean_offset,
-            mean_low,
+            mean,
             total_weight: w_total,
             m2: finite(m2.value())?,
         })
     }
 
     pub(crate) fn display_mean(&self) -> Result<f64> {
-        let (hi, lo) = two_sum(self.origin, self.mean_offset);
-        finite(hi + (lo + self.mean_low))
+        finite(self.mean)
     }
 
     /// Exact shifted deviation `(x - origin) - mean_offset` without collapsing `origin + mean_offset`.
@@ -768,6 +836,44 @@ fn weighted_quantile_continuous(grouped: &[(f64, f64)], cumulative: &[f64], targ
     }
 }
 
+/// Each distinct value's total frequency as an exact integer count of
+/// 10^-scale, reading every frequency as the decimal typed (its shortest
+/// round-trip form). `None` when a frequency needs more than 18 decimal
+/// places or a total exceeds u128; the caller then compares with a tolerance.
+fn typed_group_totals(
+    values: &[f64],
+    frequency: Option<&[f64]>,
+    grouped: &[(f64, f64)],
+) -> Option<Vec<u128>> {
+    let typed = |w: f64| -> Option<(u128, u32)> {
+        if libm::floor(w) == w && w < 9_007_199_254_740_992.0 {
+            return Some((w as u128, 0));
+        }
+        discrete_quantile::decimal_of(w).map(|(d, s)| (u128::from(d), s))
+    };
+    let mut rows = Vec::with_capacity(values.len());
+    let mut scale = 0;
+    for (i, &v) in values.iter().enumerate() {
+        let w = frequency.map_or(1.0, |f| f[i]);
+        if w == 0.0 {
+            continue;
+        }
+        let (d, s) = typed(w)?;
+        scale = scale.max(s);
+        rows.push((if v == 0.0 { 0.0 } else { v }, d, s));
+    }
+    if scale > 18 {
+        return None;
+    }
+    let mut totals = vec![0u128; grouped.len()];
+    for (v, d, s) in rows {
+        let at = grouped.binary_search_by(|g| g.0.total_cmp(&v)).ok()?;
+        let units = d.checked_mul(10u128.checked_pow(scale - s)?)?;
+        totals[at] = totals[at].checked_add(units)?;
+    }
+    Some(totals)
+}
+
 pub(crate) fn summary_weighted(
     values: &[f64],
     frequency: Option<&[f64]>,
@@ -783,7 +889,7 @@ pub(crate) fn summary_weighted(
         }
     }
     let moments = ShiftedMoments::compute(values, frequency)?;
-    let mut sum = SumAccumulator::default();
+    let mut sum = ExactSum::default();
     let mut squares = SumAccumulator::default();
     let mut pairs: Vec<(f64, f64)> = Vec::with_capacity(raw_len);
     for (i, &v) in values.iter().enumerate() {
@@ -791,11 +897,14 @@ pub(crate) fn summary_weighted(
         if w == 0.0 {
             continue;
         }
-        sum.add(v * w);
+        let p = v * w;
+        sum.add(p);
+        sum.add(libm::fma(v, w, -p));
         squares.add(v * v * w);
         pairs.push((if v == 0.0 { 0.0 } else { v }, w));
     }
-    let sum = finite(sum.value())?;
+    let (sum_hi, sum_lo) = sum.value();
+    let sum = finite(sum_hi + sum_lo)?;
     let sum_squares = finite(squares.value())?;
     let mean = moments.display_mean()?;
     let w_total = moments.total_weight;
@@ -820,12 +929,28 @@ pub(crate) fn summary_weighted(
 
     // Mode, mode count (`Mod:n`), and mode frequency (`Mod:F`)
     let mode_frequency = grouped.iter().map(|&(_, w)| w).fold(0.0_f64, f64::max);
-    let mode_tol = 1e-12 * mode_frequency.max(1.0);
-    let mode: Vec<f64> = grouped
-        .iter()
-        .filter(|&&(_, w)| (mode_frequency - w).abs() <= mode_tol)
-        .map(|&(v, _)| v)
-        .collect();
+    let mode: Vec<f64> = match typed_group_totals(values, frequency, &grouped) {
+        // Compare each value's total frequency exactly, reading every
+        // frequency as typed: 1e12 and 1e12 + 1 are not tied (S-10), while
+        // 0.1 + 0.2 and 0.3 are.
+        Some(totals) => {
+            let top = totals.iter().copied().max().unwrap_or(0);
+            grouped
+                .iter()
+                .zip(&totals)
+                .filter(|&(_, &t)| t == top)
+                .map(|(&(v, _), _)| v)
+                .collect()
+        }
+        None => {
+            let mode_tol = 1e-12 * mode_frequency.max(1.0);
+            grouped
+                .iter()
+                .filter(|&&(_, w)| (mode_frequency - w).abs() <= mode_tol)
+                .map(|&(v, _)| v)
+                .collect()
+        }
+    };
     let mode_count = mode.len();
 
     let min = grouped[0].0;
