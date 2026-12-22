@@ -1660,8 +1660,8 @@
               </div>
             </div>
             <button class="dock-trash-btn" id="clearHistoryBtn" type="button" title="Clear history" data-i18n-title="action.clearHistory" aria-label="Clear history" data-i18n-aria-label="action.clearHistory"><span class="btn-icon-slot" id="clearHistoryTrashIcon" aria-hidden="true"></span></button>
-            <div class="confirm-group hidden" id="clearHistoryConfirm">
-              <span class="confirm-label" data-i18n="label.clearHistoryConfirm">clear matching history?</span>
+            <div class="confirm-group hidden" id="clearHistoryConfirm" role="group" aria-labelledby="clearHistoryQuestion">
+              <span class="confirm-label" id="clearHistoryQuestion" data-i18n="label.clearHistoryConfirm">clear matching history?</span>
               <button class="calc-btn" id="confirmClearHistoryBtn" type="button" data-i18n="action.yesClear">yes, clear</button>
               <button class="reset-btn" id="cancelClearHistoryBtn" type="button" data-i18n="action.cancel">cancel</button>
             </div>

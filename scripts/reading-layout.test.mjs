@@ -99,6 +99,7 @@ test("asking to clear History keeps the keyboard focus in place at every step", 
 
 test("redrawing History hands the keyboard focus to the matching button", () => {
   const source = read("src/main.js");
+  assert.match(source, /syncHistoryFilterOptions\(\);\s*(?:\/\/[^\n]*\s*)?drawHistory\(false\);/);
   assert.match(source, /function renderHistory\(reuseRows = false\) \{\s*const restoreFocus = holdHistoryFocus\(\);\s*drawHistory\(reuseRows\);\s*restoreFocus\(\);\s*\}/);
 });
 
@@ -128,4 +129,43 @@ test("Shift+Tab stays inside a dialog when Linux reports its key as Unidentified
 test("a register message keeps its distance from the word before it", () => {
   // The gap belongs to the message itself. Linux did not redraw a gap that depended on :has(:empty).
   assert.match(rule(css("lcd"), "#sciLcdViewport .matrix-register .matrix-status:not(:empty)"), /margin-inline: \.65em/);
+});
+
+test("a deleted History entry never leaves the focus on another delete button", () => {
+  const source = read("src/main.js");
+  const start = source.indexOf("  function holdHistoryFocus() {");
+  const text = source.slice(start, source.indexOf("\n  }\n", start) + 5);
+  const button = (row, id, badge) => ({ id, badge, closest: () => row, matches: (query) => query === ":focus-visible" && document.keyboard, focus() { document.activeElement = this; } });
+  const makeRow = (id, badge) => {
+    const row = { id: `row ${id}`, dataset: { entryId: id }, closest: () => row, matches: () => false, focus() { document.activeElement = this; } };
+    const all = [...(badge ? [button(row, `${id} badge`, true)] : []), ...["pin", "steps", "delete"].map((name) => button(row, `${id} ${name}`))];
+    row.querySelectorAll = (query) => { assert.match(query, /:not\(\.history-lineage-badge\)/); return all.filter((item) => !item.badge); };
+    row.press = (name) => all.find((item) => item.id === `${id} ${name}`);
+    return row;
+  };
+  const saved = globalThis.document;
+  const list = { rows: [], contains: (item) => list.rows.some((row) => item?.closest?.() === row), querySelectorAll: () => list.rows };
+  const hold = new Function("historyList", "byId", `${text}; return holdHistoryFocus;`)(list, () => button(null, "clear"));
+  const run = (before, focused, after, keyboard = true) => {
+    list.rows = before;
+    const body = { id: "body" };
+    globalThis.document = { activeElement: focused, keyboard };
+    const restore = hold();
+    list.rows = after;
+    if (!after.some((row) => focused.closest() === row)) document.activeElement = body;
+    restore();
+    return document.activeElement.id;
+  };
+  try {
+    const [a, b, c] = [makeRow("a"), makeRow("b", true), makeRow("c")];
+    assert.equal(run([a, b, c], b.press("steps"), [a, makeRow("b", true), c]), "b steps");
+    assert.equal(run([a, b, c], b.press("delete"), [a, c]), "row c");
+    assert.equal(run([a, b, c], c.press("delete"), [a, b]), "row b");
+    // The list is drawn again when the deletion is saved: stay on the row, not on its first button.
+    assert.equal(run([a, c], c, [a, makeRow("c")]), "row c");
+    assert.equal(run([a], a.press("delete"), []), "clear");
+    assert.equal(run([a, b], a.press("delete"), [b], false), "body");
+  } finally {
+    globalThis.document = saved;
+  }
 });

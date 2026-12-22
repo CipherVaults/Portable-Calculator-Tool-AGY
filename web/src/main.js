@@ -1673,20 +1673,27 @@ async function boot() {
     }
   }
 
-  // Redrawing replaces the button that was just pressed. Hand its focus to the same
-  // button in the new row, or to the row that took a deleted row's place.
+  // Redrawing replaces the button that was just pressed. Give a keyboard user the same button
+  // back. After a delete, stop on the row that took its place, not on its delete button:
+  // a held Enter key must not remove a second entry.
   function holdHistoryFocus() {
     const held = document.activeElement;
     const row = historyList.contains(held) ? held.closest("[data-entry-id]") : null;
-    if (!row) return () => {};
+    if (!row || (held !== row && !held.matches(":focus-visible"))) return () => {};
     const listRows = () => [...historyList.querySelectorAll("[data-entry-id]")];
+    const actions = (item) => [...item.querySelectorAll("button:not(.history-lineage-badge)")];
     const place = listRows().indexOf(row);
-    const button = [...row.querySelectorAll("button")].indexOf(held);
+    const button = actions(row).indexOf(held);
     return () => {
-      if (held.isConnected) return;
+      if (document.activeElement === held) return;
       const rows = listRows();
-      const next = rows.find((item) => item.dataset.entryId === row.dataset.entryId) ?? rows[Math.min(place, rows.length - 1)];
-      (next?.querySelectorAll("button")[Math.max(button, 0)] ?? byId("clearHistoryBtn"))?.focus({ preventScroll: true });
+      const same = rows.find((item) => item.dataset.entryId === row.dataset.entryId);
+      const again = same && actions(same)[button];
+      if (again) return again.focus({ preventScroll: true });
+      const next = same || rows[Math.min(place, rows.length - 1)];
+      if (!next) return byId("clearHistoryBtn").focus({ preventScroll: true });
+      next.tabIndex = -1;
+      next.focus({ preventScroll: true });
     };
   }
 
@@ -2548,7 +2555,8 @@ async function boot() {
 
     renderNavigation();
     syncHistoryFilterOptions();
-    renderHistory();
+    // Another tool has other entries. Its shortcut places the focus itself.
+    drawHistory(false);
 
     if (persist && !isMiniMode) {
       state.lastRoute = activeTool;
