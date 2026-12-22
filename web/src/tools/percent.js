@@ -128,6 +128,34 @@ function validateNumericFields(pairs) {
   return firstErrorKey === null;
 }
 
+// A long percentage gets a short reading for the headline. It works on the
+// engine's decimal digits, never on a JavaScript Number. Two decimals, or two
+// digits after the leading zeros, so a nonzero rate never reads as zero.
+// An empty string means that the exact digits are short enough to show.
+export function shortPercent(exact) {
+  const match = /^(-?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(exact);
+  if (!match || !match[3]) return "";
+  const [, sign, whole, fraction, shift = "0"] = match;
+  const digits = (whole + fraction).replace(/^0+/, "");
+  if (digits.length <= 10 && exact.length <= 14) return "";
+  let power = digits.length - 1 - fraction.length + Number(shift);
+  const round = (kept) => {
+    const cut = digits.length - kept;
+    if (cut <= 0) return digits.padEnd(kept, "0");
+    const unit = 10n ** BigInt(cut);
+    return String((BigInt(digits) + unit / 2n) / unit);
+  };
+  if (power < -6 || power > 14) {
+    const near = round(3);
+    if (near.length > 3) power++;
+    return sign + near[0] + "." + near.slice(1, 3) + "e" + (power < 0 ? "" : "+") + power;
+  }
+  const places = power < -1 ? 1 - power : 2;
+  const near = round(power + 1 + places).padStart(places + 1, "0");
+  const short = sign + near.slice(0, -places) + "." + near.slice(-places);
+  return short === exact ? "" : short;
+}
+
 function invalidNumericMessage(inputs) {
   for (const inp of inputs) {
     const key = percentFieldErrors.get(inp);
@@ -265,6 +293,20 @@ export function initPercentTool({
     return rows.join("\n");
   }
 
+  function moreDigits(boxId, valueId) {
+    const box = byId(boxId), value = byId(valueId);
+    let last = null;
+    return (exact = null, text = "", open = false) => {
+      // Keep a reader's choice on Copy and Save. Reveal a new change if
+      // rounding it to two places would otherwise produce zero.
+      if (last !== exact) box.open = open;
+      last = exact;
+      value.textContent = text;
+      if (text) percentageText(value);
+      box.hidden = exact === null;
+    };
+  }
+
   function bindSwap(btnId, aId, bId, runFn) {
     byId(btnId).addEventListener("click", () => {
       const a = byId(aId);
@@ -295,19 +337,8 @@ export function initPercentTool({
   const changeRatioOrigLabel = byId("changeRatioOrigLabel");
   const changeDeltaChip = byId("changeDeltaChip");
 
-  const changePrecision = byId("changePrecision");
-  const changePreciseValue = byId("changePreciseValue");
   const segments = changeRatioBar.querySelectorAll(".pct-ratio-seg");
-  let lastPreciseChange = null;
-  function showChangeDigits(exact = null, text = "", tiny = false) {
-    // Keep a reader's choice on Copy and Save. Reveal a new change if
-    // rounding it to two places would otherwise produce zero.
-    if (lastPreciseChange !== exact) changePrecision.open = tiny;
-    lastPreciseChange = exact;
-    changePreciseValue.textContent = text;
-    if (text) percentageText(changePreciseValue);
-    changePrecision.hidden = exact === null;
-  }
+  const showChangeDigits = moreDigits("changePrecision", "changePreciseValue");
 
   function updateChangeRatioBar(origVal, newVal, pct, delta = null) {
     if (!changeRatioBar) return;
@@ -465,6 +496,7 @@ export function initPercentTool({
   const isWhatX = byId("isWhatX");
   const isWhatY = byId("isWhatY");
   const percentResult = byId("percentResult");
+  const showPercentDigits = moreDigits("percentPrecision", "percentPreciseValue");
   const percentTrace = byId("percentTrace");
   const percentLiveResult = byId("percentLiveResult");
   const copyStepsPercentBtn = byId("copyStepsPercentBtn");
@@ -476,11 +508,13 @@ export function initPercentTool({
     const exprLine = "(" + fmtIn(isWhatX.value, "X") + " / " + fmtIn(isWhatY.value, "Y") + ") × 100";
     if (!validateNumericFields([[isWhatX, x], [isWhatY, y]])) {
       renderErrorResult(percentResult, invalidNumericMessage([isWhatX, isWhatY]));
+      showPercentDigits();
       renderSingleLiveResult(percentLiveResult, "—");
       return;
     }
     if (x === null || y === null) {
       renderAmount(percentResult, null);
+      showPercentDigits();
       renderTraceList(
         percentTrace,
         [x === null && y === null ? t("percent.percent.hint") : exprLine],
@@ -497,6 +531,7 @@ export function initPercentTool({
       const targetInp = resp.error?.field === "part" ? isWhatX : isWhatY;
       setFieldError(targetInp, msg);
       renderErrorResult(percentResult, msg);
+      showPercentDigits();
       renderTraceList(percentTrace, [exprLine]);
       renderSingleLiveResult(percentLiveResult, "—");
       return;
@@ -508,7 +543,11 @@ export function initPercentTool({
     const short = padded.replace(/(\.\d)0$/, "$1").replace(/\.0$/, "");
     const label = formatResult(short === r.valueExact ? r.label : r.valueExact + "%");
     handoffValues.percent = r.valueExact;
-    renderAmount(percentResult, label);
+    // Only the headline is short. Copy, History, working and handoffs keep every digit.
+    const near = shortPercent(r.valueExact);
+    renderAmount(percentResult, near ? "≈\u00a0" + formatResult(near + "%") : label);
+    if (near) showPercentDigits(r.valueExact, label);
+    else showPercentDigits();
     renderTraceList(percentTrace, [exprLine]);
     renderSingleLiveResult(percentLiveResult, label);
     copyTexts.percent = label;

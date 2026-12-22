@@ -12,6 +12,11 @@ These changes are on the development branch. For the published build and its kno
 - **Saved** below the countdown clock shows the number of saved events. Tap it to open one or start another with **+ New**. The empty list and the name field explain how to save. Saving the first event no longer inserts a picker above the mobile form.
 - Opening a saved countdown now closes the temporary list, brings the selected result into view and returns keyboard focus. The desktop side panel stays open. The list shows both times for a custom start, wraps long note titles and keeps the Open button in place while scrolling. Arabic text keeps the original order of a name such as “Signal Variation 42”.
 
+## Percentage
+
+- **% of total** starts with a short reading. 500 out of 7000 shows `≈ 7.14%`. The sign ≈ marks a rounded value, and results with few digits stay exact without it. Open **More digits** for the full value, up to 34 significant digits. Copy, History, the recorded steps and the transfer to Standard or Scientific keep every digit.
+- A tiny result keeps its first digits instead of reading as zero. One out of 3,000,000 shows `≈ 0.000033%`.
+
 ## Web app updates
 
 - Once the update is downloaded, **Try again** can finish opening the calculator or manual even if the connection drops while you close the other tabs. It briefly rechecks for a window that is still closing. If another tab stays open, the update waits and leaves its work alone.
