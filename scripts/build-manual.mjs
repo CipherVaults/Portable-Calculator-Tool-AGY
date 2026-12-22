@@ -71,6 +71,7 @@ function prose(text, labels = {}) {
 
 function prosePart(text, labels) {
   return esc(text).replace(/\{(\w+)\}/g, (_, id) => {
+    if (labels[id]?.math) return math(labels[id].math);
     if (Object.hasOwn(labels, id)) return '<strong>' + esc(labels[id]) + '</strong>';
     if (Object.hasOwn(keys, id)) return key(keys[id]);
     assert(Object.hasOwn(values, id), "unknown manual token " + id);

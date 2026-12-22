@@ -163,6 +163,16 @@ export function shortPercent(exact) {
   return { text: sign + near[0] + (rest && "." + rest) + "e" + (scale < 0 ? "" : "+") + scale, rounded };
 }
 
+// Cash amounts and rates show two decimals. A nonzero value that would then
+// read as zero gets a bound with its own sign: <0.01 or >-0.01. The engine's
+// digits decide, so the rounding rule itself stays in one place.
+export function boundedAmount(text, exact) {
+  const zero = /^-?0\.00(%?)$/.exec(text);
+  if (!zero || !/^-?[0-9.]*[1-9]/.test(exact)) return { mark: "", shown: text, full: text };
+  const negative = exact.startsWith("-");
+  return { mark: negative ? ">" : "<", shown: (negative ? "-" : "") + "0.01" + zero[1], full: exact + zero[1] };
+}
+
 function invalidNumericMessage(inputs) {
   for (const inp of inputs) {
     const key = percentFieldErrors.get(inp);
@@ -248,6 +258,12 @@ export function initPercentTool({
     return getCurrentLocale() === "ar" ? result.replace("%", "٪") : result;
   }
 
+  // What the card shows, and what Copy, History and Show working keep.
+  function readAmount(text, exact) {
+    const { mark, shown, full } = boundedAmount(text, exact);
+    return { shown: mark + formatResult(shown), full: formatResult(full) };
+  }
+
   function renderAmount(node, primary, details) {
     renderInlineResult(node, primary, details);
     if (primary) node.querySelectorAll(".result-value, .result-sub").forEach(percentageText);
@@ -275,9 +291,13 @@ export function initPercentTool({
   }
 
   function paintBreakdown(result, liveResult, fields, groups) {
-    const amounts = fields.map(([label, value]) => [t(label), formatResult(value)]);
+    const amounts = fields.map(([label, text, exact]) => {
+      const { shown, full } = readAmount(text, exact);
+      return [t(label), shown, full];
+    });
     if (groups) {
-      amounts.unshift([t("pct.paymentGroups"), groups.map(pair => pair.join(" × ")).join(" + ")]);
+      const payments = groups.map(pair => pair.join(" × ")).join(" + ");
+      amounts.unshift([t("pct.paymentGroups"), payments, payments]);
     }
     const rows = amounts.map(([label, value]) => label + ": " + value);
     // Reuse unchanged live regions while typing. Give the amount its own
@@ -297,7 +317,7 @@ export function initPercentTool({
       result.replaceChildren(...parts);
     }
     renderSingleLiveResult(liveResult, rows.join(" · "));
-    return rows.join("\n");
+    return amounts.map(([label, , full]) => label + ": " + full).join("\n");
   }
 
   function moreDigits(boxId, valueId) {
@@ -644,9 +664,9 @@ export function initPercentTool({
       return;
     }
     const r = resp.result;
-    const label = formatLocaleScalarInput(r.label);
+    const { shown, full: label } = readAmount(r.label, r.valueExact);
     handoffValues.what = r.valueExact;
-    renderAmount(whatResult, label);
+    renderAmount(whatResult, shown);
     renderTraceList(whatTrace, [exprLine]);
     renderSingleLiveResult(whatLiveResult, label);
     copyTexts.what = label;
@@ -739,7 +759,7 @@ export function initPercentTool({
       return;
     }
     const r = resp.result;
-    const fields = [["pct.final", r.finalText], ["pct.saved", r.savedText]];
+    const fields = [["pct.final", r.finalText, r.finalExact], ["pct.saved", r.savedText, r.savedExact]];
     const summary = paintBreakdown(discountResult, discountLiveResult, fields);
     renderTraceList(discountTrace, lines);
     copyTexts.discount = summary;
@@ -829,9 +849,9 @@ export function initPercentTool({
       return;
     }
     const r = resp.result;
-    const label = formatLocaleScalarInput(r.label);
+    const { shown, full: label } = readAmount(r.label, r.valueExact);
     handoffValues.base = r.valueExact;
-    renderAmount(baseResult, label);
+    renderAmount(baseResult, shown);
     renderTraceList(baseTrace, [exprLine]);
     renderSingleLiveResult(baseLiveResult, label);
     copyTexts.base = label;
@@ -926,7 +946,11 @@ export function initPercentTool({
       return;
     }
     const r = resp.result;
-    const fields = [["pct.profit", r.profitText], ["pct.markup", r.markupText], ["pct.margin", r.marginText]];
+    const fields = [
+      ["pct.profit", r.profitText, r.profitExact],
+      ["pct.markup", r.markupText, r.markupExact],
+      ["pct.margin", r.marginText, r.marginExact],
+    ];
     const summary = paintBreakdown(markupResult, markupLiveResult, fields);
     renderTraceList(markupTrace, lines);
     copyTexts.markup = summary;
@@ -1038,9 +1062,10 @@ export function initPercentTool({
       return;
     }
     const r = resp.result;
-    const fields = taxMode === "add"
-      ? [["pct.total", r.totalText], ["pct.tax", r.taxText], ["pct.net", r.netText]]
-      : [["pct.net", r.netText], ["pct.tax", r.taxText], ["pct.total", r.totalText]];
+    const total = ["pct.total", r.totalText, r.totalExact];
+    const tax = ["pct.tax", r.taxText, r.taxExact];
+    const net = ["pct.net", r.netText, r.netExact];
+    const fields = taxMode === "add" ? [total, tax, net] : [net, tax, total];
     const summary = paintBreakdown(taxResult, taxLiveResult, fields);
     renderTraceList(taxTrace, lines);
     copyTexts.tax = summary;
@@ -1143,9 +1168,9 @@ export function initPercentTool({
     const r = resp.result;
     const groups = r.paymentGroups?.map(g => [formatResult(g.people), formatResult(g.amount)]);
     const fields = [
-      [groups ? "pct.averageShare" : "pct.each", r.perPersonText],
-      ["pct.total", r.totalText],
-      ["pct.tip", r.tipText],
+      [groups ? "pct.averageShare" : "pct.each", r.perPersonText, r.perPersonExact],
+      ["pct.total", r.totalText, r.totalExact],
+      ["pct.tip", r.tipText, r.tipExact],
     ];
     const summary = paintBreakdown(tipResult, tipLiveResult, fields, groups);
     renderTraceList(tipTrace, lines);

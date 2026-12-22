@@ -191,12 +191,14 @@ export function renderBook(ctx) {
           ].map(([k,label]) => [key(k), esc(label)])) + p(c.tip) + appendices();
         break;
       case "percentage": {
+        const cent = "0.01".replace(".", getLocaleMeta(lang).decimal);
         const split = "1 × 3.34 + 2 × 3.33 = 10.00".replaceAll(".", getLocaleMeta(lang).decimal);
         body = p(c.modes, { tool: app("tool.percent"), part: app("nav.percent"), amount: app("nav.what") }) +
           p(c.check) + screen("percent", "80 → 100 · +25%", app("percent.change.title")) +
           h("which", c.choose) + p(c.body) + p(c.tip) + p(c.negative) +
           h("rate", app("percent.change.digits")) +
           p(c.short, { part: app("nav.percent"), digits: app("percent.change.digits"), copy: app("action.copy") }) +
+          p(c.tiny, { below: { math: "<" + cent }, above: { math: ">-" + cent }, copy: app("action.copy") }) +
           p(c.precision, { digits: app("percent.change.digits") }) +
           screen("percent-small", "1000000 → 1000001 · +" + formatLocaleScalarInput("0.0001", lang) +
             (lang === "ar" ? "٪" : "%"), app("percent.change.title")) +

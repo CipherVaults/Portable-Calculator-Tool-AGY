@@ -289,6 +289,7 @@ export async function verifyPercentageLocales(browser, server) {
     await checkBillPayments(page, choose, digits);
     await checkChangePrecision(browser, server);
     await verifyTotalPrecision(browser, server);
+    await verifySmallAmounts(browser, server);
     assert.deepEqual(errors, []);
     console.log("Percentage OK. Eight populated tools in twelve languages, both Arabic digit sets, history replays, invalid drafts, swap, uneven bills and exact handoff.");
   } finally { await page.close(); }
@@ -619,4 +620,94 @@ async function checkBillPayments(page, choose, digits) {
   await check("en");
   await page.locator('[data-pct-handoff=standard][data-pct-source=tip]').click();
   await page.waitForFunction(() => document.getElementById("stdDisplay").textContent.startsWith("3.333333333333"));
+}
+
+// An amount below half a cent used to read 0.00. Expected values are worked
+// out by hand. Each case: form, inputs, what the card shows, what Copy keeps.
+const smallAmounts = [
+  ["what", ["0.1", "1"], ["<0.01"], ["0.001"], "0.001"],
+  ["what", ["0.1", "-1"], [">-0.01"], ["-0.001"], "-0.001"],
+  ["what", ["0.4999999999999999999999999999", "1"], ["<0.01"], ["0.004999999999999999999999999999"], "0.004999999999999999999999999999"],
+  ["what", ["0.5", "1"], ["0.01"], ["0.01"], "0.005"],
+  ["what", ["0.7", "1"], ["0.01"], ["0.01"], "0.007"],
+  ["what", ["0.7", "-1"], ["-0.01"], ["-0.01"], "-0.007"],
+  ["what", ["0", "5"], ["0.00"], ["0.00"], "0"],
+  ["what", ["5", "-0"], ["0.00"], ["0.00"], "0"],
+  ["base", ["0.001", "50"], ["<0.01"], ["0.002"], "0.002"],
+  ["base", ["-0.001", "50"], [">-0.01"], ["-0.002"], "-0.002"],
+  ["discount", ["0.008", "50"], ["<0.01", "<0.01"], ["0.004", "0.004"], "0.004"],
+  ["discount", ["1", "100"], ["0.00", "1.00"], ["0.00", "1.00"], "0"],
+  ["markup", ["1", "1.00001"], ["<0.01", "<0.01%", "<0.01%"],
+    ["0.00001", "0.001%", "0.000999990000099999000009999900001%"], "0.00001"],
+  ["markup", ["1", "0.99999"], [">-0.01", ">-0.01%", ">-0.01%"],
+    ["-0.00001", "-0.001%", "-0.001000010000100001000010000100001%"], "-0.00001"],
+  ["tax", ["0.1", "1"], ["0.10", "<0.01", "0.10"], ["0.10", "0.001", "0.10"], "0.101"],
+  ["tip", ["0.1", "1", "1"], ["0.10", "0.10", "<0.01"], ["0.10", "0.10", "0.001"], "0.101"],
+];
+
+export async function verifySmallAmounts(browser, server) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const fields = { what: ["whatX", "whatY"], base: ["baseX", "baseY"], discount: ["discountPrice", "discountPercent"],
+    markup: ["markupCost", "markupPrice"], tax: ["taxAmount", "taxRate"], tip: ["tipBill", "tipPercent", "tipPeople"] };
+  const cap = mode => mode[0].toUpperCase() + mode.slice(1);
+  try {
+    await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async text => { window.qaCopy = text; } },
+    }));
+    for (const [lang, scale] of [["en", 100], ["de", 150], ["ar", 150]]) {
+      await page.goto(server.url + "/?view=percent&lang=" + lang + "&scale=" + scale);
+      await page.locator("html[data-engine-ready=true]").waitFor({ state: "attached" });
+      const local = text => lang === "de" ? text.replace(".", ",") : lang === "ar" ? text.replace("%", "٪") : text;
+      for (const [mode, inputs, shown, kept, exact] of smallAmounts) {
+        const tag = [lang, mode, ...inputs].join(" ");
+        await page.click('[data-pct-mode="' + mode + '"]');
+        await page.click("#reset" + cap(mode) + "Btn");
+        for (const [i, id] of fields[mode].entries()) await page.fill("#" + id, local(inputs[i] ?? "1"));
+        const figures = () => page.locator("#" + mode + "Result").evaluate(node => {
+          const amounts = [...node.querySelectorAll("bdi.pct-number")];
+          return (amounts.length ? amounts : [node.querySelector(".result-value")]).map(item => item.textContent);
+        });
+        await page.waitForFunction(([id, first, count]) => {
+          const node = document.getElementById(id);
+          const amounts = [...node.querySelectorAll("bdi.pct-number")];
+          const items = amounts.length ? amounts : [node.querySelector(".result-value")];
+          return items.length === count && items[0].textContent === first;
+        }, [mode + "Result", local(shown[0]), shown.length]);
+        assert.deepEqual(await figures(), shown.map(local), tag);
+        // The sign and the bound stay in front of the digits, in Arabic too.
+        assert.equal(await page.locator("#" + mode + "Result").evaluate(node => {
+          const amounts = [...node.querySelectorAll("bdi.pct-number")];
+          return (amounts.length ? amounts : [node.querySelector(".result-value")]).every(item => {
+            const range = document.createRange(), text = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+            let last = -Infinity;
+            for (let n; (n = text.nextNode());) for (let i = 0; i < n.length; i++) {
+              range.setStart(n, i); range.setEnd(n, i + 1);
+              const { left } = range.getBoundingClientRect();
+              if (left <= last) return false;
+              last = left;
+            }
+            return true;
+          });
+        }), true, tag + " glyph order");
+        await page.evaluate(() => { window.qaCopy = null; });
+        await page.click("#copy" + cap(mode) + "Btn");
+        await page.waitForFunction(() => window.qaCopy !== null);
+        const lines = (await page.evaluate(() => window.qaCopy)).split("\n").map(line => line.split(": ").at(-1));
+        assert.deepEqual(lines, kept.map(local), tag + " copy");
+        if (lang === "en") {
+          await page.click("#calc" + cap(mode) + "Btn");
+          await page.locator("#historyList [data-entry-id]").filter({ hasText: kept[0] }).first().waitFor({ state: "attached" });
+          await page.click('[data-pct-handoff="standard"][data-pct-source="' + mode + '"]');
+          await page.waitForFunction(value => Number(stdDisplay.textContent) === Number(value) &&
+            stdDisplay.textContent.replace(/^-?0\./, "").length >= value.replace(/^-?0\./, "").length, exact);
+          await page.goto(server.url + "/?view=percent&lang=en&scale=100");
+          await page.locator("html[data-engine-ready=true]").waitFor({ state: "attached" });
+        }
+      }
+    }
+    assert.deepEqual(errors, []);
+    console.log("Small amounts OK. " + smallAmounts.length + " cases in English, German and Arabic, with copy, History and handoff.");
+  } finally { await page.close(); }
 }
