@@ -50,14 +50,24 @@ fn disk_edge(a: P, b: P, r: f64) -> f64 {
         }
     }
     cuts.push(1.);
+    // The disk is convex, so a piece lies inside exactly when its ends do.
+    // Decide by the edge's own vertices (with a relative allowance for a
+    // vertex rounded onto the circle); a piece between two crossings is a
+    // chord. A midpoint test misreads an edge that only touches the circle
+    // (a tangent) as inside once rounding nudges the touch point inward.
+    let limit = r * r * (1. + 1e-12);
+    let (a_in, b_in) = (dot(a, a) <= limit, dot(b, b) <= limit);
     cuts.windows(2)
         .map(|ts| {
             let p = add(a, scale(d, ts[0]));
             let q = add(a, scale(d, ts[1]));
-            let mid = scale(add(p, q), 0.5);
-            // Strictly inside: an edge that only touches the circle at its
-            // midpoint (tangent) bounds a sector, not a triangle.
-            if dot(mid, mid) < r * r {
+            let inside = match (ts[0] == 0., ts[1] == 1.) {
+                (true, true) => a_in && b_in,
+                (true, false) => a_in,
+                (false, true) => b_in,
+                (false, false) => true,
+            };
+            if inside {
                 cross(p, q) * 0.5
             } else {
                 r * r * angle(p, q) * 0.5

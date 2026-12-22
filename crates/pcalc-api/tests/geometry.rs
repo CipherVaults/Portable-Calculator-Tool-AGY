@@ -340,4 +340,30 @@ fn polygon_disk_overlap_with_edges_tangent_at_their_midpoints() {
         .collect();
     let (a, _) = disk_and_polygon(&hexagon, 0., 0., 3_f64.sqrt() / 2.);
     near(&a, 0.75 * pi); // was 2.4368
+                         // Rotated, mirrored and translated copies of the strip: rounding moves
+                         // the touch point slightly inside the circle (17 degrees gave 6.768).
+    for (degrees, mirror, dx, dy) in [
+        (17., 1., 0., 0.),
+        (123., 1., 0., 0.),
+        (17., -1., 0., 0.),
+        (30., 1., 1234.5, -987.25),
+        (200., -1., 1234.5, -987.25),
+    ] {
+        {
+            let t = f64::to_radians(degrees);
+            let (c, s) = (t.cos(), t.sin());
+            let place = |x: f64, y: f64| {
+                let x = mirror * x;
+                (x * c - y * s + dx, x * s + y * c + dy)
+            };
+            let strip: Vec<(f64, f64)> = [(0., 0.), (10., 0.), (10., 2.), (0., 2.)]
+                .iter()
+                .map(|&(x, y)| place(x, y))
+                .collect();
+            let (cx, cy) = place(5., 1.);
+            let (a, b) = disk_and_polygon(&strip, cx, cy, 1.);
+            near(&a, pi);
+            near(&b, pi);
+        }
+    }
 }
