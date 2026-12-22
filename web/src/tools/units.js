@@ -23,14 +23,20 @@ export const UNIT_CATEGORY_DOTS = {
   angle: "rail-dot-personal",
 };
 
-/* A tile may cut decimals, never the size of its number. Returns the localized whole part,
-   the decimals that may be cut and the exponent. Lengths come from the engine's own text,
+/* A narrow tile may cut decimals, never the size of its number. Returns the localized start,
+   the decimals that may be cut and the exponent. The start holds the sign, the whole part, the
+   decimal point and at least three significant digits. Lengths come from the engine's own text,
    because "." groups thousands in some languages. */
 export function tileNumberParts(engineText, shown) {
   const [, decimals = "", exponent = ""] = /(\.\d+)?(e[+-]?\d+)?$/i.exec(engineText);
+  const digits = engineText.slice(0, engineText.length - exponent.length).replace(/\D/g, "");
+  const count = Math.max(0, decimals.length - 1);
+  const whole = digits.length - count;
+  const wanted = Math.max(digits.search(/[1-9]/) + 3, 10 - exponent.length, whole + 1);
+  const spare = Math.max(0, digits.length - wanted);
   const tail = shown.length - exponent.length;
-  const point = tail - decimals.length;
-  return [shown.slice(0, point), shown.slice(point, tail), shown.slice(tail)];
+  const cut = tail - (spare > 1 ? spare : 0);
+  return [shown.slice(0, cut), shown.slice(cut, tail), shown.slice(tail)];
 }
 
 export function initUnitsTool({
@@ -380,7 +386,7 @@ export function initUnitsTool({
         [
           el("div", { className: "units-tile-head" }, headChildren),
           el("bdi", { className: "units-tile-val num-ltr" }, tileNumberParts(item.display, displayNumber(item.display)).map(
-            (text, part) => (text ? el("span", { className: "units-tile-" + ["whole", "decimals", "exponent"][part], text }) : null),
+            (text, part) => (text ? el("span", { className: "units-tile-" + ["start", "rest", "exponent"][part], text }) : null),
           )),
           el("span", { className: "units-tile-name", text: unitName(item) }),
         ]

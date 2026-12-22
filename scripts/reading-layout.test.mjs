@@ -49,17 +49,20 @@ test("the element table gives every key its own room and scrolls when the panel 
 
 test("a conversion tile may cut decimals but never hides how large its number is", () => {
   for (const [engine, shown, parts] of [
-    ["0.62137119", "0.62137119", ["0", ".62137119", ""]],
+    ["0.62137119", "0.62137119", ["0.62137119", "", ""]],
+    ["0.62137119223733396961743418436332", "0.62137119223733396961743418436332", ["0.621371192", "23733396961743418436332", ""]],
     ["1,000,000,000,000", "1.000.000.000.000", ["1.000.000.000.000", "", ""]],
-    ["-39,370.0787", "-39.370,0787", ["-39.370", ",0787", ""]],
-    ["9.5367431640625e-7", "9,5367431640625e-7", ["9", ",5367431640625", "e-7"]],
+    ["-39,370.07874015748", "-39.370,07874015748", ["-39.370,07874", "015748", ""]],
+    ["-1,234,567,890.1234", "-1 234 567 890,1234", ["-1 234 567 890,1", "234", ""]],
+    ["-0.0000012345678", "-0,0000012345678", ["-0,000001234", "5678", ""]],
+    ["9.5367431640625e-7", "9,5367431640625e-7", ["9,536743", "1640625", "e-7"]],
     ["1e+25", "1e+25", ["1", "", "e+25"]],
-    ["2.5", "٢٫٥", ["٢", "٫٥", ""]],
+    ["0", "0", ["0", "", ""]],
+    ["2.5", "٢٫٥", ["٢٫٥", "", ""]],
   ]) assert.deepEqual(tileNumberParts(engine, shown), parts, engine);
   const sheet = css("instruments");
-  assert.match(rule(sheet, ".units-tile-whole"), /flex: none;.*overflow-wrap: anywhere/);
-  assert.match(rule(sheet, ".units-tile-exponent"), /flex: none/);
-  assert.match(rule(sheet, ".units-tile-decimals"), /text-overflow: ellipsis/);
+  assert.match(sheet, /\.units-tile-val \{ white-space: normal; overflow-wrap: anywhere; \}/);
+  assert.match(sheet, /\.units-tile-start:has\(\+ \.units-tile-rest\)::after \{ content: "…"; \}/);
 });
 
 test("the panel title moves under its buttons instead of breaking into a narrow column", () => {
