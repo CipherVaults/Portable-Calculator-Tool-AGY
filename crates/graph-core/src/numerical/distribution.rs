@@ -1,6 +1,8 @@
 //! Bounded probability kernels. Compute the smaller tail directly to preserve
 //! tiny probabilities; inversion uses the same monotone tail on a finite bracket.
-use super::{domain, finite, scaled_probability::ScaledProbability, student_tail, Result};
+use super::{
+    discrete_quantile, domain, finite, scaled_probability::ScaledProbability, student_tail, Result,
+};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Deserialize)]
@@ -1052,7 +1054,7 @@ impl Family {
             (0.0, 1.0)
         };
         if !below(lo)? && !signed {
-            return Ok(0.0);
+            return Ok(discrete_quantile::refine_lower(self, 0.0, p));
         }
         while !below(lo)? {
             lo *= 2.0;
@@ -1082,7 +1084,12 @@ impl Family {
                 hi = mid;
             }
         }
-        Ok(hi)
+        // The bisection decides on rounded tails; re-decide the jump exactly.
+        Ok(if self.discrete() {
+            discrete_quantile::refine_lower(self, hi, p)
+        } else {
+            hi
+        })
     }
 
     /// Direct upper-tail inverse (`P[X > q] = p` for continuous, largest `k` with `P[X >= k] >= p` for discrete)
@@ -1212,7 +1219,11 @@ impl Family {
                 hi = mid;
             }
         }
-        Ok(if discrete { hi.max(0.0) } else { hi })
+        Ok(if discrete {
+            discrete_quantile::refine_upper(self, hi.max(0.0), p)
+        } else {
+            hi
+        })
     }
 
     fn inverse_center(self, p: f64) -> Result<(f64, f64)> {
@@ -1386,7 +1397,17 @@ pub(super) fn evaluate_measured(
 }
 
 fn evaluate_validated(f: Family, q: Query) -> Result<Probability> {
-    if let Family::Binomial { n, p } = f {
+    // Quantiles read each input as its shortest decimal. The exact binary
+    // table agrees with that reading only when both inputs are exact decimals.
+    let decimal_quantile = match q {
+        Query::Inverse { p: target } | Query::InverseSurvival { p: target } => {
+            matches!(f, Family::Binomial { p, .. }
+                if !(discrete_quantile::decimal_is_exact(p)
+                    && discrete_quantile::decimal_is_exact(target)))
+        }
+        _ => false,
+    };
+    if let (Family::Binomial { n, p }, false) = (f, decimal_quantile) {
         if let Some(table) = DyadicBinomial::new(n, p) {
             if let Some(value) = table.evaluate(&q)? {
                 return Ok(Probability::Finite { value });

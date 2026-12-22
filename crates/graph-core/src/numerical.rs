@@ -1,5 +1,6 @@
 //! Bounded numerical analysis and distribution functions on the graph bytecode VM.
 pub mod charts;
+mod discrete_quantile;
 pub mod distribution;
 pub mod inequality;
 pub mod inference;
@@ -1039,7 +1040,18 @@ fn probability(
     query: distribution::Query,
 ) -> Result<MeasuredProbability> {
     use distribution::Query::*;
-    let exact_counts = family.has_exact_binomial_counts();
+    // A dyadic binomial quantile uses the exact binary table only when both
+    // inputs are exact decimals (see distribution::evaluate_validated); any
+    // other quantile is decided on the typed decimals and labelled as such.
+    let exact_counts = family.has_exact_binomial_counts()
+        && match query {
+            Inverse { p: target } | InverseSurvival { p: target } => {
+                matches!(family, distribution::Family::Binomial { p, .. }
+                    if discrete_quantile::decimal_is_exact(p)
+                        && discrete_quantile::decimal_is_exact(target))
+            }
+            _ => true,
+        };
     let method = match &query {
         Inverse { .. } | InverseSurvival { .. } if exact_counts => "dyadicBinomialQuantile",
         _ if exact_counts => "dyadicBinomialCounts",
