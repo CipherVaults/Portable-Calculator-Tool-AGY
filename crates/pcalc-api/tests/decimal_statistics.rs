@@ -373,17 +373,22 @@ fn weighted_means_and_modes_are_exact_for_any_order_and_weight() {
 fn weighted_quartiles_compare_the_typed_frequencies_exactly() {
     // Exact fractions with the frequencies as typed: 0.1 + 0.7 is exactly
     // half of 1.6, so the median averages 2 and 3; 0.6 is exactly three
-    // quarters of 0.8, so q3 averages 1 and 2. Row order and a common scale
-    // (including one with more than 18 decimal places) change nothing.
+    // quarters of 0.8, so q3 averages 1 and 2. Row order and a common decimal
+    // scale (including one with more than 18 decimal places) change nothing.
     let cases: [(&[f64], &[f64], [f64; 3]); 2] = [
         (&[1.0, 2.0, 3.0], &[0.1, 0.7, 0.8], [2.0, 2.5, 3.0]),
         (&[1.0, 2.0, 3.0], &[0.6, 0.1, 0.1], [1.0, 1.0, 1.5]),
     ];
     for (values, weights, [q1, median, q3]) in cases {
-        for scale in [1.0, 1e-3, 1.234_567_891_234_5e-7] {
+        for scale in [0, -3, -30] {
             for reverse in [false, true] {
                 let mut xs = values.to_vec();
-                let mut ws: Vec<f64> = weights.iter().map(|w| w * scale).collect();
+                // Scale the typed decimal itself (0.7 -> 7e-31), not its
+                // binary product, which would type differently.
+                let mut ws: Vec<f64> = weights
+                    .iter()
+                    .map(|w| format!("{w}e{scale}").parse().unwrap())
+                    .collect();
                 if reverse {
                     xs.reverse();
                     ws.reverse();
@@ -398,6 +403,27 @@ fn weighted_quartiles_compare_the_typed_frequencies_exactly() {
                     [q1, median, q3].map(|v| json!(v)).each_ref(),
                     "{xs:?} {ws:?}: {s}"
                 );
+            }
+        }
+    }
+}
+
+#[test]
+fn tiny_fractional_frequencies_invent_no_ties() {
+    // Exact fractions: 1, 1, 8 parts in any unit give one mode (3) and all
+    // three quartiles 3, in both quartile modes, however many decimal
+    // places the unit takes (Codex A note 04). Scaling cannot change this.
+    for unit in [1e-1, 1e-19, 1e-24, 1e-100, 1e-200, 1e-300] {
+        for mode in ["standard", "onData"] {
+            let s = request(
+                "calc.stats",
+                json!({"action":"summary","values":[1, 2, 3],
+                    "frequency":[unit, unit, 8.0 * unit],"quartileMode":mode}),
+            );
+            let r = &s["result"];
+            assert_eq!(r["mode"], json!([3.0]), "{unit} {mode}: {s}");
+            for q in ["q1", "median", "q3"] {
+                assert_eq!(r[q], 3.0, "{unit} {mode} {q}: {s}");
             }
         }
     }

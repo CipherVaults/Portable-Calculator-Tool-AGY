@@ -834,8 +834,8 @@ fn median_of_integer_range(grouped: &[(f64, f64)], cumulative: &[f64], lo: u64, 
 fn weighted_quantile(
     grouped: &[(f64, f64)],
     cumulative: &[f64],
-    totals: Option<&[u128]>,
-    quarter: u128,
+    totals: Option<&[discrete_quantile::Big]>,
+    quarter: u32,
     on_data: bool,
 ) -> f64 {
     let last = grouped.len() - 1;
@@ -849,23 +849,30 @@ fn weighted_quantile(
         }
     };
     if let Some(totals) = totals {
-        let mut running = Some(0u128);
-        let scaled: Option<Vec<u128>> = totals
-            .iter()
-            .map(|&t| {
-                running = running?.checked_add(t);
-                running?.checked_mul(4)
-            })
-            .collect();
-        let goal = running.and_then(|w| w.checked_mul(quarter));
-        if let (Some(scaled), Some(goal)) = (scaled, goal) {
-            let idx = scaled.partition_point(|&c| c < goal);
-            return pick(idx, scaled.get(idx) == Some(&goal));
+        use core::cmp::Ordering;
+        let mut running = discrete_quantile::Big::from_u64(0);
+        let mut scaled = Vec::with_capacity(totals.len());
+        for t in totals {
+            running = running.add(t);
+            let mut four = running.clone();
+            four.mul_u32(4);
+            scaled.push(four);
         }
+        let mut goal = running;
+        goal.mul_u32(quarter);
+        let idx = scaled.partition_point(|c| c.cmp_big(&goal) == Ordering::Less);
+        return pick(
+            idx,
+            scaled
+                .get(idx)
+                .is_some_and(|c| c.cmp_big(&goal) == Ordering::Equal),
+        );
     }
+    // Relative to the total weight only: an absolute floor would tie every
+    // row of a table whose frequencies are all tiny.
     let total = cumulative[last];
     let target = total * (quarter as f64) / 4.0;
-    let tolerance = 1e-12 * target.max(1.0);
+    let tolerance = 1e-12 * total;
     let idx = cumulative.partition_point(|&c| c < target - tolerance);
     pick(
         idx,
@@ -877,18 +884,22 @@ fn weighted_quantile(
 
 /// Each distinct value's total frequency as an exact integer count of
 /// 10^-scale, reading every frequency as the decimal typed (its shortest
-/// round-trip form). `None` when a frequency needs more than 18 decimal
-/// places or a total exceeds u128; the caller then compares with a tolerance.
+/// round-trip form, with any number of decimal places). Multiplying every
+/// frequency by the same number scales every total alike, so comparisons
+/// between totals do not change. `None` only when a frequency has no such
+/// decimal (more than 400 places); the caller then compares with a
+/// tolerance relative to the total weight.
 fn typed_group_totals(
     values: &[f64],
     frequency: Option<&[f64]>,
     grouped: &[(f64, f64)],
-) -> Option<Vec<u128>> {
-    let typed = |w: f64| -> Option<(u128, u32)> {
+) -> Option<Vec<discrete_quantile::Big>> {
+    use discrete_quantile::Big;
+    let typed = |w: f64| -> Option<(u64, u32)> {
         if libm::floor(w) == w && w < 9_007_199_254_740_992.0 {
-            return Some((w as u128, 0));
+            return Some((w as u64, 0));
         }
-        discrete_quantile::decimal_of(w).map(|(d, s)| (u128::from(d), s))
+        discrete_quantile::decimal_of(w)
     };
     let mut rows = Vec::with_capacity(values.len());
     let mut scale = 0;
@@ -901,14 +912,11 @@ fn typed_group_totals(
         scale = scale.max(s);
         rows.push((if v == 0.0 { 0.0 } else { v }, d, s));
     }
-    if scale > 18 {
-        return None;
-    }
-    let mut totals = vec![0u128; grouped.len()];
+    let mut totals = vec![Big::from_u64(0); grouped.len()];
     for (v, d, s) in rows {
         let at = grouped.binary_search_by(|g| g.0.total_cmp(&v)).ok()?;
-        let units = d.checked_mul(10u128.checked_pow(scale - s)?)?;
-        totals[at] = totals[at].checked_add(units)?;
+        let units = Big::from_u64(d).mul(&Big::pow10(scale - s));
+        totals[at] = totals[at].add(&units);
     }
     Some(totals)
 }
@@ -974,16 +982,20 @@ pub(crate) fn summary_weighted(
         // frequency as typed: 1e12 and 1e12 + 1 are not tied (S-10), while
         // 0.1 + 0.2 and 0.3 are.
         Some(totals) => {
-            let top = totals.iter().copied().max().unwrap_or(0);
+            let top = totals
+                .iter()
+                .max_by(|a, b| a.cmp_big(b))
+                .cloned()
+                .unwrap_or_else(|| discrete_quantile::Big::from_u64(0));
             grouped
                 .iter()
                 .zip(totals)
-                .filter(|&(_, &t)| t == top)
+                .filter(|&(_, t)| t.cmp_big(&top) == core::cmp::Ordering::Equal)
                 .map(|(&(v, _), _)| v)
                 .collect()
         }
         None => {
-            let mode_tol = 1e-12 * mode_frequency.max(1.0);
+            let mode_tol = 1e-12 * mode_frequency;
             grouped
                 .iter()
                 .filter(|&&(_, w)| (mode_frequency - w).abs() <= mode_tol)

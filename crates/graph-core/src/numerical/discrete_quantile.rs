@@ -95,10 +95,10 @@ fn equals_decimal(v: f64, digits: u64, scale: u32) -> bool {
 
 /// Unsigned integer, little-endian base 2^32 limbs, no leading zero limbs.
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Big(Vec<u32>);
+pub(super) struct Big(Vec<u32>);
 
 impl Big {
-    fn from_u64(v: u64) -> Self {
+    pub(super) fn from_u64(v: u64) -> Self {
         let mut b = Big(vec![v as u32, (v >> 32) as u32]);
         b.trim();
         b
@@ -123,7 +123,7 @@ impl Big {
             *self = self.add(&high);
         }
     }
-    fn mul_u32(&mut self, m: u32) {
+    pub(super) fn mul_u32(&mut self, m: u32) {
         let mut carry: u64 = 0;
         for limb in &mut self.0 {
             let t = u64::from(*limb) * u64::from(m) + carry;
@@ -149,7 +149,7 @@ impl Big {
         self.trim();
         (rem == 0).then_some(())
     }
-    fn add(&self, other: &Big) -> Big {
+    pub(super) fn add(&self, other: &Big) -> Big {
         let n = self.0.len().max(other.0.len());
         let mut out = Vec::with_capacity(n + 1);
         let mut carry = 0u64;
@@ -189,7 +189,7 @@ impl Big {
         r.trim();
         Some(r)
     }
-    fn mul(&self, other: &Big) -> Big {
+    pub(super) fn mul(&self, other: &Big) -> Big {
         if self.0.is_empty() || other.0.is_empty() {
             return Big(Vec::new());
         }
@@ -213,7 +213,7 @@ impl Big {
         r.trim();
         r
     }
-    fn pow10(k: u32) -> Big {
+    pub(super) fn pow10(k: u32) -> Big {
         let mut b = Big::one();
         let mut left = k;
         while left >= 9 {
@@ -232,7 +232,7 @@ impl Big {
         }
         b
     }
-    fn cmp_big(&self, other: &Big) -> Ordering {
+    pub(super) fn cmp_big(&self, other: &Big) -> Ordering {
         if self.0.len() != other.0.len() {
             return self.0.len().cmp(&other.0.len());
         }
