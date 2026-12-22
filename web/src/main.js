@@ -1673,7 +1673,30 @@ async function boot() {
     }
   }
 
+  // Redrawing replaces the button that was just pressed. Hand its focus to the same
+  // button in the new row, or to the row that took a deleted row's place.
+  function holdHistoryFocus() {
+    const held = document.activeElement;
+    const row = historyList.contains(held) ? held.closest("[data-entry-id]") : null;
+    if (!row) return () => {};
+    const listRows = () => [...historyList.querySelectorAll("[data-entry-id]")];
+    const place = listRows().indexOf(row);
+    const button = [...row.querySelectorAll("button")].indexOf(held);
+    return () => {
+      if (held.isConnected) return;
+      const rows = listRows();
+      const next = rows.find((item) => item.dataset.entryId === row.dataset.entryId) ?? rows[Math.min(place, rows.length - 1)];
+      (next?.querySelectorAll("button")[Math.max(button, 0)] ?? byId("clearHistoryBtn"))?.focus({ preventScroll: true });
+    };
+  }
+
   function renderHistory(reuseRows = false) {
+    const restoreFocus = holdHistoryFocus();
+    drawHistory(reuseRows);
+    restoreFocus();
+  }
+
+  function drawHistory(reuseRows) {
     scientificTool?.onHistoryUpdated();
     const filter = currentHistoryFilter();
     historyRenderedFilter = filter;

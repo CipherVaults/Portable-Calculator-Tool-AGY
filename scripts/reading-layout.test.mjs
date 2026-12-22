@@ -89,3 +89,8 @@ test("asking to clear History keeps the keyboard focus in place at every step", 
   assert.match(flow, /closeClearHistoryConfirm = \(\) => \{[\s\S]*?clearHistoryBtn\.focus\(\);\s*\};/);
   assert.match(flow, /"confirmClearHistoryBtn"\)\.addEventListener\("click", async \(\) => \{\s*closeClearHistoryConfirm\(\);/);
 });
+
+test("redrawing History hands the keyboard focus to the matching button", () => {
+  const source = read("src/main.js");
+  assert.match(source, /function renderHistory\(reuseRows = false\) \{\s*const restoreFocus = holdHistoryFocus\(\);\s*drawHistory\(reuseRows\);\s*restoreFocus\(\);\s*\}/);
+});
