@@ -1163,7 +1163,9 @@
 .db-companion .db-grid button { min-block-size: 2.25em; font-size: .91em; }
 /* Never cut a symbol (Mo must not read as Mc): trim the side space first, then scroll sideways. */
 .db-companion .db-grid { grid-template-columns: 1.45em repeat(18, minmax(min-content, 1fr)); }
-#sciRightWorkbench .db-companion .db-grid button { padding-inline: .1em; }
+@media (max-width: 75rem) {
+  #sciRightWorkbench .db-companion .db-grid button { padding-inline: .1em; }
+}
 .db-companion .db-detail { margin-block-start: .8em; border-block-start: 1px solid currentColor; padding-block-start: .7em; }
 .db-companion input, .db-companion select, .db-companion button, .db-companion summary {
   background: var(--hw-lcd-bg);
