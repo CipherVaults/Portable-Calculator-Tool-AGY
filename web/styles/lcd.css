@@ -68,6 +68,9 @@
 #sciLcdViewport {
   position: relative;
   overflow: hidden;
+  /* The screen is light in every theme. Without this, the dark theme's native
+     dropdowns are painted dark under the screen's dark text. */
+  color-scheme: light;
 }
 .lcd-content {
   position: absolute;

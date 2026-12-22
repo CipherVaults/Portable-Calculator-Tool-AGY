@@ -73,3 +73,10 @@ test("phone settings keep long tool names whole", () => {
   assert.match(css("components"),
     /\.visible-tools-grid:is\(:lang\(de\), :lang\(fr\), :lang\(it\), :lang\(pt\), :lang\(ru\)\) \{ grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, 13rem\), 1fr\)\)/);
 });
+
+test("dropdowns on the light calculator screen are painted light in every theme", () => {
+  assert.match(rule(css("lcd"), "#sciLcdViewport"), /color-scheme: light/);
+  const light = [...css("tokens").matchAll(/--face-screen: (#[0-9a-f]{6});/gi)].map((m) => m[1]);
+  assert.ok(light.length > 0);
+  for (const color of light) assert.ok(parseInt(color.slice(1, 3), 16) > 0xc0, `${color} is not a light screen`);
+});
