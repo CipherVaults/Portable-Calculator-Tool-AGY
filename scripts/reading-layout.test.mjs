@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { trapTabKey } from "../web/src/dom.js";
-import { tileNumberMustWrap } from "../web/src/tools/units.js";
+import { tileNumberParts } from "../web/src/tools/units.js";
 
 const read = (path) => readFileSync(new URL(`../web/${path}`, import.meta.url), "utf8");
 const css = (name) => read(`styles/${name}.css`).replace(/\/\*[\s\S]*?\*\//g, "");
@@ -41,15 +41,19 @@ test("the element table gives every key its own room and scrolls when the panel 
   assert.match(rule(css("lcd"), ".db-grid-scroll"), /overflow(?:-x)?:\s*auto/);
 });
 
-test("a conversion tile never hides how large its number is", () => {
-  for (const [text, wraps] of [
-    ["0.6213711922373339696174341843633182", false], ["39,370.07874015748031496062992125984", false],
-    ["999,999,999", false], ["1,000,000,000", true], ["1,000,000,000,000", true], ["-1,000,000,000,000", true],
-    ["9.5367431640625e-7", true], ["2.246943266805874538799446753134961e+25", true],
-  ]) assert.equal(tileNumberMustWrap(text), wraps, text);
-  const long = rule(css("instruments"), ".units-tile-val.is-long");
-  assert.match(long, /white-space: normal/);
-  assert.match(long, /overflow-wrap: anywhere/);
+test("a conversion tile may cut decimals but never hides how large its number is", () => {
+  for (const [engine, shown, parts] of [
+    ["0.62137119", "0.62137119", ["0", ".62137119", ""]],
+    ["1,000,000,000,000", "1.000.000.000.000", ["1.000.000.000.000", "", ""]],
+    ["-39,370.0787", "-39.370,0787", ["-39.370", ",0787", ""]],
+    ["9.5367431640625e-7", "9,5367431640625e-7", ["9", ",5367431640625", "e-7"]],
+    ["1e+25", "1e+25", ["1", "", "e+25"]],
+    ["2.5", "٢٫٥", ["٢", "٫٥", ""]],
+  ]) assert.deepEqual(tileNumberParts(engine, shown), parts, engine);
+  const sheet = css("instruments");
+  assert.match(rule(sheet, ".units-tile-whole"), /flex: none;.*overflow-wrap: anywhere/);
+  assert.match(rule(sheet, ".units-tile-exponent"), /flex: none/);
+  assert.match(rule(sheet, ".units-tile-decimals"), /text-overflow: ellipsis/);
 });
 
 test("the panel title moves under its buttons instead of breaking into a narrow column", () => {

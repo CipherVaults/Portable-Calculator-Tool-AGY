@@ -23,10 +23,14 @@ export const UNIT_CATEGORY_DOTS = {
   angle: "rail-dot-personal",
 };
 
-/* A cut tile must never hide how large its number is: an exponent, or a whole part of more than nine digits. */
-export function tileNumberMustWrap(engineText) {
-  const [whole] = engineText.split(".");
-  return /e/i.test(engineText) || whole.replace(/\D/g, "").length > 9;
+/* A tile may cut decimals, never the size of its number. Returns the localized whole part,
+   the decimals that may be cut and the exponent. Lengths come from the engine's own text,
+   because "." groups thousands in some languages. */
+export function tileNumberParts(engineText, shown) {
+  const [, decimals = "", exponent = ""] = /(\.\d+)?(e[+-]?\d+)?$/i.exec(engineText);
+  const tail = shown.length - exponent.length;
+  const point = tail - decimals.length;
+  return [shown.slice(0, point), shown.slice(point, tail), shown.slice(tail)];
 }
 
 export function initUnitsTool({
@@ -375,10 +379,9 @@ export function initUnitsTool({
         },
         [
           el("div", { className: "units-tile-head" }, headChildren),
-          el("bdi", {
-            className: `units-tile-val num-ltr${tileNumberMustWrap(item.display) ? " is-long" : ""}`,
-            text: displayNumber(item.display),
-          }),
+          el("bdi", { className: "units-tile-val num-ltr" }, tileNumberParts(item.display, displayNumber(item.display)).map(
+            (text, part) => (text ? el("span", { className: "units-tile-" + ["whole", "decimals", "exponent"][part], text }) : null),
+          )),
           el("span", { className: "units-tile-name", text: unitName(item) }),
         ]
       );

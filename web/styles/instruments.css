@@ -1697,10 +1697,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.units-tile-val.is-long {
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
+/* Only the decimals give way to an ellipsis. A long whole part wraps instead. */
+.units-tile-val { display: flex; align-items: baseline; }
+.units-tile-whole { flex: none; max-inline-size: 100%; overflow-wrap: anywhere; white-space: normal; }
+.units-tile-whole:not(:last-child) { max-inline-size: calc(100% - 1.4em); }
+.units-tile-decimals { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+.units-tile-exponent { flex: none; }
 
 .units-tile-name {
   display: block;
