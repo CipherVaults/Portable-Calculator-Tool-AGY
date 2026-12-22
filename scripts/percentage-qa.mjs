@@ -67,27 +67,88 @@ async function checkArabicSign(page) {
     "Arabic percent belongs immediately after its digits " + JSON.stringify(location));
 }
 
+// Runs in the page. Returns null when everything on the card fits.
+// An inline element has no box of its own: clientWidth is 0 while Firefox still
+// reports a scrollWidth. Compare its lines of text with the block that holds them.
+function findFormIssue(card, field) {
+  const bounds = card.getBoundingClientRect();
+  if (document.documentElement.scrollWidth > innerWidth + 1) return "page overflow";
+  const input = document.getElementById(field);
+  if (input.clientWidth < input.scrollWidth - 2 || !input.clientHeight) return field;
+  const buttons = card.querySelectorAll(".pct-handoff-btn");
+  if (buttons.length !== 2) return "missing handoff";
+  const textOverflows = item => {
+    let block = item.parentElement;
+    while (getComputedStyle(block).display === "inline") block = block.parentElement;
+    const css = getComputedStyle(block);
+    const left = block.getBoundingClientRect().left + block.clientLeft;
+    const from = left + parseFloat(css.paddingLeft) - 2;
+    const to = left + block.clientWidth - parseFloat(css.paddingRight) + 2;
+    const range = document.createRange();
+    range.selectNodeContents(item);
+    const lines = [...range.getClientRects()].filter(line => line.width > 0);
+    return !lines.length || lines.some(line => line.left < from || line.right > to);
+  };
+  for (const item of [...buttons, ...card.querySelectorAll(".result-value,.result-sub")]) {
+    const r = item.getBoundingClientRect();
+    const inline = item.clientWidth === 0 && getComputedStyle(item).display === "inline";
+    if (r.left < bounds.left - 1 || r.right > bounds.right + 1 || r.width < 1 ||
+        (inline ? textOverflows(item) : item.scrollWidth > item.clientWidth + 2) ||
+        (item.matches("button") && r.height < 44)) {
+      return "overflow: " + item.textContent;
+    }
+  }
+  return null;
+}
+
 async function checkPhoneForms(page, lang) {
   for (const [mode, left] of cards) {
     await page.locator('[data-pct-mode="' + mode + '"]').click();
-    const issue = await page.locator("#card-" + mode).evaluate((card, field) => {
-      const bounds = card.getBoundingClientRect();
-      if (document.documentElement.scrollWidth > innerWidth + 1) return "page overflow";
-      const input = document.getElementById(field);
-      if (input.clientWidth < input.scrollWidth - 2 || !input.clientHeight) return field;
-      const buttons = card.querySelectorAll(".pct-handoff-btn");
-      if (buttons.length !== 2) return "missing handoff";
-      for (const item of [...buttons, ...card.querySelectorAll(".result-value,.result-sub")]) {
-        const r = item.getBoundingClientRect();
-        if (r.left < bounds.left - 1 || r.right > bounds.right + 1 || r.width < 1 ||
-            item.scrollWidth > item.clientWidth + 2 || (item.matches("button") && r.height < 44)) {
-          return item.textContent;
-        }
-      }
-      return null;
-    }, left);
+    const issue = await page.locator("#card-" + mode).evaluate(findFormIssue, left);
     assert.equal(issue, null, lang + " " + mode + " at 150% " + issue);
   }
+}
+
+// Prove that the check still sees a real overflow. Each case puts one line of
+// text in a box 12 px too narrow. The text stays inside the card, so the
+// card's edge alone would not reveal it.
+async function checkOverflowIsFound(page) {
+  await page.locator('[data-pct-mode="change"]').click();
+  const card = page.locator("#card-change");
+  const squeeze = kind => card.evaluate((node, which) => {
+    const item = node.querySelector(which === "inline" ? ".result-value" : ".pct-handoff-btn");
+    const inline = item.clientWidth === 0 && getComputedStyle(item).display === "inline";
+    let box = item;
+    while (getComputedStyle(box).display === "inline") box = box.parentElement;
+    const range = document.createRange();
+    window.qaKept = [item, box, [...item.childNodes]];
+    item.textContent = "88888";
+    range.selectNodeContents(item);
+    item.style.whiteSpace = "nowrap";
+    box.style.boxSizing = "content-box";
+    box.style.minInlineSize = "0";
+    box.style.paddingInline = "0";
+    box.style.flex = "none";
+    box.style.inlineSize = range.getBoundingClientRect().width - 12 + "px";
+    const text = range.getBoundingClientRect(), edge = node.getBoundingClientRect();
+    return {
+      inline, inside: text.left >= edge.left && text.right <= edge.right,
+      tooWide: Math.round(text.width - box.clientWidth),
+      tall: which === "inline" || item.getBoundingClientRect().height >= 44,
+    };
+  }, kind);
+  const release = () => page.evaluate(() => {
+    const [item, box, content] = window.qaKept;
+    item.replaceChildren(...content);
+    for (const node of [item, box]) node.removeAttribute("style");
+  });
+  for (const kind of ["inline", "button"]) {
+    assert.equal(await card.evaluate(findFormIssue, "changeOrig"), null, "fits before the " + kind + " case");
+    assert.deepEqual(await squeeze(kind), { inline: kind === "inline", inside: true, tooWide: 12, tall: true });
+    assert.match(String(await card.evaluate(findFormIssue, "changeOrig")), /^overflow: /, kind + " overflow must be found");
+    await release();
+  }
+  assert.equal(await card.evaluate(findFormIssue, "changeOrig"), null, "fits again");
 }
 
 export async function verifyPercentageLocales(browser, server) {
@@ -147,6 +208,7 @@ export async function verifyPercentageLocales(browser, server) {
       await choose(lang);
       await verify(lang);
       await checkPhoneForms(page, lang);
+      if (lang === "de") await checkOverflowIsFound(page);
       if (lang === "ar") {
         await checkArabicSign(page);
         await digits("arabic-indic");
