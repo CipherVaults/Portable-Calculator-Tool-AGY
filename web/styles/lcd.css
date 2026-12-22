@@ -1496,7 +1496,7 @@
 .geo-companion { padding: .8em; color: var(--text-primary); gap: .65em; }
 .geo-header, .geo-panel-heading, .geo-reading { display: flex; align-items: baseline; justify-content: space-between; gap: .65em; }
 .geo-header { flex-wrap: wrap; }
-.geo-header :is(h2,strong) { margin: 0; font-weight: 700; overflow-wrap: break-word; }
+.geo-header :is(h2,strong) { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 .geo-header span, .geo-selection { font-size: .85em; }
 .geo-toolbar, .geo-options { display: flex; gap: .3em; flex-wrap: wrap; }
 .geo-companion button, .geo-companion :is(input,select) {
