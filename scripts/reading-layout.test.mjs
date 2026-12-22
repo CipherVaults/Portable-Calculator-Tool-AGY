@@ -117,3 +117,8 @@ test("Shift+Tab stays inside a dialog when Linux reports its key as Unidentified
     globalThis.document = saved;
   }
 });
+
+test("a register message keeps its distance from the word before it", () => {
+  // The gap belongs to the message itself. Linux did not redraw a gap that depended on :has(:empty).
+  assert.match(rule(css("lcd"), "#sciLcdViewport .matrix-register .matrix-status:not(:empty)"), /margin-inline: \.65em/);
+});

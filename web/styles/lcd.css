@@ -698,11 +698,11 @@
 #sciLcdViewport .sci-fields:has(#sci-matrix-register) > details:not([open]) { align-self: center; }
 #sciLcdViewport .matrix-register > summary { cursor: pointer; }
 #sciLcdViewport .matrix-register[open] > summary { margin-block-end: .2em; }
-#sciLcdViewport .matrix-register summary:has(.matrix-status:not(:empty)) > span { margin-inline-end: .65em; }
 #sciLcdViewport .matrix-register .matrix-status {
   font-weight: 650;
   overflow-wrap: anywhere;
 }
+#sciLcdViewport .matrix-register .matrix-status:not(:empty) { margin-inline: .65em; }
 #sciLcdViewport .register-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
