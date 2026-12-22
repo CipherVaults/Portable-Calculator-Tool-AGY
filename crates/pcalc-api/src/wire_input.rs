@@ -122,6 +122,27 @@ impl<'de> MapAccess<'de> for Entries<'_, 'de> {
     }
 }
 
+/// The web engine is 32-bit WebAssembly, where Serde refuses a usize or
+/// isize outside 32 bits. The desktop applies the same limit so both builds
+/// accept and refuse the same requests with the same message. Serde's own
+/// visitors for these types describe themselves as "usize" and "isize";
+/// a test below fails if that ever changes.
+fn expects(v: &dyn de::Expected, name: &str) -> bool {
+    struct Same<'a>(&'a str, bool);
+    impl fmt::Write for Same<'_> {
+        fn write_str(&mut self, s: &str) -> fmt::Result {
+            match self.0.strip_prefix(s) {
+                Some(rest) => self.0 = rest,
+                None => self.1 = false,
+            }
+            Ok(())
+        }
+    }
+    let mut same = Same(name, true);
+    let _ = fmt::write(&mut same, format_args!("{v}"));
+    same.1 && same.0.is_empty()
+}
+
 impl<'de> Deserializer<'de> for &mut Reader<'de> {
     type Error = Error;
     fn deserialize_any<V: Visitor<'de>>(self, v: V) -> Result<V::Value> {
@@ -134,8 +155,16 @@ impl<'de> Deserializer<'de> for &mut Reader<'de> {
             Some(b'-' | b'0'..=b'9') => {
                 let n: serde_json::Number = self.scalar()?;
                 if let Some(i) = n.as_u64() {
+                    if (i > u64::from(u32::MAX) && expects(&v, "usize"))
+                        || (i > i32::MAX as u64 && expects(&v, "isize"))
+                    {
+                        return Err(Error);
+                    }
                     v.visit_u64(i)
                 } else if let Some(i) = n.as_i64() {
+                    if i < i64::from(i32::MIN) && expects(&v, "isize") {
+                        return Err(Error);
+                    }
                     v.visit_i64(i)
                 } else {
                     v.visit_f64(n.as_f64().ok_or(Error)?)
@@ -309,6 +338,23 @@ mod tests {
                 "{raw}"
             );
         }
+    }
+    #[test]
+    fn pointer_sized_integers_keep_the_32_bit_web_limit() {
+        assert_eq!(read::<usize>("4294967295").ok(), Some(4_294_967_295));
+        assert!(read::<usize>("4294967296").is_err());
+        assert!(read::<usize>("18446744073709551615").is_err());
+        assert!(read::<Option<usize>>("4294967296").is_err());
+        assert!(read::<Vec<usize>>("[1,4294967296]").is_err());
+        assert_eq!(read::<isize>("2147483647").ok(), Some(2_147_483_647));
+        assert_eq!(read::<isize>("-2147483648").ok(), Some(-2_147_483_648));
+        assert!(read::<isize>("2147483648").is_err());
+        assert!(read::<isize>("-2147483649").is_err());
+        // Fixed-width fields keep their full range.
+        assert_eq!(read::<u64>("4294967296").ok(), Some(4_294_967_296));
+        assert_eq!(read::<i64>("-2147483649").ok(), Some(-2_147_483_649));
+        assert_eq!(read::<f64>("4294967296").ok(), Some(4_294_967_296.0));
+        assert_eq!(read::<u32>("4294967295").ok(), Some(u32::MAX));
     }
     #[test]
     fn nesting_limit_and_signed_zero_match_serde_json() {
