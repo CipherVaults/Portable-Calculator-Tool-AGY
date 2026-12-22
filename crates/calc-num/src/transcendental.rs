@@ -90,6 +90,51 @@ pub(crate) fn work_exp(x: WorkDec) -> Result<WorkDec, NumError> {
 }
 
 /// Internal `WorkDec` natural logarithm `ln(x)` for `x > 0`.
+/// `ln(1 + x)` for `x > -1`. Near zero a series keeps every digit of `x`,
+/// where `1 + x` would drop the digits of a 34-digit `x` below about 1e-29.
+pub(crate) fn work_log1p(x: WorkDec) -> Result<WorkDec, NumError> {
+    if x.is_zero() {
+        return Ok(WorkDec::ZERO);
+    }
+    if x.sci_exp() < -6 {
+        // x - x^2/2 + x^3/3 - ...; each term is below 1e-6 times the last.
+        let (mut sum, mut power) = (x, x);
+        for k in 2..40u32 {
+            power = power.mul(x)?;
+            let term = power.div_u32(k)?;
+            if term.is_zero() || sum.sci_exp().saturating_sub(term.sci_exp()) > 65 {
+                break;
+            }
+            sum = if k % 2 == 0 {
+                sum.sub(term)?
+            } else {
+                sum.add(term)?
+            };
+        }
+        return Ok(sum);
+    }
+    work_ln(WorkDec::ONE.add(x)?)
+}
+
+/// `e^z - 1`, by its series near zero so a small `z` keeps its digits.
+pub(crate) fn work_expm1(z: WorkDec) -> Result<WorkDec, NumError> {
+    if z.is_zero() {
+        return Ok(WorkDec::ZERO);
+    }
+    if z.sci_exp() < -6 {
+        let (mut sum, mut term) = (z, z);
+        for k in 2..40u32 {
+            term = term.mul(z)?.div_u32(k)?;
+            if term.is_zero() || sum.sci_exp().saturating_sub(term.sci_exp()) > 65 {
+                break;
+            }
+            sum = sum.add(term)?;
+        }
+        return Ok(sum);
+    }
+    work_exp(z)?.sub(WorkDec::ONE)
+}
+
 pub(crate) fn work_ln(x: WorkDec) -> Result<WorkDec, NumError> {
     if x.is_zero() || x.neg {
         return Err(NumError::Domain(
@@ -334,6 +379,60 @@ fn apply_quadrant(quad: u8, s: WorkDec, c: WorkDec) -> (WorkDec, WorkDec) {
 }
 
 impl Dec {
+    /// `ln(1 + self)` for `self > -1`, rounded once.
+    pub fn ln_1p(self) -> Result<Self, NumError> {
+        if self.cmp(&Dec::NEG_ONE) != Ordering::Greater {
+            return Err(NumError::Domain(
+                "ln(1 + x) is only defined for x greater than -1.".to_string(),
+            ));
+        }
+        work_log1p(WorkDec::from_dec(self))?.to_dec()
+    }
+
+    /// `(1 + self)^(num / den) - 1` for `self > -1`, rounded once: compound
+    /// growth over a fractional number of periods, from `expm1` and `log1p`
+    /// in 63-digit working precision so a small rate keeps its digits.
+    pub fn compound_growth_minus_one(self, num: Dec, den: Dec) -> Result<Self, NumError> {
+        if den.is_zero() {
+            return Err(NumError::DivideByZero);
+        }
+        let z = Self::compound_exponent(self, num)?.div(WorkDec::from_dec(den))?;
+        Self::expm1_checked(z)?.to_dec()
+    }
+
+    /// `((1 + self)^n, ((1 + self)^n - 1) / self)` for `self > -1`, each
+    /// rounded once (`(1, n)` at a zero rate): the growth and annuity
+    /// factors of a payment schedule, without repeated 34-digit rounding.
+    pub fn growth_and_annuity(self, n: Dec) -> Result<(Self, Self), NumError> {
+        if self.is_zero() {
+            return Ok((Dec::ONE, n));
+        }
+        let m1 = Self::expm1_checked(Self::compound_exponent(self, n)?)?;
+        let growth = WorkDec::ONE.add(m1)?;
+        Ok((growth.to_dec()?, m1.div(WorkDec::from_dec(self))?.to_dec()?))
+    }
+
+    fn compound_exponent(rate: Dec, n: Dec) -> Result<WorkDec, NumError> {
+        if rate.cmp(&Dec::NEG_ONE) != Ordering::Greater {
+            return Err(NumError::Domain(
+                "The growth factor must be positive.".to_string(),
+            ));
+        }
+        work_log1p(WorkDec::from_dec(rate))?.mul(WorkDec::from_dec(n))
+    }
+
+    /// `e^z - 1` with the same range limits as [`Dec::exp`].
+    fn expm1_checked(z: WorkDec) -> Result<WorkDec, NumError> {
+        let lim = WorkDec::from_i64(23026);
+        if z.cmp_val(lim) == Ordering::Greater {
+            return Err(NumError::Overflow);
+        }
+        if z.cmp_val(lim.neg()) == Ordering::Less {
+            return Ok(WorkDec::ONE.neg());
+        }
+        work_expm1(z)
+    }
+
     /// Integer power `self^n` computed at 63-digit working precision, then rounded half-even to 34 digits.
     pub fn pow_int(self, n: i64) -> Result<Self, NumError> {
         if n == 0 {

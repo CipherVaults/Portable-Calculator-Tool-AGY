@@ -192,39 +192,18 @@ fn periodic(rate: Dec, payments: u16, compounds: u16) -> Result<Dec> {
     if payments == compounds || sub.is_zero() {
         return Ok(sub);
     }
-    Ok(Dec::ONE
-        .add(sub)?
-        .pow(d(compounds).div(d(payments))?)?
-        .sub(Dec::ONE)?)
+    // (1 + sub)^(compounds / payments) - 1 through expm1 and log1p, rounded
+    // once: the 34-digit power minus one lost digits at daily compounding.
+    Ok(sub.compound_growth_minus_one(d(compounds), d(payments))?)
 }
 
-// Exponentiate a (growth, annuity) pair without subtracting nearly equal
-// powers. This preserves the 34-digit principal at small rates and zero.
+// The (growth, annuity) pair from expm1(n * log1p(rate)) in 63-digit working
+// precision, each rounded once. Repeated 34-digit squaring drifted at very
+// long horizons; this keeps the principal exact at a zero rate as before.
 fn factors(rate: Dec, n: Dec, begin: bool) -> DecimalResultPair {
-    let growth = Dec::ONE.add(rate)?;
-    let (factor, mut annuity) = if rate.is_zero() {
-        (Dec::ONE, n)
-    } else if let Some(mut k) = n.to_u64_exact() {
-        let (mut f, mut a) = (Dec::ONE, Dec::ZERO);
-        let (mut g, mut b) = (growth, Dec::ONE);
-        while k > 0 {
-            if k % 2 == 1 {
-                a = a.mul(g)?.add(b)?;
-                f = f.mul(g)?;
-            }
-            k /= 2;
-            if k > 0 {
-                b = b.mul(g.add(Dec::ONE)?)?;
-                g = g.mul(g)?;
-            }
-        }
-        (f, a)
-    } else {
-        let f = growth.pow(n)?;
-        (f, f.sub(Dec::ONE)?.div(rate)?)
-    };
+    let (factor, mut annuity) = rate.growth_and_annuity(n)?;
     if begin {
-        annuity = annuity.mul(growth)?;
+        annuity = annuity.mul(Dec::ONE.add(rate)?)?;
     }
     Ok((factor, annuity))
 }
@@ -384,10 +363,7 @@ pub(super) fn calculate(req: Request) -> Result<Output> {
                 let r = if payments == compounds {
                     i
                 } else {
-                    Dec::ONE
-                        .add(i)?
-                        .pow(d(payments).div(d(compounds))?)?
-                        .sub(Dec::ONE)?
+                    i.compound_growth_minus_one(d(payments), d(compounds))?
                 };
                 ("rate", r.mul(d(compounds))?.mul(Dec::HUNDRED)?)
             } else {
@@ -401,10 +377,18 @@ pub(super) fn calculate(req: Request) -> Result<Output> {
                     let count = if i.is_zero() {
                         pv.add(fv)?.neg().div(pmt)?
                     } else {
-                        ann.sub(fv.mul(i)?)?
-                            .div(ann.add(pv.mul(i)?)?)?
-                            .ln()?
-                            .div(Dec::ONE.add(i)?.ln()?)?
+                        // ln((ann - fv i) / (ann + pv i)) / ln(1 + i), with the
+                        // ratio's distance from one formed directly so a tiny
+                        // rate keeps its digits.
+                        let shift = fv.add(pv)?.mul(i)?.neg().div(ann.add(pv.mul(i)?)?)?;
+                        if shift.cmp(&Dec::NEG_ONE) != core::cmp::Ordering::Greater {
+                            return Err(NumError::Domain(
+                                "Natural logarithm is only defined for positive numbers."
+                                    .to_string(),
+                            )
+                            .into());
+                        }
+                        shift.ln_1p()?.div(i.ln_1p()?)?
                     };
                     if !count.is_positive() {
                         return Err(invalid("n", "No positive payment count exists."));

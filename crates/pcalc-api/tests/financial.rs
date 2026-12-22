@@ -131,3 +131,31 @@ fn invalid_requests_return_errors_through_the_wire() {
     );
     assert!(over.contains("request_too_large"));
 }
+
+#[test]
+fn rate_conversion_and_long_schedules_keep_34_digits() {
+    use calc_num::Dec;
+    // Expected values: mpmath at 60 digits, rounded to 34 significant digits.
+    let close = |got: &Value, want: &str| {
+        let (g, w) = (
+            Dec::parse(got.as_str().unwrap()).unwrap(),
+            Dec::parse(want).unwrap(),
+        );
+        let rel = g.sub(w).unwrap().div(w).unwrap().abs();
+        assert!(rel <= Dec::parse("1e-33").unwrap(), "{got} vs {want}");
+    };
+    // FIN-01: (1 + 5%/365)^365 - 1 used to miss by 2e-30.
+    let out = call(json!({"mode":"conversion","solve":"eff","rate":"5","compounds":365}));
+    close(
+        &out["result"]["values"]["eff"],
+        "5.126749646746255045496814977379546",
+    );
+    // FIN-02: a payment count at a 1e-12 % rate used to come back as
+    // 360.000000000000000144 instead of 360.
+    let out = call(
+        json!({"mode":"tvm","solve":"n","rate":"1e-12","pv":"300000",
+        "pmt":"-833.3333333334586805555555618055074","fv":"0",
+        "payments":12,"compounds":12,"begin":false}),
+    );
+    close(&out["result"]["values"]["n"], "360");
+}
