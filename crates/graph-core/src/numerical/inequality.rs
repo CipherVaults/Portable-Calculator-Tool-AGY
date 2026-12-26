@@ -180,6 +180,7 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
         let reach = (to - from).abs();
         let mut step = (libm::nextafter(from, way) - from).abs().max(first);
         let mut last = 0.0_f64;
+        let mut checks = 0;
         while step < reach {
             let v = side * raw(from + step.copysign(to - from))?;
             let grows = v > last || (v > 0.0 && v == last && v < f64::MIN_POSITIVE);
@@ -188,8 +189,10 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
             }
             last = v;
             step *= 2.0;
+            checks += 1;
         }
-        Ok(true)
+        // A stretch of a few spacings proves nothing: noise can fake it.
+        Ok(checks >= 2)
     };
     // A root exactly at `zero` (a sample, or a short number in a dip) can
     // hide a second one between it and the sample `far`: (x-0.5)*(x-0.501)
@@ -202,39 +205,186 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
     // Next to a root at 0 the values underflow to 0 for a while
     // (x*(x-0.001) at 5e-324), so step outward in doubling steps, up to half
     // way to `far`, to the first value that is not 0.
-    let neighbour = |zero: f64, far: f64, far_value: f64, size: f64| -> Result<Option<f64>> {
-        let mut next = libm::nextafter(zero, far);
-        let mut gap = (next - zero).abs();
-        let mut beyond = raw(next)?;
-        while beyond == 0.0 && gap < (far - zero).abs() * 0.5 {
-            gap *= 2.0;
-            next = zero + gap.copysign(far - zero);
-            beyond = raw(next)?;
-        }
-        if beyond == 0.0
-            || far_value == 0.0
-            || beyond.is_sign_negative() == far_value.is_sign_negative()
-        {
-            return Ok(None);
-        }
-        let Some(second) = crossing(next, beyond, far, far_value)? else {
-            return Ok(None);
+    // On success it also gives the number just past the zero and its value.
+    let neighbour =
+        |zero: f64, far: f64, far_value: f64, size: f64| -> Result<Option<(f64, f64, f64)>> {
+            let mut next = libm::nextafter(zero, far);
+            let mut gap = (next - zero).abs();
+            let mut beyond = raw(next)?;
+            while beyond == 0.0 && gap < (far - zero).abs() * 0.5 {
+                gap *= 2.0;
+                next = zero + gap.copysign(far - zero);
+                beyond = raw(next)?;
+            }
+            if beyond == 0.0
+                || far_value == 0.0
+                || beyond.is_sign_negative() == far_value.is_sign_negative()
+            {
+                return Ok(None);
+            }
+            let Some(second) = crossing(next, beyond, far, far_value)? else {
+                return Ok(None);
+            };
+            let side = if beyond < 0.0 { -1.0 } else { 1.0 };
+            let middle = zero + (second - zero) * 0.5;
+            let between = side * raw(middle)?;
+            if between <= 0.0 {
+                return Ok(None);
+            }
+            let inside = if side * raw(second)? > 0.0 {
+                second
+            } else {
+                libm::nextafter(second, zero)
+            };
+            let real = between > 1e-7 * size
+                || (rising(zero, middle, side, gap)? && rising(inside, middle, side, 0.0)?);
+            Ok(real.then_some((second, next, beyond)))
         };
-        let side = if beyond < 0.0 { -1.0 } else { 1.0 };
-        let middle = zero + (second - zero) * 0.5;
+    // Two roots `s1` and `s2` with the sign `side` between them: real when
+    // the middle has that sign and is clearly away from 0 (more than 1e-7 of
+    // `size`) or the values rise steadily from both roots toward it.
+    let real_between = |s1: f64, s2: f64, side: f64, size: f64| -> Result<bool> {
+        let middle = s1 + (s2 - s1) * 0.5;
         let between = side * raw(middle)?;
         if between <= 0.0 {
-            return Ok(None);
+            return Ok(false);
         }
-        let inside = if side * raw(second)? > 0.0 {
-            second
-        } else {
-            libm::nextafter(second, zero)
+        let inside = |s: f64, toward: f64| -> Result<f64> {
+            Ok(if side * raw(s)? > 0.0 {
+                s
+            } else {
+                libm::nextafter(s, toward)
+            })
         };
-        let real = between > 1e-7 * size
-            || (rising(zero, middle, side, gap)? && rising(inside, middle, side, 0.0)?);
-        Ok(real.then_some(second))
+        let (i1, i2) = (inside(s1, s2)?, inside(s2, s1)?);
+        Ok(between > 1e-7 * size
+            || (rising(i1, middle, side, 0.0)? && rising(i2, middle, side, 0.0)?))
     };
+    // Evaluations spent by `walk`, out of the same budget as the dip search.
+    let walked = core::cell::Cell::new(0_u32);
+    // From a root `r` toward the sample `end` (value `end_value`), with no
+    // root between them the values keep the sign of `end_value` and grow.
+    // Read them in doubling steps from one spacing: a step with the other
+    // sign means two more roots ((x+1)*(x+0.999)*(x+0.997) seen from -1:
+    // negative at -0.998), found by bisection and kept when real; a value
+    // that dips and grows again (to under half of the one before) marks a
+    // dip to search. Steps double, so a pair is seen at once when the far
+    // root is at least twice as far from `r` as the near one. The second
+    // flag is true when the walk was cut short by the work limit.
+    type Walk = (Vec<f64>, Option<(f64, f64)>, bool);
+    // The walk goes on past `end` to the samples in `past` (up to two grid
+    // steps, inside the window) while their values have the same sign: a
+    // pair of roots in the next steps, beside the one with the root
+    // ((x+1.6)*(x+1.599)*(x+1.594) on [-2, 2]), is seen too.
+    let walk =
+        |r: f64, end: f64, end_value: f64, past: [f64; 2], size: f64, dips: bool| -> Result<Walk> {
+            let mut found = Vec::new();
+            if end_value == 0.0 || r == end {
+                return Ok((found, None, false));
+            }
+            let start = work.get();
+            let way = if end > r {
+                f64::INFINITY
+            } else {
+                f64::NEG_INFINITY
+            };
+            let good = |v: f64| v != 0.0 && v.is_sign_negative() == end_value.is_sign_negative();
+            let mut last = (end, end_value);
+            let mut samples = Vec::new();
+            for x in past {
+                if x == last.0 {
+                    break;
+                }
+                let v = raw(x)?;
+                if !good(v) {
+                    break;
+                }
+                samples.push(last);
+                last = (x, v);
+            }
+            let reach = (last.0 - r).abs();
+            let mut step = (libm::nextafter(r, way) - r).abs();
+            let mut points: Vec<(f64, f64)> = Vec::new();
+            let mut cut_short = false;
+            while step < reach {
+                if walked.get() + (work.get() - start) >= dip_work {
+                    cut_short = true;
+                    break;
+                }
+                let x = r + step.copysign(end - r);
+                points.push((x, raw(x)?));
+                step *= 2.0;
+            }
+            if !cut_short && !samples.is_empty() {
+                points.extend(samples);
+                points.sort_by(|p, q| (p.0 - r).abs().total_cmp(&(q.0 - r).abs()));
+            }
+            points.push(last);
+            // The first step can sit at rounding level or across the root itself.
+            let first = points
+                .iter()
+                .position(|&(_, v)| good(v))
+                .unwrap_or(points.len());
+            // Or an odd number of roots lies beyond `r`: then the walk starts
+            // with the other sign, and the crossing back is one more root when
+            // the stretch from `r` to it is real (four roots in one step).
+            if first > 0 && first < points.len() && points[..first].iter().all(|&(_, v)| v != 0.0) {
+                let (p, q) = (points[first - 1], points[first]);
+                if let Some(s2) = crossing(p.0, p.1, q.0, q.1)? {
+                    if real_between(r, s2, -end_value.signum(), size)? {
+                        found.push(s2);
+                    }
+                }
+            }
+            let mut k = first + 1;
+            while k < points.len() {
+                if good(points[k].1) {
+                    k += 1;
+                    continue;
+                }
+                let mut j = k;
+                while !good(points[j].1) {
+                    j += 1;
+                }
+                // A 0 on the walk is not taken as a root: a rounded difference
+                // can be exactly 0 where the function is not (exp(x)-1-x at
+                // -1.1e-16). Such a stretch is left alone.
+                if points[k..j].iter().all(|&(_, v)| v != 0.0) {
+                    let (p, q) = (points[k - 1], points[k]);
+                    let (u, w) = (points[j - 1], points[j]);
+                    if let (Some(s1), Some(s2)) =
+                        (crossing(p.0, p.1, q.0, q.1)?, crossing(u.0, u.1, w.0, w.1)?)
+                    {
+                        let side = -end_value.signum();
+                        if real_between(s1, s2, side, size)? {
+                            found.extend([s1, s2]);
+                        }
+                    }
+                }
+                k = j + 1;
+            }
+            let mut dip = None;
+            if dips && found.is_empty() {
+                // A value lower than both its neighbours on the walk marks a dip
+                // to search ((x+1.6)*(x+1.599)*(x+1.594) from -1.594: 1.1e-8 at
+                // the sample -1.5977, 9e-9 at -1.5979, 3.2e-8 at -1.6016). Values
+                // within 2^-24 of the walk's length from the root are left out:
+                // there they can be rounding noise.
+                let trusted = reach * f64::powi(2.0, -24);
+                let m = |i: usize| points[i].1.abs();
+                for k in first + 1..points.len().saturating_sub(1) {
+                    if (points[k - 1].0 - r).abs() >= trusted && m(k) < m(k - 1) && m(k) < m(k + 1)
+                    {
+                        let (x0, x1) = (points[k - 1].0, points[k + 1].0);
+                        dip = Some((x0.min(x1), x0.max(x1)));
+                        break;
+                    }
+                }
+            }
+            walked.set(walked.get() + (work.get() - start));
+            Ok((found, dip, cut_short))
+        };
+    let mut incomplete = false;
     // The sample before `a`, to spot a dip between samples of one sign.
     let mut before: Option<(f64, f64)> = None;
     // Dips whose minimum lies strictly between samples, searched below.
@@ -251,7 +401,21 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
         scale = scale.max(fb.abs());
         let root = if fa != 0.0 && fb != 0.0 && fa.is_sign_negative() != fb.is_sign_negative() {
             match crossing(a, fa, b, fb)? {
-                Some(x) => Some(x),
+                Some(x) => {
+                    // Two more roots can hide on either side of this one.
+                    let h = span / f64::from(COUNT);
+                    let left = [(a - h).max(req.x_min), (a - 2.0 * h).max(req.x_min)];
+                    let right = [(b + h).min(req.x_max), (b + 2.0 * h).min(req.x_max)];
+                    let ends = [(a, fa, left), (b, fb, right)];
+                    for (end, end_value, past) in ends {
+                        let (found, dip, cut_short) =
+                            walk(x, end, end_value, past, fa.abs().max(fb.abs()), true)?;
+                        cuts.extend(found);
+                        dips.extend(dip);
+                        incomplete |= cut_short;
+                    }
+                    Some(x)
+                }
                 None => {
                     return Err(domain(
                         "A discontinuity or unresolved crossing lies in the interval.",
@@ -300,8 +464,27 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
                 // A root exactly on a sample can hide a second one in the
                 // same step (see `neighbour`).
                 let (far, far_value) = if fa == 0.0 { (b, fb) } else { (a, fa) };
-                if let Some(second) = neighbour(zero_end, far, far_value, fa.abs().max(fb.abs()))? {
+                let size = fa.abs().max(fb.abs());
+                if let Some((second, next, beyond)) = neighbour(zero_end, far, far_value, size)? {
                     cuts.push(second);
+                    // A pair of roots can lie between the two as well.
+                    let (found, _, cut_short) =
+                        walk(second, next, beyond, [next, next], size, false)?;
+                    cuts.extend(found);
+                    incomplete |= cut_short;
+                } else {
+                    // Or two more roots beyond it ((x+1)*(x+0.999)*(x+0.997)
+                    // at the sample -1); see `walk`.
+                    let h = span / f64::from(COUNT);
+                    let past = if far > zero_end {
+                        [(far + h).min(req.x_max), (far + 2.0 * h).min(req.x_max)]
+                    } else {
+                        [(far - h).max(req.x_min), (far - 2.0 * h).max(req.x_min)]
+                    };
+                    let (found, dip, cut_short) = walk(zero_end, far, far_value, past, size, true)?;
+                    cuts.extend(found);
+                    dips.extend(dip);
+                    incomplete |= cut_short;
                 }
                 Some(zero_end)
             }
@@ -335,8 +518,18 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
                     // hides a second root on that side ((x-1.5)*(x-1.501)).
                     let size = fw.abs().max(fb.abs());
                     for (far, far_value) in [(w, fw), (b, fb)] {
-                        if let Some(second) = neighbour(x, far, far_value, size)? {
+                        if let Some((second, next, beyond)) = neighbour(x, far, far_value, size)? {
                             cuts.push(second);
+                            let (found, _, cut_short) =
+                                walk(second, next, beyond, [next, next], size, false)?;
+                            cuts.extend(found);
+                            incomplete |= cut_short;
+                        } else {
+                            let (found, dip, cut_short) =
+                                walk(x, far, far_value, [far, far], size, true)?;
+                            cuts.extend(found);
+                            dips.extend(dip);
+                            incomplete |= cut_short;
                         }
                     }
                 } else if fa.abs() < fb.abs() || i == COUNT {
@@ -371,11 +564,12 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
     // COUNT / 2 of them; the work is bounded by DIP_WORK evaluations. If that
     // runs out, the remaining dips are not searched and the reply says so
     // (incomplete: true, its own coverage value) instead of looking complete.
-    let mut incomplete = false;
     {
         let start = work.get();
-        for (lo, hi) in dips {
-            if work.get() - start >= dip_work {
+        let walked_before = walked.get();
+        let mut dips = dips;
+        while let Some((lo, hi)) = dips.pop() {
+            if work.get() - start + walked_before >= dip_work {
                 incomplete = true;
                 break;
             }
@@ -388,7 +582,43 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
                 p.eval_nudged(x)
             };
             match search_dip(&value, &nudged, lo, hi)? {
-                Dip::Range(first, last) => cuts.extend([first, last]),
+                Dip::Range(first, last, x) => {
+                    cuts.extend([first, last]);
+                    // Four roots in one dip ((x-0.8)*(x-0.8000001)*
+                    // (x-0.8000002)*(x-0.8000005)): from the lowest point
+                    // out to both crossings the values keep its sign unless
+                    // a pair of roots lies between; see `walk`.
+                    let low = raw(x)?;
+                    let (f_lo, f_hi) = (raw(lo)?, raw(hi)?);
+                    let size = f_lo.abs().max(f_hi.abs());
+                    // The walk ends a 2^-20 share short of each crossing,
+                    // at a point that has the dip's sign, so its values are
+                    // all real and a dip in |f| on the way shows too.
+                    for end in [first, last] {
+                        let near = end + (x - end) * f64::powi(2.0, -20);
+                        let near_value = raw(near)?;
+                        if near_value.is_sign_negative() != low.is_sign_negative()
+                            || near_value == 0.0
+                        {
+                            continue;
+                        }
+                        let (found, dip, cut_short) =
+                            walk(x, near, near_value, [near, near], size, true)?;
+                        cuts.extend(found);
+                        dips.extend(dip);
+                        incomplete |= cut_short;
+                    }
+                    // And a second range in the same dip, beyond either one
+                    // ((x-0.8)*(x-0.8000001)*(x-0.8000002)*(x-0.8000005) is
+                    // below 0 on two stretches): walk out to the dip's ends.
+                    for (root, end, end_value) in [(first, lo, f_lo), (last, hi, f_hi)] {
+                        let (found, dip, cut_short) =
+                            walk(root, end, end_value, [end, end], size, true)?;
+                        cuts.extend(found);
+                        dips.extend(dip);
+                        incomplete |= cut_short;
+                    }
+                }
                 Dip::Zero(x)
                     if !super::spurious_zero(&p, x, super::rounding_steps(largest_end)) =>
                 {
@@ -494,8 +724,9 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
 const DIP_WORK: u32 = 300_000;
 
 enum Dip {
-    /// The function crosses zero twice, at these two numbers.
-    Range(f64, f64),
+    /// The function crosses zero twice, at the first two numbers; the third
+    /// is the lowest point found between them.
+    Range(f64, f64, f64),
     /// The function is exactly 0 at this number.
     Zero(f64),
     Nothing,
@@ -592,7 +823,7 @@ fn search_dip(
             }
             if let [Some(first), Some(last)] = ends {
                 if first < last {
-                    return Ok(Dip::Range(first, last));
+                    return Ok(Dip::Range(first, last, x));
                 }
             }
             // The first, coarse pass can stop beside the lowest point of a

@@ -675,3 +675,58 @@ fn a_root_at_a_short_number_does_not_hide_a_close_neighbour() {
     let s = set(&solve("x^2*(x+1)", -0.5, 0.5, "le"));
     assert_eq!(s, (vec![], vec![0.0]), "x^2*(x+1)");
 }
+
+/// The exact solution set of sign * (x - r1) * ... * (x - rn) `relation` 0 on
+/// [lo, hi] for distinct simple roots inside the window: the stretches
+/// between roots whose sign satisfies the relation, closed at the roots for
+/// <= and >=, always closed at the window ends.
+fn product_set(roots: &[f64], lo: f64, hi: f64, sign: f64, relation: &str) -> Set {
+    let mut ends = vec![lo];
+    ends.extend_from_slice(roots);
+    ends.push(hi);
+    let closed = relation.ends_with('e');
+    let below = relation.starts_with('l');
+    let mut intervals: Vec<(f64, f64, bool, bool)> = Vec::new();
+    for (k, w) in ends.windows(2).enumerate() {
+        let after = roots.len() - k;
+        let value_sign = if after.is_multiple_of(2) { sign } else { -sign };
+        if (value_sign < 0.0) == below {
+            intervals.push((w[0], w[1], k == 0 || closed, k == roots.len() || closed));
+        }
+    }
+    (intervals, vec![])
+}
+
+#[test]
+fn three_or_four_close_roots_are_all_found() {
+    // Three roots in one step or in neighbouring steps, a pair close to a
+    // root at a short number, and four roots in one dip (two narrow ranges).
+    // Both signs, all four relations, exact ends.
+    let cases: [(&[f64], f64, f64); 5] = [
+        (&[-1.0, -0.999, -0.997], -2.0, 2.0),
+        (&[-1.6, -1.599, -1.594], -2.0, 2.0),
+        (&[-1.3, -1.299, -1.294], -2.5, 1.7),
+        (&[0.3, 0.30000001, 0.30000002], -2.0, 2.0),
+        (&[0.8, 0.8000001, 0.8000002, 0.8000005], 0.0, 1.0),
+    ];
+    for (roots, lo, hi) in cases {
+        let product: Vec<String> = roots.iter().map(|r| format!("(x-({r:?}))")).collect();
+        for (prefix, sign) in [("", 1.0), ("-1*", -1.0)] {
+            let f = format!("{prefix}{}", product.join("*"));
+            for relation in ["le", "lt", "ge", "gt"] {
+                let want = product_set(roots, lo, hi, sign, relation);
+                assert_eq!(
+                    set(&solve(&f, lo, hi, relation)),
+                    want,
+                    "{f} {relation} on [{lo}, {hi}]"
+                );
+            }
+        }
+    }
+    // A difference that rounds to exactly 0 beside a touching root is not a
+    // root: exp(x)-1-x is 0 at 0 only.
+    assert_eq!(
+        set(&solve("exp(x)-1-x", -2.0, 1.0, "le")),
+        (vec![], vec![0.0])
+    );
+}
