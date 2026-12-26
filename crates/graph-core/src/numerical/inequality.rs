@@ -255,7 +255,7 @@ pub fn solve(req: Request) -> Result<Solution> {
                 work.set(work.get() + 1);
                 p.eval_nudged(x)
             };
-            match search_dip(&value, &nudged, lo, hi) {
+            match search_dip(&value, &nudged, lo, hi)? {
                 Dip::Range(first, last) => cuts.extend([first, last]),
                 Dip::Zero(x)
                     if !super::spurious_zero(&p, x, super::rounding_steps(largest_end)) =>
@@ -366,35 +366,39 @@ enum Dip {
 /// The function has one sign at both ends of [lo, hi] and at a sample
 /// between them that is closer to zero. Narrow the interval on the smallest
 /// value, then accept only what the function's own values prove: two
-/// crossings, or an exact 0 at a short number.
-fn search_dip(value: &impl Fn(f64) -> f64, nudged: &impl Fn(f64) -> f64, lo: f64, hi: f64) -> Dip {
+/// crossings, or an exact 0 at a short number. A value that is not finite
+/// anywhere in the search means the function is undefined or infinite inside
+/// the window, and the request is refused as when a sample meets one.
+fn search_dip(
+    value: &impl Fn(f64) -> f64,
+    nudged: &impl Fn(f64) -> f64,
+    lo: f64,
+    hi: f64,
+) -> Result<Dip> {
     const GOLDEN: f64 = 0.618_033_988_749_894_9;
     let sign = if value(lo).is_sign_negative() {
         -1.0
     } else {
         1.0
     };
-    let height = |x: f64| sign * value(x);
+    let height = |x: f64| finite(sign * value(x));
     let (mut a, mut b) = (lo, hi);
     let (mut c, mut d) = (b - GOLDEN * (b - a), a + GOLDEN * (b - a));
-    let (mut fc, mut fd) = (height(c), height(d));
+    let (mut fc, mut fd) = (height(c)?, height(d)?);
     for tolerance in [2e-7, 2e-12] {
         let reach = |a: f64, b: f64| a.abs().max(b.abs()) * tolerance;
         for _ in 0..64 {
-            if !(fc.is_finite() && fd.is_finite()) {
-                return Dip::Nothing;
-            }
             if b - a <= reach(a, b) || c <= a || d >= b || c >= d {
                 break;
             }
             if fc <= fd {
                 (b, d, fd) = (d, c, fc);
                 c = b - GOLDEN * (b - a);
-                fc = height(c);
+                fc = height(c)?;
             } else {
                 (a, c, fc) = (c, d, fd);
                 d = a + GOLDEN * (b - a);
-                fd = height(d);
+                fd = height(d)?;
             }
         }
         let (x, depth) = if fc <= fd { (c, fc) } else { (d, fd) };
@@ -402,57 +406,58 @@ fn search_dip(value: &impl Fn(f64) -> f64, nudged: &impl Fn(f64) -> f64, lo: f64
             // Both crossings must be resolved as a crossing between samples
             // is: next to them the values are at most 1e-7 of the depth.
             // Rounding noise of an expanded (x - 0.7)^2 fails this.
-            let ends = [lo, hi].map(|end| {
+            let mut ends = [None, None];
+            for (slot, end) in ends.iter_mut().zip([lo, hi]) {
                 let (mut outside, mut inside) = (end, x);
                 for _ in 0..1100 {
                     let m = outside + (inside - outside) * 0.5;
                     if m == outside || m == inside {
                         break;
                     }
-                    if height(m) < 0.0 {
+                    if height(m)? < 0.0 {
                         inside = m;
                     } else {
                         outside = m;
                     }
                 }
-                let (out, within) = (height(outside).abs(), height(inside).abs());
+                let (out, within) = (height(outside)?.abs(), height(inside)?.abs());
                 let resolved = out.max(within) <= 1e-7 * depth.abs();
-                resolved.then_some(if out <= within { outside } else { inside })
-            });
-            return match ends {
+                *slot = resolved.then_some(if out <= within { outside } else { inside });
+            }
+            return Ok(match ends {
                 [Some(first), Some(last)] if first < last => Dip::Range(first, last),
                 _ => Dip::Nothing,
-            };
+            });
         }
         let margin = (b - a) + reach(a, b);
         let (from, to) = ((a - margin).max(lo), (b + margin).min(hi));
         // Around a real touching root the values keep the sign of the dip and
         // grow with every doubling of the distance, from the next number on.
         // A rounded sum is 0 on a stretch, and an expanded square scatters.
-        let clean = |x: f64, way: f64| {
+        let clean = |x: f64, way: f64| -> Result<bool> {
             let reach = if way < 0.0 { x - lo } else { hi - x };
             let mut step = (libm::nextafter(x, way) - x).abs();
             let mut last = 0.0;
             while step < reach {
-                let next = sign * nudged(x + step.copysign(way));
+                let next = finite(sign * nudged(x + step.copysign(way)))?;
                 if !(next > 0.0 && next >= last) {
-                    return false;
+                    return Ok(false);
                 }
                 last = next;
                 step *= 2.0;
             }
-            true
+            Ok(true)
         };
-        let exact = |x: f64| {
-            x > lo
+        let exact = |x: f64| -> Result<bool> {
+            Ok(x > lo
                 && x < hi
-                && value(x) == 0.0
-                && clean(x, f64::NEG_INFINITY)
-                && clean(x, f64::INFINITY)
+                && height(x)? == 0.0
+                && clean(x, f64::NEG_INFINITY)?
+                && clean(x, f64::INFINITY)?)
         };
         let short = simplest_between(from, to);
-        if exact(short) {
-            return Dip::Zero(short);
+        if exact(short)? {
+            return Ok(Dip::Zero(short));
         }
         let mut tried = 0;
         let mut power = 1.0;
@@ -460,15 +465,15 @@ fn search_dip(value: &impl Fn(f64) -> f64, nudged: &impl Fn(f64) -> f64, lo: f64
             let mut n = libm::ceil(from * power);
             while n <= libm::floor(to * power) && tried < 24 {
                 tried += 1;
-                if exact(n / power) {
-                    return Dip::Zero(n / power);
+                if exact(n / power)? {
+                    return Ok(Dip::Zero(n / power));
                 }
                 n += 1.0;
             }
             power *= 10.0;
         }
     }
-    Dip::Nothing
+    Ok(Dip::Nothing)
 }
 
 /// The number in [lo, hi] with the fewest binary digits: 0 if the range
@@ -494,4 +499,61 @@ fn simplest_between(lo: f64, hi: f64) -> f64 {
         step *= 0.5;
     }
     lo
+}
+
+#[cfg(test)]
+mod nonfinite_dips {
+    //! Synthetic functions: a dip with a value that is not finite inside it
+    //! must refuse, never pass for a range or a zero.
+    use super::{search_dip, Dip};
+
+    fn found(f: impl Fn(f64) -> f64) -> Option<bool> {
+        match search_dip(&f, &f, -1.0, 1.0) {
+            Ok(Dip::Range(..) | Dip::Zero(_)) => Some(true),
+            Ok(Dip::Nothing) => Some(false),
+            Err(_) => None,
+        }
+    }
+
+    #[test]
+    fn a_value_that_is_not_finite_in_a_dip_refuses() {
+        // Bisection away from the crossings, beside a crossing, and on the
+        // doubling steps around an exact 0.
+        let bisect = |bad: f64| {
+            move |x: f64| {
+                if (x.abs() - 0.5).abs() < 0.01 {
+                    bad
+                } else {
+                    x * x - 0.01
+                }
+            }
+        };
+        let beside = |bad: f64| {
+            move |x: f64| {
+                if (0.1..0.101).contains(&x.abs()) {
+                    bad
+                } else {
+                    x * x - 0.01
+                }
+            }
+        };
+        let clean = |bad: f64| {
+            move |x: f64| {
+                if (x.abs() - 0.5).abs() < 0.01 {
+                    bad
+                } else {
+                    x.abs()
+                }
+            }
+        };
+        // Without the bad value each is found, so the checks below can fail.
+        assert_eq!(found(bisect(0.25)), Some(true));
+        assert_eq!(found(|x: f64| x * x - 0.01), Some(true));
+        assert_eq!(found(|x: f64| x.abs()), Some(true));
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(found(bisect(bad)), None, "bisection, {bad}");
+            assert_eq!(found(beside(bad)), None, "beside the crossing, {bad}");
+            assert_eq!(found(clean(bad)), None, "doubling steps, {bad}");
+        }
+    }
 }

@@ -491,3 +491,24 @@ fn a_dip_halfway_between_samples_has_its_mirror() {
         }
     }
 }
+
+#[test]
+fn a_narrow_range_beside_an_undefined_stretch_is_refused() {
+    const UNDEFINED: &str = "The result is outside the finite real domain.";
+    // (x-0.7)^2 - 1e-8 <= 0 is [0.6999, 0.7001]; no sample lies inside it.
+    let le = set(&solve("(x-0.7)^2-1e-8", -2.0, 2.0, "le"));
+    assert_eq!(le.0.len(), 1, "{le:?}");
+    let (lo, hi, lc, hc) = le.0[0];
+    assert!(
+        (lo - 0.6999).abs() <= 1e-12 && (hi - 0.7001).abs() <= 1e-12 && lc && hc,
+        "{le:?}"
+    );
+    // Each added term is 0 where it is defined, but undefined on a short
+    // stretch inside the window (sqrt of a negative): no set can be given.
+    for gap in ["0.7015", "0.7002", "0.70020001"] {
+        let f = format!("(x-0.7)^2-1e-8+0*sqrt(abs(x-{gap})-0.0001)");
+        for relation in ["lt", "le", "gt", "ge"] {
+            refused_with(&solve(&f, -2.0, 2.0, relation), UNDEFINED);
+        }
+    }
+}
