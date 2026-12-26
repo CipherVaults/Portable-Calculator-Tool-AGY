@@ -661,6 +661,8 @@
   "graph.tableGenerate": "mettre à jour",
   "graph.tableCopyCsv": "copier CSV",
   "graph.tableEmpty": "Saisissez au moins une fonction active pour remplir la Table de Valeurs.",
+  "graph.xListInUse": "Ces valeurs de x remplacent le départ et le pas. Effacez-les pour utiliser le nouvel intervalle ou appuyez sur EXE pour les conserver.",
+  "graph.xListOlder": "Le tableau contient des valeurs de x plus récentes que cette liste. Appuyez sur EXE pour utiliser cette liste ou sur « Retour » pour conserver le tableau.",
   "graph.rowChanged": "{{name}} a changé pendant la saisie.",
   "graph.keepEdit": "Garder ma saisie",
   "graph.useCurrent": "Utiliser la ligne actuelle",

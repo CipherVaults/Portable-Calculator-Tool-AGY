@@ -661,6 +661,8 @@
   "graph.tableGenerate": "Tabelle aktualisieren",
   "graph.tableCopyCsv": "CSV kopieren",
   "graph.tableEmpty": "Mindestens eine aktive Funktion eingeben, um die Wertetabelle zu füllen.",
+  "graph.xListInUse": "Diese x-Werte gelten anstelle von Start und Schrittweite. Lösche sie, um den neuen Bereich zu verwenden, oder drücke EXE, um sie zu behalten.",
+  "graph.xListOlder": "Die Tabelle enthält neuere x-Werte als diese Liste. Drücke EXE, um diese Liste zu verwenden, oder „Zurück“, um die Tabelle zu behalten.",
   "graph.rowChanged": "{{name}} hat sich beim Bearbeiten geändert.",
   "graph.keepEdit": "Meine Eingabe behalten",
   "graph.useCurrent": "Aktuelle Zeile verwenden",

@@ -661,6 +661,8 @@
   "graph.tableGenerate": "tabloyu güncelle",
   "graph.tableCopyCsv": "CSV kopyala",
   "graph.tableEmpty": "Değer Tablosunu doldurmak için en az bir etkin fonksiyon girin.",
+  "graph.xListInUse": "Başlangıç ve adım yerine bu x değerleri kullanılıyor. Yeni aralığı kullanmak için bunları silin veya korumak için EXE tuşuna basın.",
+  "graph.xListOlder": "Tablodaki x değerleri bu listeden daha yeni. Bu listeyi kullanmak için EXE, tabloyu korumak için “Geri” tuşuna basın.",
   "graph.rowChanged": "Düzenlerken {{name}} değişti.",
   "graph.keepEdit": "Değişikliğimi koru",
   "graph.useCurrent": "Geçerli satırı kullan",

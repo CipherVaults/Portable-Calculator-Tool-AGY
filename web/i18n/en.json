@@ -661,6 +661,8 @@
   "graph.tableGenerate": "update table",
   "graph.tableCopyCsv": "copy CSV",
   "graph.tableEmpty": "Enter at least one enabled function to populate the Table of Values.",
+  "graph.xListInUse": "These x-values are used instead of start and step. Clear them to use the new range, or press EXE to keep them.",
+  "graph.xListOlder": "The table has newer x-values than this list. Press EXE to use this list, or Back to keep the table.",
   "graph.rowChanged": "{{name}} changed while you were editing.",
   "graph.keepEdit": "Keep my edit",
   "graph.useCurrent": "Use current row",

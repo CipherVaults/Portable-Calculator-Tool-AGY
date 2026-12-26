@@ -661,6 +661,8 @@
   "graph.tableGenerate": "표 업데이트",
   "graph.tableCopyCsv": "CSV 복사",
   "graph.tableEmpty": "값 표를 채우려면 활성화된 함수를 하나 이상 입력하세요.",
+  "graph.xListInUse": "시작값과 간격 대신 이 x 값들을 사용합니다. 새 범위를 사용하려면 값을 지우고, 유지하려면 EXE를 누르세요.",
+  "graph.xListOlder": "표의 x 값이 이 목록보다 최신입니다. 이 목록을 사용하려면 EXE를, 표를 유지하려면 ‘뒤로’를 누르세요.",
   "graph.rowChanged": "편집 중에 {{name}} 항목이 변경되었습니다.",
   "graph.keepEdit": "내 수정 유지",
   "graph.useCurrent": "현재 행 사용",
