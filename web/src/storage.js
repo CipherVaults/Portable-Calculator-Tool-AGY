@@ -2353,7 +2353,8 @@ async function restoreNote([id, old, imported]) {
 
 // Several notes in one step. If that is refused, each one gets its own chance.
 async function restoreNotes(items) {
-  if (items.length > 1 && !getStorageTauriInvoke() && await storeNotes({ undo: items })) return true;
+  if (items.length === 0) return true;
+  if ((items.length > 1 || operation) && !getStorageTauriInvoke() && await storeNotes({ undo: items })) return true;
   if (operation?.stopped) return false; // The next start has the time for it.
   let ok = true;
   for (const item of operation ? await notesToRestore(items) : items) {
