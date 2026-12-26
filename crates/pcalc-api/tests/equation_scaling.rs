@@ -876,3 +876,25 @@ fn a_root_at_zero_hidden_by_underflow_is_cut_at_zero() {
         (vec![(1e-4, 2e-3, false, false)], vec![])
     );
 }
+
+#[test]
+fn one_root_found_twice_is_one_cut() {
+    // Two searches can stop one number apart on the same root; that gave
+    // pieces one spacing wide (sin(1600*x) on [-2, 1]). A jump keeps both of
+    // its cuts: mod(x, 0.3) is 0 at 0.3 and just below it is not.
+    for relation in ["le", "lt", "ge", "gt"] {
+        let (intervals, _) = set(&solve("sin(1600*x)", -2.0, 1.0, relation));
+        for (lo, hi, _, _) in intervals {
+            assert!(
+                hi - lo > 1e-12,
+                "sin(1600*x) {relation}: piece [{lo}, {hi}]"
+            );
+        }
+    }
+    assert_eq!(
+        set(&solve("mod(x,0.3)", 0.1, 1.7, "le")),
+        (vec![], vec![0.3, 0.6, 1.2])
+    );
+    let ceil = set(&solve("ceil(x)-1", 0.1, 1.7, "le"));
+    assert_eq!(ceil, (vec![(0.1, 1.0, true, true)], vec![]));
+}
