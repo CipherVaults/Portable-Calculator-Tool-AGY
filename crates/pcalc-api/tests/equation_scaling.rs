@@ -912,3 +912,30 @@ fn two_roots_eight_numbers_apart_where_the_spacing_halves_stay_two() {
     let expr = format!("(x-(-0.5))*(x-({:?}))", q / 2.0);
     assert_eq!(set(&solve(&expr, -2.0, 2.0, "ge")).0.len(), 2);
 }
+
+#[test]
+fn a_function_faster_than_the_samples_says_incomplete() {
+    let incomplete = |e: &str, lo: f64, hi: f64, r: &str| {
+        let out = solve(e, lo, hi, r);
+        assert_eq!(out["ok"], "true", "{e}: {out}");
+        out["result"]["incomplete"] == true
+    };
+    // A half period is 0.45 of a sample step: 400 of 1,134 ranges found.
+    let out = solve("cos(2374*x)", -2.0, 1.0, "le");
+    assert_eq!(out["result"]["incomplete"], true);
+    assert_eq!(
+        out["result"]["coverage"],
+        "sampledSignChangesInWindowTooFastForSamples"
+    );
+    // A narrow range between two poles that falls between samples.
+    assert!(incomplete("1/((x-0.7)^2-1e-9)", 0.0, 2.0, "lt"));
+    // Endless ranges next to a pole.
+    assert!(incomplete("sin(50/x)", -2.0, 1.0, "gt"));
+    // Followed by the samples: no mark.
+    for r in ["lt", "le", "gt", "ge"] {
+        assert!(!incomplete("sin(300*x)", -2.0, 1.0, r), "sin(300*x) {r}");
+        assert!(!incomplete("(x-0.7)*(x-0.7000001)*(x+1)", -2.0, 2.0, r));
+        assert!(!incomplete("max(0,abs(x-0.7)-0.0001)", 0.1, 1.7, r));
+        assert!(!incomplete("x^2-x+0.25", -2.0, 2.0, r));
+    }
+}

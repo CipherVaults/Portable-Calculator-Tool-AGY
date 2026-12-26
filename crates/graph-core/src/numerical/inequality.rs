@@ -121,6 +121,8 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
     };
     let mut a = req.x_min;
     let mut fa = eval(a)?;
+    // Every sample, for the check below that the samples follow the function.
+    let mut samples: Vec<(f64, f64)> = vec![(a, fa)];
     let left_value = fa;
     let mut scale = fa.abs();
     let mut cuts = vec![a];
@@ -489,6 +491,7 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
             req.x_min + span * (f64::from(i) / f64::from(COUNT))
         };
         let fb = eval(b)?;
+        samples.push((b, fb));
         scale = scale.max(fb.abs());
         let root = if fa != 0.0 && fb != 0.0 && fa.is_sign_negative() != fb.is_sign_negative() {
             match crossing(a, fa, b, fb)? {
@@ -784,6 +787,36 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
     if cuts.last() != Some(&req.x_max) {
         cuts.push(req.x_max);
     }
+    // The samples may not follow the function: when it turns faster than
+    // they are spaced (cos(2374*x) on [-2, 1]: a half period is 0.45 of a
+    // step), whole ranges fall between two samples of one sign. Look inside
+    // each such pair with no cut between them: a value of the other sign
+    // there is a range the answer missed, so the reply says it is incomplete
+    // (the ranges it does give are still right). The point looked at moves
+    // from pair to pair (a quarter to three quarters of the way, by the
+    // golden ratio), because a fixed point can fall a whole number of
+    // periods from the samples every time.
+    let mut too_fast = false;
+    for (k, pair) in (0u32..).zip(samples.windows(2)) {
+        let [(x0, f0), (x1, f1)] = [pair[0], pair[1]];
+        if f0 == 0.0 || f1 == 0.0 || f0.is_sign_negative() != f1.is_sign_negative() {
+            continue;
+        }
+        let first = cuts.partition_point(|&c| c <= x0);
+        if cuts.get(first).is_some_and(|&c| c < x1) {
+            continue;
+        }
+        work.set(work.get() + 1);
+        let t = 0.25 + 0.5 * (f64::from(k) * 0.618_033_988_749_894_9).fract();
+        let fm = p.eval(x0 + (x1 - x0) * t);
+        if fm.is_finite()
+            && fm.abs() > 1e-8 * f0.abs().max(f1.abs())
+            && fm.is_sign_negative() != f0.is_sign_negative()
+        {
+            too_fast = true;
+            break;
+        }
+    }
     let zero = req.relation.holds(0.0);
     let at_cut = |c: f64| {
         jumps
@@ -796,7 +829,7 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
     let mut selected = Vec::new();
     let mut intervals: Vec<Interval> = Vec::new();
     let mut points = Vec::new();
-    for pair in cuts.windows(2) {
+    for (piece, pair) in (0u32..).zip(cuts.windows(2)) {
         let (lo, hi) = (pair[0], pair[1]);
         // Classify the piece by a point where the function is not 0: the
         // midpoint can land on a touching root (x^2*(x+1) on (-1, 1) at 0).
@@ -805,6 +838,31 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
             value = eval(lo + (hi - lo) * t)?;
             if value != 0.0 {
                 break;
+            }
+        }
+        // Three more looks inside the piece, a third of it apart, at points
+        // that move from piece to piece: the other sign at one of them,
+        // clearly above rounding noise for the nearby samples, is a range
+        // the samples stepped over (several ranges can fall between two
+        // samples next to a cut).
+        if !too_fast && value != 0.0 && hi - lo > 4.0 * spacing {
+            let base = (f64::from(piece) * 0.618_033_988_749_894_9).fract();
+            for third in [0.0, 1.0 / 3.0, 2.0 / 3.0] {
+                let x = lo + (hi - lo) * (0.05 + 0.9 * (base + third).fract());
+                work.set(work.get() + 1);
+                let fx = p.eval(x);
+                let step = ((x - req.x_min) / span * f64::from(COUNT)) as usize;
+                let near = samples[step.min(samples.len() - 2)..]
+                    .iter()
+                    .take(2)
+                    .fold(0.0_f64, |m, &(_, v)| m.max(v.abs()));
+                if fx.is_finite()
+                    && fx.abs() > 1e-8 * near
+                    && fx.is_sign_negative() != value.is_sign_negative()
+                {
+                    too_fast = true;
+                    break;
+                }
             }
         }
         let yes = req.relation.holds(value);
@@ -847,10 +905,13 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
             points.push(c);
         }
     }
+    incomplete |= too_fast;
     Ok(Solution {
         intervals,
         points,
-        coverage: if incomplete {
+        coverage: if too_fast {
+            "sampledSignChangesInWindowTooFastForSamples"
+        } else if incomplete {
             "sampledSignChangesInWindowDipSearchIncomplete"
         } else {
             "sampledSignChangesInWindow"
