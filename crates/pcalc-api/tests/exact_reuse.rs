@@ -377,3 +377,47 @@ fn the_decimal_beside_an_exact_answer_agrees_with_it() {
         "1.414213562373095048801688724209698",
     );
 }
+
+#[test]
+fn integer_functions_of_exact_values_are_exact() {
+    for (lines, exact, value) in [
+        (&["gcd(12,18)", "Ans/4"][..], "3/2", "1.5"),
+        (&["lcm(-4,6)", "Ans/5"], "12/5", "2.4"),
+        (
+            &["10 nCr 3", "Ans/7"],
+            "120/7",
+            "17.14285714285714285714285714285714",
+        ),
+        (
+            &["nPr(5,2)", "Ans/3"],
+            "20/3",
+            "6.666666666666666666666666666666667",
+        ),
+        (
+            &["floor(-7/2)", "Ans/3"],
+            "-4/3",
+            "-1.333333333333333333333333333333333",
+        ),
+        (&["ceil(-7/2)"], "-3", "-3"),
+        (&["int(-7/2)"], "-3", "-3"),
+        (&["round(5/2)"], "2", "2"),
+        (&["round(7/2)"], "4", "4"),
+        (&["round(-5/2)"], "-2", "-2"),
+        (&["mod(-17,3)"], "1", "1"),
+        (&["-17 mod 3"], "-2", "-2"),
+        (&["17 intdiv 3", "Ans/2"], "5/2", "2.5"),
+        (&["1/3", "floor(Ans*3)"], "1", "1"),
+    ] {
+        check("deg", lines, Some(exact), value);
+    }
+    // Rounded operands and results beyond the exact range prove nothing.
+    for lines in [
+        &["floor(ln(20))"][..],
+        &["200 nCr 100"],
+        &["gcd(ln(2)*0+4,6)"],
+        &["rndfix(1/3,2)"],
+        &["frac(7/2)"],
+    ] {
+        assert_eq!(last("deg", lines).0, None, "{lines:?}");
+    }
+}

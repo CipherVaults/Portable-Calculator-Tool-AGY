@@ -363,6 +363,20 @@ impl EvalVal {
         }
     }
 
+    /// An integer function on exact operands has an exact result. Its decimal
+    /// stays as computed: a proof that disagrees with it is not used.
+    fn with_integer_proof(mut self, name: &str, x: &Self, y: Option<&Self>) -> Self {
+        if self.exact.is_none() {
+            let exact = match (&x.exact, y.map(|y| &y.exact)) {
+                (Some(x), None) => ExactVal::integer_function(name, x, None),
+                (Some(x), Some(Some(y))) => ExactVal::integer_function(name, x, Some(y)),
+                _ => None,
+            };
+            self.exact = exact.filter(|e| e.agrees_with(self.dec));
+        }
+        self
+    }
+
     /// Operand text for the step trace: the constant `e` is shown by name, because its
     /// powers are computed by the `exp` kernel rather than from the rounded digits.
     fn trace_text(&self) -> String {
@@ -728,7 +742,13 @@ impl<'a> Parser<'a> {
                     )),
                 },
             }
-            .map_err(|e| CalcError::from_num(e, Some("expression".into()), Some(span)))?;
+            .map_err(|e| CalcError::from_num(e, Some("expression".into()), Some(span)))?
+            // The infix mod keeps the sign of the dividend, unlike mod(a,b).
+            .with_integer_proof(
+                if op == "mod" { "rmdr" } else { op },
+                &left,
+                Some(&rhs),
+            );
             self.push_step(
                 StepKind::Step,
                 format!(
@@ -1000,7 +1020,9 @@ impl<'a> Parser<'a> {
                     start: tok.span.start,
                     end,
                 };
-                let res = self.eval_function(name, &args, full_span)?;
+                let res = self
+                    .eval_function(name, &args, full_span)?
+                    .with_integer_proof(name, &args[0], args.get(1));
                 Ok((res, full_span))
             }
             _ => Err(CalcError::new(

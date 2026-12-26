@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 use calc_num::{AngleUnit, Dec, NumError};
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 use crate::fraction::{gcd, Fraction};
@@ -153,7 +154,7 @@ impl ExactVal {
 
     /// The same number, up to the rounding of decimal34 arithmetic. The bound
     /// is relative to the largest term because terms can cancel.
-    fn agrees_with(&self, dec: Dec) -> bool {
+    pub(super) fn agrees_with(&self, dec: Dec) -> bool {
         let close = || -> Result<bool, NumError> {
             let (value, largest) = self.projection()?;
             let gap = value.sub(dec)?;
@@ -163,6 +164,49 @@ impl ExactVal {
                     .is_le())
         };
         close().unwrap_or(false)
+    }
+
+    /// Result of an integer function on exact operands, worked out in integers.
+    /// `None` when an operand or the result does not fit, or for any other name.
+    pub(super) fn integer_function(name: &str, x: &Self, y: Option<&Self>) -> Option<Self> {
+        let x = x.rational()?;
+        let Some(y) = y else {
+            let floor = x.num.div_euclid(x.den);
+            let rest = x.num.rem_euclid(x.den);
+            return Some(Self::constant(match name {
+                "floor" | "intg" => floor,
+                "ceil" => floor + i128::from(rest != 0),
+                "trunc" | "int" => x.num / x.den,
+                // Ties go to the even neighbour, as Dec::round does.
+                "round" => match rest.cmp(&(x.den - rest)) {
+                    Ordering::Less => floor,
+                    Ordering::Greater => floor + 1,
+                    Ordering::Equal => floor + floor.rem_euclid(2),
+                },
+                _ => return None,
+            }));
+        };
+        let y = y.rational()?;
+        if x.den != 1 || y.den != 1 {
+            return None;
+        }
+        let (x, y) = (x.num, y.num);
+        let shared = || Some(gcd(x.checked_abs()?, y.checked_abs()?));
+        Some(Self::constant(match name {
+            "gcd" => shared()?,
+            "lcm" if x == 0 || y == 0 => 0,
+            "lcm" => (x / shared()?).checked_mul(y)?.checked_abs()?,
+            "rmdr" => x.checked_rem(y)?,
+            "mod" => x.checked_rem_euclid(y)?,
+            "intdiv" => x.checked_div(y)?,
+            "npr" | "perm" if 0 <= y && y <= x => {
+                (0..y).try_fold(1_i128, |all, i| all.checked_mul(x - i))?
+            }
+            // Every partial product is itself a binomial coefficient.
+            "ncr" | "comb" if 0 <= y && y <= x => (1..=y.min(x - y))
+                .try_fold(1_i128, |all, i| Some(all.checked_mul(x + 1 - i)? / i))?,
+            _ => return None,
+        }))
     }
 
     /// Use the exact form's own decimal where cancellation inside the
