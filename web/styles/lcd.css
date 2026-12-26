@@ -1013,6 +1013,18 @@
   min-inline-size: 0;
   inline-size: 100%;
 }
+.financial-form input[aria-invalid] { outline: 2px solid currentColor; outline-offset: -2px; }
+.financial-field {
+  display: grid;
+  gap: 0.2em;
+  align-content: start;
+}
+.financial-note {
+  justify-self: end;
+  margin: 0;
+  font-size: 0.8em;
+  overflow-wrap: anywhere;
+}
 .financial-results {
   overflow: auto;
 }
