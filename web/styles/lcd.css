@@ -1058,6 +1058,34 @@
 @media (pointer: coarse) {
   :is(#sciLcdViewport, #sciWbSolverPane) .financial-form .financial-calendar { min-inline-size: 34px; min-block-size: 32px; }
 }
+.financial-form { overflow-anchor: none; }
+.financial-offer {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.35em;
+  padding: 0.45em;
+  border: 1px solid currentColor;
+  font-size: 0.85em;
+}
+.financial-offer[hidden] { display: none; }
+#sciWbSolverPane .financial-offer button { justify-self: start; }
+.financial-offer p { margin: 0; }
+.financial-offer > bdi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15em 0.9em;
+}
+#sciLcdViewport .financial-offer button {
+  min-block-size: 26px;
+  padding: 0.25em 0.6em;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  font-weight: 650;
+  white-space: normal;
+}
+@media (pointer: coarse) {
+  :is(#sciLcdViewport, #sciWbSolverPane) .financial-offer button { min-block-size: 34px; }
+}
 .financial-note {
   justify-self: end;
   margin: 0;

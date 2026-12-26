@@ -160,6 +160,27 @@ function thirtyDigits(value) {
 const sameValues = (a, b, keys = Object.keys(a)) =>
   keys.every(key => a[key] === b[key] || thirtyDigits(a[key]) === thirtyDigits(b[key] ?? "?"));
 
+// Read back the last loan that was worked out: its lines, and the inputs behind its answer.
+function savedLoan(text) {
+  try {
+    const { values, origins } = JSON.parse(text);
+    return LOAN_FIELDS.every(key => typeof values[key] === "string") ? { values, origins: savedOrigins(JSON.stringify(origins)) } : null;
+  } catch {
+    return null;
+  }
+}
+// Long decimal answers are shown to ten digits. The full value stays one tap away.
+function roundedAnswer(value) {
+  if (value.length <= 15 || !/^[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(value) ||
+      !Number.isFinite(Number(value)) || Number(value) === 0) return "";
+  return Number(value).toPrecision(10).replace(/(\.\d*?[1-9])0+(?=e|$)|\.0+(?=e|$)/i, "$1");
+}
+
+// Why the app left a line empty.
+const emptyReason = (emptied, mode, key) => mode === "amortization" && emptied.has("unsolved." + key)
+  ? t("finance.loanUnsolved", { field: financeCaption(key), mode: t("finance.tvm") })
+  : t("finance.answerCleared", { field: financeCaption(key) });
+
 function financialRequest(state, readList, locales, emptied) {
   const request = { mode: state.mode };
   if (state.solve) request.solve = state.solve;
@@ -193,7 +214,7 @@ function financialRequest(state, readList, locales, emptied) {
     } else {
       const parsed = parseLocalizedNumber(state[key], locales.get(key));
       if (parsed.empty && emptied?.has(state.mode + "." + key))
-        throw fieldProblem(key, t("finance.answerCleared", { field: financeCaption(key) }));
+        throw fieldProblem(key, emptyReason(emptied, state.mode, key));
       if (!parsed.ok || parsed.empty) throw Error(t(parsed.messageKey || "error.invalidNumber"));
       request[key] = parsed.canonical;
     }
@@ -320,7 +341,13 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     // Whether the line that Solve for has hidden holds an answer to its present form.
     answered = false,
     // The loan that Loan amortization already received from Compound interest.
-    carried = SAMPLE_LOAN;
+    carried = SAMPLE_LOAN,
+    // Whether the user has edited the loan lines in Loan amortization since then.
+    draft = false,
+    // The loan line in Loan amortization that was edited last.
+    edited = "pmt",
+    // The last loan that was worked out in Compound interest.
+    computed = null;
   // Other calculations keep their lines while one is open.
   const shelf = new Map();
   // Lines that hold an answer, with the inputs it came from. Typing in a line ends that.
@@ -369,26 +396,101 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     emptied.delete("tvm." + key);
     origins.set("tvm." + key, loanInputs(openForm(), key));
     answered = true;
+    noteLoan();
+  }
+  function noteLoan() {
+    computed = { values: financeValues(openForm(), LOAN_FIELDS),
+      origins: [...origins].filter(([line]) => LOAN_FIELDS.some(key => line === "tvm." + key)) };
   }
   function putAside() {
     releaseAnswer();
     shelf.set(state.mode, { state, locales: new Map(locales) });
   }
-  // Loan amortization follows the loan in Compound interest whenever that loan
-  // has changed. Otherwise it keeps its own edits.
+  const loanOf = form => JSON.stringify(financeValues(form, LOAN_FIELDS));
+  // Loan amortization follows the loan in Compound interest until the user edits
+  // one of the loan's lines. From then on it changes only when they ask for it.
   function carryLoan() {
     const loan = shelf.get("tvm");
-    const values = loan && JSON.stringify(financeValues(loan, LOAN_FIELDS));
-    if (!loan || values === carried) return;
-    carried = values;
+    if (draft || !loan || loanOf(loan) === carried) return;
+    carried = loanOf(loan);
+    // The line still to be solved for may hold the sample's value or an older one.
+    // Pass it on only if it belongs to the lines beside it.
+    const { solve } = loan.state, inputs = origins.get("tvm." + solve);
+    const unsolved = LOAN_FIELDS.includes(solve) && loanOf(loan) !== JSON.stringify(computed?.values) &&
+      !(inputs && sameValues(inputs, loanInputs(loan, solve)));
     for (const key of LOAN_FIELDS) {
       state[key] = loan.state[key];
       if (locales.has(key)) locales.set(key, loan.locales.get(key));
       emptied.delete("amortization." + key);
       if (emptied.has("tvm." + key)) emptied.add("amortization." + key);
+      emptied.delete("unsolved." + key);
+      if (unsolved && key === solve && !emptied.has("tvm." + key)) {
+        state[key] = "";
+        emptied.add("amortization." + key).add("unsolved." + key);
+      }
       origins.delete("amortization." + key);
       if (origins.has("tvm." + key)) origins.set("amortization." + key, origins.get("tvm." + key));
     }
+  }
+  // Put the last computed loan in place of the user's lines, because they asked for it.
+  // After that Loan amortization follows Compound interest again.
+  function useLoan() {
+    ticket++;
+    failure = failedField = "";
+    result = null;
+    for (const key of LOAN_FIELDS) {
+      const value = computed.values[key];
+      state[key] = locales.has(key) ? formatLocaleScalarInput(value) : value;
+      if (locales.has(key)) locales.set(key, getCurrentLocale());
+      emptied.delete("amortization." + key);
+      origins.delete("amortization." + key);
+    }
+    for (const [line, inputs] of computed.origins) origins.set(line.replace("tvm.", "amortization."), inputs);
+    draft = false;
+    composing.clear();
+    const loan = shelf.get("tvm");
+    if (loan) carried = loanOf(loan);
+    // Write into the lines that are there. In a new form the keys would type in its first line.
+    for (const form of forms.values()) {
+      for (const key of LOAN_FIELDS) form.querySelector('[data-finance-field="' + key + '"]').value = state[key];
+      drawFailure(form);
+    }
+    for (const host of mirrors.values()) drawResult(host);
+  }
+  function loanOffer(form, surface) {
+    const id = "finance-offer-" + surface;
+    const button = el("button", { type: "button", attrs: { "aria-describedby": id + "-values" } });
+    button.addEventListener("click", () => {
+      useLoan();
+      // Go back to the line that was edited last, for the calculator's keys too. On a
+      // touch screen leave the focus alone, because a text box would open the keyboard.
+      const control = form.querySelector('[data-finance-field="' + edited + '"]');
+      control.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      if (!matchMedia("(pointer: coarse)").matches) control.focus({ preventScroll: true });
+    });
+    return el("div", { className: "financial-offer", attrs: { role: "group", "aria-labelledby": id } }, [
+      el("p", { id }), el("bdi", { id: id + "-values", attrs: { dir: "ltr" } }), button,
+    ]);
+  }
+  function loanValue(value) {
+    const rounded = roundedAnswer(value);
+    return rounded ? "≈ " + formatLocaleScalarInput(rounded) : formatLocaleScalarInput(value);
+  }
+  function drawOffer(form) {
+    const block = form.querySelector(".financial-offer");
+    if (!block) return;
+    block.hidden = !draft || !computed || JSON.stringify(computed.values) === loanOf(openForm());
+    if (block.hidden) return;
+    const [text, values, button] = block.children;
+    const name = { mode: t("finance.tvm") };
+    block.dir = isRtlLocale() ? "rtl" : "ltr";
+    text.textContent = t("finance.loanKept", name);
+    button.textContent = t("finance.loanUse", name);
+    const { begin, payments, compounds } = computed.values;
+    values.replaceChildren(...["pv", "rate", "pmt"].map(key =>
+      el("span", { text: financeCaption(key) + " " + loanValue(computed.values[key]) })),
+    el("span", { text: "P/Y " + localizeDigits(payments) }), el("span", { text: "C/Y " + localizeDigits(compounds) }),
+    el("bdi", { text: t(begin === "true" ? "finance.begin" : "finance.end") }));
   }
   function translateDate(raw, from, to) {
     if (from === to || !raw.trim()) return { raw, locale: to };
@@ -398,6 +500,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     return { raw, locale: readFinanceDate(raw, to).iso ? to : from };
   }
   function drawNotes(form) {
+    drawOffer(form);
     for (const button of form.querySelectorAll("[data-finance-calendar]")) {
       button.title = t("finance.calendarOpen", { field: financeCaption(button.dataset.financeCalendar) });
       button.setAttribute("aria-label", button.title);
@@ -467,7 +570,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     const date = FINANCE_DATES.has(key) && readFinanceDate(state[key], locales.get(key));
     if (date) return date.iso ? spokenFinanceDate(date) : "";
     const caption = { field: financeCaption(key) };
-    if (emptied.has(state.mode + "." + key)) return t("finance.answerCleared", caption);
+    if (emptied.has(state.mode + "." + key)) return emptyReason(emptied, state.mode, key);
     // A payment may be used on purpose with another term or rate. Keep it, and say so.
     const inputs = origins.get(state.mode + "." + key);
     if (!inputs) return "";
@@ -516,6 +619,19 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     }
     for (const host of mirrors.values()) drawResult(host);
   }
+  // Lines that appear above the one being edited must not push it away.
+  function keepInPlace(control, draw) {
+    if (!control?.isConnected) return draw();
+    const top = control.getBoundingClientRect().top;
+    draw();
+    const moved = control.getBoundingClientRect().top - top;
+    if (!moved) return;
+    for (let box = control.parentElement; box; box = box.parentElement)
+      if (box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY)) {
+        box.scrollTop += moved;
+        return;
+      }
+  }
   function setState(key, value) {
     // Choosing the current calculation or target again changes nothing. Nor does
     // DEL at the start of a line.
@@ -534,6 +650,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     } else {
       if (key === "solve") releaseAnswer();
       state[key] = value;
+      if (state.mode === "amortization" && LOAN_FIELDS.includes(key)) [draft, edited] = [true, key];
       emptied.delete(state.mode + "." + key);
       origins.delete(state.mode + "." + key);
       if (key === "solve") answered = matchesOrigin();
@@ -544,7 +661,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
       else {
         const field = form.querySelector('[data-finance-field="' + key + '"]');
         if (field && field.value !== value) field.value = value;
-        drawFailure(form);
+        keepInPlace(field, () => drawFailure(form));
       }
     }
     for (const host of mirrors.values()) drawResult(host);
@@ -584,6 +701,10 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
       t("sci.operation"),
       Object.keys(FINANCE_MODES).map((mode) => [mode, t("finance." + mode)]),
     );
+    // At the top of the calculator's small screen it is seen first. In the panel it comes
+    // last, so that no line and no button moves while the user is typing.
+    const offer = state.mode === "amortization" && loanOffer(form, surface);
+    if (offer && surface === "lcd") form.append(offer);
     const choices = FINANCE_MODES[state.mode].solve;
     if (choices)
       field(
@@ -623,6 +744,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     }
     const submit = el("button", { type: "submit", text: t("action.calculate") });
     form.append(submit, el("div", { className: "lcd-error", attrs: { role: "alert" } }));
+    if (offer && surface !== "lcd") form.append(offer);
     form.dataset.financeSurface = surface;
     drawFailure(form);
   }
@@ -684,16 +806,9 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     for (const [name, value] of items) {
       const cell = el("td");
       const exact = el("span", { text: localizeDigits(value), dataset: { financeResult: name } });
-      if (
-        name !== "irr" && value.length > 15 &&
-        /^[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(value) &&
-        Number.isFinite(Number(value)) &&
-        Number(value) !== 0
-      ) {
+      const rounded = name !== "irr" && roundedAnswer(value);
+      if (rounded) {
         const details = el("details");
-        const rounded = Number(value)
-          .toPrecision(10)
-          .replace(/(\.\d*?[1-9])0+(?=e|$)|\.0+(?=e|$)/i, "$1");
         details.append(el("summary", { text: "≈ " + localizeDigits(rounded) }), exact);
         cell.append(details);
       } else cell.append(exact);
@@ -747,6 +862,8 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
       }
     }
     saveLine(saved.fields, "carried", carried);
+    saveLine(saved.fields, "draft", String(draft));
+    if (computed) saveLine(saved.fields, "computed", JSON.stringify({ ...computed, origins: Object.fromEntries(computed.origins) }));
     saveOrigins(saved.fields, () => true);
     return saved;
   }
@@ -762,6 +879,18 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
         .map(key => [key, normalizeLocale(numberLocales?.[mode + "-" + key]) ?? getCurrentLocale()])) });
     }
     if (typeof fields.carried === "string") carried = fields.carried;
+    computed = savedLoan(fields.computed);
+  }
+  // A saved session says whether its amortization lines are the user's own. For older
+  // work, and for a schedule from History, they are if they differ from the last loan received.
+  function restoreDraft(fields, one) {
+    if (!one && typeof fields.draft === "string") draft = fields.draft === "true";
+    else {
+      const own = state.mode === "amortization" ? openForm() : !one && shelf.get("amortization");
+      const loan = one && shelf.get("tvm");
+      if (own) draft = loanOf(own) !== (loan ? loanOf(loan) : carried);
+      else if (!one) draft = false;
+    }
   }
   // Put a value into its line in every open form without counting it as an edit.
   function rewrite(key, text) {
@@ -878,15 +1007,19 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     capture,
     calculate,
     refreshLocale,
-    // The calculator's arrows go from one line to the next. Step over a calendar
-    // button, because the keys would go on typing in the line before it.
+    // The calculator's arrows go from one line to the next. Step over a button
+    // among the lines, because the keys would go on typing in the line before it.
     move(key) {
       const step = { up: -1, "page-up": -1, down: 1, "page-down": 1 }[key];
       const form = forms.get("lcd");
       if (step && form?.isConnected) {
         const stops = focusableWithin(form);
-        const next = stops[stops.indexOf(document.activeElement) + step];
-        if (next?.matches("[data-finance-calendar]")) next.focus({ preventScroll: true });
+        const from = document.activeElement, next = stops[stops.indexOf(from) + step];
+        if (next?.matches("[data-finance-calendar], .financial-offer button")) {
+          next.focus({ preventScroll: true });
+          // On a touch screen the line after it does not take the focus. OK must not press the button then.
+          queueMicrotask(() => { if (document.activeElement === next) from.focus({ preventScroll: true }); });
+        }
       }
       return false;
     },
@@ -919,7 +1052,9 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
       result = null;
       resetLocales(data?.numberLocales);
       if (known) restoreOrigins(fields, Boolean(data.workbench));
+      if (known) restoreDraft(fields, Boolean(data.workbench));
       answered = matchesOrigin();
+      if (answered && data?.workbench) noteLoan();
       ticket++;
       for (const [surface, form] of forms) drawForm(form, surface);
       for (const host of mirrors.values()) drawResult(host);
