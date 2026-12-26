@@ -862,6 +862,16 @@
   font-weight: 700;
   white-space: nowrap;
 }
+/* The line for a cell being typed, below the grid. Empty the rest of the time. */
+.sheet-entry .lcd-field {
+  grid-template-columns: auto minmax(0, 1fr);
+  padding: .16em .4em;
+  border-block-start: 1px solid var(--face-screen-lip);
+}
+.sheet-output .lcd-error:not(:empty) {
+  padding: .1em .4em;
+  overflow-wrap: anywhere;
+}
 .sheet-context {
   padding: .22em .4em;
   overflow-wrap: anywhere;

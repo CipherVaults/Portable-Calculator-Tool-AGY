@@ -423,7 +423,8 @@ export function initScientificTool({
   function canAssign() {
     return app === "calculate" && tab === "worksheet" && !lcdScreenStack.length;
   }
-  function activeField() {
+  function activeField(typing = false) {
+    if (app === "sheet") return aux.get(app)?.activeField(typing) ?? null;
     if (graphApp() && tab === "functions") {
       const field = graph.functionField(lastField);
       if (field) return field;
@@ -515,7 +516,7 @@ export function initScientificTool({
   function insert(text, erase = false, entry = null, fromCatalog = false) {
     const trace = !erase && app === "graph" && tab === "graph" && !lcdScreenStack.length &&
       graph.startTraceEntry(text);
-    const field = trace || (inStatLab() && statLab.editSelectedCell()) || activeField();
+    const field = trace || (inStatLab() && statLab.editSelectedCell()) || activeField(!erase);
     if (!field || !["text", "search", "textarea"].includes(field.type)) return;
     if (field === expression) {
       // The worksheet can navigate structured slots. Plain fields keep their own grammar.
@@ -2686,8 +2687,8 @@ export function initScientificTool({
         else evaluate();
         return;
       }
-      if (app === "sheet" && tab === "cells") {
-        changeTab("formula");
+      if (app === "sheet") {
+        aux.get(app)?.enter();
         return;
       }
       if (graphApp()) {
