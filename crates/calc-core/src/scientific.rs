@@ -303,6 +303,213 @@ struct EvalVal {
     /// builds a new value without it, so `e^x` can be routed to the `exp` kernel instead
     /// of raising the rounded 34-digit constant to a power.
     is_euler: bool,
+    // A decimal residual is useful for trig reduction, never an S⇔D exact value.
+    shift: Option<Box<PiShift>>,
+}
+
+/// A decimal such as 1e-39 cannot fit the i128 fraction denominator.
+/// Preserve it separately from the explicit k*pi + n/d part. Keeping n/d
+/// in the existing exact kernel lets a later +1/3 and -1/3 cancel even
+/// when the shift is thousands of decimal places smaller.
+#[derive(Clone)]
+struct PiShift {
+    base: ExactVal,
+    // None marks a range loss when scaling an existing offset.
+    delta: Option<Dec>,
+    // When the small addend is multiplied by k*pi, do not round pi yet.
+    pi_scale: Option<Fraction>,
+    // Retain a power of ten too large for Fraction only until it cancels.
+    pending_exp: i32,
+}
+
+impl PiShift {
+    fn new(base: ExactVal, delta: Option<Dec>, pi_scale: Option<Fraction>) -> Self {
+        Self {
+            base,
+            delta,
+            pi_scale,
+            pending_exp: 0,
+        }
+    }
+
+    fn operand(x: &EvalVal) -> Self {
+        if let Some(shift) = x.shift.as_deref() {
+            shift.clone()
+        } else if let Some(base) = &x.exact {
+            Self::new(base.clone(), Some(Dec::ZERO), None)
+        } else {
+            Self::new(ExactVal::default(), Some(x.dec), None)
+        }
+    }
+
+    fn neg(self) -> Option<Self> {
+        Some(Self {
+            base: self.base.neg()?,
+            delta: self.delta.map(Dec::neg),
+            ..self
+        })
+    }
+
+    // Preserve a swallowed coefficient only when one operand is a known
+    // rational and the other changes no digits at all. Never infer pi
+    // from decimal digits, even if they are very close to a multiple of pi.
+    fn absorbed(a: &EvalVal, sub: bool, b: &EvalVal, sum: Dec) -> Option<Self> {
+        if a.dec.is_zero() || b.dec.is_zero() || a.shift.is_some() || b.shift.is_some() {
+            return None;
+        }
+        let rhs = if sub { b.dec.neg() } else { b.dec };
+        let (base, delta) = if sum == a.dec {
+            (a.exact.clone()?, rhs)
+        } else if sum == rhs {
+            let base = b.exact.clone()?;
+            (if sub { base.neg()? } else { base }, a.dec)
+        } else {
+            return None;
+        };
+        base.rational()?;
+        Some(Self::new(base, Some(delta), None))
+    }
+
+    fn times_pi(&self, by: &EvalVal) -> Option<Self> {
+        self.base.rational()?;
+        let factor = by.exact.as_ref()?;
+        let k = factor.pi_multiple()?;
+        if k.num == 0 || self.pi_scale.is_some() {
+            return None;
+        }
+        Some(Self::new(self.base.mul(factor)?, self.delta, Some(k)))
+    }
+
+    fn scaled(&self, by: &EvalVal, divide: bool) -> Option<Self> {
+        if self.pending_exp != 0 || by.exact.is_none() {
+            self.base.pi_terms()?;
+            let exp = by.dec.sci_exp();
+            if by.dec.abs() != Dec::from_parts(false, 1, exp).ok()? {
+                return None;
+            }
+            let mut out = self.clone();
+            if by.dec.is_negative() {
+                out = out.neg()?;
+            }
+            out.pending_exp = self
+                .pending_exp
+                .checked_add(if divide { -exp } else { exp })?;
+            return Some(out);
+        }
+        let scale = by.exact.as_ref()?;
+        if !divide && scale.pi_multiple().is_some() {
+            return self.times_pi(by);
+        }
+        let f = scale.rational()?;
+        let base = if divide {
+            self.base.div(scale)?
+        } else {
+            self.base.mul(scale)?
+        };
+        if let Some(k) = self.pi_scale {
+            let factor = if divide {
+                Fraction::new(f.den, f.num)?
+            } else {
+                f
+            };
+            return Some(Self::new(base, self.delta, Some(k.mul(factor)?)));
+        }
+        let delta = self
+            .delta
+            .and_then(|d| if divide { d.div(by.dec) } else { d.mul(by.dec) }.ok());
+        Some(Self::new(base, delta, None))
+    }
+
+    fn combine(a: &EvalVal, op: &str, b: &EvalVal, rounded: Dec) -> Option<Self> {
+        match op {
+            "+" | "−" => {
+                let has_pi = |x: &EvalVal| {
+                    x.shift.is_some() || x.exact.as_ref().and_then(ExactVal::pi_terms).is_some()
+                };
+                if !has_pi(a) && !has_pi(b) {
+                    return Self::absorbed(a, op == "−", b, rounded);
+                }
+                let left = Self::operand(a);
+                let right = Self::operand(b);
+                if left.pending_exp != 0 || right.pending_exp != 0 {
+                    return None;
+                }
+                let right = if op == "−" { right.neg()? } else { right };
+                // Although both multiples may fit individually, their sum
+                // can overflow the bounded rational representation.
+                if let (Some(x), Some(y)) = (
+                    a.exact.as_ref().and_then(ExactVal::pi_multiple),
+                    b.exact.as_ref().and_then(ExactVal::pi_multiple),
+                ) {
+                    if rounded == a.dec && y.num != 0 {
+                        return Some(Self::new(
+                            left.base,
+                            Some(Dec::ONE),
+                            right.base.pi_multiple(),
+                        ));
+                    }
+                    if rounded == (if op == "−" { b.dec.neg() } else { b.dec }) && x.num != 0 {
+                        return Some(Self::new(right.base, Some(Dec::ONE), Some(x)));
+                    }
+                }
+                let base = left.base.add(right.base, 1)?;
+                let pi_scale = if left.delta == Some(Dec::ZERO) {
+                    right.pi_scale
+                } else {
+                    left.pi_scale
+                };
+                let delta = left.delta.zip(right.delta).and_then(|(x, y)| {
+                    if !x.is_zero() && !y.is_zero() && left.pi_scale != right.pi_scale {
+                        return None;
+                    }
+                    x.add(y).ok()
+                });
+                if delta.is_some_and(|d| d.cmp_abs(Dec::HALF).is_gt()) {
+                    return None;
+                }
+                Some(Self::new(base, delta, pi_scale))
+            }
+            "×" if b.shift.is_some() => b.shift.as_deref()?.scaled(a, false),
+            "×" if a.shift.is_none() && !rounded.cmp_abs(Dec::HALF).is_gt() => {
+                if a.exact.is_none() {
+                    Self::operand(a).times_pi(b)
+                } else {
+                    Self::operand(b).times_pi(a)
+                }
+            }
+            "×" | "÷" => a.shift.as_deref()?.scaled(b, op == "÷"),
+            "^" if b.exact.as_ref()?.rational()? == (Fraction { num: 1, den: 1 }) => {
+                a.shift.as_deref().cloned()
+            }
+            _ => None,
+        }
+    }
+
+    fn render(&self) -> Option<String> {
+        if self.pending_exp != 0 {
+            return None;
+        }
+        self.base.pi_terms()?;
+        let mut r = self.delta?;
+        let term = if let Some(k) = self.pi_scale {
+            if k.num < 0 {
+                r = r.neg();
+            }
+            let factor = ExactVal::pi()
+                .div_const(k.den)?
+                .mul(&ExactVal::constant(k.num.checked_abs()?))?
+                .render();
+            if r.abs() == Dec::ONE {
+                factor
+            } else {
+                format!("{}*{factor}", r.abs().to_canonical_string())
+            }
+        } else {
+            r.abs().to_canonical_string()
+        };
+        let sign = if r.is_negative() { "-" } else { "+" };
+        Some(format!("{}{sign}{term}", self.base.clone().render()))
+    }
 }
 
 impl EvalVal {
@@ -311,6 +518,7 @@ impl EvalVal {
             dec,
             exact: None,
             is_euler: false,
+            shift: None,
         }
     }
 
@@ -319,6 +527,7 @@ impl EvalVal {
             dec: Dec::E,
             exact: None,
             is_euler: true,
+            shift: None,
         }
     }
 
@@ -344,6 +553,7 @@ impl EvalVal {
             dec,
             exact,
             is_euler: false,
+            shift: None,
         }
     }
 }
@@ -355,10 +565,43 @@ fn list_literal(dec: Dec) -> EvalVal {
         dec,
         exact: ExactVal::from_literal(&dec.to_canonical_string()),
         is_euler: false,
+        shift: None,
     }
 }
 
 fn trig(name: &str, x: &EvalVal, unit: AngleUnit) -> Result<EvalVal, NumError> {
+    if let (AngleUnit::Rad, Some(shift)) = (unit, x.shift.as_deref()) {
+        if let (0, Some((q, base))) = (shift.pending_exp, shift.base.quarter_radians()) {
+            let delta = shift.delta.ok_or_else(|| {
+                NumError::Domain("Radian offset is outside the supported precision range.".into())
+            })?;
+            let delta = if let Some(k) = shift.pi_scale {
+                // The estimate only chooses the supported reduction range.
+                // Inside it, multiply by pi at working precision before trig.
+                let estimate = Dec::pi_rational(k.num, k.den)?.mul(delta);
+                if base.is_zero() && !matches!(estimate, Ok(r) if r.cmp_abs(Dec::HALF).is_gt()) {
+                    return match name {
+                        "sin" => delta.sin_quarter_pi_delta(q, k.num, k.den),
+                        "cos" => delta.cos_quarter_pi_delta(q, k.num, k.den),
+                        _ => delta.tan_quarter_pi_delta(q, k.num, k.den),
+                    }
+                    .map(EvalVal::approx);
+                }
+                estimate?
+            } else {
+                delta
+            };
+            let r = base.add(delta)?;
+            if !r.cmp_abs(Dec::HALF).is_gt() {
+                return match name {
+                    "sin" => r.sin_cos_quarter_radians(q).map(|(s, _)| s),
+                    "cos" => r.sin_cos_quarter_radians(q).map(|(_, c)| c),
+                    _ => r.tan_quarter_radians(q),
+                }
+                .map(EvalVal::approx);
+            }
+        }
+    }
     if let (AngleUnit::Rad, Some((q, r))) = (
         unit,
         x.exact.as_ref().and_then(ExactVal::quarter_turn_offset),
@@ -375,6 +618,7 @@ fn trig(name: &str, x: &EvalVal, unit: AngleUnit) -> Result<EvalVal, NumError> {
             dec,
             exact: Some(exact),
             is_euler: false,
+            shift: None,
         }),
         TrigOutcome::Pole(msg) => Err(NumError::Domain(msg.to_owned())),
         TrigOutcome::Approx => match (unit, x.exact.as_ref().and_then(ExactVal::pi_multiple)) {
@@ -399,6 +643,7 @@ fn inverse_trig(name: &str, x: &EvalVal, unit: AngleUnit) -> Result<EvalVal, Num
             dec,
             exact: Some(exact),
             is_euler: false,
+            shift: None,
         });
     }
     match name {
@@ -568,7 +813,13 @@ impl<'a> Parser<'a> {
                     TokenKind::Cbrt => value.exact.as_ref().and_then(ExactVal::cbrt),
                     _ => value.exact,
                 };
-                (EvalVal::with_exact(dec, exact), span)
+                let mut result = EvalVal::with_exact(dec, exact);
+                result.shift = match op {
+                    TokenKind::Minus => value.shift.and_then(|s| s.neg()).map(Box::new),
+                    TokenKind::Plus => value.shift,
+                    _ => None,
+                };
+                (result, span)
             }
             _ => self.parse_postfix(depth)?,
         };
@@ -619,7 +870,7 @@ impl<'a> Parser<'a> {
                 self.expression(if op == "^" { priority } else { priority + 1 }, depth + 1)?;
             span.end = right_span.end;
             let truth = |yes| Dec::from_i64(i64::from(yes));
-            let result = match op {
+            let mut result = match op {
                 "+" => {
                     let dec = left.dec.add(rhs.dec);
                     let exact = left
@@ -707,6 +958,39 @@ impl<'a> Parser<'a> {
                 },
             }
             .map_err(|e| CalcError::from_num(e, Some("expression".into()), Some(span)))?;
+            if self.angle_unit == AngleUnit::Rad && result.exact.is_none() {
+                if let Some(shift) = PiShift::combine(&left, op, &rhs, result.dec) {
+                    // Recover the decimal only after cancellation of explicit
+                    // pi terms. Ordinary arithmetic keeps its original result.
+                    let pi_term = |v: &EvalVal| {
+                        v.shift
+                            .as_deref()
+                            .map(|s| &s.base)
+                            .or(v.exact.as_ref())
+                            .and_then(ExactVal::pi_terms)
+                            .is_some()
+                    };
+                    if shift.pi_scale.is_some()
+                        || shift.base.pi_terms().is_some()
+                        || !pi_term(&left)
+                        || !pi_term(&rhs)
+                    {
+                        result.shift = Some(Box::new(shift));
+                    } else if shift.base.rational().is_some() {
+                        if let (Ok(Some(base)), Some(delta)) =
+                            (shift.base.to_dec_exact_single(), shift.delta)
+                        {
+                            if let Ok(r) = base.add(delta) {
+                                result.dec = r;
+                            }
+                        }
+                    }
+                }
+            } else if self.angle_unit == AngleUnit::Rad && matches!(op, "+" | "−") {
+                // A later multiplication can exhaust the fraction bound
+                // even if this rational sum still fits.
+                result.shift = PiShift::absorbed(&left, op == "−", &rhs, result.dec).map(Box::new);
+            }
             self.push_step(
                 StepKind::Step,
                 format!(
@@ -836,6 +1120,7 @@ impl<'a> Parser<'a> {
                     dec: *value,
                     exact: ExactVal::from_literal(&value.to_canonical_string()),
                     is_euler: false,
+                    shift: None,
                 },
                 tok.span,
             )),
@@ -848,6 +1133,7 @@ impl<'a> Parser<'a> {
                         dec: val,
                         exact: ExactVal::from_literal(raw),
                         is_euler: false,
+                        shift: None,
                     },
                     tok.span,
                 ))
@@ -886,6 +1172,7 @@ impl<'a> Parser<'a> {
                             dec: Dec::PI,
                             exact: Some(ExactVal::pi()),
                             is_euler: false,
+                            shift: None,
                         },
                         tok.span,
                     ));
@@ -899,6 +1186,7 @@ impl<'a> Parser<'a> {
                             dec: self.ans,
                             exact: self.ans_exact.clone(),
                             is_euler: false,
+                            shift: None,
                         },
                         tok.span,
                     ));
@@ -1013,6 +1301,11 @@ impl<'a> Parser<'a> {
                     {
                         v.clone().render()
                     }
+                    _ if x.shift.is_some() => x
+                        .shift
+                        .as_deref()
+                        .and_then(|s| s.render())
+                        .unwrap_or_else(|| x.dec.to_canonical_string()),
                     _ => x.dec.to_canonical_string(),
                 };
                 self.push_step(
@@ -2107,6 +2400,144 @@ mod catalog_tests {
             .steps
             .iter()
             .any(|step| step.text.contains("-1/8+pi/2 rad")));
+    }
+
+    #[test]
+    fn decimal_quarter_offsets_survive_beyond_the_fraction_limit() {
+        // Below 1e-38 the reduced denominator can exceed i128. At these
+        // scales sin(r) rounds to r and cot(r) rounds to 1/r at 34 digits.
+        for (expr, expected) in [
+            ("tan(pi/2+1e-39)", "-1e+39"),
+            ("tan(pi/2-1e-39)", "1e+39"),
+            ("tan(-pi/2+1e-39)", "-1e+39"),
+            ("tan(-pi/2-1e-39)", "1e+39"),
+            ("tan(1e-300-pi/2)", "-1e+300"),
+            ("tan(-(pi/2-1e-300))", "-1e+300"),
+            ("tan(acos(0)+10^-39)", "-1e+39"),
+            ("tan(2*atan(1)-1e-9999)", "1e+9999"),
+            ("tan(pi/2+1e-9999)", "-1e+9999"),
+            ("tan(3*pi/2+4e-300)", "-2.5e+299"),
+            ("sin(-pi+1e-9999)", "-1e-9999"),
+            ("cos(pi/2-1e-9999)", "1e-9999"),
+            ("tan(pi/2+1e-39-2e-39)", "1e+39"),
+            ("tan((pi+2e-39)/2)", "-1e+39"),
+            ("tan(2*(pi/4-5e-40))", "1e+39"),
+            ("tan((pi/2+1e-39)^1)", "-1e+39"),
+            (
+                "tan(pi/2+1e-38+1e-39)",
+                "-9.090909090909090909090909090909091e+37",
+            ),
+            ("tan(pi/2+1/8+1e-39-1/8)", "-1e+39"),
+            ("tan(pi/2+1e-39+1/3-1/3)", "-1e+39"),
+            ("tan(pi/2+1e-39+1-1)", "-1e+39"),
+            ("tan(pi/2+1e-39-pi/2)", "1e-39"),
+        ] {
+            let out = scientific_eval(expr, AngleUnit::Rad, None).unwrap();
+            assert_eq!(out.value, expected, "{expr}");
+            assert_eq!(out.exact, None);
+        }
+        for expr in ["tan(pi/2)", "tan(pi/2+1e-39-1e-39)"] {
+            assert_eq!(
+                scientific_eval(expr, AngleUnit::Rad, None)
+                    .unwrap_err()
+                    .code,
+                "domain_error"
+            );
+        }
+        let trace = scientific_eval("tan(pi/2+1e-39)", AngleUnit::Rad, None).unwrap();
+        let lost = scientific_eval("tan((pi+1e-9999)/2)", AngleUnit::Rad, None).unwrap_err();
+        assert_eq!(lost.code, "domain_error");
+        assert!(lost.message.contains("precision"));
+        assert!(trace
+            .steps
+            .iter()
+            .any(|step| step.text.contains("pi/2+1e-39 rad")));
+    }
+
+    #[test]
+    fn quarter_turn_coefficients_keep_sign_before_multiplication_by_pi() {
+        // tan(pi/2 + pi*r) = -cot(pi*r). The first correction to
+        // -1/(pi*r) is O(r) and cannot affect these 34-digit references.
+        for (expr, expected) in [
+            ("tan((pi/2+1e-39)*1e-39*1e39)", "-1e+39"),
+            ("tan((pi/2-1e-39)*1e300/1e300)", "1e+39"),
+            (
+                "tan((pi/2+1e-39)*1e-39)",
+                "1.570796326794896619231321691639751e-39",
+            ),
+            (
+                "tan((1+1e-38)*(pi/2))",
+                "-6.366197723675813430755350534900574e+37",
+            ),
+            (
+                "tan(-7*pi/2+1e-38*pi)",
+                "-3.183098861837906715377675267450287e+37",
+            ),
+            (
+                "tan(-7*pi/2-1e-38*pi)",
+                "3.183098861837906715377675267450287e+37",
+            ),
+            (
+                "tan((1e-38*pi)-(7*pi/2))",
+                "-3.183098861837906715377675267450287e+37",
+            ),
+            (
+                "tan((1/2+1e-39)*pi)",
+                "-3.183098861837906715377675267450287e+38",
+            ),
+            (
+                "tan(pi*(1/2-1e-39))",
+                "3.183098861837906715377675267450287e+38",
+            ),
+            (
+                "tan((-7/2+1e-38)*pi)",
+                "-3.183098861837906715377675267450287e+37",
+            ),
+            (
+                "tan((1/2+1e-9999)*pi)",
+                "-3.183098861837906715377675267450287e+9998",
+            ),
+            (
+                "tan((pi/2)*(1+1e-39))",
+                "-6.366197723675813430755350534900574e+38",
+            ),
+            (
+                "tan((1-1e-39)*(pi/2))",
+                "6.366197723675813430755350534900574e+38",
+            ),
+            (
+                "tan(pi/2+1e-39*pi)",
+                "-3.183098861837906715377675267450287e+38",
+            ),
+            (
+                "cos((-1/2+1e-9999)*pi)",
+                "3.141592653589793238462643383279503e-9999",
+            ),
+            (
+                "sin((1+1e-39)*pi)",
+                "-3.141592653589793238462643383279503e-39",
+            ),
+        ] {
+            let out = scientific_eval(expr, AngleUnit::Rad, None).unwrap();
+            assert_eq!(out.value, expected, "{expr}");
+            assert_eq!(out.exact, None);
+        }
+    }
+
+    #[test]
+    fn non_pi_arithmetic_keeps_its_decimal_rounding() {
+        let trace = scientific_eval("tan((1/2+1e-39)*pi)", AngleUnit::Rad, None).unwrap();
+        assert!(trace
+            .steps
+            .iter()
+            .any(|step| step.text.contains("pi/2+1e-39*pi rad")));
+        for (expr, expected) in [
+            ("(1/3+1e-39)*2", "0.6666666666666666666666666666666666"),
+            ("(1/3-1e-39)/2", "0.1666666666666666666666666666666666"),
+        ] {
+            let out = scientific_eval(expr, AngleUnit::Rad, None).unwrap();
+            assert_eq!(out.value, expected, "{expr}");
+        }
     }
 
     #[test]

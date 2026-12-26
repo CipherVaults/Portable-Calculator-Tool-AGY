@@ -18,6 +18,14 @@ const MAX_PI_POW: u8 = 4;
 #[derive(Clone, Default, Debug)]
 pub(super) struct ExactVal(BTreeMap<(u8, i128), Fraction>);
 
+fn quadrant(pi: Fraction) -> Option<u8> {
+    match pi.den {
+        1 => Some((2 * pi.num.rem_euclid(2)) as u8),
+        2 => Some(pi.num.rem_euclid(4) as u8),
+        _ => None,
+    }
+}
+
 /// Result of attempting exact special-angle trigonometric evaluation.
 pub(super) enum TrigOutcome {
     Exact { exact: ExactVal, dec: Dec },
@@ -98,23 +106,32 @@ impl ExactVal {
         self.0.get(&(1, 1)).copied()
     }
 
-    /// Match exactly q*pi/2 + r, using the stored coefficients only.
-    /// Larger offsets and non-rational terms retain the usual evaluator.
-    pub(super) fn quarter_turn_offset(&self) -> Option<(u8, Fraction)> {
-        if self.0.len() != 2 {
-            return None;
-        }
+    /// Match exactly k*pi + r using the stored rational coefficients only.
+    pub(super) fn pi_terms(&self) -> Option<(Fraction, Fraction)> {
         let pi = self.0.get(&(1, 1))?;
-        let r = *self.0.get(&(0, 1))?;
-        if r.num.unsigned_abs() > r.den.unsigned_abs() / 2 {
-            return None;
-        }
-        let q = match pi.den {
-            1 => 2 * pi.num.rem_euclid(2),
-            2 => pi.num.rem_euclid(4),
+        let r = match self.0.len() {
+            1 => Fraction { num: 0, den: 1 },
+            2 => *self.0.get(&(0, 1))?,
             _ => return None,
         };
-        Some((q as u8, r))
+        Some((*pi, r))
+    }
+
+    /// Pure multiples, larger offsets and non-rational terms use other paths.
+    pub(super) fn quarter_turn_offset(&self) -> Option<(u8, Fraction)> {
+        let (pi, r) = self.pi_terms()?;
+        if r.num == 0 || r.num.unsigned_abs() > r.den.unsigned_abs() / 2 {
+            return None;
+        }
+        Some((quadrant(pi)?, r))
+    }
+
+    /// Strip the multiple of pi before adding a separate decimal residual.
+    pub(super) fn quarter_radians(&self) -> Option<(u8, Dec)> {
+        let q = quadrant(self.pi_terms()?.0)?;
+        let mut rest = self.clone();
+        rest.0.remove(&(1, 1));
+        Some((q, rest.to_dec_exact_single().ok()??))
     }
 
     fn single_pure_surd(&self) -> Option<(i128, Fraction)> {

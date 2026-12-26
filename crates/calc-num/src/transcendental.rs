@@ -333,10 +333,22 @@ fn apply_quadrant(quad: u8, s: WorkDec, c: WorkDec) -> (WorkDec, WorkDec) {
     }
 }
 
-/// Evaluate q*pi/2 + n/d without adding the offset to a rounded multiple
-/// of pi. The caller restricts the rational remainder to half a radian.
 fn work_quarter_offset(q: u8, n: i128, d: i128) -> Result<(WorkDec, WorkDec), NumError> {
-    let r = WorkDec::from_i128(n).div(WorkDec::from_i128(d))?;
+    work_quarter_radians(q, WorkDec::from_i128(n).div(WorkDec::from_i128(d))?)
+}
+
+/// Keep pi in working precision even when the coefficient is far smaller
+/// than the reciprocal of any representable fraction denominator.
+fn work_quarter_pi_delta(q: u8, r: Dec, n: i128, d: i128) -> Result<(WorkDec, WorkDec), NumError> {
+    let offset = WorkDec::from_dec(r)
+        .mul(WorkDec::from_i128(n))?
+        .div(WorkDec::from_i128(d))?
+        .mul(WorkDec::PI)?;
+    work_quarter_radians(q, offset)
+}
+
+/// Evaluate q*pi/2 + r without adding the offset to a rounded multiple of pi.
+fn work_quarter_radians(q: u8, r: WorkDec) -> Result<(WorkDec, WorkDec), NumError> {
     if r.cmp_abs(WorkDec::HALF) == Ordering::Greater {
         return Err(NumError::Domain(
             "The quarter-turn offset exceeds half a radian.".to_string(),
@@ -685,6 +697,32 @@ impl Dec {
     /// Tangent of q quarter turns plus n/d radians, with |n/d| <= 1/2.
     pub fn tan_quarter_offset(q: u8, n: i128, d: i128) -> Result<Self, NumError> {
         work_tangent(work_quarter_offset(q, n, d)?)
+    }
+
+    /// Sine and cosine of q quarter turns plus this offset (at most half a radian).
+    pub fn sin_cos_quarter_radians(self, q: u8) -> Result<(Self, Self), NumError> {
+        let (s, c) = work_quarter_radians(q, WorkDec::from_dec(self))?;
+        Ok((s.to_dec()?, c.to_dec()?))
+    }
+
+    /// Tangent of q quarter turns plus this offset. Divide before rounding.
+    pub fn tan_quarter_radians(self, q: u8) -> Result<Self, NumError> {
+        work_tangent(work_quarter_radians(q, WorkDec::from_dec(self))?)
+    }
+
+    /// Sine of q*pi/2 + self*n*pi/d, with an offset of at most half a radian.
+    pub fn sin_quarter_pi_delta(self, q: u8, n: i128, d: i128) -> Result<Self, NumError> {
+        work_quarter_pi_delta(q, self, n, d)?.0.to_dec()
+    }
+
+    /// Cosine of q*pi/2 + self*n*pi/d, with an offset of at most half a radian.
+    pub fn cos_quarter_pi_delta(self, q: u8, n: i128, d: i128) -> Result<Self, NumError> {
+        work_quarter_pi_delta(q, self, n, d)?.1.to_dec()
+    }
+
+    /// Tangent of q*pi/2 + self*n*pi/d, with an offset of at most half a radian.
+    pub fn tan_quarter_pi_delta(self, q: u8, n: i128, d: i128) -> Result<Self, NumError> {
+        work_tangent(work_quarter_pi_delta(q, self, n, d)?)
     }
 
     /// General power `self^exponent` with exact integer/root handling and 63-digit `exp(y * ln(x))`.

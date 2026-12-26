@@ -520,6 +520,15 @@ function getCalcGoldenCases() {
     { op: "calc.scientific.eval", req: '{"expression":"tan(pi/2+1e-34)","angleUnit":"rad"}', expectOk: true, expectValue: "-1e+34" },
     { op: "calc.scientific.eval", req: '{"expression":"tan(-pi/2-1e-34)","angleUnit":"rad"}', expectOk: true, expectValue: "1e+34" },
     { op: "calc.scientific.eval", req: '{"expression":"sin(acos(-1)-1e-34)","angleUnit":"rad"}', expectOk: true, expectValue: "1e-34" },
+    // Below the i128 fraction limit the offset's sign still controls the pole.
+    { op: "calc.scientific.eval", req: '{"expression":"tan(pi/2+1e-39)","angleUnit":"rad"}', expectOk: true, expectValue: "-1e+39" },
+    { op: "calc.scientific.eval", req: '{"expression":"tan(-pi/2-1e-9999)","angleUnit":"rad"}', expectOk: true, expectValue: "1e+9999" },
+    { op: "calc.scientific.eval", req: '{"expression":"cos(acos(0)-1e-9999)","angleUnit":"rad"}', expectOk: true, expectValue: "1e-9999" },
+    { op: "calc.scientific.eval", req: '{"expression":"tan(pi/2+1e-39-1e-39)","angleUnit":"rad"}', expectOk: false, expectCode: "domain_error" },
+    // tan((1/2+r)*pi) = -cot(r*pi). These use 232-digit references.
+    { op: "calc.scientific.eval", req: '{"expression":"tan((1/2+1e-39)*pi)","angleUnit":"rad"}', expectOk: true, expectValue: "-3.183098861837906715377675267450287e+38" },
+    { op: "calc.scientific.eval", req: '{"expression":"tan(pi*(1/2-1e-39))","angleUnit":"rad"}', expectOk: true, expectValue: "3.183098861837906715377675267450287e+38" },
+    { op: "calc.scientific.eval", req: '{"expression":"tan(-7*pi/2+1e-38*pi)","angleUnit":"rad"}', expectOk: true, expectValue: "-3.183098861837906715377675267450287e+37" },
     // Transcendentals, combinatorics & Ans
     { op: "calc.scientific.eval", req: '{"expression":"exp(1)","angleUnit":"rad"}', expectOk: true, expectValue: "2.718281828459045235360287471352662" },
     { op: "calc.scientific.eval", req: '{"expression":"log10(1000)","angleUnit":"rad"}', expectOk: true, expectValue: "3" },
