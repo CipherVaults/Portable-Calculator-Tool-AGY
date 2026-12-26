@@ -66,6 +66,19 @@ export const CASES = {
   "lock not visible": { at: "before", how: "silent", job: "none", page: "no lock", want: "new" },
   // Another window changes imported entries after the write, before the page looks.
   "silent after, one entry left": { at: "after", how: "silent", job: "history", page: "edit", want: "new" },
+  // Another window deletes an old entry with its note after the import has stored its notes. Both must be there in the end.
+  "late, note deleted meanwhile": { at: "before", how: "late", job: "history", meanwhile: "dropFirst", want: "new" },
+  // Another window saves a note of an old entry after the import has stored its own version. The newest one stays, whatever comes of the import.
+  "late, note edited meanwhile": { at: "before", how: "late", job: "history", meanwhile: "editNote", edited: true, want: "new" },
+  "silent, note edited meanwhile": { at: "before", how: "silent", job: "history", meanwhile: "editNote", edited: true, want: "old" },
+  "dead, note edited meanwhile": { at: "before", how: "dead", job: "history", meanwhile: "editNote", edited: true, want: "old" },
+  // One note was saved by a newer version. The import may change nothing and must say why.
+  "note from a newer version": { newer: true, want: "old" },
+  // The import takes the last free places in History, and another window adds an entry. None of the 1,795 older ones may go.
+  "late, full History": { at: "before", how: "late", job: "history", meanwhile: "addOne", full: true, want: "new" },
+  "silent, full History": { at: "before", how: "silent", job: "history", meanwhile: "addOne", full: true, want: "old" },
+  "silent, full History, one note": { at: "before", how: "silent", job: "history", meanwhile: "addOne", full: true, oneNote: true, mayWrite: true, want: "old" },
+  "no worker, full History": { page: "no worker+slow page", job: "none", meanwhile: "addOne", full: true, mayWrite: true, want: "new" },
   // Every imported entry and note replaces a stored one.
   "all replaced, silent before": { at: "before", how: "silent", job: "history", replace: true, want: "old" },
   "all replaced, silent after": { at: "after", how: "silent", job: "history", replace: true, want: "new" },
@@ -175,11 +188,11 @@ const PAGE = `(() => {
     if (this.name === "history_entries" && trouble("history refused") && /^new /.test(args[0]?.expression ?? "")) throw new DOMException("test: full", "QuotaExceededError");
     const request = put.apply(this, args);
     if (this.name === "notes" && !held && trouble("28 s")) {
-      held = true; const store = this; const end = now() + 28_000; (function keepOpen() { if (now() < end) store.count().onsuccess = keepOpen; })();
+      held = true; const store = this; const end = now() + 28_000; (function keepOpen() { if (now() < end) again(store, keepOpen); })();
     }
     if (this.name === "history_entries" && /^new /.test(args[0]?.expression ?? "") && !held && (trouble("write hangs") || trouble("slow page"))) {
       held = true; Q.reached += 1; const store = this; const end = now() + 5000;
-      (function keepOpen() { if (trouble("write hangs") || now() < end) store.count().onsuccess = keepOpen; })();
+      (function keepOpen() { if (trouble("write hangs") || now() < end) again(store, keepOpen); })();
     }
     return request;
   };
@@ -187,9 +200,13 @@ const PAGE = `(() => {
   window.Blob = function (parts, options) { return new Plain(options?.type === "text/javascript" ? [sessionStorage.getItem("wq:faults") ?? "", ...parts] : parts, options); };
   window.Blob.prototype = Plain.prototype;
   const get = IDBObjectStore.prototype.getAll;
-  const hang = (store, args) => { // Its transaction stays open, like one that waits for the disk.
+  // A request that keeps its transaction open. When the app rolls it back, there is nothing left to keep.
+  const again = (store, next) => { try { store.count().onsuccess = next; } catch (error) { if (error.name !== "TransactionInactiveError" && error.name !== "InvalidStateError") throw error; } };
+  const hang = (store, args) => { // Its transaction stays open, like one that waits for the disk. A write waits behind it, so that no later read can run beside it.
     const q = {}; let go = false; late.push(() => { go = true; });
-    (function keepOpen() { if (!go) return void (store.count().onsuccess = keepOpen); const real = get.apply(store, args); real.onsuccess = () => { q.result = real.result; q.onsuccess?.({ target: q }); }; })();
+    const behind = begin.call(store.transaction.db, "history_entries", "readwrite").objectStore("history_entries");
+    (function keepOpen() { if (!go) again(behind, keepOpen); })();
+    (function keepOpen() { if (!go) return again(store, keepOpen); const real = get.apply(store, args); real.onsuccess = () => { q.result = real.result; q.onsuccess?.({ target: q }); }; })();
     return q;
   };
   IDBObjectStore.prototype.getAll = function (...args) { if (trouble("read errors") && Q.reached && this.name === "history_entries" && !Q.testing) throw new DOMException("test: read refused", "UnknownError"); 
@@ -227,6 +244,16 @@ const TOOLS = `(() => {
   const all = (db, store) => new Promise((ok, no) => { const q = db.transaction(store).objectStore(store).getAll(); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
   Q.edit = async () => { const db = await open(); const tx = db.transaction("history_entries", "readwrite"); const store = tx.objectStore("history_entries");
     for (let i = 0; i < 205; i++) if (i !== 100) store.delete("r" + i); await new Promise((ok, no) => { tx.oncomplete = ok; tx.onabort = () => no(tx.error); }); db.close(); };
+  Q.editNote = async () => { const db = await open(); const tx = db.transaction("notes", "readwrite"); const s = tx.objectStore("notes"); s.get("r0").onsuccess = ({ target: { result } }) => s.put({ ...result, headline: "two edit", body: "typed later", updatedAtMs: Date.now() });
+    await new Promise((ok, no) => { tx.oncomplete = ok; tx.onabort = () => no(tx.error); }); db.close(); };
+  Q.newer = async () => { const db = await open(); const tx = db.transaction("notes", "readwrite"); const s = tx.objectStore("notes"); s.get("r0").onsuccess = ({ target: { result } }) => s.put({ ...result, schemaVersion: 99 });
+    await new Promise((ok, no) => { tx.oncomplete = ok; tx.onabort = () => no(tx.error); }); db.close(); };
+  // Like another window: the entry and the counts in one write.
+  const count = (tx, n, kept) => { const d = tx.objectStore("docs"); d.get("history_counts").onsuccess = ({ target: { result: c } }) => d.put({ total: c.total + n, protected: c.protected + kept }, "history_counts"); };
+  Q.dropFirst = async () => { const db = await open(); const tx = db.transaction(["history_entries", "notes", "docs"], "readwrite");
+    tx.objectStore("history_entries").delete("r0"); tx.objectStore("notes").delete("r0"); count(tx, -1, -1); await new Promise((ok, no) => { tx.oncomplete = ok; tx.onabort = () => no(tx.error); }); db.close(); };
+  Q.addOne = async () => { const db = await open(); const tx = db.transaction(["history_entries", "docs"], "readwrite"); const h = tx.objectStore("history_entries");
+    h.get("p0").onsuccess = ({ target: { result } }) => h.put({ ...result, id: "t0", expression: "two t0", timestampMs: result.timestampMs + 1 }); count(tx, 1, 0); await new Promise((ok, no) => { tx.oncomplete = ok; tx.onabort = () => no(tx.error); }); db.close(); };
   // Like a user who changes one entry and its note after the import.
   Q.mine = async () => { const db = await open(); const tx = db.transaction(["history_entries", "notes"], "readwrite");
     for (const [store, field] of [["history_entries", "expression"], ["notes", "headline"]]) { const s = tx.objectStore(store); s.get("r5").onsuccess = ({ target }) => s.put({ ...target.result, [field]: "mine" }); }
@@ -254,6 +281,8 @@ const row = (id, text) => ({ id, tool: "percent", calculator: "change", expressi
 const note = (id, text) => ({ schemaVersion: 1, id, headline: text, body: text + " body", updatedAtMs: 1766000000001 });
 const bundle = (word, ids) => buildExportBundle({ appVersion: "3.0.0", settings: null, countdowns: { schemaVersion: 1, items: [] },
   historyEntries: ids.map((id) => row(id, `${word} ${id}`)), notes: ids.map((id) => note(id, `${word} ${id}`)), project: null });
+const plain = (word, ids, oneNote = false) => buildExportBundle({ appVersion: "3.0.0", settings: null, countdowns: { schemaVersion: 1, items: [] },
+  historyEntries: ids.map((id, i) => ({ ...row(id, `${word} ${id}`), ...(oneNote && i === 0 ? {} : { note: null }) })), notes: oneNote ? [note(ids[0], `${word} ${ids[0]}`)] : [], project: null });
 // The import replaces one of two stored entries and adds the rest.
 const ids = (many) => Array.from({ length: many }, (_, i) => "r" + i);
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -280,12 +309,14 @@ export async function verifyStorageWorker(page, target, names = Object.keys(CASE
   for (const name of names) {
     const plan = CASES[name]; const wrong = [];
     const replace = plan.replace || plan.same;
-    const many = plan.many ?? MANY; const which = judge(many, replace ? many + 1 : 2);
+    const many = plan.many ?? MANY; const which = plan.full ? (s) => !s ? "not readable" : s.oldRows !== 1795 || s.twoRows > 1 ? `mixed (${s.oldRows} old entries)` : s.newRows === many && s.newNotes === Number(Boolean(plan.oneNote)) ? "new" : s.newRows + s.newNotes === 0 ? "old" : "mixed"
+      : plan.edited ? (s) => !s ? "not readable" : s.twoNotes === 0 ? judge(many, 2)(s) : judge(many, 2)({ ...s, newNotes: s.newRows ? s.newNotes + 1 : s.newNotes, oldNotes: s.newRows ? s.oldNotes : s.oldNotes + 1 })
+      : judge(many, replace ? many + 1 : 2);
     const expect = (ok, message) => { if (!ok) wrong.push(message); };
     await boot();
     await wipe();
     await boot();
-    await load(bundle("old", [...ids(replace ? many : 1), "keep"]));
+    await load(plan.full ? plain("old", Array.from({ length: 1795 }, (_, i) => "p" + i)) : bundle("old", [...ids(replace ? many : 1), "keep"]));
     if ((await said(LIMIT))?.error !== false) throw Error(name + ": the starting data must import");
     await page.evaluate(`sessionStorage.setItem("wq:faults", ${JSON.stringify(FAULTS)}); sessionStorage.setItem("wq:plan", ${JSON.stringify(JSON.stringify(plan.at || plan.page ? [plan, plan.then].filter(Boolean).map((item) => ({ late: LATE, ...item })) : []))})`);
     await boot(); // Finishes the first import.
@@ -293,8 +324,9 @@ export async function verifyStorageWorker(page, target, names = Object.keys(CASE
     const done = (took) => { results.push({ name, took, wrong }); report(name, took, wrong); };
     if (plan.locks) await boot(page, "&locks=" + plan.locks);
     if (plan.two && !other) { other = await openSecond(); await prepare(other); }
+    if (plan.newer) await page.evaluate(`window.__q.newer()`);
     const from = Date.now();
-    await load(bundle(plan.same ? "old" : "new", ids(many)));
+    await load((plan.full ? plain : bundle)(plan.same ? "old" : "new", ids(many), plan.oneNote));
     if (plan.two) {
       done(await secondWindow(plan, { from, many, expect }));
       continue;
@@ -339,6 +371,10 @@ export async function verifyStorageWorker(page, target, names = Object.keys(CASE
       report(name, took, wrong);
       continue;
     }
+    if (plan.meanwhile) {
+      await page.waitFor(`window.__q.reached > 0`, LIMIT);
+      await page.evaluate(`window.__q.${plan.meanwhile}()`);
+    }
     if (plan.page === "edit") {
       await page.waitFor(`window.__q.reached > 0`, LIMIT);
       await pause(2000);
@@ -347,6 +383,7 @@ export async function verifyStorageWorker(page, target, names = Object.keys(CASE
     const limit = plan.limit ?? LIMIT;
     const result = await said(limit);
     const took = Date.now() - from;
+    if (plan.newer) expect(result?.text.includes("This note is read-only because it was saved by a newer version or could not be verified."), "the reason is missing: " + result?.text);
     const seen = await page.evaluate(`({ asked: window.__q.asked, reached: window.__q.reached, pageWrites: window.__q.pageWrites })`);
     if ((plan.at && plan.job !== "none" && !seen.asked.length) || (plan.at && plan.job !== "none" && !seen.reached)) throw Error(`${name}: the test did not reach the worker (${JSON.stringify(seen)})`);
     expect(result, `1. no result after ${limit / 1000} s`);
@@ -370,6 +407,8 @@ export async function verifyStorageWorker(page, target, names = Object.keys(CASE
     } else if (result) {
       const edited = plan.page === "edit" && before?.newRows === 1 && before.oldRows === 1 && before.newNotes === many;
       const now = edited ? "new" : which(before);
+      if (plan.edited) expect(before.twoNotes === 1, "the note that was edited meanwhile is gone");
+      if (plan.full) expect(before.twoRows === 1, "the entry of the other window is gone");
       if (result.error) expect(now === "old" || before?.open, `2. said that it failed, but storage is ${now} and no undo is open`);
       else expect(now === "new", `2. said that it is imported, but storage is ${now}`);
       const got = !result.error ? "new" : before?.open ? "open" : "old";
@@ -406,6 +445,7 @@ export async function verifyStorageWorker(page, target, names = Object.keys(CASE
     const after = await stored();
     const next = plan.page === "edit" && after?.newRows === 1 && after.oldRows === 1 ? "new" : which(after); const told = await page.evaluate(`window.__q.banner()`);
     const wanted = again || (result && !result.error) ? "new" : "old";
+    if (plan.edited) expect(after.twoNotes === 1, "7. the note that was edited meanwhile is gone at the next start");
     expect(next === wanted, `7. the next start has ${next}, not ${wanted}`);
     if (result) expect(Boolean(told) === Boolean(before?.open), `7. the next start must ${before?.open ? "say that it finished the undo" : "not speak of an import that was already settled"}`);
     done(took);
