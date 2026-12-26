@@ -604,3 +604,26 @@ fn narrow_ranges_down_to_1e_minus_10_wide_are_found() {
         );
     }
 }
+
+#[test]
+fn a_narrow_range_in_the_first_or_last_step_is_found() {
+    // (x-c)^2 - 1e-8 < 0 is (c - 1e-4, c + 1e-4); c lies a quarter step inside
+    // the left end or 0.3 step inside the right end, so the end itself is the
+    // lowest sample. The mirrored function on the mirrored window agrees.
+    for (lo, hi) in [(-2.0_f64, 2.0_f64), (0.0, 1.0), (-3.0, 1.0)] {
+        let h = (hi - lo) / 1024.0;
+        for c in [lo + 0.25 * h, hi - 0.3 * h] {
+            let f = format!("(x-({c:?}))^2-1e-8");
+            let s = set(&solve(&f, lo, hi, "lt"));
+            assert_eq!(s.0.len(), 1, "{f} on [{lo}, {hi}]: {s:?}");
+            let (a, b, ac, bc) = s.0[0];
+            assert!(
+                !ac && !bc && (a - (c - 1e-4)).abs() < 1e-15 && (b - (c + 1e-4)).abs() < 1e-15,
+                "{f}: {s:?}"
+            );
+            let g = format!("(-x-({c:?}))^2-1e-8");
+            let m = set(&solve(&g, -hi, -lo, "lt"));
+            assert_eq!(m.0, vec![(-b, -a, false, false)], "{g}");
+        }
+    }
+}

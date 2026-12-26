@@ -170,6 +170,8 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
     let mut before: Option<(f64, f64)> = None;
     // Dips whose minimum lies strictly between samples, searched below.
     let mut dips: Vec<(f64, f64)> = Vec::new();
+    // The first sample after the window's left end.
+    let mut second: Option<(f64, f64)> = None;
     for i in 1..=COUNT {
         let b = if i == COUNT {
             req.x_max
@@ -281,6 +283,24 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
         before = Some((a, fa));
         a = b;
         fa = fb;
+        if i == 1 {
+            second = Some((a, fa));
+        }
+    }
+    // A dip in the first or last step has no sample beyond the window end,
+    // so the end itself is the lowest sample: (x-c)^2-1e-8 with c a quarter
+    // step inside either end. Search those steps too.
+    let same =
+        |u: f64, v: f64| u != 0.0 && v != 0.0 && u.is_sign_negative() == v.is_sign_negative();
+    if let Some((x1, f1)) = second {
+        if same(left_value, f1) && left_value.abs() < f1.abs() {
+            dips.push((req.x_min, x1));
+        }
+    }
+    if let Some((x_last, f_last)) = before {
+        if x_last != req.x_min && same(fa, f_last) && fa.abs() < f_last.abs() {
+            dips.push((x_last, req.x_max));
+        }
     }
     // Search every dip. A dip needs three samples, so there are at most
     // COUNT / 2 of them; the work is bounded by DIP_WORK evaluations. If that
