@@ -432,7 +432,8 @@
     "cells": "La griglia va da A1 a Z999 e accetta 2048 celle occupate. Quando si ricopia una formula, {cell} si sposta con essa. {fixedCell} mantiene fisse entrambe le coordinate. La tabella usa 2, 4 e 6 nelle celle da A1 ad A3.",
     "copying": "Sulla griglia, apri {tools} e scegli {copy}. Seleziona le celle con le frecce o con un tocco e premi {exe}. Vai alla prima cella della nuova posizione e premi di nuovo {exe}. {back} termina la copia. {fill} copia la cella selezionata in tutte le celle indicate.",
     "replacing": "Prima di sostituire celle piene, lo schermo le elenca e attende un altro {exe}. Per ripristinare le celle dell’ultimo incolla, riempimento o svuotamento, apri {tools} e scegli {undo}. Le celle in cui hai scritto nel frattempo non cambiano. Dopo aver ricaricato la pagina, {undo} non è più disponibile. In tal caso apri una voce precedente in {history}.",
-    "clearing": "I pulsanti {paste} e {fill} in {formula} chiedono la stessa conferma. In {tools}, {clear} svuota le celle indicate, chiede prima conferma se contengono qualcosa e mantiene i colori."
+    "clearing": "I pulsanti {paste} e {fill} in {formula} chiedono la stessa conferma. In {tools}, {clear} svuota le celle indicate, chiede prima conferma se contengono qualcosa e mantiene i colori.",
+    "exchanging": "Aprire una cartella, crearne una nuova o importare un file CSV sostituisce tutto il foglio. Eliminare una riga o una colonna ne toglie le celle. Se qualcosa andasse perso, lo schermo lo elenca prima e attende {exe}. Inserire e ordinare non fa perdere nulla, quindi non viene chiesta conferma. {undo} in {tools} annulla ognuno di questi passaggi finché non scrivi in una cella. Dopo, apri il foglio precedente in {history}."
   },
   "financial": {
     "title": "Finanza",

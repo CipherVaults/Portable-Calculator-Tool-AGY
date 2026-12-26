@@ -648,6 +648,7 @@ export function renderBook(ctx) {
           h("copy", app("sci.keyCopy")) + p(c.copying, { copy: app("sci.keyCopy"), fill: app("lcd.fill") }) +
           p(c.replacing, { undo: app("geo.undo") }) +
           p(c.clearing, { paste: app("sci.keyPaste"), fill: app("lcd.fill"), formula: app("lcd.formula"), clear: app("action.clear") }) +
+          p(c.exchanging, { undo: app("geo.undo") }) +
           h("fault", c.faultTitle) + p(c.fault) +
           pair("sheet-error", "B1 = A1+2 · A1 = 1/0", "A1 = 3 · B1 = 5", "sheet-repaired") +
           p(c.repair, {
