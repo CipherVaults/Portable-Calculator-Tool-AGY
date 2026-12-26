@@ -379,7 +379,7 @@ export const sheetEntryCases = {
     // An entry that is still waiting must not undo a paste made after it.
     const s = await open({ saved: earlier({ A1: "5", B1: "7" }) });
     await s.cell("B1").click();
-    await s.lcd.locator("details", { has: s.lcd.locator("[data-i18n='sci.keyPaste']") }).first().locator("summary").click();
+    await s.lcd.locator("details", { has: s.page.locator("[data-i18n='sci.keyPaste']") }).first().locator("summary").click();
     const button = key => s.lcd.locator("button[data-i18n='" + key + "']");
     await button("action.copy").click();
     await s.tab("cells");
