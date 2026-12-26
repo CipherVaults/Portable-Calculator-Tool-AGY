@@ -172,13 +172,6 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     }
     return { next, nextTags };
   }
-  async function pasteRange() {
-    const selection = clip;
-    const { next, nextTags } = pastePlan();
-    if (!await commitSheet(next, nextTags)) return false;
-    if (selection.cut && clip === selection) clip = null;
-    return true;
-  }
   async function shiftSheet(axis, delta) {
     const pivot = worksheetBounds(value("address"))[axis];
     function move(c, r) {
@@ -198,10 +191,12 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     }
     await commitSheet(next, nextTags);
   }
+  let sequenceRun = 0, fillDialog = null, fillRange = null;
   async function sequenceFill() {
     const rect = worksheetBounds(value("range"));
     const count = rect.width * rect.height;
-    const ticket = ++generation;
+    const ticket = ++sequenceRun;
+    const waiting = () => ticket === sequenceRun && fillDialog.open;
     const decimal = name => {
       const parsed = parseLocalizedNumber(value(name), locales.get(name));
       if (!parsed.ok || parsed.empty) throw Error(t("error.invalidNumber"));
@@ -219,17 +214,19 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     if (value("seqEnd") && await evaluate("("+decimal("seqEnd")+")-("+end+")") !== "0") throw Error(t("sci.invalid"));
     const entries=[];
     for(let first=0;first<count;first+=999) {
-      if(ticket!==generation)return;
+      if(!waiting())return;
       const last=Math.min(first+998,count-1);
       const result=await engineCall("calc.worksheet",{action:"seq", variable, expression, start:await bound(first),
         end:last===count-1?end:await bound(last),step,angleUnit:angle()});
       if(result.ok!=="true" || result.result.values.length!==last-first+1)throw Error(result.error?.message||t("sci.invalid"));
       entries.push(...result.result.values);
     }
-    if (ticket !== generation) return;
-    const next = new Map(sources);
-    worksheetWalk(rect, (address, c, r) => next.set(address, String(entries[r*rect.width+c])));
-    return commitSheet(next);
+    if (!waiting()) return;
+    fillDialog.close();
+    const filled = new Map();
+    worksheetWalk(rect, (address, c, r) => filled.set(address, String(entries[r*rect.width+c])));
+    startButton("fill", worksheetAddress(rect.col, rect.row),
+      worksheetAddress(rect.col + rect.width - 1, rect.row + rect.height - 1), filled);
   }
   function sendRange() {
     if (stale) throw Error(t("sci.stale"));
@@ -425,6 +422,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         if(event.shiftKey && !aim) {
           fields.get("chartRange").value=selected+":"+addr;
           fields.get("range").value=selected+":"+addr;
+          fillRange.value=selected+":"+addr;
           const rect = worksheetBounds(value("range"));
           output.querySelectorAll("[data-address]").forEach(item => {
             const {col,row} = worksheetBounds(item.dataset.address);
@@ -641,7 +639,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     if (aim?.kind === "paste" && !clip) aim = null;
     if (!aim) return aimNote.remove();
     const rect = aimRect();
-    const source = aim.kind === "paste" ? rectText(clip.rect) + " → " : aim.kind === "fill" ? selected + " → " : "";
+    const source = aim.kind === "paste" ? rectText(clip.rect) + " → " : aim.kind === "fill" && !aim.filled ? selected + " → " : "";
     const button = (key, run) => {
       const node = el("button", { type: "button", text: t(key), attrs: { "data-i18n": key } });
       node.addEventListener("click", run);
@@ -679,7 +677,19 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     aim = kind === "paste" ? { kind } : { kind, from, head };
     drawSheet();
   }
+  // Paste, Fill and the sequence on the Formula tab. An empty place needs no
+  // question. Otherwise the grid asks as it does for TOOLS.
+  function startButton(kind, from, head, filled) {
+    if (edited && value("source") && !storeEntry()) return;
+    const address = value("address").toUpperCase();
+    if (!sheetAddress.test(address) || (kind === "paste" && !clip)) throw Error(t("sci.invalid"));
+    if (address !== selected) sheetSelect(address);
+    aim = { kind, from, head, filled, button: true };
+    confirmAim();
+  }
   function aimAt(address) {
+    // A sequence was made for its own cells. Moving away gives it up.
+    if (aim.filled) return endAim();
     if (aim.kind === "paste") sheetSelect(address);
     else {
       // The engine takes 2,048 cells. Stop the range there.
@@ -701,7 +711,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   }
   // BACK steps out of the question first, then out of the operation.
   function leaveAim() {
-    if (!aim?.lost) return endAim();
+    if (!aim?.lost || aim.filled) return endAim();
     aim.lost = null;
     showAim();
     return true;
@@ -732,7 +742,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   }
   // Undo for the last paste or fill, kept until the page closes. Each cell goes
   // back on its own, and only while it still holds what the paste or fill put there.
-  let undo = null, landing = 0;
+  let undo = null;
   function keepUndo(range, before) {
     const cells = new Map();
     for (const address of new Set([...before.cells.keys(), ...sources.keys(), ...before.tags.keys(), ...tags.keys()])) {
@@ -743,18 +753,6 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   }
   const undoCells = () => [...undo?.cells ?? []].filter(([address, cell]) =>
     cell.source !== cell.nowSource ? sources.get(address) === cell.nowSource : tags.get(address) === cell.nowTag);
-  // The buttons on the Formula tab wait for the engine. Undo waits with them.
-  async function undoable(range, run) {
-    const before = { cells: new Map(sources), tags };
-    landing++;
-    try {
-      const done = await run();
-      if (done) keepUndo(range, before);
-      return done;
-    } finally {
-      landing--;
-    }
-  }
   function undoLast() {
     const next = new Map(sources), nextTags = new Map(tags), cells = undoCells();
     changeTab("cells");
@@ -777,7 +775,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     }
   }
   function confirmAim() {
-    const { kind, lost } = aim;
+    const { kind, lost, button } = aim;
     try {
       const rect = aimRect();
       if (kind === "copy") {
@@ -790,6 +788,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       }
       let plan;
       if (kind === "paste") plan = pastePlan();
+      else if (aim.filled) plan = { next: new Map([...sources, ...aim.filled]), nextTags: tags };
       else {
         const source = sources.get(selected), origin = worksheetBounds(selected);
         if (!source) throw Error(t("sci.invalid"));
@@ -804,8 +803,11 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         .map(address => ({ address, source: sources.get(address) }));
       checkCells(next, nextTags);
       if (covered.length && !lost) {
-        aim.lost = covered;
-        showAim();
+        const asked = aim;
+        asked.lost = covered;
+        if (!output.isConnected) changeTab("cells");
+        aim = asked;
+        drawSheet();
         return;
       }
       // Put the sheet as it was in History first, unless its last step is there already.
@@ -813,15 +815,21 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       const before = { cells: new Map(sources), tags };
       putCells(next, nextTags);
       keepUndo(rectText(rect), before);
-      if (kind === "fill" || clip.cut) aim = null;
+      if (button) sheetSelect(selected);
+      if (button && kind === "fill" && !aim.filled) changeTab("cells");
+      if (kind === "fill" || clip.cut || button) aim = null;
       else aim.lost = aim.why = null;
       if (kind === "paste") {
         // A single cell moves on, so that EXE again continues down the column.
-        if (!clip.cut && clip.cells.length === 1 && rect.row < 999) sheetSelect(worksheetAddress(rect.col, rect.row + 1));
+        if (!button && !clip.cut && clip.cells.length === 1 && rect.row < 999) sheetSelect(worksheetAddress(rect.col, rect.row + 1));
         if (clip.cut) clip = null;
       }
       showCells();
     } catch (e) {
+      if (!output.isConnected) {
+        aim = null;
+        throw e;
+      }
       aim.why = e.message;
       showAim();
     }
@@ -831,7 +839,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       { label: t("sci.keyCopy"), run: () => startAim("copy") },
       { label: t("lcd.fill"), run: () => startAim("fill") },
       ...(clip ? [{ label: t("sci.keyPaste"), run: () => startAim("paste") }] : []),
-      ...(!landing && undoCells().length ? [{ label: t("geo.undo") + " " + undo.range, run: undoLast }] : []),
+      ...(undoCells().length ? [{ label: t("geo.undo") + " " + undo.range, run: undoLast }] : []),
     ];
   }
   function sheetSummary(address) {
@@ -1037,8 +1045,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     const editGroup = el("details",{},[el("summary",{...translated("sci.range")})]);inputs.append(editGroup);
     sheetButton(editGroup,translated("action.copy"),()=>captureRange(false));
     sheetButton(editGroup,translated("sci.cut"),()=>captureRange(true));
-    sheetButton(editGroup,translated("sci.keyPaste"),()=>undoable(
-      clip && rectText({...worksheetBounds(value("address")),width:clip.rect.width,height:clip.rect.height}),pasteRange));
+    sheetButton(editGroup,translated("sci.keyPaste"),()=>startButton("paste"));
     const color = lcdField(editGroup,translated("lab.color"),"0",["None","One","Two","Three"].map((k,i)=>[i,translated("sci.color"+k)]));
     sheetButton(editGroup,translated("lab.color"),()=>{
       const next = new Map(tags);
@@ -1055,7 +1062,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     const sortColumn = lcdField(editGroup,translated("sci.column"),"A");
     for (const ascending of [true,false]) sheetButton(editGroup,translated(ascending?"lab.sortUp":"lab.sortDown"),()=>commitSheet(
       sources, tags, {sort:{range:value("range"),column:sortColumn.value.trim().toUpperCase(),ascending}}));
-    const fillDialog=el("dialog",{className:"lcd-output",attrs:{"aria-label":t("sci.sequenceFill"),"data-i18n-aria-label":"sci.sequenceFill"}});
+    fillDialog=el("dialog",{className:"lcd-output",attrs:{"aria-label":t("sci.sequenceFill"),"data-i18n-aria-label":"sci.sequenceFill"}});
     const dialogError=el("output",{attrs:{role:"alert"}});
     editGroup.append(fillDialog);
     fields.set("seq",lcdField(fillDialog,"f(x)","x"));
@@ -1065,8 +1072,8 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     fields.set("seqEnd",lcdField(fillDialog,"xₙ",""));
     fillDialog.append(dialogError);
     sheetButton(fillDialog,translated("lcd.fill"),async()=>{
-      try {if(await undoable(value("range").toUpperCase(),sequenceFill))fillDialog.close();}
-      catch(e){dialogError.textContent=e.message;}
+      try {await sequenceFill();}
+      catch(e){if(!fillDialog.open)throw e;dialogError.textContent=e.message;}
     });
     sheetButton(fillDialog,translated("action.cancel"),()=>fillDialog.close());
     sheetButton(editGroup,translated("sci.sequenceFill"),()=>{dialogError.textContent="";fillDialog.showModal();});
@@ -1137,16 +1144,10 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     add("chartRange",translated("bundle.chartRange"),"A1:B3");
     const fillGroup = el("details", {}, [el("summary", { ...translated("lcd.fill") })]);
     inputs.append(fillGroup);
-    const range = lcdField(fillGroup, "A1:D10", "C1:C10");
-    const fillBtn = el("button", { type: "button", ...translated("lcd.fill") });
-    fillGroup.append(fillBtn);
-    fillBtn.addEventListener("click", () => {
-      const [topLeft, bottomRight] = range.value.toUpperCase().trim().split(":");
-      undoable(range.value.toUpperCase().trim(), () => calculate(true, true, {
-        from: value("address").toUpperCase(),
-        topLeft,
-        bottomRight: bottomRight || topLeft,
-      }));
+    fillRange = lcdField(fillGroup, "A1:D10", "C1:C10");
+    sheetButton(fillGroup, translated("lcd.fill"), () => {
+      const { col, row, width, height } = worksheetBounds(fillRange.value);
+      startButton("fill", worksheetAddress(col, row), worksheetAddress(col + width - 1, row + height - 1));
     });
     fields.get("address").addEventListener("change", () => {
       sheetSelect(value("address").toUpperCase());
