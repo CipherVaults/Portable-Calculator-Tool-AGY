@@ -872,6 +872,13 @@
   padding: .1em .4em;
   overflow-wrap: anywhere;
 }
+/* What a copy, paste or fill is about to do, below the grid. */
+.sheet-aim {
+  border-block-start: 1px solid var(--face-screen-lip);
+}
+.sheet-lost {
+  text-align: start;
+}
 .sheet-context {
   padding: .22em .4em;
   overflow-wrap: anywhere;

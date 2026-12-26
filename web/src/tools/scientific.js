@@ -2336,6 +2336,7 @@ export function initScientificTool({
                     },
                   ]
                 : []),
+              ...(app === "sheet" ? aux.get(app)?.tools() ?? [] : []),
             ],
       ],
     };
