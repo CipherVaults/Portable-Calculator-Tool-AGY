@@ -68,7 +68,8 @@ const userData = (dump) => {
 };
 
 export async function verifyImportReasons(page, url, languages = LANGUAGES, report = () => {}) {
-  await page.addInitScript(PAGE);
+  // The browser of browser-boot.mjs has send(), other drivers have addInitScript().
+  await (page.addInitScript ? page.addInitScript(PAGE) : page.send("Page.addScriptToEvaluateOnNewDocument", { source: PAGE }));
   let wrong = 0;
   for (const language of languages) {
     const catalog = JSON.parse(readFileSync(join(ROOT, "web", "i18n", language + ".json"), "utf8"));
