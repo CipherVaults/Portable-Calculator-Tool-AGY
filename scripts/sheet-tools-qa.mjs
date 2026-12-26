@@ -216,6 +216,37 @@ export const sheetToolsCases = {
     assert.deepEqual((await b.document()).cells, filled);
     return b;
   },
+  async product(open) {
+    // =2A1 doubles A1, so A1 must move with every copy. =2E1 is the number 20.
+    const s = await open({ saved: earlier({ A1: "1", A2: "2", A3: "3", B1: "=2A1+1.5$A1", C1: "=2E1+E1" }) });
+    await s.press("right");
+    await tools(s, "Fill range");
+    await s.press("down down exe");
+    await s.settle();
+    assert.deepEqual(await s.cells(), { A1: "1", A2: "2", A3: "3", B1: "3.5", B2: "7", B3: "10.5", C1: "20" });
+    await s.press("up right");
+    await tools(s, "Copy selection");
+    await s.press("exe down exe back");
+    await s.settle();
+    assert.equal((await s.document()).cells.C2, "=2E1+E2");
+    // The buttons that move formulas follow the same rule.
+    await s.cell("B1").click();
+    await editing(s);
+    await s.lcd.locator("button[data-i18n='action.copy']").click();
+    await s.address.fill("D2");
+    await s.address.evaluate(field => field.dispatchEvent(new Event("change", { bubbles: true })));
+    await s.lcd.locator("button[data-i18n='sci.keyPaste']").click();
+    await s.settle();
+    assert.equal((await s.document()).cells.D2, "=2C2+1.5$A2");
+    await s.address.fill("A1");
+    await s.address.evaluate(field => field.dispatchEvent(new Event("change", { bubbles: true })));
+    await s.lcd.locator("details[open] button").filter({ hasText: "Insert · Row" }).click();
+    await s.settle();
+    const { cells } = await s.document();
+    assert.equal(cells.B2, "=2A2+1.5$A2");
+    assert.equal(cells.B4, "=2A4+1.5$A4");
+    return s;
+  },
   async edge(open) {
     // A copy that would point above row 1 is refused as a whole.
     const s = await open({ saved: earlier({ A1: "4", A2: "=A1+1", A3: "6" }) });
