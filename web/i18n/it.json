@@ -771,6 +771,7 @@
   "sci.checkEnd": "Controlla se alla fine c’è un numero, un simbolo o una parentesi chiusa in più.",
   "sci.closeGroup": "Chiudi le parentesi prima di eseguire il calcolo.",
   "sci.checkOrder": "Controlla l’ordine dei numeri, degli operatori e delle parentesi.",
+  "sci.polarParts": "Usa un numero reale su ciascun lato di ∠.",
   "sci.unsupportedChar": "Rimuovi o sostituisci il carattere non supportato «{{symbol}}».",
   "sci.emptyFunction": "Inserisci almeno un valore tra le parentesi di {{fn}}.",
   "sci.checkCall": "Controlla il nome {{fn}} e il numero di argomenti richiesti. Ne hai inseriti {{n}}.",

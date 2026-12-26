@@ -66,6 +66,7 @@ const scientificMessages = new Map([
   ["Unexpected token in formula.", "sci.checkOrder"],
   ["Missing closing parenthesis.", "sci.closeGroup"],
   ["Unknown complex expression symbol.", "sci.checkExpression"],
+  ["The angle form needs a real number on each side.", "sci.polarParts"],
   ["Factorial is undefined for negative integers.", "sci.negativeFact"],
   ["A difference needs two entries.", "sci.deltaPair"],
   ["Invalid random integer interval.", "sci.randomInterval"],

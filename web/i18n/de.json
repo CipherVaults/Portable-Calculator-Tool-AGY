@@ -771,6 +771,7 @@
   "sci.checkEnd": "Prüfe, ob am Ende eine Zahl, ein Zeichen oder eine schließende Klammer zu viel steht.",
   "sci.closeGroup": "Schließe die Klammern vor der Berechnung.",
   "sci.checkOrder": "Prüfe die Reihenfolge von Zahlen, Rechenzeichen und Klammern.",
+  "sci.polarParts": "Links und rechts von ∠ muss eine reelle Zahl stehen.",
   "sci.unsupportedChar": "Entferne oder ersetze das nicht unterstützte Zeichen „{{symbol}}“.",
   "sci.emptyFunction": "Gib mindestens einen Wert in {{fn}}( ) ein.",
   "sci.checkCall": "Prüfe den Namen {{fn}} und die benötigte Anzahl an Argumenten. Du hast {{n}} eingegeben.",
