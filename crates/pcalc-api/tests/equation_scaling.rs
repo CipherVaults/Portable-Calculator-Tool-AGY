@@ -627,3 +627,51 @@ fn a_narrow_range_in_the_first_or_last_step_is_found() {
         }
     }
 }
+
+#[test]
+fn a_root_at_a_short_number_does_not_hide_a_close_neighbour() {
+    // Two roots 1e-3 to 1e-8 apart. The first is exactly 0.5 (a sample on
+    // [-2, 2]), 1.5 (a short number in a dip on [-2.5, 1.7]) or 0 (where the
+    // values next to it underflow). The set between them is only g^2/4 deep,
+    // far below 1e-7 of the samples. Both signs, all four relations; the ends
+    // are the literals' values.
+    let pairs: [(f64, f64, f64, f64); 9] = [
+        (0.5, 0.501, -2.0, 2.0),
+        (0.5, 0.500001, -2.0, 2.0),
+        (0.5, 0.50000001, -2.0, 2.0),
+        (1.5, 1.501, -2.5, 1.7),
+        (1.5, 1.500001, -2.5, 1.7),
+        (1.5, 1.50000001, -2.5, 1.7),
+        (0.0, 0.001, -2.5, 1.7),
+        (0.0, 0.000001, -2.5, 1.7),
+        (0.0, 0.00000001, -2.5, 1.7),
+    ];
+    for (r1, r2, lo, hi) in pairs {
+        {
+            for (sign, inner) in [("", "le"), ("-1*", "ge")] {
+                let f = format!("{sign}(x-({r1:?}))*(x-({r2:?}))");
+                let outer = if inner == "le" { "gt" } else { "lt" };
+                let strict = if inner == "le" { "lt" } else { "gt" };
+                let wide = if inner == "le" { "ge" } else { "le" };
+                let inside = |closed| (vec![(r1, r2, closed, closed)], vec![]);
+                let outside =
+                    |closed| (vec![(lo, r1, true, closed), (r2, hi, closed, true)], vec![]);
+                assert_eq!(set(&solve(&f, lo, hi, inner)), inside(true), "{f} {inner}");
+                assert_eq!(
+                    set(&solve(&f, lo, hi, strict)),
+                    inside(false),
+                    "{f} {strict}"
+                );
+                assert_eq!(
+                    set(&solve(&f, lo, hi, outer)),
+                    outside(false),
+                    "{f} {outer}"
+                );
+                assert_eq!(set(&solve(&f, lo, hi, wide)), outside(true), "{f} {wide}");
+            }
+        }
+    }
+    // A real touching root stays a single point.
+    let s = set(&solve("x^2*(x+1)", -0.5, 0.5, "le"));
+    assert_eq!(s, (vec![], vec![0.0]), "x^2*(x+1)");
+}

@@ -166,6 +166,75 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
         }
         Ok(Some(best.0))
     };
+    // From `from` toward `to`, in steps that double from `first` (at least
+    // one spacing), the value keeps the sign `side` and grows with every
+    // step. Next to a real root the values grow with the distance; rounding
+    // noise of an expanded square (x^2-x+0.25 near 0.5) scatters or repeats.
+    // Subnormal values may repeat: near 0 they are coarse (x*(x-1e-6)).
+    let rising = |from: f64, to: f64, side: f64, first: f64| -> Result<bool> {
+        let way = if to > from {
+            f64::INFINITY
+        } else {
+            f64::NEG_INFINITY
+        };
+        let reach = (to - from).abs();
+        let mut step = (libm::nextafter(from, way) - from).abs().max(first);
+        let mut last = 0.0_f64;
+        while step < reach {
+            let v = side * raw(from + step.copysign(to - from))?;
+            let grows = v > last || (v > 0.0 && v == last && v < f64::MIN_POSITIVE);
+            if !grows {
+                return Ok(false);
+            }
+            last = v;
+            step *= 2.0;
+        }
+        Ok(true)
+    };
+    // A root exactly at `zero` (a sample, or a short number in a dip) can
+    // hide a second one between it and the sample `far`: (x-0.5)*(x-0.501)
+    // is 0 at 0.5 and negative up to 0.501. If the value just past the zero
+    // has the other sign from `far`, the crossing between them is a second
+    // root when it resolves and the function between the two roots is real,
+    // not rounding noise: clearly away from 0 (more than 1e-7 of `size`), or
+    // rising steadily from both roots toward the middle ((x-1.5)*(x-1.500001)
+    // is only 2.5e-13 deep there).
+    // Next to a root at 0 the values underflow to 0 for a while
+    // (x*(x-0.001) at 5e-324), so step outward in doubling steps, up to half
+    // way to `far`, to the first value that is not 0.
+    let neighbour = |zero: f64, far: f64, far_value: f64, size: f64| -> Result<Option<f64>> {
+        let mut next = libm::nextafter(zero, far);
+        let mut gap = (next - zero).abs();
+        let mut beyond = raw(next)?;
+        while beyond == 0.0 && gap < (far - zero).abs() * 0.5 {
+            gap *= 2.0;
+            next = zero + gap.copysign(far - zero);
+            beyond = raw(next)?;
+        }
+        if beyond == 0.0
+            || far_value == 0.0
+            || beyond.is_sign_negative() == far_value.is_sign_negative()
+        {
+            return Ok(None);
+        }
+        let Some(second) = crossing(next, beyond, far, far_value)? else {
+            return Ok(None);
+        };
+        let side = if beyond < 0.0 { -1.0 } else { 1.0 };
+        let middle = zero + (second - zero) * 0.5;
+        let between = side * raw(middle)?;
+        if between <= 0.0 {
+            return Ok(None);
+        }
+        let inside = if side * raw(second)? > 0.0 {
+            second
+        } else {
+            libm::nextafter(second, zero)
+        };
+        let real = between > 1e-7 * size
+            || (rising(zero, middle, side, gap)? && rising(inside, middle, side, 0.0)?);
+        Ok(real.then_some(second))
+    };
     // The sample before `a`, to spot a dip between samples of one sign.
     let mut before: Option<(f64, f64)> = None;
     // Dips whose minimum lies strictly between samples, searched below.
@@ -229,22 +298,10 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
                 Some(simpler)
             } else {
                 // A root exactly on a sample can hide a second one in the
-                // same step: (x-0.5)*(x-0.501) is 0 at the sample 0.5 and
-                // negative up to 0.501. If the value just past the zero has
-                // the other sign from the next sample, that crossing is a cut
-                // too, when it resolves and the function between the two is
-                // clearly away from 0 (not rounding noise of an expanded
-                // square such as x^2-x+0.25 at 0.5).
+                // same step (see `neighbour`).
                 let (far, far_value) = if fa == 0.0 { (b, fb) } else { (a, fa) };
-                if beyond.is_sign_negative() != far_value.is_sign_negative() {
-                    if let Some(second) = crossing(other, beyond, far, far_value)? {
-                        let between = raw(zero_end + (second - zero_end) * 0.5)?;
-                        if between.is_sign_negative() == beyond.is_sign_negative()
-                            && between.abs() > 1e-7 * fa.abs().max(fb.abs())
-                        {
-                            cuts.push(second);
-                        }
-                    }
+                if let Some(second) = neighbour(zero_end, far, far_value, fa.abs().max(fb.abs()))? {
+                    cuts.push(second);
                 }
                 Some(zero_end)
             }
@@ -274,6 +331,14 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
                     && !super::spurious_zero(&p, x, super::rounding_steps(largest_end))
                 {
                     cuts.push(x);
+                    // A zero at a short number that the function crosses
+                    // hides a second root on that side ((x-1.5)*(x-1.501)).
+                    let size = fw.abs().max(fb.abs());
+                    for (far, far_value) in [(w, fw), (b, fb)] {
+                        if let Some(second) = neighbour(x, far, far_value, size)? {
+                            cuts.push(second);
+                        }
+                    }
                 } else if fa.abs() < fb.abs() || i == COUNT {
                     // Equal samples belong to the next step, if there is one.
                     dips.push((w, b));
