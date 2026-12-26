@@ -1371,6 +1371,8 @@
   "finance.dateCalendar": "{{field}}: {{date}} não existe no calendário. Use dia/mês/ano (15/1/2024) ou ano-mês-dia (2024-01-15).",
   "finance.answerCleared": "{{field}} está vazio porque os outros valores mudaram. Calcule {{field}} novamente ou digite o valor.",
   "finance.answerEarlier": "{{field}} foi calculado com valores anteriores.",
+  "finance.calendarOpen": "Escolher {{field}} no calendário",
+  "finance.calendarRefused": "{{field}}: este navegador não abriu o calendário. Digite a data.",
   "bundle.binaryTrial": "0 ou 1",
   "bundle.dice": "Lançar dados",
   "bundle.spinner": "Roleta",

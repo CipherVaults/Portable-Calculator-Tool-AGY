@@ -1371,6 +1371,8 @@
   "finance.dateCalendar": "{{field}}: {{date}} is not a calendar date. Use month/day/year (1/15/2024) or year-month-day (2024-01-15).",
   "finance.answerCleared": "{{field}} is empty because the other values changed. Solve for {{field}} again or enter it.",
   "finance.answerEarlier": "{{field}} was worked out from earlier values.",
+  "finance.calendarOpen": "Choose {{field}} from the calendar",
+  "finance.calendarRefused": "{{field}}: this browser did not open its calendar. Type the date instead.",
   "bundle.binaryTrial": "0 or 1",
   "bundle.dice": "Roll dice",
   "bundle.spinner": "Spinner",

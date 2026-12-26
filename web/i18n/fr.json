@@ -1371,6 +1371,8 @@
   "finance.dateCalendar": "{{field}} : {{date}} n’existe pas dans le calendrier. Utilisez jour/mois/année (15/1/2024) ou année-mois-jour (2024-01-15).",
   "finance.answerCleared": "{{field}} est vide, car les autres valeurs ont changé. Recalculez {{field}} ou saisissez sa valeur.",
   "finance.answerEarlier": "{{field}} a été calculé avec des valeurs antérieures.",
+  "finance.calendarOpen": "Choisir {{field}} dans le calendrier",
+  "finance.calendarRefused": "{{field}} : ce navigateur n’a pas ouvert son calendrier. Saisissez la date.",
   "bundle.binaryTrial": "0 ou 1",
   "bundle.dice": "Lancer de dés",
   "bundle.spinner": "Roue",

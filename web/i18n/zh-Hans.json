@@ -1367,6 +1367,8 @@
   "finance.dateCalendar": "{{field}}：日历中没有 {{date}} 这一天。请按年-月-日输入，例如 2024-01-15。",
   "finance.answerCleared": "其他数值已更改，因此 {{field}} 为空。请重新计算 {{field}} 或直接输入。",
   "finance.answerEarlier": "{{field}} 是根据先前的数值计算的。",
+  "finance.calendarOpen": "从日历中选择 {{field}}",
+  "finance.calendarRefused": "{{field}}：此浏览器未打开日历。请直接输入日期。",
   "bundle.binaryTrial": "0 或 1",
   "bundle.dice": "掷骰子",
   "bundle.spinner": "转盘",

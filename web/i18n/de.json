@@ -1371,6 +1371,8 @@
   "finance.dateCalendar": "{{field}}: {{date}} ist kein Kalenderdatum. Verwenden Sie Tag.Monat.Jahr (15.1.2024) oder Jahr-Monat-Tag (2024-01-15).",
   "finance.answerCleared": "{{field}} ist leer, weil sich die anderen Werte geändert haben. Berechnen Sie {{field}} neu oder geben Sie den Wert ein.",
   "finance.answerEarlier": "{{field}} wurde aus früheren Werten berechnet.",
+  "finance.calendarOpen": "{{field}} im Kalender auswählen",
+  "finance.calendarRefused": "{{field}}: Dieser Browser hat seinen Kalender nicht geöffnet. Geben Sie das Datum direkt ein.",
   "bundle.binaryTrial": "0 oder 1",
   "bundle.dice": "Würfeln",
   "bundle.spinner": "Drehscheibe",
