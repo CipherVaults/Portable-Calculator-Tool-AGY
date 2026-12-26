@@ -21,7 +21,7 @@ import { createStatLab } from "./stat-lab.js";
 import { drawGuide, drawSignature, normalOrderTag, normalSignature, savedWorksheetSource } from "./worksheet.js";
 import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay, worksheetListItems, worksheetHistoryRow, worksheetPreview, worksheetRelation } from "./worksheet.js";
 import { answerExact, exactAnswers, exactClaims } from "./exact-answers.js";
-import { answerForm, hasComplexInput, isComplexAnswer, polarText, polarViews, rectangularText, takeConversion, usedBindings } from "./complex-answer.js";
+import { COMPLEX_CONVERSIONS, answerForm, hasComplexInput, isComplexAnswer, polarText, polarViews, rectangularText, takeConversion, usedBindings } from "./complex-answer.js";
 import { createStatLists } from "./stat-lists.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
@@ -481,7 +481,7 @@ export function initScientificTool({
     chooseFormat(saved.approximateDisplay ? "decimal" : resultFormat, saved.approximateDisplay);
     session.schedule();
   }
-  const operator = /^[+*/^!%×÷−→°-]/;
+  const operator = /^[+*/^!%×÷−→°∠▶-]/;
   function waitingForAnswer() {
     return awaitingResult !== null && awaitingResult.ticket === exprRevision &&
       expression.selectionStart === awaitingResult.caret && expression.selectionEnd === awaitingResult.caret &&
@@ -2249,6 +2249,7 @@ export function initScientificTool({
         angleUnit = graphAngle = value;
         graph.setAngle(value);
         if (app === "graph3d") aux.get(app)?.angleChanged();
+        paintValue();
         refreshWorksheet();
         break;
       case "number": {
@@ -2262,6 +2263,8 @@ export function initScientificTool({
       case "complex":
         complexMode = value;
         if (app === "complex") forms.get("complex")?.show?.();
+        paintValue();
+        refreshWorksheet();
         break;
       case "start":
         saveStartScreen(value).then(saved => {
@@ -2330,6 +2333,8 @@ export function initScientificTool({
             const items = tokens.map(catalogChoice);
             if (k === "lcd.variableData")
               return { label: t(k), section: "catalog", items: [distributionVariables(true), ...items] };
+            // Not kept in the catalog history, which older versions check word by word.
+            if (k === "sci.complex") items.push(...COMPLEX_CONVERSIONS.map(catalogChoice));
             return { label: t(k), items };
           }),
           {
