@@ -431,7 +431,8 @@
     "preserve": "Guarda el libro con un nombre antes de importar CSV. La importación reemplaza la hoja actual. Exporta valores para conservar resultados o fórmulas para conservar cálculos. Ordena filas enteras para mantener juntas las mediciones emparejadas.",
     "cells": "La cuadrícula va de A1 a Z999 y admite 2048 celdas ocupadas. Al copiar una fórmula, {cell} se desplaza con ella. {fixedCell} fija ambas coordenadas. La tabla usa 2, 4 y 6 en A1 a A3.",
     "copying": "En la cuadrícula, abre {tools} y elige {copy}. Marca las celdas con las flechas o con un toque y pulsa {exe}. Ve a la primera celda del nuevo lugar y pulsa {exe} otra vez. {back} termina la copia. {fill} copia la celda seleccionada en todas las celdas que marques.",
-    "replacing": "Antes de reemplazar celdas ocupadas, la pantalla las muestra y espera otro {exe}. Para recuperar las celdas del último pegado o relleno, abre {tools} y elige {undo}. Las celdas en las que hayas escrito después no cambian. Al recargar la página, {undo} deja de estar disponible. En ese caso, abre una entrada anterior en {history}."
+    "replacing": "Antes de reemplazar celdas ocupadas, la pantalla las muestra y espera otro {exe}. Para recuperar las celdas del último pegado, relleno o borrado, abre {tools} y elige {undo}. Las celdas en las que hayas escrito después no cambian. Al recargar la página, {undo} deja de estar disponible. En ese caso, abre una entrada anterior en {history}.",
+    "clearing": "Los botones {paste} y {fill} de {formula} preguntan del mismo modo. Para vaciar las celdas marcadas, abre {tools} y elige {clear}. Pregunta antes si contienen algo y conserva sus colores."
   },
   "financial": {
     "title": "Finanzas",

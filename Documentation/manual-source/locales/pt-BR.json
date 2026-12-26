@@ -431,7 +431,8 @@
     "preserve": "Salve a pasta de trabalho com um nome antes de importar CSV. A importação substitui a planilha atual. Exporte valores para conservar resultados ou fórmulas para conservar cálculos. Classifique linhas inteiras para manter os pares de medidas juntos.",
     "cells": "A grade vai de A1 até Z999 e comporta 2.048 células preenchidas. Ao preencher com uma fórmula, {cell} se desloca com ela. {fixedCell} fixa as duas coordenadas. A tabela usa 2, 4 e 6 nas células A1 a A3.",
     "copying": "Na grade, abra {tools} e escolha {copy}. Marque as células com as setas ou com um toque e pressione {exe}. Vá até a primeira célula do novo lugar e pressione {exe} de novo. {back} encerra a cópia. {fill} copia a célula selecionada para todas as células marcadas.",
-    "replacing": "Antes de substituir células preenchidas, a tela mostra quais são e espera outro {exe}. Para recuperar as células da última colagem ou do último preenchimento, abra {tools} e escolha {undo}. As células em que você digitou depois não mudam. Ao recarregar a página, {undo} deixa de estar disponível. Nesse caso, abra uma entrada anterior em {history}."
+    "replacing": "Antes de substituir células preenchidas, a tela mostra quais são e espera outro {exe}. Para recuperar as células da última colagem, do último preenchimento ou da última limpeza, abra {tools} e escolha {undo}. As células em que você digitou depois não mudam. Ao recarregar a página, {undo} deixa de estar disponível. Nesse caso, abra uma entrada anterior em {history}.",
+    "clearing": "Os botões {paste} e {fill} em {formula} perguntam da mesma forma. Em {tools}, {clear} esvazia as células marcadas, pergunta antes se houver conteúdo e mantém as cores."
   },
   "financial": {
     "title": "Finanças",

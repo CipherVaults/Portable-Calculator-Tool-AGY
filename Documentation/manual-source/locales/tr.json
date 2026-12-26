@@ -431,7 +431,8 @@
     "preserve": "CSV içe aktarmadan önce çalışma kitabını ad vererek kaydedin. İçe aktarma mevcut sayfanın yerini alır. Sonuçları korumak için değerleri, hesapları korumak için formülleri dışa aktarın. Eşleşmiş ölçümleri bir arada tutmak için satırları bütün olarak sıralayın.",
     "cells": "Izgara A1 ile Z999 arasındadır ve 2048 dolu hücre alır. Formülle doldururken {cell} formülle birlikte kayar. {fixedCell} iki koordinatı da sabit tutar. Tabloda A1 ile A3 arasındaki hücrelerde 2, 4 ve 6 vardır.",
     "copying": "Tabloda {tools} menüsünü açın ve {copy} seçeneğini seçin. Hücreleri ok tuşlarıyla veya dokunarak işaretleyip {exe} tuşuna basın. Yeni yerin ilk hücresine gidin ve yeniden {exe} tuşuna basın. {back} kopyalamayı bitirir. {fill} seçili hücreyi işaretlediğiniz bütün hücrelere kopyalar.",
-    "replacing": "Dolu hücreler değiştirilmeden önce ekranda gösterilir ve bir kez daha {exe} tuşuna basmanız beklenir. Son yapıştırma veya doldurmanın değiştirdiği hücreleri geri getirmek için {tools} menüsünü açıp {undo} seçeneğini seçin. Sonradan yazdığınız hücreler değişmez. Sayfa yeniden yüklendikten sonra {undo} kullanılamaz. O zaman {history} bölümünden daha eski bir kaydı açın."
+    "replacing": "Dolu hücreler değiştirilmeden önce ekranda gösterilir ve bir kez daha {exe} tuşuna basmanız beklenir. Son yapıştırma, doldurma veya temizlemenin değiştirdiği hücreleri geri getirmek için {tools} menüsünü açıp {undo} seçeneğini seçin. Sonradan yazdığınız hücreler değişmez. Sayfa yeniden yüklendikten sonra {undo} kullanılamaz. O zaman {history} bölümünden daha eski bir kaydı açın.",
+    "clearing": "{formula} sekmesindeki {paste} ve {fill} düğmeleri de aynı şekilde sorar. {tools} menüsündeki {clear} seçeneği işaretlediğiniz hücreleri boşaltır, içerik varsa önce sorar ve renkleri korur."
   },
   "financial": {
     "title": "Finans",

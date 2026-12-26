@@ -431,7 +431,8 @@
     "preserve": "Donnez un nom au classeur et enregistrez-le avant d’importer un CSV. L’importation remplace la feuille active. Exportez les valeurs pour garder les résultats ou les formules pour garder les calculs. Triez les lignes entières pour conserver les paires de mesures.",
     "cells": "La grille va de A1 à Z999 et peut contenir 2 048 cellules remplies. Lors de la recopie d’une formule, {cell} se déplace avec elle. {fixedCell} fixe les deux coordonnées. Le tableau utilise 2, 4 et 6 de A1 à A3.",
     "copying": "Sur la grille, ouvrez {tools} et choisissez {copy}. Marquez les cellules avec les flèches ou en les touchant, puis appuyez sur {exe}. Allez à la première cellule du nouvel emplacement et appuyez de nouveau sur {exe}. {back} termine la copie. {fill} recopie la cellule sélectionnée dans toutes les cellules marquées.",
-    "replacing": "Avant de remplacer des cellules remplies, l’écran les affiche et attend un autre {exe}. Pour rétablir les cellules du dernier collage ou remplissage, ouvrez {tools} et choisissez {undo}. Les cellules où vous avez écrit depuis ne changent pas. Après un rechargement, {undo} n’est plus disponible. Ouvrez alors une entrée antérieure dans {history}."
+    "replacing": "Avant de remplacer des cellules remplies, l’écran les affiche et attend un autre {exe}. Pour rétablir les cellules du dernier collage, remplissage ou effacement, ouvrez {tools} et choisissez {undo}. Les cellules où vous avez écrit depuis ne changent pas. Après un rechargement, {undo} n’est plus disponible. Ouvrez alors une entrée antérieure dans {history}.",
+    "clearing": "Les boutons {paste} et {fill} de {formula} demandent la même confirmation. Dans {tools}, {clear} vide les cellules marquées, demande d’abord si elles contiennent quelque chose et conserve leurs couleurs."
   },
   "financial": {
     "title": "Finance",
