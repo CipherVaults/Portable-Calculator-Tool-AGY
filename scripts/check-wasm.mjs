@@ -492,12 +492,29 @@ function getCalcGoldenCases() {
     { op: "calc.scientific.eval", req: '{"expression":"atan(1)","angleUnit":"deg"}', expectOk: true, expectValue: "45" },
     { op: "calc.scientific.eval", req: '{"expression":"tan(90)","angleUnit":"deg"}', expectOk: false, expectCode: "domain_error" },
     { op: "calc.scientific.eval", req: '{"expression":"tan(100)","angleUnit":"grad"}', expectOk: false, expectCode: "domain_error" },
+    // Known rational multiples of pi. Exact turns reduce to sin(pi/8)
+    // and a pole. The two adjacent tangent values use 170-digit mpmath.
+    { op: "calc.scientific.eval", req: '{"expression":"sin((1e35+1/8)*pi)","angleUnit":"rad"}', expectOk: true, expectValue: "0.3826834323650897717284599840303989" },
+    { op: "calc.scientific.eval", req: '{"expression":"tan((1e37+1/2)*pi)","angleUnit":"rad"}', expectOk: false, expectCode: "domain_error" },
+    { op: "calc.scientific.eval", req: '{"expression":"tan(0.5000000000000000000000000000000001*pi)","angleUnit":"rad"}', expectOk: true, expectValue: "-3183098861837906715377675267450287" },
+    { op: "calc.scientific.eval", req: '{"expression":"tan(0.4999999999999999999999999999999999*pi)","angleUnit":"rad"}', expectOk: true, expectValue: "3183098861837906715377675267450287" },
+    // tan(pi/2 + r) = -cot(r). At r = ±1e-34 the first term suffices to 34 digits.
+    { op: "calc.scientific.eval", req: '{"expression":"tan(pi/2+1e-34)","angleUnit":"rad"}', expectOk: true, expectValue: "-1e+34" },
+    { op: "calc.scientific.eval", req: '{"expression":"tan(-pi/2-1e-34)","angleUnit":"rad"}', expectOk: true, expectValue: "1e+34" },
+    { op: "calc.scientific.eval", req: '{"expression":"sin(acos(-1)-1e-34)","angleUnit":"rad"}', expectOk: true, expectValue: "1e-34" },
     // Transcendentals, combinatorics & Ans
     { op: "calc.scientific.eval", req: '{"expression":"exp(1)","angleUnit":"rad"}', expectOk: true, expectValue: "2.718281828459045235360287471352662" },
     { op: "calc.scientific.eval", req: '{"expression":"log10(1000)","angleUnit":"rad"}', expectOk: true, expectValue: "3" },
     { op: "calc.scientific.eval", req: '{"expression":"log2(1024)","angleUnit":"rad"}', expectOk: true, expectValue: "10" },
     { op: "calc.scientific.eval", req: '{"expression":"20!","angleUnit":"rad"}', expectOk: true, expectValue: "2432902008176640000" },
     { op: "calc.scientific.eval", req: '{"expression":"0.5!","angleUnit":"rad"}', expectOk: true, expectValue: "0.8862269254527580136490837416705726" },
+    // mpmath 1.4.1 factorial on decimal strings at 140 digits, rounded once to 34.
+    // At -3258 one step fits, two steps underflow and the integer itself is a pole.
+    { op: "calc.scientific.eval", req: '{"expression":"fact(-1.000000000000000000000000000000001)","angleUnit":"rad"}', expectOk: true, expectValue: "-1000000000000000000000000000000001" },
+    { op: "calc.scientific.eval", req: '{"expression":"factorial(9.000000000000000000000000000000001)","angleUnit":"deg"}', expectOk: true, expectValue: "362880.0000000000000000000000000008" },
+    { op: "calc.scientific.eval", req: '{"expression":"(-3258.000000000000000000000000000001)!","angleUnit":"grad"}', expectOk: true, expectValue: "1.242161280842377413805576468514717e-9999" },
+    { op: "calc.scientific.eval", req: '{"expression":"(-3258.000000000000000000000000000002)!","angleUnit":"deg"}', expectOk: false, expectCode: "underflow" },
+    { op: "calc.scientific.eval", req: '{"expression":"(-3258)!","angleUnit":"rad"}', expectOk: false, expectCode: "domain_error" },
     { op: "calc.scientific.eval", req: '{"expression":"nPr(10, 3)","angleUnit":"rad"}', expectOk: true, expectValue: "720" },
     { op: "calc.scientific.eval", req: '{"expression":"nCr(52, 5)","angleUnit":"rad"}', expectOk: true, expectValue: "2598960" },
     { op: "calc.scientific.eval", req: '{"expression":"Ans + 8","angleUnit":"deg","ans":"34"}', expectOk: true, expectValue: "42" },

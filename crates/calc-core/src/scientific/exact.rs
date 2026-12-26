@@ -77,10 +77,6 @@ impl ExactVal {
         Some(Self::term(0, 1, Fraction::literal(s)?))
     }
 
-    pub(super) fn is_zero(&self) -> bool {
-        self.0.is_empty()
-    }
-
     pub(super) fn rational(&self) -> Option<Fraction> {
         if self.0.is_empty() {
             return Some(Fraction { num: 0, den: 1 });
@@ -100,6 +96,25 @@ impl ExactVal {
             return None;
         }
         self.0.get(&(1, 1)).copied()
+    }
+
+    /// Match exactly q*pi/2 + r, using the stored coefficients only.
+    /// Larger offsets and non-rational terms retain the usual evaluator.
+    pub(super) fn quarter_turn_offset(&self) -> Option<(u8, Fraction)> {
+        if self.0.len() != 2 {
+            return None;
+        }
+        let pi = self.0.get(&(1, 1))?;
+        let r = *self.0.get(&(0, 1))?;
+        if r.num.unsigned_abs() > r.den.unsigned_abs() / 2 {
+            return None;
+        }
+        let q = match pi.den {
+            1 => 2 * pi.num.rem_euclid(2),
+            2 => pi.num.rem_euclid(4),
+            _ => return None,
+        };
+        Some((q as u8, r))
     }
 
     fn single_pure_surd(&self) -> Option<(i128, Fraction)> {
@@ -435,14 +450,15 @@ pub(super) fn special_trig(
         AngleUnit::Grad => arg
             .rational()
             .and_then(|f| f.mul(Fraction { num: 9, den: 10 })),
-        AngleUnit::Rad => {
-            if arg.is_zero() {
-                Some(Fraction { num: 0, den: 1 })
-            } else {
-                arg.pi_multiple()
-                    .and_then(|k| k.mul(Fraction { num: 180, den: 1 }))
+        AngleUnit::Rad => arg.pi_multiple().and_then(|k| {
+            // A reduced coefficient gives an integer degree only when its
+            // denominator divides 180. Remove full turns before conversion.
+            if !(1..=180).contains(&k.den) || 180 % k.den != 0 {
+                return None;
             }
-        }
+            let remainder = k.num.rem_euclid(2 * k.den);
+            Fraction::new(remainder * (180 / k.den), 1)
+        }),
     };
     let Some(deg) = deg_opt else {
         return TrigOutcome::Approx;

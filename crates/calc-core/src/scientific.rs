@@ -359,6 +359,17 @@ fn list_literal(dec: Dec) -> EvalVal {
 }
 
 fn trig(name: &str, x: &EvalVal, unit: AngleUnit) -> Result<EvalVal, NumError> {
+    if let (AngleUnit::Rad, Some((q, r))) = (
+        unit,
+        x.exact.as_ref().and_then(ExactVal::quarter_turn_offset),
+    ) {
+        return match name {
+            "sin" => Dec::sin_quarter_offset(q, r.num, r.den),
+            "cos" => Dec::cos_quarter_offset(q, r.num, r.den),
+            _ => Dec::tan_quarter_offset(q, r.num, r.den),
+        }
+        .map(EvalVal::approx);
+    }
     match exact::special_trig(name, x.exact.as_ref(), unit) {
         TrigOutcome::Exact { exact, dec } => Ok(EvalVal {
             dec,
@@ -366,10 +377,17 @@ fn trig(name: &str, x: &EvalVal, unit: AngleUnit) -> Result<EvalVal, NumError> {
             is_euler: false,
         }),
         TrigOutcome::Pole(msg) => Err(NumError::Domain(msg.to_owned())),
-        TrigOutcome::Approx => match name {
-            "sin" => x.dec.sin(unit),
-            "cos" => x.dec.cos(unit),
-            _ => x.dec.tan(unit),
+        TrigOutcome::Approx => match (unit, x.exact.as_ref().and_then(ExactVal::pi_multiple)) {
+            (AngleUnit::Rad, Some(k)) => match name {
+                "sin" => Dec::sin_pi_rational(k.num, k.den),
+                "cos" => Dec::cos_pi_rational(k.num, k.den),
+                _ => Dec::tan_pi_rational(k.num, k.den),
+            },
+            _ => match name {
+                "sin" => x.dec.sin(unit),
+                "cos" => x.dec.cos(unit),
+                _ => x.dec.tan(unit),
+            },
         }
         .map(EvalVal::approx),
     }
@@ -986,11 +1004,21 @@ impl<'a> Parser<'a> {
             ("sin" | "cos" | "tan", 1) => {
                 let x = &args[0];
                 let out = trig(name, x, unit).map_err(map_err)?;
+                // An already-rounded radian can give a different answer.
+                // Show the exact argument used by the calculation instead.
+                let argument = match &x.exact {
+                    Some(v)
+                        if unit == AngleUnit::Rad
+                            && (v.pi_multiple().is_some() || v.quarter_turn_offset().is_some()) =>
+                    {
+                        v.clone().render()
+                    }
+                    _ => x.dec.to_canonical_string(),
+                };
                 self.push_step(
                     StepKind::Step,
                     format!(
-                        "{name}({} {}) = {}",
-                        x.dec.to_canonical_string(),
+                        "{name}({argument} {}) = {}",
                         unit.tag(),
                         out.dec.to_canonical_string()
                     ),
@@ -1996,6 +2024,143 @@ pub fn scientific_press(mut state: SciState, key: &SciKey) -> Result<SciState, C
 #[cfg(test)]
 mod catalog_tests {
     use super::*;
+
+    #[test]
+    fn rational_pi_trig_reduces_before_rounding() {
+        // mpmath 1.4.1 at 170 decimal digits with exact coefficients,
+        // rounded once to decimal34. Adding an even integer is a full turn.
+        for (expr, expected) in [
+            ("sin((1e35+1/8)*pi)", "0.3826834323650897717284599840303989"),
+            (
+                "cos(-(1e35+1/8)*pi)",
+                "0.9238795325112867561281831893967883",
+            ),
+            (
+                "tan((1e35-1/8)*pi)",
+                "-0.4142135623730950488016887242096981",
+            ),
+            (
+                "sin(1.000000000000000000000000000000001*pi)",
+                "-3.141592653589793238462643383279503e-33",
+            ),
+            (
+                "tan(0.5000000000000000000000000000000001*pi)",
+                "-3183098861837906715377675267450287",
+            ),
+            (
+                "tan(0.4999999999999999999999999999999999*pi)",
+                "3183098861837906715377675267450287",
+            ),
+            ("sin(pi/7)", "0.4338837391175581204757683328483588"),
+        ] {
+            let result = scientific_eval(expr, AngleUnit::Rad, None).unwrap();
+            assert_eq!(result.value, expected, "{expr}");
+            assert_eq!(result.exact, None, "{expr}");
+        }
+    }
+
+    #[test]
+    fn rational_pi_special_angles_survive_large_turns() {
+        // The unreduced degree count does not fit in i128.
+        let out = scientific_eval("sin((1e37+1/6)*pi)", AngleUnit::Rad, None).unwrap();
+        assert_eq!(out.value, "0.5");
+        assert_eq!(out.exact.as_deref(), Some("1/2"));
+        assert!(out.steps.iter().any(|step| step.text.contains("*pi/6 rad")));
+        for expr in ["tan((1e37+1/2)*pi)", "tan(-(1e37+1/2)*pi)"] {
+            let err = scientific_eval(expr, AngleUnit::Rad, None).unwrap_err();
+            assert_eq!(err.code, "domain_error");
+        }
+    }
+
+    #[test]
+    fn quarter_turn_offsets_keep_the_side_of_the_pole() {
+        // tan(k*pi + pi/2 + r) = -cot(r). The sign depends on r
+        // even when adding r to the decimal approximation of pi/2 loses it.
+        for (expr, expected) in [
+            ("tan(pi/2+1e-34)", "-1e+34"),
+            ("tan(pi/2-1e-34)", "1e+34"),
+            ("tan(-pi/2+1e-34)", "-1e+34"),
+            ("tan(-pi/2-1e-34)", "1e+34"),
+            ("tan(3*pi/2-1e-38)", "1e+38"),
+            ("tan(-3*pi/2+1e-38)", "-1e+38"),
+            ("sin(pi-1e-34)", "1e-34"),
+            ("sin(-pi+1e-34)", "-1e-34"),
+            ("cos(-pi/2-1e-34)", "-1e-34"),
+            (
+                "cos((1e35+1/2)*pi-0.25)",
+                "0.2474039592545229295968487048493892",
+            ),
+            ("tan(pi/2+0.5)", "-1.830487721712451919268019438968817"),
+        ] {
+            let out = scientific_eval(expr, AngleUnit::Rad, None).unwrap();
+            assert_eq!(out.value, expected, "{expr}");
+            assert_eq!(out.exact, None);
+        }
+        assert_eq!(
+            scientific_eval("tan(pi/2+1/7-1/7)", AngleUnit::Rad, None)
+                .unwrap_err()
+                .code,
+            "domain_error"
+        );
+        let trace = scientific_eval("tan(pi/2-1/8)", AngleUnit::Rad, None).unwrap();
+        assert!(trace
+            .steps
+            .iter()
+            .any(|step| step.text.contains("-1/8+pi/2 rad")));
+    }
+
+    #[test]
+    fn quarter_turn_offsets_follow_inverse_trig_angle_units() {
+        for (expr, unit, expected) in [
+            ("tan(asin(1)+1e-34)", AngleUnit::Rad, "-1e+34"),
+            ("tan(2*atan(1)-1e-34)", AngleUnit::Rad, "1e+34"),
+            ("sin(acos(-1)-1e-34)", AngleUnit::Rad, "1e-34"),
+            (
+                "sin(asin(1)+1e-3)",
+                AngleUnit::Deg,
+                "0.999999999847691290110512024178152",
+            ),
+            (
+                "sin(asin(1)+1e-3)",
+                AngleUnit::Grad,
+                "0.9999999998766299449889197123435585",
+            ),
+            (
+                "sin(asin(1)+1e-3)",
+                AngleUnit::Rad,
+                "0.9999995000000416666652777778025794",
+            ),
+        ] {
+            let out = scientific_eval(expr, unit, None).unwrap();
+            assert_eq!(out.value, expected, "{expr}");
+        }
+    }
+
+    #[test]
+    fn rational_pi_does_not_snap_decimal_radians_or_change_other_units() {
+        for (expr, unit, expected) in [
+            (
+                "sin(3.141592653589793238462643383279503)",
+                AngleUnit::Rad,
+                "-1.158028306006248941790250554076922e-34",
+            ),
+            (
+                "sin(pi/7)",
+                AngleUnit::Deg,
+                "0.007832939265482470450766287639012068",
+            ),
+            (
+                "cos(pi/7)",
+                AngleUnit::Grad,
+                "0.9999751508449972619904151443818499",
+            ),
+        ] {
+            let result = scientific_eval(expr, unit, None).unwrap();
+            assert_eq!(result.value, expected);
+            assert_eq!(result.exact, None);
+        }
+    }
+
     #[test]
     fn exponent_signs_keep_the_number_and_the_original_byte_offsets() {
         let eval = |source| scientific_eval(source, AngleUnit::Rad, None).unwrap().value;

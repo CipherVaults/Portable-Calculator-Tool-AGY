@@ -333,6 +333,61 @@ fn apply_quadrant(quad: u8, s: WorkDec, c: WorkDec) -> (WorkDec, WorkDec) {
     }
 }
 
+/// Evaluate q*pi/2 + n/d without adding the offset to a rounded multiple
+/// of pi. The caller restricts the rational remainder to half a radian.
+fn work_quarter_offset(q: u8, n: i128, d: i128) -> Result<(WorkDec, WorkDec), NumError> {
+    let r = WorkDec::from_i128(n).div(WorkDec::from_i128(d))?;
+    if r.cmp_abs(WorkDec::HALF) == Ordering::Greater {
+        return Err(NumError::Domain(
+            "The quarter-turn offset exceeds half a radian.".to_string(),
+        ));
+    }
+    let (s, c) = work_sin_cos_small(r)?;
+    Ok(apply_quadrant(q, s, c))
+}
+
+fn work_tangent((s, c): (WorkDec, WorkDec)) -> Result<Dec, NumError> {
+    if c.is_zero() {
+        return Err(NumError::Domain(
+            "Tangent is undefined at odd multiples of pi/2.".to_string(),
+        ));
+    }
+    s.div(c)?.to_dec()
+}
+
+/// Reduce a known rational coefficient of pi before converting it to radians.
+/// Work in unsigned half-turns so even i128::MIN and a large denominator
+/// never require negating a signed minimum or doubling the denominator.
+fn work_sin_cos_pi_rational(num: i128, den: i128) -> Result<(WorkDec, WorkDec), NumError> {
+    if den == 0 {
+        return Err(NumError::DivideByZero);
+    }
+    let n = num.unsigned_abs();
+    let d = den.unsigned_abs();
+    let odd = (n / d) & 1 != 0;
+    let r = n % d;
+    // Reflect into [0, pi/2], then choose sine or cosine of the smaller
+    // angle in [0, pi/4]. The doubled distance is at most d.
+    let twice = 2 * r.min(d - r);
+    let complement = d - twice;
+    // The folded numerator is at most d/2, so it always fits in i128.
+    let folded = twice.min(complement) as i128;
+    let angle = WorkDec::HALF_PI
+        .mul(WorkDec::from_i128(folded))?
+        .div(WorkDec::from_i128(den).abs())?;
+    let (mut s, mut c) = work_sin_cos_small(angle)?;
+    if twice > complement {
+        core::mem::swap(&mut s, &mut c);
+    }
+    if odd ^ (num < 0) ^ (den < 0) {
+        s = s.neg();
+    }
+    if odd ^ (r > d - r) {
+        c = c.neg();
+    }
+    Ok((s, c))
+}
+
 impl Dec {
     /// Integer power `self^n` computed at 63-digit working precision, then rounded half-even to 34 digits.
     pub fn pow_int(self, n: i64) -> Result<Self, NumError> {
@@ -600,6 +655,36 @@ impl Dec {
             .mul(WorkDec::from_i128(num))?
             .div(WorkDec::from_i128(den))?
             .to_dec()
+    }
+
+    /// Sine of an exact rational multiple of pi.
+    pub fn sin_pi_rational(num: i128, den: i128) -> Result<Self, NumError> {
+        work_sin_cos_pi_rational(num, den)?.0.to_dec()
+    }
+
+    /// Cosine of an exact rational multiple of pi.
+    pub fn cos_pi_rational(num: i128, den: i128) -> Result<Self, NumError> {
+        work_sin_cos_pi_rational(num, den)?.1.to_dec()
+    }
+
+    /// Tangent of an exact rational multiple of pi, dividing before rounding.
+    pub fn tan_pi_rational(num: i128, den: i128) -> Result<Self, NumError> {
+        work_tangent(work_sin_cos_pi_rational(num, den)?)
+    }
+
+    /// Sine of q quarter turns plus n/d radians, with |n/d| <= 1/2.
+    pub fn sin_quarter_offset(q: u8, n: i128, d: i128) -> Result<Self, NumError> {
+        work_quarter_offset(q, n, d)?.0.to_dec()
+    }
+
+    /// Cosine of q quarter turns plus n/d radians, with |n/d| <= 1/2.
+    pub fn cos_quarter_offset(q: u8, n: i128, d: i128) -> Result<Self, NumError> {
+        work_quarter_offset(q, n, d)?.1.to_dec()
+    }
+
+    /// Tangent of q quarter turns plus n/d radians, with |n/d| <= 1/2.
+    pub fn tan_quarter_offset(q: u8, n: i128, d: i128) -> Result<Self, NumError> {
+        work_tangent(work_quarter_offset(q, n, d)?)
     }
 
     /// General power `self^exponent` with exact integer/root handling and 63-digit `exp(y * ln(x))`.
@@ -1049,7 +1134,7 @@ impl Dec {
         work_ln(ratio)?.mul(WorkDec::HALF)?.to_dec()
     }
 
-    /// Factorial `n!` (exact for integers `0..=3248`; Stirling-shifted `Gamma(x + 1)` for non-integers).
+    /// Factorial with decimal34 rounding. Non-integers use Gamma(x + 1).
     pub fn factorial(self) -> Result<Self, NumError> {
         // Negative integers are poles of Gamma(x + 1)
         if self.is_negative() && self.is_integer() {
@@ -1061,7 +1146,7 @@ impl Dec {
             if n <= 1 {
                 return Ok(Dec::ONE);
             }
-            // 3248! ~ 2.24e9998 <= 10^9999; 3249! > 10^9999
+            // 3248! is about 1.97e9997. 3249! exceeds 1e10000.
             if n > 3248 {
                 return Err(NumError::Overflow);
             }
@@ -1073,15 +1158,24 @@ impl Dec {
             }
             return acc.to_dec();
         }
-        // Non-integer: compute Gamma(self + 1) via shifted Stirling series (+ Euler reflection for negative x).
-        let z = self.add(Dec::ONE)?;
-        if z.cmp(&Dec::from_i64(3250)) == Ordering::Greater {
+        if self > Dec::from_i64(3249) {
             return Err(NumError::Overflow);
         }
-        if z.cmp(&Dec::from_i64(-3250)) == Ordering::Less {
+        // A decimal34 non-integer this large is at least 1e-30 from a
+        // pole. Even after reflection, Gamma(3260) > 1e10035 forces
+        // underflow. Closer to the origin, check the final result instead.
+        if self < Dec::from_i64(-3260) {
             return Err(NumError::Underflow);
         }
-        work_gamma(WorkDec::from_dec(z))?.to_dec()
+        if self < Dec::HALF.neg() {
+            // For a = -x, Gamma(1 - a) = pi / (sin(pi*a) * Gamma(a)).
+            let a = self.abs();
+            let sine = work_sin_pi_positive(a)?;
+            let denom = sine.mul(work_gamma_pos(WorkDec::from_dec(a))?)?;
+            return WorkDec::PI.div(denom)?.to_dec();
+        }
+        // Adding 1 can require another significant digit, e.g. just above 9.
+        work_gamma_pos(WorkDec::from_dec(self).add(WorkDec::ONE)?)?.to_dec()
     }
 
     /// Permutations `nPr = n! / (n - r)!` for non-negative integers `0 <= r <= n`.
@@ -1162,28 +1256,23 @@ impl Dec {
     }
 }
 
-/// 63-digit `Gamma(z)` via argument shifting (`z >= 35`) + 25-term Stirling Bernoulli series
-/// (with Euler reflection `Gamma(z) * Gamma(1 - z) = pi / sin(pi * z)` for `z < 0.5`).
-fn work_gamma(z: WorkDec) -> Result<WorkDec, NumError> {
-    if z.cmp_val(WorkDec::HALF) == Ordering::Less {
-        // Reflection: Gamma(z) = pi / (sin(pi * z) * Gamma(1 - z))
-        let one_minus_z = WorkDec::ONE.sub(z)?;
-        let g_ref = work_gamma_pos(one_minus_z)?;
-        // Compute sin(pi * z) cleanly by reducing z mod 2 using Dec
-        let z_dec = z.to_dec()?;
-        let frac = z_dec.rem_euclid(Dec::TWO)?;
-        let sin_pi_z = frac.mul(Dec::from_i64(180))?.sin(AngleUnit::Deg)?;
-        if sin_pi_z.is_zero() {
-            return Err(NumError::Domain(
-                "Gamma function has a pole at non-positive integers.".to_string(),
-            ));
-        }
-        let denom = WorkDec::from_dec(sin_pi_z).mul(g_ref)?;
-        return WorkDec::PI.div(denom);
-    }
-    work_gamma_pos(z)
+/// Reflect around the nearest integer before introducing pi. Rounding a
+/// degree angle near 180 or 360 would lose its tiny distance from the pole.
+fn work_sin_pi_positive(a: Dec) -> Result<WorkDec, NumError> {
+    let fraction = a.rem(Dec::ONE)?;
+    let distance = fraction.min(Dec::ONE.sub(fraction)?);
+    let complement = Dec::HALF.sub(distance)?;
+    let angle = WorkDec::from_dec(distance.min(complement)).mul(WorkDec::PI)?;
+    let (s, c) = work_sin_cos_small(angle)?;
+    let magnitude = if distance <= complement { s } else { c };
+    Ok(if a.trunc().is_odd_integer() {
+        magnitude.neg()
+    } else {
+        magnitude
+    })
 }
 
+/// 63-digit Gamma via argument shifting and a 25-term Stirling series.
 fn work_gamma_pos(mut z: WorkDec) -> Result<WorkDec, NumError> {
     // Shift z upward until z >= 35 so Stirling series error < 10^-55.
     let target = WorkDec::from_i64(35);

@@ -34,6 +34,64 @@ mod tests {
         Dec::parse(s).unwrap()
     }
 
+    // Reference values from mpmath 1.4.1 at 140 decimal digits on the
+    // original input strings, rounded once to 34 significant digits.
+    #[test]
+    fn factorial_reflection_retains_offsets_on_both_sides_of_poles() {
+        for (x, expected) in [
+            (
+                "-1.000000000000000000000000000000001",
+                "-1000000000000000000000000000000001",
+            ),
+            (
+                "-0.9999999999999999999999999999999999",
+                "9999999999999999999999999999999999",
+            ),
+            ("-1.999999999999999999999999999999999", "-1e33"),
+            (
+                "-2.000000000000000000000000000000001",
+                "999999999999999999999999999999999.6",
+            ),
+            ("-0.875", "7.533941598797611904699229841215134"),
+        ] {
+            assert_eq!(d(x).factorial(), Ok(d(expected)), "{x}!");
+        }
+    }
+
+    #[test]
+    fn factorial_checks_the_reflected_result_at_the_exponent_floor() {
+        let pole = d("-3258");
+        let step = d("1e-30");
+        assert_eq!(
+            pole.sub(step).unwrap().factorial(),
+            Ok(d("1.242161280842377413805576468514717e-9999"))
+        );
+        assert_eq!(
+            pole.add(step).unwrap().factorial(),
+            Ok(d("-1.242161280842377413805576468534812e-9999"))
+        );
+        assert_eq!(
+            pole.sub(d("2e-30")).unwrap().factorial(),
+            Err(NumError::Underflow)
+        );
+        assert!(matches!(pole.factorial(), Err(NumError::Domain(_))));
+        assert_eq!(d("-3260.5").factorial(), Err(NumError::Underflow));
+    }
+
+    #[test]
+    fn factorial_shifts_the_argument_at_working_precision() {
+        assert_eq!(
+            d("9.000000000000000000000000000000001").factorial(),
+            Ok(d("362880.0000000000000000000000000008"))
+        );
+        assert_eq!(
+            d("9.999999999999999999999999999999999").factorial(),
+            Ok(d("3628799.999999999999999999999999991"))
+        );
+        assert!(d("3248").factorial().is_ok());
+        assert_eq!(d("3249").factorial(), Err(NumError::Overflow));
+    }
+
     #[test]
     fn dot_product_uses_wide_accumulation_and_decimal34_range() {
         assert_eq!(
@@ -162,6 +220,44 @@ mod tests {
             assert_eq!(y.cos(unit).unwrap(), x.cos(unit).unwrap(), "{text}");
             assert_eq!(y.sin(unit).unwrap(), x.sin(unit).unwrap().neg(), "{text}");
         }
+    }
+
+    #[test]
+    fn quarter_turn_offsets_check_the_domain_before_evaluation() {
+        assert_eq!(
+            Dec::sin_quarter_offset(0, 1, 0),
+            Err(NumError::DivideByZero)
+        );
+        assert!(matches!(
+            Dec::cos_quarter_offset(1, 2, 3),
+            Err(NumError::Domain(_))
+        ));
+        assert!(matches!(
+            Dec::tan_quarter_offset(3, 0, 1),
+            Err(NumError::Domain(_))
+        ));
+        assert_eq!(Dec::sin_quarter_offset(5, 0, 1), Ok(Dec::ONE));
+        assert_eq!(
+            Dec::cos_quarter_offset(3, 1, -2),
+            Dec::sin_quarter_offset(0, -1, 2)
+        );
+    }
+
+    #[test]
+    fn rational_pi_reduction_covers_the_signed_integer_boundaries() {
+        assert_eq!(Dec::sin_pi_rational(1, 0), Err(NumError::DivideByZero));
+        assert_eq!(Dec::cos_pi_rational(i128::MIN, i128::MIN), Ok(Dec::NEG_ONE));
+        assert_eq!(
+            Dec::sin_pi_rational(i128::MIN, i128::MAX),
+            Dec::sin_pi_rational(1, i128::MAX)
+        );
+        assert_eq!(Dec::sin_pi_rational(i128::MIN / 2, i128::MIN), Ok(Dec::ONE));
+        assert_eq!(Dec::tan_pi_rational(1, -4), Ok(Dec::NEG_ONE));
+        assert_eq!(Dec::cos_pi_rational(-3, 2), Ok(Dec::ZERO));
+        assert!(matches!(
+            Dec::tan_pi_rational(-3, 2),
+            Err(NumError::Domain(_))
+        ));
     }
 
     #[test]
