@@ -316,6 +316,16 @@ export function financialEntryCases(page) {
       const no = await refused(await calculate("bal"), "PMT");
       return { ok: boxes.join() === "200000," && no.ok, saw: [boxes, no.saw] };
     }],
+    "loan-sample-note": ["Amortization says when its sample payment no longer fits the loan", "en", async () => {
+      await finance("amortization");
+      const note = () => read(LCD + '[data-finance-note="pmt"]', "textContent");
+      const before = await note();
+      await loan({ pv: "200000" });
+      const after = await note();
+      await loan({ pmt: "" });
+      await keys("shift minus 1 2 0 0");
+      return { ok: before === "" && after.includes("PMT") && await note() === "", saw: [before, after, await note()] };
+    }],
     "loan-undo": ["Putting the old value back makes the payment current again", "en", async () => {
       await finance("tvm", "pmt");
       await loan(A);
@@ -385,6 +395,14 @@ export function financialEntryCases(page) {
       return equal([payment, box, fv, await read(field("pmt")), await calculate("bal")],
         ["-12.005", "-12,005", "0", "-12,005", "1056.44"]);
     }],
+    "loan-result-comma": ["A reused payment is shown shortened in German too", "de", async () => {
+      await finance("tvm", "pmt");
+      await calculate("pmt");
+      await choose("solve", "fv");
+      await loan({ n: "60" });
+      await calculate("fv");
+      return equal(await read(LCD + 'tbody tr:nth-child(4) summary', "textContent"), "≈ -599.5505252");
+    }],
     "loan-language": ["The payment keeps its value when the language changes", "en", async () => {
       await finance("tvm", "pmt");
       await loan({ n: "100", rate: "0", pv: "1200.5", fv: "0" });
@@ -453,6 +471,8 @@ export function financialEntryCases(page) {
         const { mode, solve, n, rate, pv, fv, payments, compounds, begin } = saved.document.forms.financial.fields;
         saved.document.forms.financial.fields = { mode, solve, n, rate, pv, fv, payments, compounds, begin,
           pmt: "-599.550525152752394591461243684476" };
+        const locales = saved.document.forms.financial.numberLocales;
+        for (const name of Object.keys(locales)) if (name.includes("-")) delete locales[name];
         sessionStorage.setItem("old", JSON.stringify(saved));
       })()`);
       await open("en", true, `localStorage.setItem("pcalc:instrument:main", sessionStorage.getItem("old"))`);
