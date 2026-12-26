@@ -123,6 +123,18 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       /^[A-Z]$/.test(name) && typeof val === "string" && !val.endsWith("i")));
     return Object.keys(vars).length ? { bindings: vars } : {};
   }
+  // Sorting loses no cell, so it asks nothing. Undo and History know the old order.
+  async function sortSheet(sort) {
+    if (!keepDraft()) return;
+    const before = { cells: new Map(sources), tags, activeBook };
+    const known = !sources.size || untouchedSample() || sheetText() === recorded;
+    const current = [capture(), sheetSummary(selected)];
+    if (!await commitSheet(sources, tags, { sort })) return;
+    if (!changedCells(before.cells).length) return;
+    if (!known) record?.("sheet", ...current);
+    fresh = false;
+    keepUndo(t(sort.ascending ? "lab.sortUp" : "lab.sortDown"), before, true);
+  }
   async function commitSheet(next, nextTags = tags, options = {}) {
     if (next.size > 2048 || nextTags.size > 2048) throw Error(t("sci.invalid"));
     const ticket = ++generation;
@@ -172,7 +184,8 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     }
     return { next, nextTags };
   }
-  async function shiftSheet(axis, delta) {
+  function shiftSheet(axis, delta) {
+    if (!keepDraft()) return;
     const pivot = worksheetBounds(value("address"))[axis];
     function move(c, r) {
       const coordinate = axis === "col" ? c : r;
@@ -180,16 +193,27 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       if (coordinate < pivot) return [c, r];
       return axis === "col" ? [c + delta, r] : [c, r + delta];
     }
-    const next = new Map(), nextTags = new Map();
+    const next = new Map(), nextTags = new Map(), gone = [], broken = [];
+    const count = text => text.split("#REF!").length;
     for (const address of new Set([...sources.keys(), ...tags.keys()])) {
       const {col, row} = worksheetBounds(address);
-      const position = move(col, row);
-      if (!position) continue;
+      const position = move(col, row), source = sources.get(address);
+      if (!position) {
+        gone.push({ address, source: source ?? "" });
+        continue;
+      }
       const destination = worksheetAddress(...position);
-      if (sources.has(address)) next.set(destination, worksheetRewrite(sources.get(address), move));
       if (tags.has(address)) nextTags.set(destination, tags.get(address));
+      if (source === undefined) continue;
+      const moved = worksheetRewrite(source, move);
+      next.set(destination, moved);
+      if (count(moved) > count(source)) broken.push({ address, source });
     }
-    await commitSheet(next, nextTags);
+    const rect = axis === "col" ? { col: pivot, row: 1, width: 1, height: 999 } : { col: 0, row: pivot, width: 26, height: 1 };
+    const title = delta < 0 ? "sci.delete" : "lcd.insert";
+    // Moved cells lose nothing. Deleted ones do, and so do formulas that read them.
+    startSheet({ title, rect, next, nextTags, losing: untouchedSample() ? [] : [...gone, ...broken],
+      whole: t(title) + " " + rectText(rect), always: true });
   }
   let sequenceRun = 0, fillDialog = null, fillRange = null;
   async function sequenceFill() {
@@ -876,7 +900,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         return;
       }
       // Put the sheet as it was in History first, unless its last step is there already.
-      if (covered.length && !now.elsewhere && sheetText() !== recorded)
+      if ((covered.length || now.always && changes.length && !untouchedSample()) && !now.elsewhere && sheetText() !== recorded)
         record?.("sheet", capture(), sheetSummary(selected));
       const before = { cells: new Map(sources), tags, activeBook, unit: angle() };
       putCells(next, nextTags, now.whole);
@@ -1130,8 +1154,8 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       sheetButton(editGroup,[translated("sci.delete"), caption],()=>shiftSheet(axis,-1));
     }
     const sortColumn = lcdField(editGroup,translated("sci.column"),"A");
-    for (const ascending of [true,false]) sheetButton(editGroup,translated(ascending?"lab.sortUp":"lab.sortDown"),()=>commitSheet(
-      sources, tags, {sort:{range:value("range"),column:sortColumn.value.trim().toUpperCase(),ascending}}));
+    for (const ascending of [true,false]) sheetButton(editGroup,translated(ascending?"lab.sortUp":"lab.sortDown"),()=>sortSheet(
+      {range:value("range"),column:sortColumn.value.trim().toUpperCase(),ascending}));
     fillDialog=el("dialog",{className:"lcd-output",attrs:{"aria-label":t("sci.sequenceFill"),"data-i18n-aria-label":"sci.sequenceFill"}});
     const dialogError=el("output",{attrs:{role:"alert"}});
     editGroup.append(fillDialog);
