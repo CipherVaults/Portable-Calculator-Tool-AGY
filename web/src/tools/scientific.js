@@ -20,6 +20,7 @@ import { createGeometryApp } from "./geometry.js";
 import { createStatLab } from "./stat-lab.js";
 import { drawGuide, drawSignature, normalOrderTag, normalSignature, savedWorksheetSource } from "./worksheet.js";
 import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay, worksheetListItems, worksheetHistoryRow, worksheetPreview, worksheetRelation } from "./worksheet.js";
+import { answerExact, exactAnswers, exactClaims } from "./exact-answers.js";
 import { createStatLists } from "./stat-lists.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
@@ -209,7 +210,8 @@ export function initScientificTool({
     forms = new Map(),
     formHosts = new Map(),
     results = new Map(),
-    symbols = new Map();
+    symbols = new Map(),
+    proofs = exactAnswers();
   const session = openInstrumentSession(surface);
   let started = isToolActive();
   const deferredForms = new Map(Object.entries(session.initial?.forms || {}));
@@ -264,6 +266,7 @@ export function initScientificTool({
     return editingRow === null ? -1 : editingRow - worksheetStart;
   }
   function noteManualWrite(names) {
+    proofs.drop(names);
     manualRevision++;
     const last = writesAfter.length - 1;
     if (last >= 0 && writesAfter[last] !== null)
@@ -401,6 +404,7 @@ export function initScientificTool({
         approximate: approximateDisplay,
       },
       symbols: Object.fromEntries(symbols),
+      exacts: proofs.claims(ans, symbols),
       graph: graph.captureSession(),
       statLab: statLab?.capture() ?? session.initial?.statLab,
       forms: Object.fromEntries(savedForms),
@@ -864,7 +868,7 @@ export function initScientificTool({
     if (graphApp() && ev.target.matches("select")) refreshKeyNames(false);
   });
   sheet.querySelector("#sciEvalBtn").addEventListener("click", () => evaluate());
-  async function computeRow(source, unit, previousAns, bindings, state, listData, bank, saved, position) {
+  async function computeRow(source, unit, previousAns, bindings, state, listData, bank, saved, position, exacts) {
     const store = worksheetStore(source);
     if (!store && /(?:→|->)\s*(?:[A-Za-z]+|[Yy][0-9]+)?\s*$/.test(source) && !/(?:→|->)\s*List\s*Ans\s*$/i.test(source))
       throw Error(t("sci.assignHint"));
@@ -877,7 +881,8 @@ export function initScientificTool({
       if (!previousAns.endsWith("i")) numbers.Ans = previousAns;
       recall = await recallPoints(formula, bank, saved, unit, numbers);
     }
-    const row = await computeValue(recall?.expression ?? formula, unit, previousAns, bindings, state, listData, position);
+    const row = await computeValue(recall?.expression ?? formula, unit, previousAns, bindings, state, listData, position, exacts);
+    row.exacts = exacts;
     // Store the position before each row, even across ordinary calculations.
     // A correction replays the suffix on a draft and can still roll back.
     if (position) {
@@ -892,7 +897,7 @@ export function initScientificTool({
       exactness:"approximate", arithmeticTier:"binary64", precision:null,
       method:row.method || "direct_evaluation" };
   }
-  async function computeValue(source, unit, previousAns, bindings, state, listData, position) {
+  async function computeValue(source, unit, previousAns, bindings, state, listData, position, exacts) {
     if (source.includes("□")) throw Error(t("sci.invalid"));
     const named = /^(FResult|RResult|SimResult|PlyResult)$/.exec(source.trim());
     if (named && Array.isArray(bindings[named[1]])) {
@@ -915,6 +920,9 @@ export function initScientificTool({
       source, unit, prior: previousAns, bindings, seed: state, nextSeed: state, value: previousAns,
       special: data.display, display: data.display, values: data.values, exact: null,
     };
+    // An indexed result is written into the formula as digits. The engine
+    // would read them as typed, although the stored result was rounded.
+    const typed = data.expression === source && !/\b(?:FResult|RResult|SimResult|PlyResult)\[/.test(source);
     const indexed = sexagesimalInput(data.expression, previousAns).replace(
       /\b(FResult|RResult|SimResult|PlyResult)\[(\d+),(\d+)\]/g,
       (_, key, r, c) => {
@@ -932,6 +940,7 @@ export function initScientificTool({
       series: position,
       angleUnit: unit,
       bindings: { ...scalarBindings, Ans: previousAns.endsWith("i") ? "0" : previousAns },
+      exact: exacts,
     });
     if (command)
       return {
@@ -953,7 +962,7 @@ export function initScientificTool({
         method: command.method ?? null, arithmeticTier: command.arithmeticTier ?? null, exactness: command.exactness ?? null,
       };
     const distribution = {};
-    const reduced = await reduceCatalogExpression(indexed, unit, previousAns, scalarBindings, distribution);
+    const reduced = await reduceCatalogExpression(indexed, unit, previousAns, scalarBindings, distribution, exacts);
     const root = mathDocument(reduced);
     const complexAns = previousAns.endsWith("i");
     const complexSource = substituteScientificBindings(reduced, bindings);
@@ -971,6 +980,7 @@ export function initScientificTool({
           ...scalarBindings,
           Ans: complexAns ? "0" : previousAns,
         },
+        exact: exacts,
         angleUnit: unit,
         requestedRepresentation: "decimal",
       });
@@ -992,7 +1002,7 @@ export function initScientificTool({
       nextSeed: state,
       value,
       special: "",
-      exact: reduced === indexed ? (r.result.exact ?? null) : null,
+      exact: typed && reduced === indexed ? (r.result.exact ?? null) : null,
       display: value,
       arithmeticTier: distribution.method ? "mixed" : r.result.arithmeticTier ?? "decimal34",
       precision: distribution.method ? null : r.result.precision ?? null,
@@ -1038,10 +1048,11 @@ export function initScientificTool({
         ...referencedResults(source, variableData),
         ...(edited ? edited.bindings : liveSymbols),
       };
+      const exacts = edited ? exactClaims(edited.exacts) : proofs.claims(previousAns, symbols);
       let row = await computeRow(source, unit, edited?.prior ?? previousAns, bindings, edited?.seed ?? seed, {
         ...draftLists,
         ...edited?.readLists,
-      }, request.functions, edited?.functionGraph, edited ? edited.series ?? null : series);
+      }, request.functions, edited?.functionGraph, edited ? edited.series ?? null : series, exacts);
       const reads = (line, sourceLists) =>
         Object.fromEntries(
           [...line.matchAll(/List\s*(2[0-6]|1\d|[1-9]|Ans)\b/gi)]
@@ -1068,7 +1079,8 @@ export function initScientificTool({
           const later = worksheetRows[i];
           const atRow = { ...draftLists, ...later.readLists, ...changedLists };
           row = await computeRow(later.source, later.unit, row.value, replay.bindingsAt(later.bindings),
-            row.nextSeed, atRow, null, later.functionGraph, row.nextSeries ?? null);
+            row.nextSeed, atRow, null, later.functionGraph, row.nextSeries ?? null,
+            exactClaims({ ...replay.exactsAt(later.exacts), Ans: answerExact(row) }));
           advance(i);
           row.capsule = makeCapsule(row);
           row.readLists = reads(later.source, atRow);
@@ -1080,7 +1092,7 @@ export function initScientificTool({
       if (save) {
         if (request.revision !== manualRevision) throw Error(t("sci.replayConflict"));
         listEdit.apply(changedLists);
-        replay.commit(symbols);
+        replay.commit(symbols, proofs);
         if (!edited) writesAfter = [...writesAfter, ""].slice(-30);
         const updated = (edited ? worksheetRows.slice(0, idx) : worksheetRows).concat(replacements.map(worksheetHistoryRow));
         worksheetStart += Math.max(0, updated.length - 30);
@@ -1093,6 +1105,7 @@ export function initScientificTool({
         series = row.nextSeries ?? null;
       }
       ans = row.value;
+      proofs.set("Ans", ans, answerExact(row));
       // An intervening Undo may have restored a previous answer. An older
       // request can advance Ans, but cannot make that selection answer-ready.
       if (ticket !== exprRevision && !sameAnswer()) resultCaret = null;
@@ -1131,6 +1144,7 @@ export function initScientificTool({
           ...(summary === first.special ? { special: first.special } : {}),
           ...(first.functionGraph ? { functionGraph:first.functionGraph } : {}),
           bindings: Object.fromEntries(symbols),
+          exacts: exactClaims({ ...proofs.claims(ans, symbols), Ans: answerExact(first) }),
           ...(first.arithmeticTier ? { arithmeticTier: first.arithmeticTier } : {}),
           ...(first.precision != null ? { precision: first.precision } : {}),
         };
@@ -1966,6 +1980,7 @@ export function initScientificTool({
             run: () => {
               symbols.set(id, ans);
               noteManualWrite(id);
+              proofs.set(id, ans, proofs.claims(ans, symbols).Ans);
               drawCompanionList();
               session.schedule();
             },
@@ -3264,9 +3279,12 @@ export function initScientificTool({
         noteManualWrite("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
         for (const [k, v] of Object.entries(data.bindings))
           if (/^[A-Z]$/.test(k) && typeof v === "string") symbols.set(k, v);
+        proofs.load(data.exacts, data.bindings);
       }
+      proofs.drop(["Ans"]);
       if (data.capsule && typeof data.canonical === "string") {
         canonical = ans = data.canonical;
+        proofs.set("Ans", ans, data.exacts?.Ans);
         exact = data.exact ?? null;
         resultGraph = savedFunctionGraph(data);
         resultInputs = resultGraph ? graphInputs(data.expression, data.angleUnit, data.ans, data.capsule?.bindingsSnapshot) : null;
@@ -3351,6 +3369,8 @@ export function initScientificTool({
     editFormula();
     expression.setSelectionRange(c.start, c.end);
     ans = c.ans;
+    proofs.clear();
+    proofs.load(saved.exacts, { ...saved.symbols, Ans: ans });
     canonical = c.canonical;
     exact = c.exact;
     evaluated = c.evaluated;

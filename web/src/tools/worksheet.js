@@ -1,6 +1,7 @@
 import { engineCall } from "../engine.js";
 import { boundedDecimalInteger } from "../locale-number.js";
 import { scientificErrorMessage } from "./scientific-errors.js";
+import { exactClaims } from "./exact-answers.js";
 import { localizeDigits, t } from "../i18n.js";
 
 // The repeated ° key delimits degrees, minutes and seconds (guide p. 289).
@@ -62,14 +63,18 @@ export function worksheetOverrides(rows, saved) {
 }
 
 export function worksheetReplay() {
-  const changes = new Map();
+  const changes = new Map(), proven = new Map();
+  function record(name, value, exact) {
+    changes.set(name, value);
+    proven.set(name, exact ?? null);
+  }
   // Calculate privately until every dependent row succeeds. An absent prior
   // value is a deletion when an assignment is removed or retargeted.
   function advance(row, original, writes, following) {
     const now = worksheetStore(row.source)?.name;
     const old = original && worksheetStore(original.source)?.name;
-    if (old && old !== now) changes.set(old, row.bindings[old]);
-    if (now) changes.set(now, row.value);
+    if (old && old !== now) record(old, row.bindings[old], exactClaims(row.exacts)[old]);
+    if (now) record(now, row.value, row.exact);
     if (!original || !changes.size) return;
     if (writes === null) throw Error(t("sci.replayConflict"));
     for (const name of changes.keys()) {
@@ -85,13 +90,20 @@ export function worksheetReplay() {
     }
     return next;
   }
-  function commit(symbols) {
+  // The exact values that belong to bindingsAt of the same snapshot.
+  function exactsAt(snapshot) {
+    const next = exactClaims(snapshot);
+    for (const name of changes.keys()) next[name] = proven.get(name);
+    return exactClaims(next);
+  }
+  function commit(symbols, proofs) {
     for (const [name, value] of changes) {
       if (value === undefined) symbols.delete(name);
       else symbols.set(name, value);
+      proofs?.set(name, value, proven.get(name));
     }
   }
-  return { advance, bindingsAt, commit };
+  return { advance, bindingsAt, exactsAt, commit };
 }
 
 // Keep list operands and random state explicit. Every arithmetic operation uses
@@ -263,7 +275,7 @@ function worksheetSplit(input) {
   return sum !== -1 ? sum : product !== -1 ? product : power;
 }
 
-export async function worksheetCommand(source, { lists, seed, series = null, angleUnit, bindings = {} }) {
+export async function worksheetCommand(source, { lists, seed, series = null, angleUnit, bindings = {}, exact }) {
   const text = source.trim();
   const listNumber = (s) => {
     const id = /^List\s*(2[0-6]|1\d|[1-9]|Ans)$/i.exec(s)?.[1];
@@ -532,6 +544,7 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
         root: { kind: "expression", source: input },
         angleUnit,
         bindings,
+        exact,
       });
     } else if (listExpression) throw Error(t("sci.invalid"));
     else return null;
