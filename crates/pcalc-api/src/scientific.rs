@@ -10,6 +10,14 @@ impl From<NumError> for ApiError {
         ApiError::new(e.code(), None, e.message())
     }
 }
+impl From<calc_core::format::DocumentError> for ApiError {
+    fn from(e: calc_core::format::DocumentError) -> Self {
+        let mut error = ApiError::from(e.cause);
+        error.span = e.span;
+        error
+    }
+}
+
 impl From<calc_core::worksheet::WorksheetError> for ApiError {
     fn from(e: calc_core::worksheet::WorksheetError) -> Self {
         let mut error = ApiError::from(e.cause);

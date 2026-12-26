@@ -666,7 +666,7 @@ fn dispatch(op: Op, req: &str) -> String {
         Op::CalcRecurrence => scientific::apply(req, calc_core::recurrence::table),
         Op::CalcInequality => scientific::apply(req, scientific::inequality),
         Op::CalcScientificFormat => scientific::apply(req, calc_core::format::format),
-        Op::CalcScientificDocument => scientific::apply(req, calc_core::format::document),
+        Op::CalcScientificDocument => scientific::apply(req, calc_core::format::document_with_span),
         Op::CalcMemory => calc::call_memory(req),
         Op::ProgPress => prog::call_press(req),
         Op::ProgEval => prog::call_eval(req),

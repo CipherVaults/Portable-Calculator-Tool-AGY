@@ -357,6 +357,32 @@ fn cumulative_variable_bounds_match_the_finite_tails() {
 }
 
 #[test]
+fn worksheet_errors_only_point_into_actual_input() {
+    let eval = |root| {
+        call(
+            "calc.scientific.document",
+            json!({"version":1, "root":root}),
+        )
+    };
+    for (source, start, end) in [("1+*2", 2, 3), ("  π+*2 ", 5, 6), ("π+🎲", 3, 7)] {
+        let out = eval(json!({"kind":"expression","source":source}));
+        assert_eq!(out["ok"], "false");
+        assert_eq!(out["error"]["code"], "domain_error");
+        assert_eq!(
+            out["error"]["span"],
+            json!({"start":start,"end":end}),
+            "{source} {out}"
+        );
+    }
+    let out = eval(
+        json!({"kind":"fraction","numerator":{"kind":"number","value":"1"},
+        "denominator":{"kind":"number","value":"0"}}),
+    );
+    assert_eq!(out["ok"], "false");
+    assert!(out["error"]["span"].is_null());
+}
+
+#[test]
 fn distribution_variables_in_scientific_documents_are_case_sensitive() {
     let mut req = json!({
         "version":1, "root":{"kind":"expression","source":"P+p+(x2InvN-x1InvN)+xInv+zLow+zUp+tLow+tUp"},

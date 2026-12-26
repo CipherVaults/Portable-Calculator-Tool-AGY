@@ -507,12 +507,30 @@ pub struct Rendered {
     #[serde(flatten)]
     format: Formatted,
 }
+/// A position in the user's unmodified expression, when available.
+/// Offsets in generated formulas are deliberately never exposed as input offsets.
+#[derive(Debug)]
+pub struct DocumentError {
+    pub cause: calc_num::NumError,
+    pub span: Option<crate::CalcSpan>,
+}
+
+impl From<calc_num::NumError> for DocumentError {
+    fn from(cause: calc_num::NumError) -> Self {
+        Self { cause, span: None }
+    }
+}
+
 pub fn document(req: Document) -> Result<Rendered> {
+    document_with_span(req).map_err(|e| e.cause)
+}
+
+pub fn document_with_span(req: Document) -> std::result::Result<Rendered, DocumentError> {
     if req.version != 1
         || req.bindings.len() > 26 + DOCUMENT_SYMBOLS.len()
         || !req.bindings.keys().all(|s| symbol(s))
     {
-        return Err(invalid("Invalid document version or bindings."));
+        return Err(invalid("Invalid document version or bindings.").into());
     }
     let mut source = String::new();
     emit(&req.root, &req.bindings, &mut source, 0, &mut 256)?;
@@ -525,7 +543,22 @@ pub fn document(req: Document) -> Result<Rendered> {
             .as_deref(),
         &req.bindings,
     )
-    .map_err(|e| invalid(&e.message))?;
+    .map_err(|e| {
+        let span = if matches!(req.root, Node::Expression { .. }) {
+            // scientific_eval_bound tokenizes the trimmed expression.
+            let offset = source.len() - source.trim_start().len();
+            e.span.map(|s| crate::CalcSpan {
+                start: offset + s.start,
+                end: offset + s.end,
+            })
+        } else {
+            None
+        };
+        DocumentError {
+            cause: invalid(&e.message),
+            span,
+        }
+    })?;
     let repr = req
         .requested_representation
         .unwrap_or(if result.exact.is_some() {

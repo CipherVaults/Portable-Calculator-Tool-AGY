@@ -462,6 +462,12 @@ function getCalcGoldenCases() {
     { op: "calc.scientific.eval", req: '{"expression":"2^3^2","angleUnit":"deg"}', expectOk: true, expectValue: "512" },
     { op: "calc.scientific.eval", req: '{"expression":"-2^2","angleUnit":"deg"}', expectOk: true, expectValue: "-4" },
     { op: "calc.scientific.eval", req: '{"expression":"3(4+5)","angleUnit":"deg"}', expectOk: true, expectValue: "27" },
+    // Editing uses the UTF-8 source range reported by the document endpoint.
+    ...[["1+*2", [2, 3]], ["  π+*2 ", [5, 6]], ["π+🎲", [3, 7]]].map(([source, expectSpan]) => ({
+      op: "calc.scientific.document",
+      req: JSON.stringify({ version: 1, root: { kind: "expression", source } }),
+      expectOk: false, expectCode: "domain_error", expectSpan,
+    })),
     // Named Distribution results include normalized bounds and must not alias uppercase memories.
     { op: "calc.scientific.document", req: JSON.stringify({ version: 1, root: {kind: "expression",
       source:"P+p+(x2InvN-x1InvN)+xInv+zLow+zUp+tLow+tUp"}, bindings: {
@@ -1175,11 +1181,11 @@ async function main() {
           }
         }
       } else {
-        if (item.expectField) {
+        if (item.expectField || Object.hasOwn(item, "expectSpan")) {
           const { field, span } = parsed.error || {};
           const range = span ? [span.start, span.end] : null;
-          if (field !== item.expectField || JSON.stringify(range) !== JSON.stringify(item.expectSpan))
-            throw new Error("Graph input location changed: " + wasmOut);
+          if ((item.expectField && field !== item.expectField) || JSON.stringify(range) !== JSON.stringify(item.expectSpan))
+            throw new Error(item.op + " input location changed: " + wasmOut);
         }
         if (parsed.ok !== "false" || parsed.error.code !== item.expectCode) {
           throw new Error(
