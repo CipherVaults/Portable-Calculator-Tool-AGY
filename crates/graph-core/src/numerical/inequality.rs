@@ -56,6 +56,20 @@ pub fn solve(req: Request) -> Result<Solution> {
     solve_within(req, DIP_WORK)
 }
 
+/// How many doubles lie between `a` and `b`, counting `b` but not `a`
+/// (adjacent numbers give 1, also across 0).
+fn numbers_between(a: f64, b: f64) -> u64 {
+    let key = |x: f64| {
+        let bits = x.to_bits() as i64;
+        if bits < 0 {
+            i64::MIN - bits
+        } else {
+            bits
+        }
+    };
+    key(a).abs_diff(key(b))
+}
+
 /// `solve` with the dip search limited to `dip_work` evaluations.
 fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
     const COUNT: u32 = 1024;
@@ -740,17 +754,17 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
     cuts.dedup();
     // Two searches can reach the same root from either side and stop one or
     // two numbers apart (sin(1600*x) on [-2, 1]: 43 pieces one spacing wide).
-    // Cuts within four spacings of the cut before them are that same root;
-    // no stretch that narrow can be shown real (see `settled`).
+    // Cuts at most four numbers after the cut before them are that same root
+    // (counted number by number, so -1 and the eighth number above it, where
+    // the spacing halves, stay two roots).
+    // No stretch that narrow can be shown real (see `settled`).
     // Cuts at a jump are always kept: a jump's two sides can be one number
     // apart and differ (mod(x, 0.3) jumps to 0 at 0.3, and is 0 there).
     let is_jump = |c: f64| jumps.iter().any(|&(x, _)| x == c);
     let mut merged: Vec<f64> = Vec::with_capacity(cuts.len());
     for c in cuts {
         let same_root = merged.last().is_some_and(|&last: &f64| {
-            !is_jump(last)
-                && !is_jump(c)
-                && c - last <= 4.0 * (libm::nextafter(last.abs(), f64::INFINITY) - last.abs())
+            !is_jump(last) && !is_jump(c) && numbers_between(last, c) <= 4
         });
         if !same_root {
             merged.push(c);

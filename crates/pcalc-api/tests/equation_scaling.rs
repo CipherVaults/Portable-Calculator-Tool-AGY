@@ -898,3 +898,17 @@ fn one_root_found_twice_is_one_cut() {
     let ceil = set(&solve("ceil(x)-1", 0.1, 1.7, "le"));
     assert_eq!(ceil, (vec![(0.1, 1.0, true, true)], vec![]));
 }
+
+#[test]
+fn two_roots_eight_numbers_apart_where_the_spacing_halves_stay_two() {
+    // -1 and the eighth number above it: 8 numbers apart, though only 4 of
+    // the spacings just above 1 in size.
+    let q = (0..8).fold(-1.0_f64, |x, _| f64::from_bits(x.to_bits() - 1));
+    let expr = format!("(x-(-1.0))*(x-({q:?}))");
+    assert_eq!(
+        set(&solve(&expr, -2.0, 2.0, "lt")).0,
+        vec![(-1.0, q, false, false)]
+    );
+    let expr = format!("(x-(-0.5))*(x-({:?}))", q / 2.0);
+    assert_eq!(set(&solve(&expr, -2.0, 2.0, "ge")).0.len(), 2);
+}
