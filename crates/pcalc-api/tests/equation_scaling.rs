@@ -570,3 +570,37 @@ fn every_dip_is_searched_past_128() {
         }
     }
 }
+
+#[test]
+fn narrow_ranges_down_to_1e_minus_10_wide_are_found() {
+    // ((x-c)^2 - e)*(x+1) < 0 holds on (-inf, -1) and (c - sqrt(e), c + sqrt(e)).
+    // Neither narrow range contains a sample on [-2, 2].
+    for (c, e, half) in [
+        (0.7, 1e-20, 1e-10),
+        (1.3, 1e-16, 1e-8),
+        (-0.45, 1e-18, 1e-9),
+    ] {
+        let f = format!("((x-({c:?}))^2-{e:?})*(x+1)");
+        let lt = set(&solve(&f, -2.0, 2.0, "lt"));
+        assert_eq!(lt.0.len(), 2, "{f}: {lt:?}");
+        assert_eq!(lt.0[0], (-2.0, -1.0, true, false), "{f}");
+        let (a, b, ac, bc) = lt.0[1];
+        assert!(!ac && !bc, "{f}");
+        assert!(
+            (a - (c - half)).abs() <= 1e-15 && (b - (c + half)).abs() <= 1e-15,
+            "{f}: {a} {b}"
+        );
+        // The reversed sign gives the same set for > as for <.
+        let g = format!("-1*{f}");
+        assert_eq!(set(&solve(&g, -2.0, 2.0, "gt")), lt, "{g}");
+        // <= closes the ends; >= holds exactly outside.
+        let le = set(&solve(&f, -2.0, 2.0, "le"));
+        assert_eq!(le.0[1], (a, b, true, true), "{f}");
+        let ge = set(&solve(&f, -2.0, 2.0, "ge"));
+        assert_eq!(
+            ge.0,
+            vec![(-1.0, a, true, true), (b, 2.0, true, true)],
+            "{f}"
+        );
+    }
+}

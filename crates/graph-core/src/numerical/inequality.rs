@@ -435,6 +435,27 @@ fn search_dip(
         1.0
     };
     let height = |x: f64| finite(sign * value(x));
+    // From `from` toward `to`, in steps that double from one spacing: the
+    // height keeps the sign `side` and its size never shrinks.
+    let steady = |from: f64, to: f64, side: f64| -> Result<bool> {
+        let way = if to > from {
+            f64::INFINITY
+        } else {
+            f64::NEG_INFINITY
+        };
+        let reach = (to - from).abs();
+        let mut step = (libm::nextafter(from, way) - from).abs();
+        let mut last = 0.0_f64;
+        while step < reach {
+            let h = side * height(from + step.copysign(to - from))?;
+            if !(h > 0.0 && h >= last) {
+                return Ok(false);
+            }
+            last = h;
+            step *= 2.0;
+        }
+        Ok(true)
+    };
     let (mut a, mut b) = (lo, hi);
     let (mut c, mut d) = (b - GOLDEN * (b - a), a + GOLDEN * (b - a));
     let (mut fc, mut fd) = (height(c)?, height(d)?);
@@ -474,13 +495,29 @@ fn search_dip(
                     }
                 }
                 let (out, within) = (height(outside)?.abs(), height(inside)?.abs());
-                let resolved = out.max(within) <= 1e-7 * depth.abs();
+                // A narrow range has small depth, so its crossings can miss
+                // the 1e-7 share although they are clean: ((x-0.7)^2-1e-20)
+                // has values about 2e-6 of its depth next to them. Accept
+                // those too when the values move steadily away from 0 in
+                // doubling steps on both sides (outward to the end of the dip,
+                // inward to its lowest point); rounding noise does not.
+                let resolved = out.max(within) <= 1e-7 * depth.abs()
+                    || (steady(outside, end, 1.0)? && steady(inside, x, -1.0)?);
                 *slot = resolved.then_some(if out <= within { outside } else { inside });
             }
-            return Ok(match ends {
-                [Some(first), Some(last)] if first < last => Dip::Range(first, last),
-                _ => Dip::Nothing,
-            });
+            if let [Some(first), Some(last)] = ends {
+                if first < last {
+                    return Ok(Dip::Range(first, last));
+                }
+            }
+            // The first, coarse pass can stop beside the lowest point of a
+            // narrow range ((x-1.3)^2-1e-16: depth 1.3e-17 of 1e-16), where
+            // the far crossing does not look clean from there. Narrow
+            // further before giving up.
+            if tolerance > 2e-12 {
+                continue;
+            }
+            return Ok(Dip::Nothing);
         }
         let margin = (b - a) + reach(a, b);
         let (from, to) = ((a - margin).max(lo), (b + margin).min(hi));
