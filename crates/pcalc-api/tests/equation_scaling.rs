@@ -810,3 +810,19 @@ fn a_root_at_zero_is_cut_at_zero_and_zero_plateaus_follow_the_relation() {
     let edge = set(&solve("max(0,x-1e-310)", -1.0, 1.0, "le"));
     assert_eq!(edge, (vec![(-1.0, 1e-310, true, true)], vec![]));
 }
+
+#[test]
+fn a_walk_step_on_a_point_outside_the_domain_says_incomplete() {
+    // The close-root walk can land exactly on -0.6, where sin(50/(x+0.6)) is
+    // not defined, though no sample does. The reply keeps what was found,
+    // with every end a root, and says the search is incomplete.
+    let f = "sin(50/(x-(-0.6)))";
+    let out = solve(f, -2.56, 1.36, "lt");
+    assert_eq!(out["ok"], "true", "{out}");
+    assert_eq!(out["result"]["incomplete"], true, "{out}");
+    let (intervals, points) = set(&out);
+    let ends = intervals.iter().flat_map(|i| [i.0, i.1]).chain(points);
+    for x in ends.filter(|&x| x != -2.56 && x != 1.36) {
+        assert!((50.0 / (x + 0.6)).sin().abs() < 1e-6, "{f}: end {x}");
+    }
+}

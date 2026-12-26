@@ -313,7 +313,7 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
     // steps, inside the window) while their values have the same sign: a
     // pair of roots in the next steps, beside the one with the root
     // ((x+1.6)*(x+1.599)*(x+1.594) on [-2, 2]), is seen too.
-    let walk =
+    let walk_raw =
         |r: f64, end: f64, end_value: f64, past: [f64; 2], size: f64, dips: bool| -> Result<Walk> {
             let mut found = Vec::new();
             if end_value == 0.0 || r == end {
@@ -431,6 +431,14 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
             }
             walked.set(walked.get() + (work.get() - start));
             Ok((found, dip, cut_short))
+        };
+    // A walk step can land exactly on a point where the function is not
+    // finite (sin(50/(x+0.6)) at -0.6), which the samples stepped over. That
+    // walk then stops with what it found so far and the reply says the
+    // search is incomplete, instead of refusing the whole request.
+    let walk =
+        |r: f64, end: f64, end_value: f64, past: [f64; 2], size: f64, dips: bool| -> Result<Walk> {
+            Ok(walk_raw(r, end, end_value, past, size, dips).unwrap_or((Vec::new(), None, true)))
         };
     let mut incomplete = false;
     // The sample before `a`, to spot a dip between samples of one sign.
