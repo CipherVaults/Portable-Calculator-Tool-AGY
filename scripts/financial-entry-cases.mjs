@@ -498,6 +498,213 @@ export function financialEntryCases(page) {
       return equal([pv, await read(field("pmt"))], ["200000", payment]);
     }],
   };
+  // The browser draws the calendar, so stand in for it: record each opening and
+  // deliver a choice the way a date box does. A person has to try the real one.
+  const CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
+  const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
+  const standIn = (agent = CHROME, body = "window.calendars.push(this)") => evaluate(`(() => {
+    window.calendars = [];
+    Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => ${JSON.stringify(agent)} });
+    HTMLInputElement.prototype.showPicker = ${body ? "function () { " + body + " }" : "undefined"};
+  })()`);
+  const calendar = name => LCD + '[data-finance-calendar="' + name + '"]';
+  const opened = () => evaluate("window.calendars.map(box => box.value)");
+  const pick = (iso, which = -1) => evaluate(`(() => {
+    const box = window.calendars.at(${which});
+    box.value = ${JSON.stringify(iso)};
+    for (const type of ["input", "change"]) box.dispatchEvent(new Event(type, { bubbles: true }));
+  })()`);
+  const days = async (agent, body) => {
+    await standIn(agent, body);
+    await finance("days", "between");
+  };
+  const calendars = {
+    "calendar-choose": ["A day chosen in the calendar is the day that is used", "en", async () => {
+      await days();
+      await click(calendar("start"));
+      const at = await opened();
+      await pick("2024-01-15");
+      const box = await read(field("start")), note = await read(LCD + '[data-finance-note="start"]', "textContent");
+      return equal([at, box, note, await calculate("days")],
+        [["2024-06-01"], "2024-01-15", "Monday, January 15, 2024", "1796"]);
+    }],
+    "calendar-start": ["An unfinished date opens the calendar on no day, not on an earlier one", "de", async () => {
+      await days();
+      await click(calendar("start"));
+      await type("start", "5.3");
+      await click(calendar("start"));
+      return equal((await opened()).at(-1), "");
+    }],
+    "calendar-start-value": ["A date typed in the language's order is handed to the calendar", "de", async () => {
+      await days();
+      await type("start", "5.3.2024");
+      await click(calendar("start"));
+      return equal(await opened(), ["2024-03-05"]);
+    }],
+    "calendar-cancel": ["Closing the calendar without a choice changes nothing", "en", async () => {
+      await days();
+      await type("start", "1/15/2024");
+      await click(calendar("start"));
+      const closed = await read(field("start"));
+      // Some phones report the old date again when the choice is cancelled.
+      await pick("2024-01-15");
+      const repeated = await read(field("start"));
+      return equal([closed, repeated, await calculate("days")], ["1/15/2024", "1/15/2024", "1796"]);
+    }],
+    "calendar-cancel-answer": ["Cancelling keeps an answer that is already shown", "en", async () => {
+      await days();
+      await calculate("days");
+      await back();
+      const shown = '#sciWbSolverPane [data-finance-result="days"]';
+      const before = await read(shown, "textContent");
+      await click(calendar("start"));
+      await pick("2024-06-01");
+      return equal([before, await read(shown, "textContent")], ["1658", "1658"]);
+    }],
+    "calendar-late": ["A choice that arrives after typing does not replace what was typed", "en", async () => {
+      await days();
+      await click(calendar("start"));
+      await type("start", "2024-01-1");
+      await pick("2020-02-02");
+      const typed = await read(field("start"));
+      await keys("5");
+      return equal([typed, await calculate("days")], ["2024-01-1", "1796"]);
+    }],
+    "calendar-late-form": ["Nor does it reach another calculation", "en", async () => {
+      await days();
+      await click(calendar("start"));
+      await choose("mode", "bond");
+      await pick("2020-02-02");
+      const bond = await read(field("start"));
+      await choose("mode", "days");
+      await pick("2020-02-02");
+      return equal([bond, await read(field("start"))], ["2024-06-01", "2024-06-01"]);
+    }],
+    "calendar-again": ["Several choices in one opening, and a second opening, all count", "en", async () => {
+      await days();
+      await click(calendar("start"));
+      await pick("2023-05-05");
+      await pick("2023-05-06");
+      const first = await read(field("start"));
+      await type("start", "2024-02-02");
+      await click(calendar("start"));
+      const at = (await opened()).at(-1);
+      await pick("2024-01-15");
+      return equal([first, at, await calculate("days")], ["2023-05-06", "2024-02-02", "1796"]);
+    }],
+    "calendar-clear": ["Clear in the calendar empties the box, and EXE then refuses", "en", async () => {
+      await days();
+      await click(calendar("start"));
+      await pick("");
+      const box = await read(field("start"));
+      const no = await refused(await calculate("days"), "d₁");
+      return { ok: box === "" && no.ok, saw: [box, no.saw] };
+    }],
+    "calendar-tab": ["Tab goes from the date to its button to the next date", "en", async () => {
+      await days();
+      await click(field("start"));
+      const at = [];
+      for (let i = 0; i < 2; i++) {
+        await press("Tab");
+        at.push(await evaluate(`(document.activeElement.dataset.financeCalendar
+          ? "button " + document.activeElement.dataset.financeCalendar : document.activeElement.dataset.financeField ?? document.activeElement.tagName)`));
+      }
+      const hidden = await evaluate(`[...document.querySelectorAll('.financial-form input[type="date"]')]
+        .every(box => box.tabIndex === -1 && box.getAttribute("aria-hidden") === "true")`);
+      return equal([at, hidden], [["button start", "end"], true]);
+    }],
+    "calendar-arrows": ["The arrow keys go from date to date, so the second date never lands in the first", "en", async () => {
+      await days();
+      await type("start", "2024-01-15");
+      await keys("down");
+      await keys([..."2024-03-15"].reduce((all, c) => all + " " + (KEY[c] ?? c), "ac"));
+      const down = [await read(field("start")), await read(field("end"))];
+      await keys("up");
+      await keys([..."2024-01-14"].reduce((all, c) => all + " " + (KEY[c] ?? c), "ac"));
+      return equal([down, await calculate("days")], [["2024-01-15", "2024-03-15"], "61"]);
+    }],
+    "calendar-enter": ["Enter on the button opens the calendar", "en", async () => {
+      await days();
+      await click(field("start"));
+      await press("Tab");
+      await press("Return");
+      return equal(await opened(), ["2024-06-01"]);
+    }],
+    "calendar-escape": ["Looking through months and then cancelling puts the typed text back", "en", async () => {
+      await days();
+      await type("start", "1/15/2024");
+      await click(calendar("start"));
+      await pick("2024-02-15");
+      await pick("2024-01-15");
+      const whole = await read(field("start"));
+      await type("start", "2024-1-");
+      await click(calendar("start"));
+      await pick("2026-11-26");
+      await pick("");
+      return equal([whole, await read(field("start"))], ["1/15/2024", "2024-1-"]);
+    }],
+    "calendar-keys": ["The calculator's keys then type in the same date", "en", async () => {
+      await days();
+      await click(field("start"));
+      await click(calendar("end"));
+      await evaluate("window.calendars.at(-1).focus()");
+      await keys("ac 2 0 3 0 minus 1 minus 2");
+      return equal([await read(field("start")), await read(field("end"))], ["2024-06-01", "2030-1-2"]);
+    }],
+    "calendar-companion": ["The right panel's button works on the same date", "en", async () => {
+      await days();
+      await click('#sciWbSolverPane [data-finance-calendar="start"]');
+      await pick("2024-01-15");
+      return equal([await read(field("start")), await read('#sciWbSolverPane [data-finance-field="start"]')],
+        ["2024-01-15", "2024-01-15"]);
+    }],
+    "calendar-refused": ["A browser that refuses to open it says so, and typing goes on", "en", async () => {
+      await days(CHROME, 'throw new DOMException("no", "NotAllowedError")');
+      await type("start", "1/15/2024");
+      await click(calendar("start"));
+      const seen = await evaluate(`(() => {
+        const text = document.querySelector('${LCD}[role="alert"]').getBoundingClientRect();
+        const screen = document.querySelector("#sciLcdViewport").getBoundingClientRect();
+        return text.top >= screen.top - 1 && text.bottom <= screen.bottom + 1;
+      })()`);
+      const said = await alertText(), box = await read(field("start"));
+      const invalid = await evaluate(`document.querySelector(${JSON.stringify(field("start"))}).hasAttribute("aria-invalid")`);
+      await keys("delete 5");
+      const after = await alertText();
+      return { ok: said.includes("d₁") && box === "1/15/2024" && !invalid && seen && after === "",
+        saw: [said, box, invalid, seen, after] };
+    }],
+    "calendar-none": ["Without a calendar there is no dead button", "en", async () => {
+      const count = () => evaluate("document.querySelectorAll('[data-finance-calendar], .financial-form input[type=\"date\"]').length");
+      await days(CHROME, "");
+      const missing = await count();
+      await standIn(IPHONE);
+      await choose("mode", "bond");
+      const phone = await count();
+      await standIn();
+      await choose("mode", "days");
+      return equal([missing, phone, await count() > 0], [0, 0, true]);
+    }],
+    "calendar-form": ["An unfinished choice in the hidden box does not block Calculate", "en", async () => {
+      await days();
+      await evaluate(`document.querySelector('${LCD}.financial-calendar-source').setCustomValidity("unfinished")`);
+      await click(LCD + '.financial-form button[type="submit"]');
+      return equal(await answer("days"), "1658");
+    }],
+    "calendar-names": ["The button is named for its date in all 12 languages", "en", async () => {
+      await days();
+      const names = [];
+      for (const code of ["en", "ar", "es", "fr", "de", "pt-BR", "it", "ru", "tr", "zh-Hans", "ja", "ko"]) {
+        await language(code);
+        names.push(...await evaluate(`["start", "end"].map(name => {
+          const button = document.querySelector('${LCD}[data-finance-calendar="' + name + '"]');
+          return button.title === button.getAttribute("aria-label") ? button.title : "";
+        })`));
+      }
+      return { ok: new Set(names).size === 24 && names.every((name, i) => name.includes(i % 2 ? "d₂" : "d₁") && !name.includes("finance.")),
+        saw: names };
+    }],
+  };
   const list = (group, cases) => Object.entries(cases).map(([id, [title, lang, run]]) => ({ group, id, title, lang, run }));
-  return [...list("dates", dates), ...list("loan", loans)];
+  return [...list("dates", dates), ...list("loan", loans), ...list("calendar", calendars)];
 }
