@@ -531,6 +531,15 @@ async function runSpecChecks(engine) {
         count += 1;
         if (!match[1].trim().startsWith("extractCalendarSpec(")) problems.push(`${path}: calendar: ${match[1].trim()}`);
       }
+      // A request can also take the calendar from a constant of the same function: { ..., calendar }.
+      for (const call of source.matchAll(/engineCall\("(date\.\w+)", \{([^{}]*)\}\)/g)) {
+        if (!/(?:^|,)\s*calendar\s*(?:,|$)/.test(call[2])) continue;
+        count += 1;
+        const before = source.slice(0, call.index);
+        const own = before.slice(Math.max(before.lastIndexOf("\n  async function "), before.lastIndexOf("\n  function ")));
+        const value = own.match(/\bconst calendar = ([^;\n]+);/)?.[1] ?? "not set in this function";
+        if (!value.startsWith("extractCalendarSpec(")) problems.push(`${path}: ${call[1]} takes the calendar ${value}`);
+      }
     }
     if (count < 8) problems.push(`expected at least 8 calendar requests (Date modes, mini calendars, Settings checks), found ${count}`);
     return problems;
