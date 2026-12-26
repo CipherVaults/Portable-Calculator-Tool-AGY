@@ -134,6 +134,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     revision++;
     sources.clear();
     tags = nextTags;
+    undo = null;
     setSheetStale(false);
     drawResult(result.result);
     if (!entering) sheetSelect(selected);
@@ -174,7 +175,9 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   async function pasteRange() {
     const selection = clip;
     const { next, nextTags } = pastePlan();
-    if (await commitSheet(next, nextTags) && selection.cut && clip === selection) clip = null;
+    if (!await commitSheet(next, nextTags)) return false;
+    if (selection.cut && clip === selection) clip = null;
+    return true;
   }
   async function shiftSheet(axis, delta) {
     const pivot = worksheetBounds(value("address"))[axis];
@@ -459,7 +462,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   let fresh = true, plainStart = false;
   let unanswered = [], accepted = null;
   // The sheet to go back to if the engine refuses what comes next.
-  const sheetState = () => ({ cells: [...sources], tags, fresh });
+  const sheetState = () => ({ cells: [...sources], tags, fresh, undo: undo && { ...undo, cells: new Map(undo.cells) } });
   function untouchedSample() {
     return fresh && !tags.size && !books.length && sources.size === sampleSheet.length &&
       sampleSheet.every(([address, source]) => sources.get(address) === source);
@@ -540,6 +543,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     entryError.textContent = error.textContent = "";
     accepted ??= sheetState();
     unanswered.push({ address, source });
+    undo?.cells.delete(address);
     if (replace) sources.clear();
     if (source) sources.set(address, source); else sources.delete(address);
     fresh = plainStart = false;
@@ -594,6 +598,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     sources.clear();
     for (const [address, source] of before.cells) sources.set(address, source);
     tags = before.tags;
+    undo = before.undo;
     fresh = before.fresh;
     aim = null;
     const reason = result.error?.message || t("sci.invalid");
@@ -725,6 +730,52 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     changed();
     if (unanswered.length) recalculateEntries();
   }
+  // Undo for the last paste or fill, kept until the page closes. Each cell goes
+  // back on its own, and only while it still holds what the paste or fill put there.
+  let undo = null, landing = 0;
+  function keepUndo(range, before) {
+    const cells = new Map();
+    for (const address of new Set([...before.cells.keys(), ...sources.keys(), ...before.tags.keys(), ...tags.keys()])) {
+      const cell = { source: before.cells.get(address), tag: before.tags.get(address), nowSource: sources.get(address), nowTag: tags.get(address) };
+      if (cell.source !== cell.nowSource || cell.tag !== cell.nowTag) cells.set(address, cell);
+    }
+    if (cells.size) undo = { range, cells };
+  }
+  const undoCells = () => [...undo?.cells ?? []].filter(([address, cell]) =>
+    cell.source !== cell.nowSource ? sources.get(address) === cell.nowSource : tags.get(address) === cell.nowTag);
+  // The buttons on the Formula tab wait for the engine. Undo waits with them.
+  async function undoable(range, run) {
+    const before = { cells: new Map(sources), tags };
+    landing++;
+    try {
+      const done = await run();
+      if (done) keepUndo(range, before);
+      return done;
+    } finally {
+      landing--;
+    }
+  }
+  function undoLast() {
+    const next = new Map(sources), nextTags = new Map(tags), cells = undoCells();
+    changeTab("cells");
+    try {
+      for (const [address, { source, tag, nowTag }] of cells) {
+        if (source === undefined) next.delete(address); else next.set(address, source);
+        if (tags.get(address) !== nowTag) continue;
+        if (tag === undefined) nextTags.delete(address); else nextTags.set(address, tag);
+      }
+      checkCells(next, nextTags);
+      putCells(next, nextTags);
+      undo = null;
+      if (aim?.kind !== "paste") aim = null;
+      else aim.lost = aim.why = null;
+      if (!entering) sheetSelect(cells[0][0]);
+      showCells();
+    } catch (e) {
+      refusedNote.textContent = e.message;
+      desk.after(refusedNote);
+    }
+  }
   function confirmAim() {
     const { kind, lost } = aim;
     try {
@@ -759,7 +810,9 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       }
       // Put the sheet as it was in History first, unless its last step is there already.
       if (covered.length && sheetText() !== recorded) record?.("sheet", capture(), sheetSummary(selected));
+      const before = { cells: new Map(sources), tags };
       putCells(next, nextTags);
+      keepUndo(rectText(rect), before);
       if (kind === "fill" || clip.cut) aim = null;
       else aim.lost = aim.why = null;
       if (kind === "paste") {
@@ -778,6 +831,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       { label: t("sci.keyCopy"), run: () => startAim("copy") },
       { label: t("lcd.fill"), run: () => startAim("fill") },
       ...(clip ? [{ label: t("sci.keyPaste"), run: () => startAim("paste") }] : []),
+      ...(!landing && undoCells().length ? [{ label: t("geo.undo") + " " + undo.range, run: undoLast }] : []),
     ];
   }
   function sheetSummary(address) {
@@ -794,6 +848,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       // Every accepted sheet already holds the entries stored so far.
       unanswered = [];
       accepted = null;
+      const standing = undoCells();
       sheetCells = data.cells;
       issues.clear();
       for (const cell of sheetCells) {
@@ -801,6 +856,8 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         if (!cell.source) sources.delete(cell.address);
         else sources.set(cell.address, cell.source);
       }
+      // The engine may tidy a formula. That is still the pasted formula.
+      for (const [address, cell] of standing) if (cell.source !== cell.nowSource) cell.nowSource = sources.get(address);
       values = new Map(sheetCells.map((c) => [c.address, c.value]));
       drawSheet();
     } else if (id === "recursion") {
@@ -980,7 +1037,8 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     const editGroup = el("details",{},[el("summary",{...translated("sci.range")})]);inputs.append(editGroup);
     sheetButton(editGroup,translated("action.copy"),()=>captureRange(false));
     sheetButton(editGroup,translated("sci.cut"),()=>captureRange(true));
-    sheetButton(editGroup,translated("sci.keyPaste"),pasteRange);
+    sheetButton(editGroup,translated("sci.keyPaste"),()=>undoable(
+      clip && rectText({...worksheetBounds(value("address")),width:clip.rect.width,height:clip.rect.height}),pasteRange));
     const color = lcdField(editGroup,translated("lab.color"),"0",["None","One","Two","Three"].map((k,i)=>[i,translated("sci.color"+k)]));
     sheetButton(editGroup,translated("lab.color"),()=>{
       const next = new Map(tags);
@@ -1007,7 +1065,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     fields.set("seqEnd",lcdField(fillDialog,"xₙ",""));
     fillDialog.append(dialogError);
     sheetButton(fillDialog,translated("lcd.fill"),async()=>{
-      try {if(await sequenceFill())fillDialog.close();}
+      try {if(await undoable(value("range").toUpperCase(),sequenceFill))fillDialog.close();}
       catch(e){dialogError.textContent=e.message;}
     });
     sheetButton(fillDialog,translated("action.cancel"),()=>fillDialog.close());
@@ -1064,7 +1122,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         if(token!==generation)return;
         if(response.ok!=="true")throw Error(response.error?.message||t("sci.invalid"));
         setSheetAngle?.(csv.angleUnit);
-        sources.clear();tags.clear();revision++;selected="A1";setSheetStale(false);drawResult(response.result);sheetSelect("A1");error.textContent="";changed();
+        undo=null;sources.clear();tags.clear();revision++;selected="A1";setSheetStale(false);drawResult(response.result);sheetSelect("A1");error.textContent="";changed();
         changeTab("cells");
       }catch(e){if(token===generation)error.textContent=e.message;}finally{csvFile.value="";}
     });
@@ -1084,11 +1142,11 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     fillGroup.append(fillBtn);
     fillBtn.addEventListener("click", () => {
       const [topLeft, bottomRight] = range.value.toUpperCase().trim().split(":");
-      calculate(true, true, {
+      undoable(range.value.toUpperCase().trim(), () => calculate(true, true, {
         from: value("address").toUpperCase(),
         topLeft,
         bottomRight: bottomRight || topLeft,
-      });
+      }));
     });
     fields.get("address").addEventListener("change", () => {
       sheetSelect(value("address").toUpperCase());
@@ -1279,6 +1337,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       });
       if (ticket !== generation || result.ok !== "true") return false;
       revision++;
+      undo = null;
       selected = address;
       setSheetStale(false);
       drawResult(result.result);
@@ -1289,6 +1348,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     async storeCell(address,valueToStore) {
       if(id!=="sheet" || !sheetAddress.test(address)) return false;
       sheetSelect(address);
+      undo?.cells.delete(address);
       fields.get("source").value=String(valueToStore);
       return calculate(false,false);
     },
@@ -1322,7 +1382,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       if (id === "sheet" && Array.isArray(data.cells)) {
         returnAddress = lastEntry = "";
         entering = edited = false;
-        aim = null;
+        aim = undo = null;
         fresh = data.sample === true;
         unanswered = [];
         accepted = null;

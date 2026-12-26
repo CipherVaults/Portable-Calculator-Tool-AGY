@@ -21,6 +21,14 @@ async function tools(s, name) {
   await item.click();
 }
 
+async function offered(s, name) {
+  await s.press("tools");
+  const count = await s.lcd.locator("#sciLcdMenu button").filter({ hasText: name }).count();
+  await s.press("back");
+  return count === 1;
+}
+const editing = s => s.lcd.locator("details", { has: s.page.locator("[data-i18n='sci.keyPaste']") }).first().locator("summary").click();
+
 export const sheetToolsCases = {
   async menu(open) {
     const s = await open({ saved: earlier(mine) });
@@ -261,6 +269,199 @@ export const sheetToolsCases = {
     await s.burst("prev 4 4 exe");
     await s.settle();
     assert.equal((await s.document()).cells.C1, "44");
+    return s;
+  },
+  async undo(open) {
+    // Undo puts back exactly the cells that changed, with formulas and colors.
+    const s = await open({ saved: { ...earlier(mine), tags: { A1: 2, B1: 3 } } });
+    const before = await kept(s);
+    await tools(s, "Copy selection");
+    await s.press("exe right exe exe back");
+    await s.settle();
+    assert.deepEqual(await kept(s), { ...before, cells: { ...mine, B1: "10" }, tags: { A1: 2, B1: 2 } });
+    await s.press("tools");
+    const item = s.lcd.locator("#sciLcdMenu button").filter({ hasText: "Undo" });
+    assert.match(await item.innerText(), /Undo B1$/);
+    await item.click();
+    await s.settle();
+    assert.deepEqual(await kept(s), before);
+    assert.equal(await s.selected(), "B1");
+    assert.equal((await s.cells()).B1, "30");
+    // One step only. Nothing is left to undo, and the formula is still live.
+    assert.equal(await offered(s, "Undo"), false);
+    await s.press("left 4 exe");
+    assert.equal((await s.cells()).B1, "12");
+    // An empty cell that was filled is empty again, not zero.
+    await s.press("up right");
+    await tools(s, "Fill range");
+    await s.press("down down down exe");
+    await s.settle();
+    assert.equal(Object.keys((await s.document()).cells).length, 8);
+    await tools(s, "Undo B1:B4");
+    await s.settle();
+    assert.deepEqual((await s.document()).cells, { ...mine, A1: "4" });
+    return s;
+  },
+  async undolater(open) {
+    // Whatever was typed after the fill stays, even the same text again.
+    const s = await open({ saved: earlier({ ...mine, A4: "40", A5: "50" }) });
+    await tools(s, "Fill range");
+    await s.press("down down down down exe exe");
+    await s.settle();
+    await s.press("down 7 exe 1 0 exe");
+    await s.cell("D1").click();
+    await s.press("9 exe");
+    await s.settle();
+    assert.deepEqual((await s.document()).cells, { ...mine, A2: "7", A3: "10", A4: "10", A5: "10", D1: "9" });
+    await tools(s, "Undo");
+    await s.settle();
+    assert.deepEqual((await s.document()).cells, { ...mine, A2: "7", A3: "10", A4: "40", A5: "50", D1: "9" });
+    // Rows that move take the addresses with them, so Undo is no longer offered.
+    await s.cell("D1").click();
+    await s.tab("cells");
+    await tools(s, "Fill range");
+    await s.press("down down exe");
+    await s.settle();
+    assert.equal(await offered(s, "Undo"), true);
+    await s.cell("A3").click();
+    await editing(s);
+    await s.lcd.locator("details[open] button").filter({ hasText: "Insert · Row" }).click();
+    await s.settle();
+    const moved = await kept(s);
+    assert.equal(await offered(s, "Undo"), false);
+    assert.deepEqual(await kept(s), moved);
+    // An emptied cell was changed later too.
+    await s.tab("cells");
+    await s.cell("B8").click();
+    await s.press("6 exe up");
+    await tools(s, "Copy selection");
+    await s.press("exe down exe back");
+    await s.settle();
+    await s.cell("B9").click();
+    await s.press("ac exe");
+    await s.settle();
+    assert.equal(await offered(s, "Undo"), false);
+    return s;
+  },
+  async undobuttons(open) {
+    // The Paste, Fill and sequence buttons on the Formula tab can be undone too.
+    const s = await open({ saved: earlier(mine) });
+    const back = async (range, changed) => {
+      await s.settle();
+      assert.deepEqual((await s.document()).cells, changed);
+      await tools(s, "Undo " + range);
+      await s.settle();
+      assert.deepEqual((await s.document()).cells, mine);
+    };
+    await s.cell("A1").click();
+    await editing(s);
+    await s.lcd.locator("button[data-i18n='action.copy']").click();
+    await s.address.fill("A2");
+    await s.address.evaluate(field => field.dispatchEvent(new Event("change", { bubbles: true })));
+    await s.lcd.locator("button[data-i18n='sci.keyPaste']").click();
+    await back("A2", { ...mine, A2: "10" });
+    await s.cell("A1").click();
+    const group = s.lcd.locator("details", { has: s.page.locator("summary[data-i18n='lcd.fill']") }).last();
+    await group.locator("summary").click();
+    await group.locator("input").fill("a2:a4");
+    await group.locator("button").click();
+    await back("A2:A4", { ...mine, A2: "10", A3: "10", A4: "10" });
+    // Cut and paste: both ends go back.
+    await s.cell("A3").click();
+    await s.lcd.locator("button[data-i18n='sci.cut']").click();
+    await s.tab("cells");
+    await tools(s, "Paste selection");
+    await s.press("up exe exe");
+    const { A3, ...rest } = mine;
+    await back("A2", { ...rest, A2: A3 });
+    // A refused fill leaves the earlier step to undo.
+    await tools(s, "Fill range");
+    await s.press("down exe exe");
+    await s.settle();
+    const filled = (await s.document()).cells;
+    await s.cell("A1").click();
+    await group.locator("input").fill("A1:Z999");
+    await group.locator("button").click();
+    await s.settle();
+    assert.deepEqual((await s.document()).cells, filled);
+    assert.equal(await offered(s, "Undo"), true);
+    return s;
+  },
+  async undofast(open) {
+    const s = await open({ saved: earlier(mine) });
+    await s.delay(500);
+    // Undo before the engine has answered the fill, then type on at once.
+    await s.burst("tools 5 down down exe exe tools 6");
+    await s.burst("down down down 8 exe");
+    await s.settle();
+    assert.deepEqual((await s.document()).cells, { ...mine, A5: "8" });
+    // Four quick pastes. Undo takes back the last one only.
+    await s.burst("up up up up up tools 4 exe right right exe exe exe exe tools 7");
+    await s.settle();
+    assert.deepEqual((await s.document()).cells, { ...mine, A5: "8", C1: "10", C2: "10", C3: "10" });
+    // The paste goes on from the same place.
+    assert.match(await note(s).innerText(), /→ C4/);
+    await s.press("exe back");
+    await s.settle();
+    assert.equal((await s.document()).cells.C4, "10");
+    // A Fill button that is still waiting offers no Undo for the step before it.
+    await s.cell("B1").click();
+    const group = s.lcd.locator("details", { has: s.page.locator("summary[data-i18n='lcd.fill']") }).last();
+    await group.locator("summary").click();
+    await group.locator("input").fill("B1:B3");
+    await s.delay(1500);
+    await group.locator("button").click();
+    await s.burst("tools");
+    assert.equal(await s.lcd.locator("#sciLcdMenu button").filter({ hasText: "Undo" }).count(), 0);
+    await s.press("back");
+    await s.settle();
+    await s.delay(0);
+    assert.equal((await s.document()).cells.B3, "=A3*2+$A$1");
+    await tools(s, "Undo B1:B3");
+    await s.settle();
+    assert.deepEqual((await s.document()).cells, { ...mine, A5: "8", C1: "10", C2: "10", C3: "10", C4: "10" });
+    return s;
+  },
+  async undostate(open) {
+    const s = await open({ saved: earlier(mine) });
+    const keys = Object.keys(await s.document()).sort();
+    await tools(s, "Fill range");
+    await s.press("down exe exe");
+    await s.settle();
+    // A number being typed is still there after Undo.
+    await s.cell("C1").click();
+    await s.press("6 6");
+    await tools(s, "Undo");
+    await s.settle();
+    assert.equal(await s.source.inputValue(), "66");
+    await s.press("exe");
+    await s.settle();
+    assert.deepEqual((await s.document()).cells, { ...mine, C1: "66" });
+    // A text that the engine refuses takes back itself, not the way back.
+    await s.cell("A1").click();
+    await s.tab("cells");
+    await tools(s, "Fill range");
+    await s.press("down exe exe");
+    await s.settle();
+    await s.cell("A2").click();
+    await s.source.fill("=SUM(B1:Z999)+SUM(B1:Z999)");
+    await s.press("exe");
+    await s.settle();
+    await s.press("back");
+    await tools(s, "Undo A1:A2");
+    await s.settle();
+    assert.deepEqual((await s.document()).cells, { ...mine, C1: "66" });
+    // Undo is for the open page. Nothing about it is saved.
+    await tools(s, "Fill range");
+    await s.press("down down exe exe");
+    await s.settle();
+    const doc = await s.document();
+    assert.deepEqual(Object.keys(doc).sort(), keys);
+    await s.load();
+    await s.app();
+    await s.cell("A1").waitFor();
+    assert.equal(await offered(s, "Undo"), false);
+    assert.deepEqual((await s.document()).cells, doc.cells);
     return s;
   },
   async touch(open) {
