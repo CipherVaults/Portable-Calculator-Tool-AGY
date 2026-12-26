@@ -1,7 +1,9 @@
 //! Unified `prog.*` operations wrapping `calc_core::prog` in `ApiOutcome<T>`.
 #![forbid(unsafe_code)]
 
-use calc_core::prog::{prog_eval, prog_press, prog_toggle_bit, ProgKey, ProgState};
+use calc_core::prog::{
+    prog_eval, prog_eval_signed, prog_press, prog_toggle_bit, ProgKey, ProgState,
+};
 use calc_core::CalcError;
 use serde::Deserialize;
 
@@ -21,6 +23,8 @@ struct ProgEvalReq {
     #[serde(default)]
     state: Option<ProgState>,
     keys: Vec<ProgKey>,
+    #[serde(default)]
+    checked_signed: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -67,7 +71,12 @@ pub(crate) fn call_eval(req: &str) -> String {
         Ok(v) => v,
         Err(e) => return e.to_json(),
     };
-    match prog_eval(r.state, &r.keys) {
+    let eval = if r.checked_signed {
+        prog_eval_signed
+    } else {
+        prog_eval
+    };
+    match eval(r.state, &r.keys) {
         Ok(next) => serialize_ok(&next),
         Err(e) => prog_error_to_api(e).to_json(),
     }

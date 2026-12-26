@@ -563,6 +563,13 @@ function getCalcGoldenCases() {
     { op: "calc.scientific.press", req: '{"key":{"type":"set_expression","expression":"sin(30)"}}', expectOk: true },
     { op: "calc.memory", req: '{"action":"ms","value":"3.14159","label":"approx"}', expectOk: true },
     // M5 Programmer mode goldens
+    { op: "prog.eval", req: '{"checkedSigned":true,"keys":[{"set_width":{"width":"dword"}},{"set_value":{"radix":"dec","value":"2147483647"}},"add",{"set_value":{"radix":"dec","value":"1"}},"equals"]}', expectOk: false, expectCode: "overflow" },
+    { op: "prog.eval", req: '{"checkedSigned":true,"keys":[{"set_width":{"width":"dword"}},{"set_value":{"radix":"dec","value":"-2147483648"}},"div",{"set_value":{"radix":"dec","value":"-1"}},"equals"]}', expectOk: false, expectCode: "overflow" },
+    { op: "prog.eval", req: '{"checkedSigned":true,"keys":[{"set_width":{"width":"dword"}},{"set_value":{"radix":"dec","value":"-2147483648"}},"div",{"set_value":{"radix":"dec","value":"3"}},"equals"]}', expectOk: true },
+    { op: "prog.eval", req: '{"checkedSigned":true,"keys":[{"set_width":{"width":"dword"}},{"set_value":{"radix":"dec","value":"2147483648"}}]}', expectOk: false, expectCode: "overflow" },
+    { op: "prog.eval", req: '{"checkedSigned":true,"keys":[{"set_width":{"width":"qword"}},{"set_value":{"radix":"hex","value":"FFFFFFFFFFFFFFFF"}},"add",{"set_value":{"radix":"dec","value":"1"}},"equals"]}', expectOk: true },
+    { op: "prog.eval", req: '{"checkedSigned":true,"keys":[{"set_width":{"width":"qword"}},{"set_value":{"radix":"dec","value":"9223372036854775807"}},"mul",{"set_value":{"radix":"dec","value":"9223372036854775807"}},"equals"]}', expectOk: false, expectCode: "overflow" },
+    { op: "prog.eval", req: '{"checkedSigned":true,"keys":[{"set_width":{"width":"byte"}},{"set_value":{"radix":"dec","value":"127"}},"add",{"set_value":{"radix":"dec","value":"1"}},"sub",{"set_value":{"radix":"dec","value":"1"}},"equals"]}', expectOk: false, expectCode: "overflow" },
     { op: "prog.eval", req: '{"keys":[{"set_width":{"width":"byte"}},{"set_radix":{"radix":"hex"}},"f","f"]}', expectOk: true },
     { op: "prog.eval", req: '{"keys":[{"set_width":{"width":"byte"}},"1","lsh","8","equals"]}', expectOk: true },
     { op: "prog.eval", req: '{"keys":[{"set_width":{"width":"byte"}},{"set_value":{"value":"80","radix":"hex"}},"div","1","negate","equals"]}', expectOk: true },

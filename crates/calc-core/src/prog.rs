@@ -537,7 +537,12 @@ fn parse_raw_hex(hex_str: &str, width: WordWidth) -> Result<u64, CalcError> {
         .map_err(|_| CalcError::new("invalid_number", None, "Invalid hex state value.", None))
 }
 
-fn parse_value_str(raw_str: &str, radix: Radix, width: WordWidth) -> Result<u64, CalcError> {
+fn parse_value_str(
+    raw_str: &str,
+    radix: Radix,
+    width: WordWidth,
+    checked_signed: bool,
+) -> Result<u64, CalcError> {
     let trimmed = raw_str.trim();
     if trimmed.is_empty() {
         return Err(CalcError::new(
@@ -566,7 +571,7 @@ fn parse_value_str(raw_str: &str, radix: Radix, width: WordWidth) -> Result<u64,
                 {
                     return Ok(width.from_signed(signed as i64));
                 }
-                if signed >= 0 && signed <= (width.mask() as i128) {
+                if !checked_signed && signed >= 0 && signed <= (width.mask() as i128) {
                     return Ok(width.truncate(signed as u64));
                 }
                 return Err(CalcError::new(
@@ -847,9 +852,17 @@ impl ProgState {
         parse_raw_hex(&self.raw_hex, self.width)
     }
 
-    fn push_digit(&mut self, digit: u8) -> Result<(), CalcError> {
+    fn push_digit(&mut self, digit: u8, checked_signed: bool) -> Result<(), CalcError> {
         if (digit as u32) >= self.radix.base() {
-            // Gracefully ignore out-of-radix digits (e.g. A-F in DEC, 8-9 in OCT, 2-9 in BIN).
+            if checked_signed {
+                return Err(CalcError::new(
+                    "invalid_number",
+                    None,
+                    "Digit outside the chosen base.",
+                    None,
+                ));
+            }
+            // The Programmer keypad ignores disabled keys.
             return Ok(());
         }
         if self.error.is_some() {
@@ -898,6 +911,8 @@ impl ProgState {
 
         if let Some(next_raw) = next_opt {
             self.sync_from_raw(next_raw);
+        } else if checked_signed {
+            return Err(signed_overflow(self.width));
         }
         Ok(())
     }
@@ -924,7 +939,35 @@ impl ProgState {
         Ok(())
     }
 
-    fn handle_binary(&mut self, op: ProgOp) -> Result<(), CalcError> {
+    // Programmer intentionally wraps words. The handheld's signed Base-N
+    // calculations must instead stop at the first out-of-range operation.
+    fn binary(
+        &self,
+        op: ProgOp,
+        a: u64,
+        b: u64,
+        checked_signed: bool,
+    ) -> Result<(u64, bool), CalcError> {
+        if checked_signed {
+            // Signed 64-bit operands always fit an i128 sum, difference and product.
+            let x = i128::from(self.width.to_signed(a));
+            let y = i128::from(self.width.to_signed(b));
+            let exact = match op {
+                ProgOp::Add => x + y,
+                ProgOp::Sub => x - y,
+                ProgOp::Mul => x * y,
+                _ => return apply_binary_op(op, a, b, self.width, self.shift_mode, self.carry),
+            };
+            if exact < i128::from(self.width.min_signed())
+                || exact > i128::from(self.width.max_signed())
+            {
+                return Err(signed_overflow(self.width));
+            }
+        }
+        apply_binary_op(op, a, b, self.width, self.shift_mode, self.carry)
+    }
+
+    fn handle_binary(&mut self, op: ProgOp, checked_signed: bool) -> Result<(), CalcError> {
         if self.error.is_some() {
             self.reset_all();
         }
@@ -932,7 +975,7 @@ impl ProgState {
         if let (Some(acc_hex), Some(prev_op)) = (self.accumulator_hex.clone(), self.pending_op) {
             if !self.awaiting_operand {
                 let acc = parse_raw_hex(&acc_hex, self.width)?;
-                match apply_binary_op(prev_op, acc, cur, self.width, self.shift_mode, self.carry) {
+                match self.binary(prev_op, acc, cur, checked_signed) {
                     Ok((res, next_carry)) => {
                         self.carry = next_carry;
                         let lhs_fmt = format_prefixed(acc, self.width, self.radix);
@@ -997,7 +1040,7 @@ impl ProgState {
         Ok(())
     }
 
-    fn handle_equals(&mut self) -> Result<(), CalcError> {
+    fn handle_equals(&mut self, checked_signed: bool) -> Result<(), CalcError> {
         if self.error.is_some() {
             self.reset_all();
             return Ok(());
@@ -1034,7 +1077,7 @@ impl ProgState {
                 return Ok(());
             };
 
-        match apply_binary_op(op, lhs, rhs, self.width, self.shift_mode, self.carry) {
+        match self.binary(op, lhs, rhs, checked_signed) {
             Ok((res, next_carry)) => {
                 let prev_carry = self.carry;
                 self.carry = next_carry;
@@ -1135,7 +1178,24 @@ impl ProgState {
 }
 
 /// Apply one key event to `ProgState`.
-pub fn prog_press(mut state: ProgState, key: &ProgKey) -> Result<ProgState, CalcError> {
+pub fn prog_press(state: ProgState, key: &ProgKey) -> Result<ProgState, CalcError> {
+    press(state, key, false)
+}
+
+fn signed_overflow(width: WordWidth) -> CalcError {
+    CalcError::new(
+        "overflow",
+        None,
+        format!("Value exceeds the signed {} range.", width.label()),
+        None,
+    )
+}
+
+fn press(
+    mut state: ProgState,
+    key: &ProgKey,
+    checked_signed: bool,
+) -> Result<ProgState, CalcError> {
     // Normalize incoming state against width mask on entry so tampered states stay clean.
     if state.error.is_none() {
         let cur = state.current_raw()?;
@@ -1143,16 +1203,16 @@ pub fn prog_press(mut state: ProgState, key: &ProgKey) -> Result<ProgState, Calc
     }
 
     if let Some(d) = key.hex_digit() {
-        state.push_digit(d)?;
+        state.push_digit(d, checked_signed)?;
         return Ok(state);
     }
     if let Some(op) = key.binary_op() {
-        state.handle_binary(op)?;
+        state.handle_binary(op, checked_signed)?;
         return Ok(state);
     }
 
     match key {
-        ProgKey::Equals => state.handle_equals()?,
+        ProgKey::Equals => state.handle_equals(checked_signed)?,
         ProgKey::Clear => state.reset_all(),
         ProgKey::ClearEntry => {
             if state.error.is_some() {
@@ -1177,6 +1237,9 @@ pub fn prog_press(mut state: ProgState, key: &ProgKey) -> Result<ProgState, Calc
                 state.reset_all();
             }
             let cur = state.current_raw()?;
+            if checked_signed && state.width.to_signed(cur) == state.width.min_signed() {
+                return Err(signed_overflow(state.width));
+            }
             let res = 0u64.wrapping_sub(cur) & state.width.mask();
             state.handle_unary("NEG", res, state.carry, false);
         }
@@ -1277,7 +1340,7 @@ pub fn prog_press(mut state: ProgState, key: &ProgKey) -> Result<ProgState, Calc
         }
         ProgKey::SetValue { value, radix } => {
             let target_radix = radix.unwrap_or(state.radix);
-            let parsed = parse_value_str(value, target_radix, state.width)?;
+            let parsed = parse_value_str(value, target_radix, state.width, checked_signed)?;
             state.error = None;
             state.sync_from_raw(parsed);
             state.awaiting_operand = false;
@@ -1359,6 +1422,23 @@ pub fn prog_toggle_bit(mut state: ProgState, index: u8) -> Result<ProgState, Cal
 
 /// Replay a sequence of Programmer keys against an optional initial state.
 pub fn prog_eval(initial: Option<ProgState>, keys: &[ProgKey]) -> Result<ProgState, CalcError> {
+    eval(initial, keys, false)
+}
+
+/// Evaluate signed Base-N input without changing Programmer's wraparound policy.
+/// Non-decimal input still describes a two's-complement bit pattern.
+pub fn prog_eval_signed(
+    initial: Option<ProgState>,
+    keys: &[ProgKey],
+) -> Result<ProgState, CalcError> {
+    eval(initial, keys, true)
+}
+
+fn eval(
+    initial: Option<ProgState>,
+    keys: &[ProgKey],
+    checked_signed: bool,
+) -> Result<ProgState, CalcError> {
     if keys.len() > MAX_PROG_KEYS {
         return Err(CalcError::new(
             "too_many_keys",
@@ -1369,7 +1449,12 @@ pub fn prog_eval(initial: Option<ProgState>, keys: &[ProgKey]) -> Result<ProgSta
     }
     let mut state = initial.unwrap_or_default();
     for k in keys {
-        state = prog_press(state, k)?;
+        state = press(state, k, checked_signed)?;
+        if checked_signed {
+            if let Some(error) = state.error.take() {
+                return Err(error);
+            }
+        }
     }
     Ok(state)
 }
