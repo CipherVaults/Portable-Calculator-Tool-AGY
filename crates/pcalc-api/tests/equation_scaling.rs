@@ -939,3 +939,28 @@ fn a_function_faster_than_the_samples_says_incomplete() {
         assert!(!incomplete("x^2-x+0.25", -2.0, 2.0, r));
     }
 }
+
+#[test]
+fn a_stretch_that_may_come_from_rounding_is_listed_and_kept() {
+    let edges = |e: &str, lo: f64, hi: f64, r: &str| {
+        let out = solve(e, lo, hi, r);
+        assert_eq!(out["ok"], "true", "{e}: {out}");
+        out["result"]["uncertainEdges"]
+            .as_array()
+            .map_or(0, Vec::len)
+    };
+    // An expanded square: the touching point 0.5 becomes a stretch about
+    // 1e-8 wide of rounding noise. It is listed; the answer is not changed.
+    assert_eq!(edges("x^2-x+0.25", -2.0, 2.0, "le"), 1);
+    let plain = solve("x^2-x+0.25", -2.0, 2.0, "le");
+    assert_eq!(plain["result"]["intervals"].as_array().unwrap().len(), 1);
+    // cos(x)-1 is 0 by rounding for |x| below about 1e-8.
+    assert_eq!(edges("cos(x)-1", -2.0, 2.0, "lt"), 1);
+    // Real narrow ranges and close roots are not listed.
+    for r in ["lt", "le", "gt", "ge"] {
+        assert_eq!(edges("((x-0.7)^2-1e-20)*(x+1)", -2.0, 2.0, r), 0);
+        assert_eq!(edges("(x-0.7)*(x-0.7000001)*(x+1)", -2.0, 2.0, r), 0);
+        assert_eq!(edges("(x-0.5)^2", -2.0, 2.0, r), 0);
+        assert_eq!(edges("sin(100*x)^2-1e-24", -2.0, 1.0, r), 0);
+    }
+}

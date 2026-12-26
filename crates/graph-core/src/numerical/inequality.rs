@@ -50,6 +50,14 @@ pub struct Solution {
     /// ranges or touching points there.
     #[serde(skip_serializing_if = "core::ops::Not::not")]
     incomplete: bool,
+    /// Present only when some stretch between two neighbouring cuts,
+    /// narrower than a millionth of the window, has values next to its cuts
+    /// that are not small against the values inside it (or is 0
+    /// throughout): its edges, or the stretch itself, may come from rounding
+    /// (an expanded square such as x^2-x+0.25 near 0.5). Each entry is
+    /// [lo, hi]. Nothing is removed from the answer because of it.
+    #[serde(rename = "uncertainEdges", skip_serializing_if = "Vec::is_empty")]
+    uncertain_edges: Vec<[f64; 2]>,
 }
 
 pub fn solve(req: Request) -> Result<Solution> {
@@ -829,6 +837,47 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
     let mut selected = Vec::new();
     let mut intervals: Vec<Interval> = Vec::new();
     let mut points = Vec::new();
+    // A stretch narrower than a millionth of the window between two cuts
+    // (not a window end, not a jump: the value there is not small by
+    // nature) is uncertain when the values at and next to its cuts are more
+    // than EDGE_SHARE of the largest value at 31 points inside, or it is 0
+    // inside (main chat's criterion, dip-candidate/follow-up/FINDINGS.md
+    // item 4).
+    let mut uncertain_edges = Vec::new();
+    let size = |x: f64| {
+        work.set(work.get() + 1);
+        let v = p.eval(x);
+        if v.is_finite() {
+            v.abs()
+        } else {
+            f64::INFINITY
+        }
+    };
+    for pair in cuts.windows(2) {
+        let (lo, hi) = (pair[0], pair[1]);
+        let ends = lo == req.x_min || hi == req.x_max;
+        let jump = jumps.iter().any(|&(x, _)| x == lo || x == hi);
+        if hi - lo < span * 1e-6 && !ends && !jump {
+            let near = |c: f64| {
+                [
+                    libm::nextafter(c, f64::NEG_INFINITY),
+                    c,
+                    libm::nextafter(c, f64::INFINITY),
+                ]
+            };
+            let edge = near(lo)
+                .into_iter()
+                .chain(near(hi))
+                .map(size)
+                .fold(0.0, f64::max);
+            let inside = (1..32)
+                .map(|k| size(lo + (hi - lo) * (f64::from(k) / 32.0)))
+                .fold(0.0, f64::max);
+            if inside == 0.0 || edge > EDGE_SHARE * inside {
+                uncertain_edges.push([lo, hi]);
+            }
+        }
+    }
     for (piece, pair) in (0u32..).zip(cuts.windows(2)) {
         let (lo, hi) = (pair[0], pair[1]);
         // Classify the piece by a point where the function is not 0: the
@@ -918,12 +967,15 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
         },
         work: work.get(),
         incomplete,
+        uncertain_edges,
     })
 }
 
 /// The dips together get at most this many evaluations, about 20 ms here
 /// (sin(pi*x)^2-1e-9 with 511 dips takes about a third of it).
 const DIP_WORK: u32 = 300_000;
+/// See `uncertain_edges` in `solve_within`.
+const EDGE_SHARE: f64 = 0.1;
 
 enum Dip {
     /// The function crosses zero twice, at the first two numbers; the third
