@@ -53,9 +53,9 @@ export const sheetToolsCases = {
     await s.press("tools");
     const names = async () => (await s.lcd.locator("#sciLcdMenu button").allInnerTexts()).map(text => text.replace(/\s+/g, " ").trim());
     // The earlier items keep their numbers. Paste appears once something is copied.
-    assert.deepEqual(await names(), ["Calculus", "Complex", "Base-N", "Copy selection", "Fill range"]);
+    assert.deepEqual(await names(), ["Calculus", "Complex", "Base-N", "Copy selection", "Fill range", "clear"]);
     await s.press("back tools 4 exe back tools");
-    assert.deepEqual(await names(), ["Calculus", "Complex", "Base-N", "Copy selection", "Fill range", "Paste selection"]);
+    assert.deepEqual(await names(), ["Calculus", "Complex", "Base-N", "Copy selection", "Fill range", "Paste selection", "clear"]);
     await s.press("1");
     assert.equal(await s.page.locator("#card-scientific").getAttribute("data-lcd-app"), "calculus");
     // Other apps keep their own TOOLS.
@@ -736,6 +736,106 @@ export const sheetToolsCases = {
     await fillGroup(s).locator("button").click();
     await s.settle();
     assert.deepEqual((await s.document()).cells, { ...mine, B2: "=A2*2+$A$1", B3: "=A3*2+$A$1" });
+    return s;
+  },
+  async clear(open) {
+    // Contents only. The cells and what they hold are shown before they go.
+    const s = await open({ saved: { ...earlier({ ...mine, C1: "=A1+A2" }), tags: { A2: 2 } } });
+    const before = await kept(s);
+    await s.press("down");
+    await tools(s, "clear");
+    await s.press("down");
+    assert.match(await note(s).innerText(), /^clear A2:A3/);
+    await s.press("exe");
+    assert.match(await note(s).innerText(), /^clear A2:A3\n+A2: 20 · A3: 30/);
+    assert.deepEqual(await kept(s), before);
+    // BACK goes back to choosing, then out. So do HOME, a digit and a reload.
+    await s.press("back");
+    assert.doesNotMatch(await note(s).innerText(), /A2: 20/);
+    await s.press("back");
+    assert.equal(await note(s).count(), 0);
+    await tools(s, "clear");
+    await s.press("down exe home");
+    await s.page.locator("#sciHomeGrid [data-app=calculate]").click();
+    await s.app();
+    await s.cell("A1").waitFor();
+    assert.equal(await note(s).count(), 0);
+    await tools(s, "clear");
+    await s.press("down exe 7 back");
+    assert.deepEqual(await kept(s), before);
+    await tools(s, "clear");
+    await s.press("down exe");
+    assert.deepEqual(await kept(s), before);
+    await s.load();
+    await s.app();
+    await s.cell("A1").waitFor();
+    assert.deepEqual(await kept(s), before);
+    // Confirmed. Formulas that read the cells are worked out again.
+    assert.equal(await s.selected(), "A2");
+    await tools(s, "clear");
+    await s.press("down exe exe");
+    await s.settle();
+    const { A2, A3, ...rest } = before.cells;
+    assert.deepEqual(await kept(s), { ...before, cells: rest });
+    assert.equal((await s.cells()).C1, "10");
+    await tools(s, "Undo A2:A3");
+    await s.settle();
+    assert.deepEqual(await kept(s), before);
+    assert.equal((await s.cells()).C1, "30");
+    // Nothing there, nothing to ask and nothing new to undo.
+    await s.cell("D9").click();
+    await s.tab("cells");
+    await tools(s, "clear");
+    await s.press("up exe");
+    assert.equal(await note(s).count(), 0);
+    assert.equal(await offered(s, "Undo"), false);
+    assert.deepEqual(await kept(s), before);
+    return s;
+  },
+  async clearlater(open) {
+    // Undo brings back cleared cells, but never over something typed since.
+    const s = await open({ saved: earlier({ ...mine, A4: "40" }) });
+    await s.delay(400);
+    await tools(s, "clear");
+    await s.press("down down down exe");
+    assert.match(await note(s).innerText(), /A1: 10 · A2: 20 · A3: 30 · A4: 40/);
+    // Type on before the engine has answered.
+    await s.burst("exe down 2 1 exe");
+    await s.settle();
+    await s.delay(0);
+    assert.deepEqual((await s.document()).cells, { A2: "21", B1: mine.B1, D5: mine.D5 });
+    await tools(s, "Undo A1:A4");
+    await s.settle();
+    assert.deepEqual((await s.document()).cells, { ...mine, A2: "21", A4: "40" });
+    // A cell typed into and emptied again was changed later too. It stays empty.
+    await s.cell("A3").click();
+    await s.tab("cells");
+    await tools(s, "clear");
+    await s.press("down exe exe");
+    await s.press("5 exe");
+    await s.cell("A3").click();
+    await s.press("ac exe");
+    await s.settle();
+    await tools(s, "Undo");
+    await s.settle();
+    const { A3, ...rest } = mine;
+    assert.deepEqual((await s.document()).cells, { ...rest, A2: "21", A4: "40" });
+    // After a reload the History row from before the clearing brings all of it back.
+    const full = (await s.document()).cells;
+    await s.cell("A1").click();
+    await s.tab("cells");
+    await tools(s, "clear");
+    await s.press("down down down right exe exe");
+    await s.settle();
+    assert.deepEqual((await s.document()).cells, { D5: mine.D5 });
+    await s.load();
+    await s.app();
+    await s.cell("A1").waitFor();
+    assert.equal(await offered(s, "Undo"), false);
+    await s.page.locator("#historyList [data-entry-id]").nth(1).locator(".hcard-replay-btn").first().evaluate(button => button.click());
+    await s.cell("A4").filter({ hasText: "40" }).waitFor();
+    await s.settle();
+    assert.deepEqual((await s.document()).cells, full);
     return s;
   },
   async touch(open) {

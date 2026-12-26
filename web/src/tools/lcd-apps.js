@@ -646,7 +646,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       return node;
     };
     aimNote.replaceChildren(
-      t(aim.lost ? "sci.confirmRange" : { copy: "sci.keyCopy", paste: "sci.keyPaste", fill: "lcd.fill" }[aim.kind]), " ",
+      t(aim.lost && aim.kind !== "clear" ? "sci.confirmRange" : { copy: "sci.keyCopy", paste: "sci.keyPaste", fill: "lcd.fill", clear: "action.clear" }[aim.kind]), " ",
       el("bdi", { text: source + rectText(rect), attrs: { dir: "ltr" } }),
       ...(aim.lost ? [el("div", { className: "sheet-lost", text: cellTexts(aim.lost), attrs: { dir: "ltr" } })] : []),
       el("div", {}, [button("sci.keyConfirm", confirmAim), button("action.cancel", leaveAim)]),
@@ -788,7 +788,11 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       }
       let plan;
       if (kind === "paste") plan = pastePlan();
-      else if (aim.filled) plan = { next: new Map([...sources, ...aim.filled]), nextTags: tags };
+      else if (kind === "clear") {
+        // The contents only. Colors have their own button on the Formula tab.
+        plan = { next: new Map(sources), nextTags: tags };
+        worksheetWalk(rect, address => plan.next.delete(address));
+      } else if (aim.filled) plan = { next: new Map([...sources, ...aim.filled]), nextTags: tags };
       else {
         const source = sources.get(selected), origin = worksheetBounds(selected);
         if (!source) throw Error(t("sci.invalid"));
@@ -817,7 +821,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       keepUndo(rectText(rect), before);
       if (button) sheetSelect(selected);
       if (button && kind === "fill" && !aim.filled) changeTab("cells");
-      if (kind === "fill" || clip.cut || button) aim = null;
+      if (kind !== "paste" || clip.cut || button) aim = null;
       else aim.lost = aim.why = null;
       if (kind === "paste") {
         // A single cell moves on, so that EXE again continues down the column.
@@ -840,6 +844,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       { label: t("lcd.fill"), run: () => startAim("fill") },
       ...(clip ? [{ label: t("sci.keyPaste"), run: () => startAim("paste") }] : []),
       ...(undoCells().length ? [{ label: t("geo.undo") + " " + undo.range, run: undoLast }] : []),
+      { label: t("action.clear"), run: () => startAim("clear") },
     ];
   }
   function sheetSummary(address) {
