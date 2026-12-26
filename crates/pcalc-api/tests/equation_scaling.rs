@@ -761,3 +761,52 @@ fn rounding_noise_beside_an_expanded_multiple_root_is_not_a_range() {
         }
     }
 }
+
+#[test]
+fn a_root_at_zero_is_cut_at_zero_and_zero_plateaus_follow_the_relation() {
+    // Near a sampled 0 the values of x*(x-1e-6) underflow to 0 out to
+    // 2.5e-318; the cut belongs at 0 itself. Both signs, all relations, a
+    // triple root at 0, and a root at 0 behind a tiny factor.
+    let cases: [(&str, f64, f64, f64); 5] = [
+        ("x*(x-1e-6)", 0.0, 1e-6, 1.0),
+        ("x*(x+1e-6)", -1e-6, 0.0, 1.0),
+        ("-1*x*(x-1e-6)", 0.0, 1e-6, -1.0),
+        ("x^3*(x-1e-6)", 0.0, 1e-6, 1.0),
+        ("1e-200*x*(x-1e-6)", 0.0, 1e-6, 1.0),
+    ];
+    for (f, r1, r2, sign) in cases {
+        for (lo, hi) in [(-2.0, 2.0), (-3.0, 3.0)] {
+            for relation in ["le", "lt", "ge", "gt"] {
+                let want = product_set(&[r1, r2], lo, hi, sign, relation);
+                assert_eq!(
+                    set(&solve(f, lo, hi, relation)),
+                    want,
+                    "{f} {relation} on [{lo}, {hi}]"
+                );
+            }
+        }
+    }
+    // A stretch that is exactly 0 is in the answer for <= and >=, out of it
+    // for < and >; a true stretch with a subnormal edge keeps its edge.
+    let plateau = "max(0,x-0.25)";
+    assert_eq!(
+        set(&solve(plateau, -2.0, 2.0, "le")),
+        (vec![(-2.0, 0.25, true, true)], vec![])
+    );
+    assert_eq!(set(&solve(plateau, -2.0, 2.0, "lt")), (vec![], vec![]));
+    assert_eq!(
+        set(&solve(plateau, -2.0, 2.0, "ge")),
+        (vec![(-2.0, 2.0, true, true)], vec![])
+    );
+    assert_eq!(
+        set(&solve(plateau, -2.0, 2.0, "gt")),
+        (vec![(0.25, 2.0, false, true)], vec![])
+    );
+    assert_eq!(set(&solve("0*x", -2.0, 2.0, "lt")), (vec![], vec![]));
+    assert_eq!(
+        set(&solve("0*x", -2.0, 2.0, "le")),
+        (vec![(-2.0, 2.0, true, true)], vec![])
+    );
+    let edge = set(&solve("max(0,x-1e-310)", -1.0, 1.0, "le"));
+    assert_eq!(edge, (vec![(-1.0, 1e-310, true, true)], vec![]));
+}

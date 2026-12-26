@@ -203,6 +203,24 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
         // A stretch of a few spacings proves nothing: noise can fake it.
         Ok(checks >= 2)
     };
+    // Rounding noise can hold one sign at a few chosen points (the middle,
+    // doubling steps from the roots) by chance: an expanded (x-9.29)^3 near
+    // 9.29 gave a sliver 40 spacings wide. A real stretch between two roots
+    // is at least 64 spacings wide and has its sign at 16 evenly spaced
+    // points inside too; noise there flips from one number to the next.
+    let settled = |s1: f64, s2: f64, side: f64| -> Result<bool> {
+        let (lo, hi) = (s1.min(s2), s1.max(s2));
+        let big = lo.abs().max(hi.abs());
+        if hi - lo < 64.0 * (libm::nextafter(big, f64::INFINITY) - big) {
+            return Ok(false);
+        }
+        for k in 1..=16 {
+            if side * raw(lo + (hi - lo) * (f64::from(k) / 17.0))? <= 0.0 {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    };
     // A root exactly at `zero` (a sample, or a short number in a dip) can
     // hide a second one between it and the sample `far`: (x-0.5)*(x-0.501)
     // is 0 at 0.5 and negative up to 0.501. If the value just past the zero
@@ -245,31 +263,19 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
             } else {
                 libm::nextafter(second, zero)
             };
-            let real = between > 1e-7 * size
-                || (rising(zero, middle, side, gap)? && rising(inside, middle, side, 0.0)?);
+            // The steady rise is checked over the eighth of the stretch next
+            // to each root: the far side of the peak can be closer to one
+            // root than the middle is (x^3*(x-1e-6) peaks at 0.75e-6).
+            let eighth = (second - zero) * 0.125;
+            let real = settled(zero, second, side)?
+                && (between > 1e-7 * size
+                    || (rising(zero, zero + eighth, side, gap)?
+                        && rising(inside, inside - eighth, side, 0.0)?));
             Ok(real.then_some((second, next, beyond)))
         };
     // Two roots `s1` and `s2` with the sign `side` between them: real when
     // the middle has that sign and is clearly away from 0 (more than 1e-7 of
     // `size`) or the values rise steadily from both roots toward it.
-    // Rounding noise can hold one sign at a few chosen points (the middle,
-    // doubling steps from the roots) by chance: an expanded (x-9.29)^3 near
-    // 9.29 gave a sliver 40 spacings wide. A real stretch between two roots
-    // is at least 64 spacings wide and has its sign at 16 evenly spaced
-    // points inside too; noise there flips from one number to the next.
-    let settled = |s1: f64, s2: f64, side: f64| -> Result<bool> {
-        let (lo, hi) = (s1.min(s2), s1.max(s2));
-        let big = lo.abs().max(hi.abs());
-        if hi - lo < 64.0 * (libm::nextafter(big, f64::INFINITY) - big) {
-            return Ok(false);
-        }
-        for k in 1..=16 {
-            if side * raw(lo + (hi - lo) * (f64::from(k) / 17.0))? <= 0.0 {
-                return Ok(false);
-            }
-        }
-        Ok(true)
-    };
     let real_between = |s1: f64, s2: f64, side: f64, size: f64| -> Result<bool> {
         if !settled(s1, s2, side)? {
             return Ok(false);
@@ -287,8 +293,9 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
             })
         };
         let (i1, i2) = (inside(s1, s2)?, inside(s2, s1)?);
+        let eighth = (s2 - s1) * 0.125;
         Ok(between > 1e-7 * size
-            || (rising(i1, middle, side, 0.0)? && rising(i2, middle, side, 0.0)?))
+            || (rising(i1, i1 + eighth, side, 0.0)? && rising(i2, i2 - eighth, side, 0.0)?))
     };
     // Evaluations spent by `walk`, out of the same budget as the dip search.
     let walked = core::cell::Cell::new(0_u32);
@@ -480,12 +487,35 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
                     other = m;
                 }
             }
+            // Zeros past a sampled 0 that exist only because a product or
+            // power underflowed are not a stretch: x*(x-1e-6) is 0 out to
+            // 2.5e-318 that way, but its root is 0 itself. A true stretch
+            // (max(0, x-1e-310)) is 0 without underflow and keeps its edge.
             let beyond = raw(other)?;
-            if beyond.abs() < f64::MIN_POSITIVE && other.abs() >= f64::MIN_POSITIVE {
-                // The value just past the edge is subnormal at an ordinary x,
-                // so the zeros before it are underflow (x^3 or 1e-200*x^3
-                // near 0), not a stretch: keep the sampled zero. max(0, x)
-                // reaches subnormal values only at subnormal x.
+            // The same when the value just past the edge is subnormal at an
+            // ordinary x (x^3 or 1e-200*x^3 near 0); max(0, x) reaches
+            // subnormal values only at subnormal x. The search for a root
+            // beside it still runs (1e-200*x*(x-1e-6) is below 0 up to 1e-6).
+            if zero_end != sampled
+                && (p.zero_depends_on_underflow(zero_end)
+                    || (beyond.abs() < f64::MIN_POSITIVE && other.abs() >= f64::MIN_POSITIVE))
+            {
+                zero_end = sampled;
+            }
+            if zero_end == sampled
+                && beyond.abs() < f64::MIN_POSITIVE
+                && other.abs() >= f64::MIN_POSITIVE
+            {
+                // Nothing to classify as a jump: the edge is underflow.
+                let (far, far_value) = if fa == 0.0 { (b, fb) } else { (a, fa) };
+                let size = fa.abs().max(fb.abs());
+                if let Some((second, next, beyond)) = neighbour(zero_end, far, far_value, size)? {
+                    cuts.push(second);
+                    let (found, _, cut_short) =
+                        walk(second, next, beyond, [next, next], size, false)?;
+                    cuts.extend(found);
+                    incomplete |= cut_short;
+                }
                 Some(sampled)
             } else if beyond.abs() > fa.abs().max(fb.abs()) * 1e-7 {
                 // A jump between two neighbouring numbers: cut at the simpler
