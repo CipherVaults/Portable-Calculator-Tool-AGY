@@ -255,7 +255,8 @@ impl Parser<'_> {
                 if !minus {
                     self.pos += 1;
                 }
-                let a = self.expr(7, depth + 1)?;
+                // The operand of ᴇ is one number, signed or not: 2ᴇ-3i is (2ᴇ-3)×i.
+                let a = self.expr(if min > 9 { min } else { 7 }, depth + 1)?;
                 if minus {
                     Expr::Unary(Box::new(a))
                 } else {

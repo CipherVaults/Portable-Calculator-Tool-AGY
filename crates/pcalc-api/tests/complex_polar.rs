@@ -356,3 +356,28 @@ fn requests_from_before_this_change_still_work() {
     let reply = call("calc.complex.eval", json!({"expression":"1","letters":{}}));
     assert_eq!(reply["ok"], "false");
 }
+
+/// ᴇ takes only its sign and digits, so a sign must not pull in what follows.
+#[test]
+fn a_signed_exponent_ends_with_its_digits() {
+    for (expression, same) in [
+        ("1ᴇ-50i", "1ᴇ(-50)*i"),
+        ("1ᴇ−50i", "1ᴇ(-50)*i"),
+        ("2ᴇ+3i", "2000i"),
+        ("2ᴇ-3i+1", "1+0.002i"),
+        ("5-2ᴇ-3i", "5-0.002i"),
+        ("-2ᴇ-3i", "-0.002i"),
+        ("2ᴇ-3π", "0.002*π"),
+        ("2ᴇ-3(4)i", "0.008i"),
+        ("2ᴇ-3sqrt(4)i", "0.004i"),
+        ("2ᴇ-3^2", "0.000004"),
+        ("4ᴇ-2ᴇ1", "0.4"),
+        ("2ᴇ-3∠30", "0.002∠30"),
+        ("2∠3ᴇ-1", "2∠0.3"),
+        ("2^1ᴇ-1i", "2^0.1*i"),
+    ] {
+        let (a, b) = (eval(expression, "deg"), eval(same, "deg"));
+        assert_eq!(a["value"], b["value"], "{expression}");
+        assert_eq!(a["exact"], b["exact"], "{expression}");
+    }
+}

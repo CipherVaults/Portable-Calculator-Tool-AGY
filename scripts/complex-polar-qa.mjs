@@ -32,7 +32,8 @@ cases.guide = async page => {
 };
 cases.rectangular = async page => {
   await start(page, "rect", "rad");
-  await page.lines(["sqrt(-1)", "i"], ["2∠π", "-2"], ["2∠(1/3)π", "1+sqrt(3)i"], ["1/2+i/3", "1/2+(1/3)i"], ["5", "5"]);
+  await page.lines(["sqrt(-1)", "i"], ["2∠π", "-2"], ["2∠(1/3)π", "1+sqrt(3)i"], ["1/2+i/3", "1/2+(1/3)i"], ["5", "5"],
+    ["2ᴇ-3i", "(1/500)i"], ["1+2ᴇ-3i", "1+(1/500)i"]);
 };
 cases.real = async page => {
   await start(page, "real", "rad");
