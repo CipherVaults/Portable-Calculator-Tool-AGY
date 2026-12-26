@@ -112,6 +112,27 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
     let mut cuts = vec![a];
     // Cuts at a jump, with whether the relation holds there.
     let mut jumps: Vec<(f64, bool)> = Vec::new();
+    // A root at 0 seen through underflow: next to 0 the values of
+    // x*(x-1e-9)*(x-2e-6), or of 1e-200*x*..., round to 0, so a bisection
+    // stops at 1.2e-309 or 6.2e-111. When the function is exactly 0 at 0
+    // without underflow, and 0 only through underflow at the point found and
+    // half way back to 0, the root is 0.
+    let snap = |x: f64| -> Result<f64> {
+        let hidden =
+            |y: f64| -> Result<bool> { Ok(raw(y)? == 0.0 && p.zero_depends_on_underflow(y)) };
+        Ok(
+            if x != 0.0
+                && hidden(x)?
+                && hidden(x * 0.5)?
+                && raw(0.0)? == 0.0
+                && !p.zero_depends_on_underflow(0.0)
+            {
+                0.0
+            } else {
+                x
+            },
+        )
+    };
     // A sign change between a (value fa) and b (value fb), bisected to
     // neighbouring floats; None when it does not resolve to a root (a pole
     // or a jump between the two numbers).
@@ -164,7 +185,7 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
         if best.1.abs() > fa.abs().min(fb.abs()) * 1e-7 && !rounding_level {
             return Ok(None);
         }
-        Ok(Some(best.0))
+        Ok(Some(snap(best.0)?))
     };
     // From `from` toward `to`, in steps that double from `first` (at least
     // one spacing), the value keeps the sign `side` and grows with every
@@ -523,6 +544,14 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
                         walk(second, next, beyond, [next, next], size, false)?;
                     cuts.extend(found);
                     incomplete |= cut_short;
+                } else {
+                    // Or a pair of roots beyond it (1e-200*x^2*(x-1e-4)*
+                    // (x-0.002) at the sample 0).
+                    let (found, dip, cut_short) =
+                        walk(zero_end, far, far_value, [far, far], size, true)?;
+                    cuts.extend(found);
+                    dips.extend(dip);
+                    incomplete |= cut_short;
                 }
                 Some(sampled)
             } else if beyond.abs() > fa.abs().max(fb.abs()) * 1e-7 {
@@ -662,7 +691,7 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
             };
             match search_dip(&value, &nudged, lo, hi)? {
                 Dip::Range(first, last, x) => {
-                    cuts.extend([first, last]);
+                    cuts.extend([snap(first)?, snap(last)?]);
                     // Four roots in one dip ((x-0.8)*(x-0.8000001)*
                     // (x-0.8000002)*(x-0.8000005)): from the lowest point
                     // out to both crossings the values keep its sign unless

@@ -826,3 +826,53 @@ fn a_walk_step_on_a_point_outside_the_domain_says_incomplete() {
         assert!((50.0 / (x + 0.6)).sin().abs() < 1e-6, "{f}: end {x}");
     }
 }
+
+#[test]
+fn a_root_at_zero_hidden_by_underflow_is_cut_at_zero() {
+    // Next to 0 these products round to 0 (to 1e-309, or to 1e-111 behind a
+    // factor 1e-200), so a bisection used to stop short of 0 itself.
+    let simple: [(&str, &[f64], f64, f64, &str); 4] = [
+        (
+            "x*(x-(1e-09))*(x-(2e-06))",
+            &[0.0, 1e-9, 2e-6],
+            -7.0,
+            5.0,
+            "lt",
+        ),
+        (
+            "1e-200*x*(x-(-2e-05))*(x-(2e-09))",
+            &[-2e-5, 0.0, 2e-9],
+            -2.5,
+            1.7,
+            "ge",
+        ),
+        (
+            "x*(x-(2e-06))*(x-(0.01))",
+            &[0.0, 2e-6, 0.01],
+            -2.5,
+            1.7,
+            "gt",
+        ),
+        (
+            "-1*1e-200*x*(x-(0.0002))*(x-(0.01))",
+            &[0.0, 2e-4, 0.01],
+            -2.5,
+            1.7,
+            "lt",
+        ),
+    ];
+    for (f, roots, lo, hi, first) in simple {
+        let sign = if f.starts_with('-') { -1.0 } else { 1.0 };
+        for relation in [first, "le", "lt", "ge", "gt"] {
+            let want = product_set(roots, lo, hi, sign, relation);
+            assert_eq!(set(&solve(f, lo, hi, relation)), want, "{f} {relation}");
+        }
+    }
+    // A double root at the sample 0 behind 1e-200, with a pair of roots
+    // beside it: below 0 only between the pair.
+    let f = "1e-200*x^2*(x-(0.0001))*(x-(0.002))";
+    assert_eq!(
+        set(&solve(f, -3.0, 3.0, "lt")),
+        (vec![(1e-4, 2e-3, false, false)], vec![])
+    );
+}
