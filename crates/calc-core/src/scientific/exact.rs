@@ -12,10 +12,15 @@ use crate::fraction::{gcd, Fraction};
 
 const MAX_TERMS: usize = 12;
 const MAX_PI_POW: u8 = 4;
+/// Longest exact answer accepted back for reuse. One term with two 39-digit
+/// integers, a radical and pi stays below 160 bytes.
+const MAX_REUSE_BYTES: usize = 256;
+/// Largest radicand checked for square factors when an answer comes back.
+const MAX_REUSE_RADICAND: u64 = 1_000_000_000_000;
 
 /// Key `(pi_pow, rad)` orders pure rationals `(0, 1)` first, then algebraic surds `(0, r)`,
 /// then `pi` multiples `(1, 1)`, `(1, r)`, etc.
-#[derive(Clone, Default, Debug)]
+#[derive(Clone, Default, Debug, PartialEq, Eq)]
 pub(super) struct ExactVal(BTreeMap<(u8, i128), Fraction>);
 
 /// Result of attempting exact special-angle trigonometric evaluation.
@@ -56,7 +61,119 @@ fn exact_nth_root(val: u128, q: u32) -> Option<u128> {
     None
 }
 
+/// No square above 1 divides `n`. The divisor passes the cube root only once
+/// at most two prime factors remain, and those can only form one square.
+fn is_square_free(mut n: u64) -> bool {
+    let mut p = 2;
+    while p * p * p <= n {
+        if n.is_multiple_of(p) {
+            n /= p;
+            if n.is_multiple_of(p) {
+                return false;
+            }
+        }
+        p += if p == 2 { 1 } else { 2 };
+    }
+    let root = n.isqrt();
+    n == 1 || root * root != n
+}
+
+/// One term exactly as [`ExactVal::render`] writes it, without its sign.
+fn parse_term(text: &str, negative: bool) -> Option<((u8, i128), Fraction)> {
+    let (head, den) = match text.split_once('/') {
+        Some((head, den)) => (head, den.parse::<i128>().ok()?),
+        None => (text, 1),
+    };
+    let (mut num, mut rad, mut pi_pow) = (1, 1, 0);
+    for factor in head.split('*') {
+        if let Some(inner) = factor.strip_prefix("sqrt(") {
+            let r = inner.strip_suffix(')')?.parse::<u64>().ok()?;
+            if !(2..=MAX_REUSE_RADICAND).contains(&r) || !is_square_free(r) {
+                return None;
+            }
+            rad = i128::from(r);
+        } else if factor == "pi" {
+            pi_pow = 1;
+        } else if let Some(power) = factor.strip_prefix("pi^") {
+            pi_pow = power.parse().ok().filter(|p| *p <= MAX_PI_POW)?;
+        } else {
+            num = factor.parse::<i128>().ok()?;
+        }
+    }
+    if num <= 0 || den <= 0 {
+        return None;
+    }
+    let f = Fraction::new(if negative { -num } else { num }, den)?;
+    Some(((pi_pow, rad), f))
+}
+
 impl ExactVal {
+    /// Read back an answer that [`ExactVal::render`] wrote, next to its decimal.
+    /// This is data from a client or a saved file, not an expression. Anything
+    /// but the one canonical spelling, or a form that disagrees with the
+    /// decimal, yields `None`. The caller then has a rounded decimal only.
+    pub(super) fn reuse(text: &str, dec: Dec) -> Option<Self> {
+        if text.is_empty() || text.len() > MAX_REUSE_BYTES || !text.is_ascii() {
+            return None;
+        }
+        let mut out = Self::default();
+        let mut rest = if text == "0" { "" } else { text };
+        while !rest.is_empty() {
+            let negative = rest.starts_with('-');
+            let body = rest.strip_prefix(['+', '-']).unwrap_or(rest);
+            let end = body.find(['+', '-']).unwrap_or(body.len());
+            let (key, f) = parse_term(&body[..end], negative)?;
+            if out.0.insert(key, f).is_some() || out.0.len() > MAX_TERMS {
+                return None;
+            }
+            rest = &body[end..];
+        }
+        (out.clone().render() == text && out.agrees_with(dec)).then_some(out)
+    }
+
+    /// Decimal value of the whole form, and the size of its largest term.
+    fn projection(&self) -> Result<(Dec, Dec), NumError> {
+        let (mut sum, mut largest) = (Dec::ZERO, Dec::ZERO);
+        for (&(pi_pow, rad), &f) in &self.0 {
+            let mut term = Dec::from_parts(f.num < 0, f.num.unsigned_abs(), 0)?;
+            if rad != 1 {
+                term = term.mul(Dec::from_parts(false, rad.unsigned_abs(), 0)?.sqrt()?)?;
+            }
+            for _ in 0..pi_pow {
+                term = term.mul(Dec::PI)?;
+            }
+            term = term.div(Dec::from_parts(false, f.den.unsigned_abs(), 0)?)?;
+            if term.cmp_abs(largest).is_gt() {
+                largest = term.abs();
+            }
+            sum = sum.add(term)?;
+        }
+        Ok((sum, largest))
+    }
+
+    /// The same number, up to the rounding of decimal34 arithmetic. The bound
+    /// is relative to the largest term because terms can cancel.
+    fn agrees_with(&self, dec: Dec) -> bool {
+        let close = || -> Result<bool, NumError> {
+            let (value, largest) = self.projection()?;
+            let gap = value.sub(dec)?;
+            Ok(gap.is_zero()
+                || gap
+                    .cmp_abs(largest.mul(Dec::from_parts(false, 1, -30)?)?)
+                    .is_le())
+        };
+        close().unwrap_or(false)
+    }
+
+    /// Use the exact form's own decimal where cancellation inside the
+    /// expression has left the running decimal short of digits.
+    pub(super) fn settle(&self, dec: Dec) -> Dec {
+        if self.agrees_with(dec) {
+            return dec;
+        }
+        self.projection().map_or(dec, |(value, _)| value)
+    }
+
     fn term(pi_pow: u8, rad: i128, f: Fraction) -> Self {
         if f.num == 0 {
             Self::default()

@@ -29,13 +29,54 @@ pub const MAX_TOKENS: usize = 1024;
 /// Maximum recursion / nesting depth (parentheses, unary/power chains, function calls).
 pub const MAX_PAREN_DEPTH: usize = 64;
 
+/// Ans or a stored letter. `exact` is present only when the value is proven,
+/// never because its rounded digits look like a fraction.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Operand {
+    dec: Dec,
+    exact: Option<ExactVal>,
+}
+
+impl Operand {
+    /// A decimal that stands for itself, such as a typed one.
+    pub(crate) fn typed(dec: Dec) -> Self {
+        Self {
+            exact: ExactVal::from_literal(&dec.to_canonical_string()),
+            dec,
+        }
+    }
+
+    /// An earlier answer with the exact text the engine returned for it, if any.
+    pub(crate) fn answer(dec: Dec, claim: &ExactClaim) -> Self {
+        let exact = match claim {
+            ExactClaim::Unstated => return Self::typed(dec),
+            ExactClaim::Text(text) => ExactVal::reuse(text, dec),
+            ExactClaim::Unproven(_) => None,
+        };
+        Self { dec, exact }
+    }
+}
+
+/// What a request says about the exact value of an earlier answer.
+#[derive(Debug, Default, Deserialize)]
+#[serde(untagged)]
+pub enum ExactClaim {
+    Text(String),
+    /// `null`, or anything a damaged file may hold. Only the decimal is known.
+    Unproven(serde::de::IgnoredAny),
+    /// The field is absent, so the decimal is read as typed.
+    #[default]
+    #[serde(skip)]
+    Unstated,
+}
+
 /// Maximum number of trace steps emitted per evaluation.
 const MAX_STEPS: usize = 64;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum TokenKind {
     Number(String),
-    Bound(Dec),
+    Bound(Operand),
     Ident(String),
     Relation(String),
     Conversion(String, String),
@@ -63,7 +104,7 @@ struct Token {
     span: CalcSpan,
 }
 
-fn tokenize(input: &str, bindings: &BTreeMap<String, Dec>) -> Result<Vec<Token>, CalcError> {
+fn tokenize(input: &str, bindings: &BTreeMap<String, Operand>) -> Result<Vec<Token>, CalcError> {
     if input.len() > MAX_EXPR_BYTES {
         return Err(CalcError::new(
             "expression_too_long",
@@ -171,7 +212,7 @@ fn tokenize(input: &str, bindings: &BTreeMap<String, Dec>) -> Result<Vec<Token>,
             let raw = input.get(start..i).unwrap_or("");
             if let Some(value) = bindings.get(raw) {
                 tokens.push(Token {
-                    kind: TokenKind::Bound(*value),
+                    kind: TokenKind::Bound(value.clone()),
                     span: CalcSpan { start, end: i },
                 });
                 continue;
@@ -483,8 +524,7 @@ struct Parser<'a> {
     tokens: &'a [Token],
     pos: usize,
     angle_unit: AngleUnit,
-    ans: Dec,
-    ans_exact: Option<ExactVal>,
+    ans: Operand,
     steps: Vec<TraceStep>,
 }
 
@@ -815,8 +855,8 @@ impl<'a> Parser<'a> {
         match &tok.kind {
             TokenKind::Bound(value) => Ok((
                 EvalVal {
-                    dec: *value,
-                    exact: ExactVal::from_literal(&value.to_canonical_string()),
+                    dec: value.dec,
+                    exact: value.exact.clone(),
                     is_euler: false,
                 },
                 tok.span,
@@ -878,8 +918,8 @@ impl<'a> Parser<'a> {
                 if name == "ans" {
                     return Ok((
                         EvalVal {
-                            dec: self.ans,
-                            exact: self.ans_exact.clone(),
+                            dec: self.ans.dec,
+                            exact: self.ans.exact.clone(),
                             is_euler: false,
                         },
                         tok.span,
@@ -1556,14 +1596,38 @@ pub fn scientific_eval(
     angle_unit: AngleUnit,
     ans: Option<&str>,
 ) -> Result<SciEvalResult, CalcError> {
+    scientific_eval_reusing(expression, angle_unit, ans, &ExactClaim::Unstated)
+}
+
+/// [`scientific_eval`] with the exact form that the engine returned with `ans`.
+pub fn scientific_eval_reusing(
+    expression: &str,
+    angle_unit: AngleUnit,
+    ans: Option<&str>,
+    ans_exact: &ExactClaim,
+) -> Result<SciEvalResult, CalcError> {
+    let ans = match ans {
+        Some(raw) if !raw.trim().is_empty() => {
+            let dec = Dec::parse(raw)
+                .map_err(|e| CalcError::from_num(e, Some("ans".to_string()), None))?;
+            match ans_exact {
+                ExactClaim::Unstated => Operand {
+                    dec,
+                    exact: ExactVal::from_literal(raw.trim()),
+                },
+                claim => Operand::answer(dec, claim),
+            }
+        }
+        _ => Operand::typed(Dec::ZERO),
+    };
     scientific_eval_bound(expression, angle_unit, ans, &BTreeMap::new())
 }
 
 pub(crate) fn scientific_eval_bound(
     expression: &str,
     angle_unit: AngleUnit,
-    ans: Option<&str>,
-    bindings: &BTreeMap<String, Dec>,
+    ans: Operand,
+    bindings: &BTreeMap<String, Operand>,
 ) -> Result<SciEvalResult, CalcError> {
     let trimmed = expression.trim();
     if trimmed.is_empty() {
@@ -1574,13 +1638,6 @@ pub(crate) fn scientific_eval_bound(
             Some(CalcSpan { start: 0, end: 0 }),
         ));
     }
-    let ans_dec = match ans {
-        Some(raw) if !raw.trim().is_empty() => {
-            Dec::parse(raw).map_err(|e| CalcError::from_num(e, Some("ans".to_string()), None))?
-        }
-        _ => Dec::ZERO,
-    };
-
     let tokens = tokenize(trimmed, bindings)?;
     if tokens.is_empty() {
         return Err(CalcError::new(
@@ -1591,23 +1648,17 @@ pub(crate) fn scientific_eval_bound(
         ));
     }
 
-    let ans_exact = match ans {
-        Some(raw) if !raw.trim().is_empty() => ExactVal::from_literal(raw.trim()),
-        _ => Some(ExactVal::constant(0)),
-    };
-
     let mut parser = Parser {
         tokens: &tokens,
         pos: 0,
         angle_unit,
-        ans: ans_dec,
-        ans_exact,
+        ans,
         steps: vec![TraceStep {
             kind: StepKind::Input,
             text: trimmed.to_string(),
         }],
     };
-    let (val, _) = parser.expression(0, 0)?;
+    let (mut val, _) = parser.expression(0, 0)?;
     if let Some(extra) = parser.peek() {
         return Err(CalcError::new(
             "syntax_error",
@@ -1617,6 +1668,9 @@ pub(crate) fn scientific_eval_bound(
         ));
     }
 
+    if let Some(exact) = &val.exact {
+        val.dec = exact.settle(val.dec);
+    }
     let canon = val.dec.to_canonical_string();
     let display = val.dec.to_display_string();
     parser.steps.push(TraceStep {
