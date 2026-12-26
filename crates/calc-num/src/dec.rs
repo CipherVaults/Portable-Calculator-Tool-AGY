@@ -412,25 +412,19 @@ impl Dec {
         from_u256_round(neg, prod, exp)
     }
 
-    /// Accumulate products at 63 working digits and round to Decimal34 on return.
+    /// Accumulate exact products and round once, after signed cancellation.
     pub fn dot_product(a: &[Self], b: &[Self]) -> Result<Self, NumError> {
-        use crate::work::WorkDec;
         if a.len() != b.len() {
             return Err(NumError::Domain(
                 "Dot product dimensions must match.".to_owned(),
             ));
         }
-        a.iter()
-            .zip(b)
-            .try_fold(WorkDec::ZERO, |sum, (&x, &y)| {
-                sum.add(WorkDec::from_dec(x).mul(WorkDec::from_dec(y))?)
-            })?
-            .to_dec()
+        Self::sum_products(a, b)
     }
 
     /// Compute a*b-c*d without rounding nearly equal products before cancellation.
     /// The full 68-digit products fit in U256. When exponents are very different
-    /// use the guarded working format to align the terms.
+    /// use the signed column accumulator to align the terms.
     pub fn difference_of_products(a: Self, b: Self, c: Self, d: Self) -> Result<Self, NumError> {
         let (ea, ec) = (a.exp + b.exp, c.exp + d.exp);
         let common = ea.min(ec);
@@ -460,10 +454,7 @@ impl Dec {
                 return from_u256_round(signs.0, mag, common);
             }
         }
-        use crate::work::WorkDec;
-        let lhs = WorkDec::from_dec(a).mul(WorkDec::from_dec(b))?;
-        let rhs = WorkDec::from_dec(c).mul(WorkDec::from_dec(d))?;
-        lhs.sub(rhs)?.to_dec()
+        Self::sum_products(&[a, c.neg()], &[b, d])
     }
 
     /// Exact division with half-even rounding to 34 significant digits.

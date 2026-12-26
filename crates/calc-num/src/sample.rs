@@ -1,6 +1,7 @@
 //! Decimal sample moments for tests of means. A common offset can be much
 //! larger than both the variation and the difference from a specified mean.
 //! Keep weighted totals until the final contrast has been formed.
+mod reduction;
 use crate::work::{WorkDec, BASE};
 use crate::{Dec, NumError, PRECISION, SCI_EXP_MAX, SCI_EXP_MIN};
 
@@ -41,7 +42,7 @@ impl Total {
 
     // Resolve cancellation in integers across the whole exponent range
     // before retaining the leading digits for the guarded division.
-    fn value(mut self) -> Result<WorkDec, NumError> {
+    fn normalize(&mut self) -> Result<i128, NumError> {
         let mut carry = 0;
         for part in &mut self.0 {
             let v = *part + carry;
@@ -52,7 +53,7 @@ impl Total {
             return Err(NumError::Overflow);
         }
         let Some(&head) = self.0.iter().rev().find(|&&x| x != 0) else {
-            return Ok(WorkDec::ZERO);
+            return Ok(0);
         };
         let sign = head.signum();
         for part in &mut self.0 {
@@ -63,6 +64,11 @@ impl Total {
         if carry != 0 {
             return Err(NumError::Overflow);
         }
+        Ok(sign)
+    }
+
+    fn value(mut self) -> Result<WorkDec, NumError> {
+        let sign = self.normalize()?;
         let mut sum = WorkDec::ZERO;
         for (index, &limb) in self.0.iter().enumerate().rev() {
             if limb == 0 {

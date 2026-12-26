@@ -93,6 +93,38 @@ mod tests {
     }
 
     #[test]
+    fn dot_product_cancellation_outlives_a_working_precision_window() {
+        let huge = d("1e9999");
+        let tiny = d("1e-9999");
+        for (u, v) in [(Dec::ONE, Dec::ONE), (tiny, Dec::ONE), (huge, Dec::ONE)] {
+            assert_eq!(
+                Dec::dot_product(&[huge, u, huge.neg()], &[huge, v, huge]),
+                Ok(u)
+            );
+        }
+        assert_eq!(
+            Dec::dot_product(&[huge, tiny, huge.neg()], &[huge, tiny, huge]),
+            Err(NumError::Underflow)
+        );
+        // n(n-2) - (n-1)^2 = -1. Both products have 68 digits.
+        let n = d("9999999999999999999999999999999999");
+        let m = n.sub(Dec::ONE).unwrap();
+        let k = m.sub(Dec::ONE).unwrap();
+        assert_eq!(Dec::dot_product(&[n, m.neg()], &[k, m]), Ok(Dec::ONE.neg()));
+        // An arbitrarily small positive correction breaks an exact tie.
+        let midpoint = d("2000000000000000000000000000000001");
+        let expected = d("1000000000000000000000000000000001");
+        assert_eq!(
+            Dec::difference_of_products(midpoint, Dec::HALF, tiny.neg(), tiny),
+            Ok(expected)
+        );
+        assert_eq!(
+            Dec::difference_of_products(midpoint, Dec::HALF, tiny, tiny),
+            Ok(d("1e33"))
+        );
+    }
+
+    #[test]
     fn dot_product_uses_wide_accumulation_and_decimal34_range() {
         assert_eq!(
             Dec::dot_product(&[d("1e34"), Dec::ONE, d("-1e34")], &[Dec::ONE; 3]),

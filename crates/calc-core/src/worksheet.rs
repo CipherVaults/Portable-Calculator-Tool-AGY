@@ -1,14 +1,21 @@
 //! Exact list arithmetic and bounded, reproducible worksheet commands.
 mod random;
+mod reduction;
 use crate::algebra::{self, solver, Complex};
 use crate::assurance::Assurance;
 use crate::formula::{invalid, parse_bound, Context, Expr, Result};
 use calc_num::{AngleUnit, Dec};
+pub use reduction::Reduction;
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Request {
+    Reduce {
+        operation: Reduction,
+        values: Vec<Dec>,
+        frequency: Option<Vec<u32>>,
+    },
     Solver(solver::SolverRequest),
     MatrixBank(Box<crate::matrix_bank::Request>),
     Constant {
@@ -115,6 +122,8 @@ pub enum ListOp {
     Divide,
     Power,
     Cuml,
+    Min,
+    Max,
     Percent,
     Delta,
 }
@@ -133,6 +142,11 @@ pub enum Operand {
 #[derive(Serialize)]
 #[serde(untagged)]
 pub enum Output {
+    Reduced {
+        value: Dec,
+        #[serde(flatten)]
+        assurance: Assurance,
+    },
     Solver(solver::SolverOutput),
     MatrixBank(crate::matrix_bank::Output),
     Constant(crate::database::Constant),
@@ -314,6 +328,8 @@ fn list(
                 ListOp::Add => a.add(b),
                 ListOp::Subtract => a.sub(b),
                 ListOp::Multiply => a.mul(b),
+                ListOp::Min => Ok((*a).min(b)),
+                ListOp::Max => Ok((*a).max(b)),
                 ListOp::Power => crate::scientific::list_power(*a, b),
                 _ => a.div(b),
             })
@@ -327,6 +343,11 @@ pub fn run(request: Request) -> Result<Output> {
 
 pub fn run_detailed(request: Request) -> std::result::Result<Output, WorksheetError> {
     Ok(match request {
+        Request::Reduce {
+            operation,
+            values,
+            frequency,
+        } => reduction::reduce(operation, &values, frequency.as_deref())?,
         Request::Solver(req) => Output::Solver(solver::solve(req)?),
         Request::MatrixBank(req) => Output::MatrixBank(crate::matrix_bank::apply(*req)?),
         Request::Constant { key } => Output::Constant(crate::database::lookup(&key)?),
