@@ -512,3 +512,33 @@ fn a_narrow_range_beside_an_undefined_stretch_is_refused() {
         }
     }
 }
+
+#[test]
+fn a_root_on_a_sample_does_not_hide_the_next_root() {
+    // 0.5 is a sample on [-2, 2]; the second root, 0.501 or 0.499, lies in
+    // the same step. Expected sets are exact; ends are the literals' values.
+    let cases: [(&str, f64, f64); 2] = [
+        ("(x-0.5)*(x-0.501)", 0.5, 0.501),
+        ("(x-0.499)*(x-0.5)", 0.499, 0.5),
+    ];
+    for (f, r1, r2) in cases {
+        let neg = vec![(r1, r2, true, true)];
+        assert_eq!(set(&solve(f, -2.0, 2.0, "le")), (neg, vec![]), "{f} le");
+        let lt = vec![(r1, r2, false, false)];
+        assert_eq!(set(&solve(f, -2.0, 2.0, "lt")), (lt, vec![]), "{f} lt");
+        let gt = vec![(-2.0, r1, true, false), (r2, 2.0, false, true)];
+        assert_eq!(set(&solve(f, -2.0, 2.0, "gt")), (gt, vec![]), "{f} gt");
+        let ge = vec![(-2.0, r1, true, true), (r2, 2.0, true, true)];
+        assert_eq!(set(&solve(f, -2.0, 2.0, "ge")), (ge, vec![]), "{f} ge");
+        // The same with the sign reversed swaps the relations.
+        let g = format!("-1*{f}");
+        assert_eq!(
+            set(&solve(&g, -2.0, 2.0, "ge")),
+            set(&solve(f, -2.0, 2.0, "le")),
+            "{g}"
+        );
+    }
+    // Rounding noise beside an exact zero of an expanded square adds no
+    // range: x^2-x+0.25 is never negative.
+    assert_eq!(set(&solve("x^2-x+0.25", -2.0, 2.0, "lt")), (vec![], vec![]));
+}

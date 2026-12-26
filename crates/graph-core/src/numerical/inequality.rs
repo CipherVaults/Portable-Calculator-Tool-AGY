@@ -102,6 +102,60 @@ pub fn solve(req: Request) -> Result<Solution> {
     let mut cuts = vec![a];
     // Cuts at a jump, with whether the relation holds there.
     let mut jumps: Vec<(f64, bool)> = Vec::new();
+    // A sign change between a (value fa) and b (value fb), bisected to
+    // neighbouring floats; None when it does not resolve to a root (a pole
+    // or a jump between the two numbers).
+    let crossing = |a: f64, fa: f64, b: f64, fb: f64| -> Result<Option<f64>> {
+        let (mut lo, mut hi) = (a, b);
+        let mut best = if fa.abs() < fb.abs() {
+            (a, fa)
+        } else {
+            (b, fb)
+        };
+        // Bisect to neighbouring floats: a root at 0 needs far more than
+        // 64 halvings (sin(4*pi*x) stopped at 1e-22).
+        for _ in 0..1100 {
+            let m = lo + (hi - lo) * 0.5;
+            if m == lo || m == hi {
+                break;
+            }
+            // A 0 from underflow keeps its sign, so a triple root such
+            // as x^3*(x-1) at 0 is bisected to 0, not to 1e-108.
+            let fm = match raw(m)? {
+                0.0 => {
+                    let signed = p.eval_nudged(m);
+                    if signed.is_finite() {
+                        signed
+                    } else {
+                        0.0
+                    }
+                }
+                v => v,
+            };
+            if fm.abs() < best.1.abs() {
+                best = (m, fm);
+            }
+            if fm == 0.0 {
+                break;
+            }
+            if fm.is_sign_negative() == fa.is_sign_negative() {
+                lo = m;
+            } else {
+                hi = m;
+            }
+        }
+        // A root whose neighbouring floats both sit at rounding level is a
+        // crossing even when a grid point already lies on it (sin(4*pi*x)
+        // at 0.25 is 1.2e-16); a pole keeps large values on both sides.
+        let rounding_level = libm::nextafter(lo, hi) == hi && {
+            let scale = fa.abs().max(fb.abs()) * 1e-7;
+            raw(lo)?.abs() <= scale && raw(hi)?.abs() <= scale
+        };
+        if best.1.abs() > fa.abs().min(fb.abs()) * 1e-7 && !rounding_level {
+            return Ok(None);
+        }
+        Ok(Some(best.0))
+    };
     // The sample before `a`, to spot a dip between samples of one sign.
     let mut before: Option<(f64, f64)> = None;
     // Dips whose minimum lies strictly between samples, searched below.
@@ -115,57 +169,14 @@ pub fn solve(req: Request) -> Result<Solution> {
         let fb = eval(b)?;
         scale = scale.max(fb.abs());
         let root = if fa != 0.0 && fb != 0.0 && fa.is_sign_negative() != fb.is_sign_negative() {
-            let (mut lo, mut hi) = (a, b);
-            let mut best = if fa.abs() < fb.abs() {
-                (a, fa)
-            } else {
-                (b, fb)
-            };
-            // Bisect to neighbouring floats: a root at 0 needs far more than
-            // 64 halvings (sin(4*pi*x) stopped at 1e-22).
-            for _ in 0..1100 {
-                let m = lo + (hi - lo) * 0.5;
-                if m == lo || m == hi {
-                    break;
-                }
-                // A 0 from underflow keeps its sign, so a triple root such
-                // as x^3*(x-1) at 0 is bisected to 0, not to 1e-108.
-                let fm = match raw(m)? {
-                    0.0 => {
-                        let signed = p.eval_nudged(m);
-                        if signed.is_finite() {
-                            signed
-                        } else {
-                            0.0
-                        }
-                    }
-                    v => v,
-                };
-                if fm.abs() < best.1.abs() {
-                    best = (m, fm);
-                }
-                if fm == 0.0 {
-                    break;
-                }
-                if fm.is_sign_negative() == fa.is_sign_negative() {
-                    lo = m;
-                } else {
-                    hi = m;
+            match crossing(a, fa, b, fb)? {
+                Some(x) => Some(x),
+                None => {
+                    return Err(domain(
+                        "A discontinuity or unresolved crossing lies in the interval.",
+                    ))
                 }
             }
-            // A root whose neighbouring floats both sit at rounding level is a
-            // crossing even when a grid point already lies on it (sin(4*pi*x)
-            // at 0.25 is 1.2e-16); a pole keeps large values on both sides.
-            let rounding_level = libm::nextafter(lo, hi) == hi && {
-                let scale = fa.abs().max(fb.abs()) * 1e-7;
-                raw(lo)?.abs() <= scale && raw(hi)?.abs() <= scale
-            };
-            if best.1.abs() > fa.abs().min(fb.abs()) * 1e-7 && !rounding_level {
-                return Err(domain(
-                    "A discontinuity or unresolved crossing lies in the interval.",
-                ));
-            }
-            Some(best.0)
         } else if (fa == 0.0) != (fb == 0.0) {
             // One end is an exact zero: find where the zero stretch (or the
             // isolated zero) meets the nonzero values to the last float, so
@@ -205,6 +216,24 @@ pub fn solve(req: Request) -> Result<Solution> {
                 jumps.push((simpler, req.relation.holds(value)));
                 Some(simpler)
             } else {
+                // A root exactly on a sample can hide a second one in the
+                // same step: (x-0.5)*(x-0.501) is 0 at the sample 0.5 and
+                // negative up to 0.501. If the value just past the zero has
+                // the other sign from the next sample, that crossing is a cut
+                // too, when it resolves and the function between the two is
+                // clearly away from 0 (not rounding noise of an expanded
+                // square such as x^2-x+0.25 at 0.5).
+                let (far, far_value) = if fa == 0.0 { (b, fb) } else { (a, fa) };
+                if beyond.is_sign_negative() != far_value.is_sign_negative() {
+                    if let Some(second) = crossing(other, beyond, far, far_value)? {
+                        let between = raw(zero_end + (second - zero_end) * 0.5)?;
+                        if between.is_sign_negative() == beyond.is_sign_negative()
+                            && between.abs() > 1e-7 * fa.abs().max(fb.abs())
+                        {
+                            cuts.push(second);
+                        }
+                    }
+                }
                 Some(zero_end)
             }
         } else if fb == 0.0 {
