@@ -546,6 +546,12 @@ class FakeTransaction {
     this.db.factory.finished(this);
   }
 }
+// Only what storage.js uses of a key range: bound(first, last) with both ends, for text keys.
+globalThis.IDBKeyRange ??= class IDBKeyRange {
+  static bound(lower, upper) { return Object.assign(new IDBKeyRange(), { lower, upper }); }
+};
+const inRange = (range, key) => range.lower <= key && key <= range.upper;
+
 class FakeStore {
   constructor(tx, store) {
     this.tx = tx;
@@ -560,9 +566,9 @@ class FakeStore {
   getKey(key) {
     return this.tx.request(() => (this.store.records.has(key) ? key : undefined));
   }
-  getAll() {
+  getAll(range) {
     this.tx.db.factory.reads.getAll += 1;
-    return this.tx.request(() => [...this.store.records.keys()].sort().map((k) => structuredClone(this.store.records.get(k))));
+    return this.tx.request(() => [...this.store.records.keys()].filter((k) => !range || inRange(range, k)).sort().map((k) => structuredClone(this.store.records.get(k))));
   }
   getAllKeys() {
     this.tx.db.factory.reads.getAllKeys += 1;
@@ -585,7 +591,8 @@ class FakeStore {
   }
   delete(key) {
     return this.tx.request(() => {
-      if (this.store.records.has(key)) this.tx.write(this.store, key, undefined);
+      const keys = key instanceof IDBKeyRange ? [...this.store.records.keys()].filter((k) => inRange(key, k)) : [key];
+      for (const k of keys) if (this.store.records.has(k)) this.tx.write(this.store, k, undefined);
       return undefined;
     });
   }

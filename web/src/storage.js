@@ -40,6 +40,7 @@ import {
   canonicalNote,
   commitHistoryRows,
   commitNotes,
+  deleteKeys,
   fingerprint,
   idbReq,
   idbTxDone,
@@ -980,14 +981,14 @@ async function readHistoryEntries() {
 async function removeRowNotes(tx, { changes, oldRows }, removed) {
   const notesStore = tx.objectStore(NOTES_STORE);
   const gone = oldRows.filter((row) => row && changes.get(row.id) === null).map((row) => row.id);
-  const records = await Promise.all(gone.map((id) => idbReq(notesStore.get(id))));
-  for (let i = 0; i < gone.length; i++) {
-    if (records[i] == null) continue;
-    const checked = inspectRawSchemaVersion(records[i]);
+  const records = await readNoteRows(notesStore, gone);
+  for (const id of gone) {
+    if (!records.has(id)) continue;
+    const checked = inspectRawSchemaVersion(records.get(id));
     if (checked.status !== "ok") return "note_read_only";
-    removed.set(gone[i], checked.parsed);
-    notesStore.delete(gone[i]);
+    removed.set(id, checked.parsed);
   }
+  await deleteKeys(notesStore, [...records.keys()]);
   return null;
 }
 
@@ -996,10 +997,8 @@ async function fitRestoredRows(tx, { changes, counts }, entries, restore) {
   const notesStore = tx.objectStore(NOTES_STORE);
   const store = tx.objectStore(HISTORY_STORE);
   const ids = entries.map((entry) => entry.id);
-  const [rowsNow, notesNow] = await Promise.all([
-    Promise.all(ids.map((id) => idbReq(store.get(id)))),
-    Promise.all(ids.map((id) => idbReq(notesStore.get(id)))),
-  ]);
+  const [rowsNow, noteRows] = await Promise.all([readHistoryRows(store, ids), readNoteRows(notesStore, ids)]);
+  const notesNow = ids.map((id) => noteRows.get(id));
   const missing = [];
   for (let i = 0; i < ids.length; i++) {
     if (rowsNow[i] != null) {

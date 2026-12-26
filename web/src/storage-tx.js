@@ -110,6 +110,27 @@ export async function readNoteRows(store, ids) {
   return found;
 }
 
+// Deletes many rows with one request for each run of neighbours that all go, so that clearing a
+// full store is one request. The keys are read in the same transaction, in the store's order.
+export async function deleteKeys(store, ids) {
+  if (ids.length <= 32) {
+    for (const id of ids) store.delete(id);
+    return;
+  }
+  const gone = new Set(ids);
+  let first = null;
+  let last = null;
+  const flush = () => { if (first !== null) store.delete(IDBKeyRange.bound(first, last)); first = null; };
+  for (const key of await idbReq(store.getAllKeys())) {
+    if (!gone.has(key)) flush();
+    else {
+      first ??= key;
+      last = key;
+    }
+  }
+  flush();
+}
+
 // Null, absent and key order differ between the browser and desktop stores.
 function sameForm(value) {
   if (Array.isArray(value)) return value.map(sameForm);
@@ -234,10 +255,8 @@ export async function commitHistoryRows(db, { entries, deletedIds, uncapped = fa
     }
     total = nextTotal;
     protectedCount = nextProtectedCount;
-    for (const [id, entry] of changes) {
-      if (entry) store.put(entry);
-      else store.delete(id);
-    }
+    for (const entry of changes.values()) if (entry) store.put(entry);
+    await deleteKeys(store, [...changes].filter(([, entry]) => !entry).map(([id]) => id));
     if (importedNotes?.length) {
       const notesStore = tx.objectStore(NOTES_STORE);
       const there = new Set(await idbReq(notesStore.getAllKeys()));

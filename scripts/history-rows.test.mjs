@@ -1,7 +1,7 @@
 // The keyed read of many History rows must answer like one read per row.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fingerprint, jobWasStored, readHistoryRows } from "../web/src/storage-tx.js";
+import { deleteKeys, fingerprint, jobWasStored, readHistoryRows } from "../web/src/storage-tx.js";
 
 const rows = Array.from({ length: 60 }, (_, i) => ({ id: "r" + String(i).padStart(2, "0"), n: i }));
 rows[7] = { id: "r07", schemaVersion: 999 }; // A newer row and a damaged one come back as they are. The caller judges them.
@@ -55,4 +55,18 @@ test("an undo is done only when a removed entry is back too, and the worker can 
   assert.equal(await look([a], items, true, true), false);
   assert.equal(await look([a, full], items, true, true), true);
   assert.equal(await look([a, full], items, true, false), false);
+});
+
+test("many rows are deleted by runs of neighbours, and no other row goes", async () => {
+  globalThis.IDBKeyRange ??= { bound: (lower, upper) => ({ lower, upper }) };
+  const all = Array.from({ length: 200 }, (_, i) => "r" + i).sort(); // The store's own order: r0, r1, r10, r100 ...
+  for (const [gone, most] of [[all, 1], [all.filter((id) => id !== "r100"), 2], [all.filter((_, i) => i % 3), 67], [all.slice(20, 60), 1], [["r5", "r7", "missing"], 3], [[...all.slice(50), "missing"], 1]]) {
+    const left = new Set(all); let asked = 0;
+    await deleteKeys({
+      getAllKeys: () => { const q = {}; queueMicrotask(() => { q.result = all; q.onsuccess(); }); return q; },
+      delete: (key) => { asked += 1; for (const id of all) if (typeof key === "string" ? id === key : key.lower <= id && id <= key.upper) left.delete(id); },
+    }, [...gone].reverse());
+    assert.deepEqual([...left], all.filter((id) => !gone.includes(id)));
+    assert.ok(asked <= most, `${asked} requests`);
+  }
 });
