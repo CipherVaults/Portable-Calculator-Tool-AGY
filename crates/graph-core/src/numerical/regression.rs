@@ -51,22 +51,56 @@ fn valid(x: &[f64], y: &[f64]) -> Result<()> {
     }
     Ok(())
 }
-fn dot(a: &[f64], b: &[f64]) -> Result<f64> {
-    let mut s = SumAccumulator::default();
-    for (x, y) in a.iter().zip(b) {
-        s.add(x * y);
-    }
-    finite(s.value())
+// Normalize by an exact power of two before forming sums of squares.
+// This preserves nearby binary64 points even at large common offsets.
+fn normalized(values: &[f64]) -> (Vec<f64>, f64) {
+    let high = values.iter().map(|v| v.abs()).fold(0., f64::max);
+    let scale = if high > 0. {
+        libm::scalbn(1., libm::frexp(high).1 - 1)
+    } else {
+        1.
+    };
+    (values.iter().map(|&v| v / scale).collect(), scale)
 }
-fn shifted_correlation(x: &[f64], y: &[f64]) -> Result<Option<f64>> {
-    let mx = ShiftedMoments::compute(x, None)?;
-    let my = ShiftedMoments::compute(y, None)?;
+
+pub(super) fn determination(
+    y: &[f64],
+    residuals: impl Iterator<Item = f64>,
+    weights: Option<&[f64]>,
+) -> Result<Option<f64>> {
+    let (response, scale) = normalized(y);
+    let total = ShiftedMoments::compute(&response, weights)?.m2;
+    if total == 0. {
+        return Ok(None);
+    }
+    let mut sse = SumAccumulator::default();
+    for (i, r) in residuals.enumerate() {
+        let d = r / scale;
+        let w = weights.map_or(1., |ws| ws[i]);
+        let squared = d * d;
+        let weighted = squared * w;
+        sse.add(weighted);
+        sse.add(libm::fma(squared, w, -weighted));
+    }
+    Ok(Some(finite(1. - sse.value() / total)?))
+}
+
+pub(super) fn shifted_correlation(
+    x: &[f64],
+    y: &[f64],
+    weights: Option<&[f64]>,
+) -> Result<Option<f64>> {
+    let (x, _) = normalized(x);
+    let (y, _) = normalized(y);
+    let mx = ShiftedMoments::compute(&x, weights)?;
+    let my = ShiftedMoments::compute(&y, weights)?;
     if mx.m2 <= 0.0 || my.m2 <= 0.0 {
         return Ok(None);
     }
     let mut cross = SumAccumulator::default();
-    for (&xi, &yi) in x.iter().zip(y) {
-        cross.add(mx.centered(xi) * my.centered(yi));
+    for (i, (&xi, &yi)) in x.iter().zip(&y).enumerate() {
+        let w = weights.map_or(1., |ws| ws[i]);
+        cross.add(mx.centered(xi) * my.centered(yi) * w);
     }
     let r = finite(cross.value() / libm::sqrt(mx.m2) / libm::sqrt(my.m2))?.clamp(-1.0, 1.0);
     Ok(Some(r))
@@ -111,8 +145,193 @@ pub fn paired_weighted(
         assurance: crate::assurance::Assurance::new("centeredWeightedCovariance", &["Covariance uses frequency weights. Sample covariance uses the total frequency minus one."]),
     })
 }
+
+/// Weighted projection onto a line. Both public Statistics paths use this
+/// representation so a displayed mean rounded to the nearest float cannot
+/// silently move the origin of a forecast.
+#[derive(Clone, Copy)]
+pub(super) struct Line {
+    pub(super) slope: f64,
+    pub(super) intercept: f64,
+    pub(super) correlation: Option<f64>,
+    origin: f64,
+    baseline: f64,
+    offset: f64,
+    slope_tail: f64,
+    use_local: bool,
+}
+
+impl Line {
+    pub(super) fn fit(x: &[f64], y: &[f64], weights: Option<&[f64]>) -> Result<Self> {
+        let weighted = |f: &dyn Fn(usize) -> f64| -> Result<f64> {
+            let mut sum = SumAccumulator::default();
+            for i in 0..x.len() {
+                let w = weights.map_or(1., |ws| ws[i]);
+                let v = f(i);
+                if w == 1. {
+                    sum.add(v);
+                    continue;
+                }
+                let p = v * w;
+                sum.add(p);
+                sum.add(libm::fma(v, w, -p));
+            }
+            finite(sum.value())
+        };
+        // The public callers already removed zero-frequency observations.
+        // Do not form unscaled squared deviations just to get the mean.
+        let total = weights.map_or(x.len() as f64, |w| w.iter().sum());
+        let origin = x[0];
+        let mean_x = weighted(&|i| x[i] - origin)? / total;
+        let centered = |u: f64| (u - origin) - mean_x;
+        let scale = x.iter().map(|&u| centered(u).abs()).fold(0., f64::max);
+        if scale == 0. {
+            return Err(domain("Regression requires variation in x."));
+        }
+        let t: Vec<_> = x.iter().map(|&v| centered(v) / scale).collect();
+        // Two-column QR. Project the constant out first and cancel the
+        // column norms algebraically instead of dividing by sqrt(n) twice.
+        let xx = weighted(&|i| t[i] * t[i])?;
+        let project = |v: &[f64], primary: bool| -> Result<(f64, f64, Option<f64>)> {
+            let mean = weighted(&|i| v[i])? / total;
+            let size = v.iter().map(|&a| (a - mean).abs()).fold(0., f64::max);
+            if size == 0.0 {
+                return Ok((0., mean, None));
+            }
+            let z = |i: usize| (v[i] - mean) / size;
+            let xy = weighted(&|i| t[i] * z(i))?;
+            // Rescale the projection in powers of two so only the final
+            // coefficient, not a temporary product, can under/overflow.
+            let (sy, ey) = libm::frexp(size);
+            let (sx, ex) = libm::frexp(scale);
+            let normalized = (xy / xx) * (sy / sx);
+            let slope = libm::scalbn(normalized, ey - ex);
+            if primary
+                && (!slope.is_finite()
+                    || (slope.abs() < f64::MIN_POSITIVE
+                        && libm::scalbn(slope, ex - ey) != normalized))
+            {
+                return Err(crate::GraphError::new(
+                    "precision_loss",
+                    None,
+                    "The regression slope is outside the available resolution. Change units.",
+                    None,
+                ));
+            }
+            let intercept = finite(libm::fma(-slope, mean_x, mean))?;
+            let r = if primary {
+                let yy = weighted(&|i| z(i) * z(i))?;
+                Some(finite(xy / libm::sqrt(xx * yy))?.clamp(-1., 1.))
+            } else {
+                None
+            };
+            Ok((slope, intercept, r))
+        };
+        // Work with y - y0, even when the common offset is very large.
+        // Reproject the residual once to refine the slope. Retain its
+        // rounding tail for extrapolating the intercept in original units.
+        let baseline = y[0];
+        let residuals = |m: f64| -> Vec<f64> {
+            x.iter()
+                .zip(y)
+                .map(|(&xi, &yi)| shifted_residual(m, xi, yi, origin, baseline))
+                .collect()
+        };
+        let (initial, _, correlation) = project(&residuals(0.), true)?;
+        let slope = finite(initial + project(&residuals(initial), false)?.0)?;
+        let (slope_tail, offset, _) = project(&residuals(slope), false)?;
+        let mut intercept = SumAccumulator::default();
+        intercept.add(libm::fma(-slope, origin, baseline));
+        intercept.add(offset);
+        intercept.add(-slope_tail * origin);
+        let intercept = finite(intercept.value())?;
+        Ok(Self {
+            slope,
+            intercept,
+            use_local: intercept.abs() > scale * slope.abs(),
+            correlation,
+            origin,
+            baseline,
+            offset,
+            slope_tail,
+        })
+    }
+
+    pub(super) fn predict(&self, x: f64) -> f64 {
+        let dx = x - self.origin;
+        if !self.use_local || x == 0. {
+            return libm::fma(self.slope, x, self.intercept) + self.slope_tail * x;
+        }
+        self.baseline + libm::fma(self.slope, dx, libm::fma(self.slope_tail, dx, self.offset))
+    }
+
+    // Subtract before undoing the shift. At y=1e16 a genuine 1/3
+    // residual disappears if the prediction is rounded to binary64 first.
+    pub(super) fn residual(&self, x: f64, y: f64) -> f64 {
+        let difference = shifted_residual(self.slope, x, y, self.origin, self.baseline);
+        libm::fma(-self.slope_tail, x - self.origin, difference - self.offset)
+    }
+
+    pub(super) fn expression(&self) -> String {
+        // Expanding a fit at x=1e16 can lose whole units from a small y.
+        // Prefer the local representation when the intercept dominates.
+        if !self.use_local {
+            format!("(({:e})*x+({:e}))", self.slope, self.intercept)
+        } else {
+            format!(
+                "(({:e})+((x-({:e}))*({:e})+({:e})))",
+                self.baseline, self.origin, self.slope, self.offset
+            )
+        }
+    }
+}
+
+fn shifted_residual(slope: f64, x: f64, y: f64, origin: f64, baseline: f64) -> f64 {
+    let (dx, ex) = difference(x, origin);
+    let (dy, ey) = difference(y, baseline);
+    libm::fma(-slope, dx, dy) + libm::fma(-slope, ex, ey)
+}
+
+// Recover the rounding remainder when subtracting two observations.
+fn difference(a: f64, b: f64) -> (f64, f64) {
+    let d = a - b;
+    let z = d - a;
+    (d, (a - (d - z)) - (b + z))
+}
+
 pub fn fit(model: Model, x: Vec<f64>, y: Vec<f64>, forecast_at: Option<f64>) -> Result<Fit> {
     valid(&x, &y)?;
+    if matches!(model, Model::Linear) {
+        let line = Line::fit(&x, &y, None)?;
+        let predictions = x
+            .iter()
+            .map(|&xi| finite(line.predict(xi)))
+            .collect::<Result<Vec<_>>>()?;
+        let residuals = x
+            .iter()
+            .zip(&y)
+            .map(|(&xi, &yi)| finite(line.residual(xi, yi)))
+            .collect::<Result<Vec<_>>>()?;
+        // With an intercept R² = r². The scaled projections still work
+        // when squaring all responses directly would underflow to zero.
+        let squared = line.correlation.map(|r| r * r);
+        return Ok(Fit {
+            coefficients: vec![line.intercept, line.slope],
+            predictions,
+            residuals,
+            correlation: line.correlation,
+            forecast: forecast_at.map(|v| finite(line.predict(v))).transpose()?,
+            r_squared: squared,
+            r_squared_original: squared,
+            transformed_r: line.correlation,
+            transformed_r_squared: squared,
+            r_squared_scale: "original",
+            assurance: crate::assurance::Assurance::new(
+                "centeredScaledLeastSquares",
+                &["Predictions outside the observed range extrapolate."],
+            ),
+        });
+    }
     let size = if matches!(model, Model::Quadratic) {
         3
     } else {
@@ -135,89 +354,37 @@ pub fn fit(model: Model, x: Vec<f64>, y: Vec<f64>, forecast_at: Option<f64>) -> 
             })
             .collect()
     };
-    let tx = transform(&x, matches!(model, Model::Power | Model::Logarithmic))?;
-    let ty = transform(&y, matches!(model, Model::Power | Model::Exponential))?;
-    let mx_t = ShiftedMoments::compute(&tx, None)?;
-    let center = mx_t.display_mean()?;
-    let scale = tx
-        .iter()
-        .map(|&v| mx_t.centered(v).abs())
-        .fold(0.0, f64::max);
-    if scale == 0.0 {
-        return Err(domain("Regression has no independent x variation."));
+    let log_x = matches!(model, Model::Power | Model::Logarithmic);
+    let log_y = matches!(model, Model::Power | Model::Exponential);
+    let tx = transform(&x, log_x)?;
+    let ty = transform(&y, log_y)?;
+    // Use the same shifted QR and coordinate system as stats.regression.
+    // A displayed mean can round to a neighboring input at large offsets.
+    let p = super::models::Polynomial::fit(&tx, &ty, &vec![1.0; x.len()], size - 1)?;
+    let mut coefficients = p.expanded()?;
+    if log_y {
+        coefficients[0] = super::models::model_value(libm::exp(coefficients[0]), true)?;
     }
-    let t: Vec<_> = tx.iter().map(|&v| mx_t.centered(v) / scale).collect();
-    let mut columns = vec![vec![1.0; x.len()], t.clone()];
-    if size == 3 {
-        columns.push(t.iter().map(|a| a * a).collect());
+    let origin = p.response_origin(log_y);
+    let mut predictions = Vec::with_capacity(x.len());
+    let mut residuals = Vec::with_capacity(x.len());
+    for (&v, &observed) in tx.iter().zip(&y) {
+        let delta = p.response_delta(v, log_y);
+        predictions.push(super::models::model_value(origin + delta, log_y)?);
+        residuals.push(finite((observed - origin) - delta)?);
     }
-    let mut r = [[0.0; 3]; 3];
-    let mut c = [0.0; 3];
-    let mut q: Vec<Vec<f64>> = Vec::new();
-    for (j, mut col) in columns.into_iter().enumerate() {
-        for _ in 0..2 {
-            for (i, unit) in q.iter().enumerate() {
-                let proj = dot(&col, unit)?;
-                r[i][j] += proj;
-                for (a, b) in col.iter_mut().zip(unit) {
-                    *a -= proj * b;
-                }
-            }
-        }
-        let norm = libm::sqrt(dot(&col, &col)?);
-        if norm <= 1e-13 * libm::sqrt(x.len() as f64) {
-            return Err(domain("The regression design is rank deficient."));
-        }
-        r[j][j] = norm;
-        for v in &mut col {
-            *v /= norm;
-        }
-        c[j] = dot(&col, &ty)?;
-        q.push(col);
-    }
-    for j in (0..size).rev() {
-        for k in j + 1..size {
-            c[j] -= r[j][k] * c[k];
-        }
-        c[j] /= r[j][j];
-    }
-    let quadratic = c[2] / scale / scale;
-    let linear = c[1] / scale - 2.0 * quadratic * center;
-    let intercept = c[0] - center * (c[1] / scale - quadratic * center);
-    let exp = matches!(model, Model::Exponential | Model::Power);
-    let mut coefficients = vec![
-        finite(if exp { libm::exp(intercept) } else { intercept })?,
-        finite(linear)?,
-    ];
-    if size == 3 {
-        coefficients.push(finite(quadratic)?);
-    }
-    let predict = |v: f64| {
-        let a = (c[2] * v + c[1]) * v + c[0];
-        finite(if exp { libm::exp(a) } else { a })
-    };
-    let predictions = t.iter().copied().map(predict).collect::<Result<Vec<_>>>()?;
     let forecast = forecast_at
         .map(|value| {
-            let log_x = matches!(model, Model::Power | Model::Logarithmic);
             if log_x && value <= 0.0 {
                 return Err(domain("Forecast x must be positive for this model."));
             }
             let transformed = if log_x { libm::log(value) } else { value };
-            predict((transformed - center) / scale)
+            super::models::model_value(origin + p.response_delta(transformed, log_y), log_y)
         })
         .transpose()?;
-    let residuals: Vec<_> = y.iter().zip(&predictions).map(|(v, p)| v - p).collect();
-    let my = ShiftedMoments::compute(&y, None)?;
-    let sst = my.m2;
-    let sse = dot(&residuals, &residuals)?;
-    let r_squared_original = if sst > 0.0 {
-        Some(finite(1.0 - sse / sst)?)
-    } else {
-        None
-    };
+    let r_squared_original = determination(&y, residuals.iter().copied(), None)?;
     let transformed_r = if size == 2 {
-        shifted_correlation(&tx, &ty)?
+        shifted_correlation(&tx, &ty, None)?
     } else {
         None
     };
@@ -226,7 +393,7 @@ pub fn fit(model: Model, x: Vec<f64>, y: Vec<f64>, forecast_at: Option<f64>) -> 
         coefficients,
         predictions,
         residuals,
-        correlation: paired(x, y)?.correlation,
+        correlation: shifted_correlation(&x, &y, None)?,
         forecast,
         r_squared: r_squared_original,
         r_squared_original,

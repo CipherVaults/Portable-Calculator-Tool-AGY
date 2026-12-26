@@ -127,7 +127,21 @@ fn least_squares(mut cols: Vec<Vec<f64>>, y: &[f64], weights: &[f64]) -> Result<
     Ok(c)
 }
 
-struct Polynomial {
+// A transformed positive result cannot be exactly zero. The same holds
+// for a nonzero leading coefficient after a change of units.
+pub(super) fn model_value(value: f64, nonzero: bool) -> Result<f64> {
+    if nonzero && value == 0. {
+        return Err(crate::GraphError::new(
+            "precision_loss",
+            None,
+            "A nonzero model value is below the available resolution. Change units.",
+            None,
+        ));
+    }
+    finite(value)
+}
+
+pub(super) struct Polynomial {
     origin: f64,
     offset: f64,
     y_origin: f64,
@@ -135,7 +149,7 @@ struct Polynomial {
     ascending: Vec<f64>,
 }
 impl Polynomial {
-    fn fit(x: &[f64], y: &[f64], weights: &[f64], degree: usize) -> Result<Self> {
+    pub(super) fn fit(x: &[f64], y: &[f64], weights: &[f64], degree: usize) -> Result<Self> {
         let moments = ShiftedMoments::compute(x, Some(weights))?;
         let scale = finite(
             x.iter()
@@ -166,11 +180,26 @@ impl Polynomial {
             ascending: least_squares(cols, &dy, weights)?,
         })
     }
-    fn predict(&self, x: f64) -> f64 {
-        let t = ((x - self.origin) - self.offset) / self.scale;
-        self.y_origin + self.ascending.iter().rev().fold(0., |s, a| s * t + a)
+    // A local response coordinate keeps sub-ULP residuals available before
+    // adding a large baseline. Exponentiation restores the original units,
+    // so only the untransformed response has an additive baseline.
+    pub(super) fn response_origin(&self, log_y: bool) -> f64 {
+        if log_y {
+            0.0
+        } else {
+            self.y_origin
+        }
     }
-    fn expanded(&self) -> Result<Vec<f64>> {
+    pub(super) fn response_delta(&self, x: f64, log_y: bool) -> f64 {
+        let t = ((x - self.origin) - self.offset) / self.scale;
+        let delta = self.ascending.iter().rev().fold(0., |s, a| s * t + a);
+        if log_y {
+            libm::exp(self.y_origin + delta)
+        } else {
+            delta
+        }
+    }
+    pub(super) fn expanded(&self) -> Result<Vec<f64>> {
         let mut c = Vec::<f64>::new();
         for &v in self.ascending.iter().rev() {
             let mut next = vec![0.0; c.len() + 1];
@@ -183,6 +212,9 @@ impl Polynomial {
             c = next;
         }
         c[0] += self.y_origin;
+        if let (Some(&lead), Some(&expanded)) = (self.ascending.last(), c.last()) {
+            model_value(expanded, lead != 0.)?;
+        }
         c.into_iter().map(finite).collect()
     }
     fn expression(&self, x: &str) -> String {
@@ -208,21 +240,6 @@ struct Fitted {
     summary_points: Vec<[f64; 2]>,
 }
 
-fn correlation(x: &[f64], y: &[f64], weights: &[f64]) -> Option<f64> {
-    let mx = ShiftedMoments::compute(x, Some(weights)).ok()?;
-    let my = ShiftedMoments::compute(y, Some(weights)).ok()?;
-    if mx.m2 <= 0.0 || my.m2 <= 0.0 {
-        return None;
-    }
-    let cross = sum(x
-        .iter()
-        .zip(y)
-        .zip(weights)
-        .map(|((&xi, &yi), &w)| mx.centered(xi) * my.centered(yi) * w));
-    let r = cross / libm::sqrt(mx.m2) / libm::sqrt(my.m2);
-    r.is_finite().then(|| r.clamp(-1., 1.))
-}
-
 fn positive_log(x: f64) -> Result<f64> {
     if x > 0.0 {
         finite(libm::log(x))
@@ -238,7 +255,7 @@ fn transformed(values: &[f64], log: bool) -> Result<Vec<f64>> {
     }
 }
 
-fn least_squares_fit(model: Model, x: &[f64], y: &[f64], weights: &[f64]) -> Result<Fitted> {
+fn least_squares_fit(model: Model, x: &[f64], y: &[f64], weights: &[f64]) -> Result<(Fitted, f64)> {
     use Model::*;
     let degree = match model {
         Quadratic => 2,
@@ -253,36 +270,36 @@ fn least_squares_fit(model: Model, x: &[f64], y: &[f64], weights: &[f64]) -> Res
     let p = Polynomial::fit(&tx, &ty, weights, degree)?;
     let mut coefficients = p.expanded()?;
     if log_y {
-        coefficients[0] = finite(libm::exp(coefficients[0]))?;
+        coefficients[0] = model_value(libm::exp(coefficients[0]), true)?;
     }
     if model == ExponentialBase {
-        coefficients[1] = finite(libm::exp(coefficients[1]))?;
+        coefficients[1] = model_value(libm::exp(coefficients[1]), true)?;
     }
-    if matches!(model, LinearAxB | Quadratic | Cubic | Quartic) {
+    if matches!(model, Quadratic | Cubic | Quartic) {
         coefficients.reverse();
     }
     let mut expression = p.expression(if log_x { "ln(x)" } else { "x" });
     if log_y {
         expression = format!("exp({expression})");
     }
-    let evaluator = Box::new(move |v| {
-        let predicted = p.predict(if log_x { libm::log(v) } else { v });
-        if log_y {
-            libm::exp(predicted)
-        } else {
-            predicted
-        }
-    });
-    Ok(Fitted {
-        iterations: None,
-        coefficients,
-        evaluator,
-        expression,
-        r: (degree == 1)
-            .then(|| correlation(&tx, &ty, weights))
-            .flatten(),
-        summary_points: Vec::new(),
-    })
+    let origin = p.response_origin(log_y);
+    let evaluator =
+        Box::new(move |v| p.response_delta(if log_x { libm::log(v) } else { v }, log_y));
+    Ok((
+        Fitted {
+            iterations: None,
+            coefficients,
+            evaluator,
+            expression,
+            r: if degree == 1 {
+                super::regression::shifted_correlation(&tx, &ty, Some(weights))?
+            } else {
+                None
+            },
+            summary_points: Vec::new(),
+        },
+        origin,
+    ))
 }
 
 fn weighted_median(mut group: Vec<(f64, usize)>, count: usize) -> Result<f64> {
@@ -366,41 +383,87 @@ pub fn fit(req: Request) -> Result<Fit> {
     if total < size {
         return Err(domain("Insufficient observations for this regression."));
     }
-    let fitted = match req.model {
-        MedMed => med_med(&x, &y, &weights, total)?,
-        Sinusoidal => nonlinear::sinusoidal(&x, &y, &weights)?,
-        Logistic => nonlinear::logistic(&x, &y, &weights)?,
-        m => least_squares_fit(m, &x, &y, &weights)?,
+    let line = if matches!(req.model, LinearAxB | LinearABx) {
+        Some(super::regression::Line::fit(&x, &y, Some(&weights))?)
+    } else {
+        None
     };
-    let predict = |v: f64| finite((fitted.evaluator)(v));
+    let (fitted, response_origin) = if let Some(line) = line {
+        let coefficients = if req.model == LinearAxB {
+            vec![line.slope, line.intercept]
+        } else {
+            vec![line.intercept, line.slope]
+        };
+        (
+            Fitted {
+                coefficients,
+                expression: line.expression(),
+                r: line.correlation,
+                evaluator: Box::new(move |v| line.predict(v)),
+                summary_points: Vec::new(),
+                iterations: None,
+            },
+            0.,
+        )
+    } else {
+        match req.model {
+            MedMed => (med_med(&x, &y, &weights, total)?, 0.),
+            Sinusoidal => (nonlinear::sinusoidal(&x, &y, &weights)?, 0.),
+            Logistic => (nonlinear::logistic(&x, &y, &weights)?, 0.),
+            m => least_squares_fit(m, &x, &y, &weights)?,
+        }
+    };
+    let positive = matches!(req.model, ExponentialE | ExponentialBase | Power);
+    let restore = |delta: f64| model_value(response_origin + delta, positive);
+    let predict = |v: f64| restore((fitted.evaluator)(v));
     let mut predictions = vec![None; req.x.len()];
     let mut residuals = vec![None; req.x.len()];
-    let mut sse = SumAccumulator::default();
-    for (i, &w) in frequencies.iter().enumerate().filter(|(_, w)| **w > 0.) {
-        let prediction = predict(req.x[i])?;
-        let r = finite(req.y[i] - prediction)?;
+    for (i, _) in frequencies.iter().enumerate().filter(|(_, w)| **w > 0.) {
+        let delta = (fitted.evaluator)(req.x[i]);
+        let prediction = restore(delta)?;
+        let r = finite(match line {
+            Some(line) => line.residual(req.x[i], req.y[i]),
+            None => (req.y[i] - response_origin) - delta,
+        })?;
         predictions[i] = Some(prediction);
         residuals[i] = Some(r);
-        let squared = r * r;
-        let weighted = squared * w;
-        sse.add(weighted);
-        sse.add(libm::fma(squared, w, -weighted));
     }
-    let sse = finite(sse.value())?;
-    let mse = if total > size && req.model != MedMed {
-        Some(finite(sse / (total - size) as f64)?)
-    } else {
-        None
-    };
-    let y_moments = ShiftedMoments::compute(&y, Some(&weights))?;
-    let r_squared_original = if y_moments.m2 > 0.0 {
-        Some(finite(1.0 - sse / y_moments.m2)?)
-    } else {
-        None
+    let has_mse = total > size && req.model != MedMed;
+    let (residual_rms, mse) = {
+        // Scale before squaring, including when the unit of measurement
+        // makes the mean square too large or too small to represent.
+        let scale = residuals
+            .iter()
+            .flatten()
+            .map(|v| v.abs())
+            .fold(0., f64::max);
+        if scale == 0. {
+            (0., has_mse.then_some(0.))
+        } else {
+            let relative = sum(residuals.iter().zip(&frequencies).filter_map(|(v, &w)| {
+                let d = v.as_ref()? / scale;
+                Some(d * d * w)
+            }));
+            let rms = finite(scale * libm::sqrt(relative / total as f64))?;
+            let mse = has_mse
+                .then(|| scale * (scale * (relative / (total - size) as f64)))
+                .filter(|v| v.is_finite() && *v > 0.);
+            (rms, mse)
+        }
     };
     let transformed_r = fitted.r;
     let transformed_r_squared = fitted.r.map(|r| r * r);
-    let raw_correlation = correlation(&x, &y, &weights);
+    let (r_squared_original, raw_correlation) = if line.is_some() {
+        (transformed_r_squared, fitted.r)
+    } else {
+        let squared = super::regression::determination(
+            &y,
+            residuals.iter().flatten().copied(),
+            Some(&weights),
+        )?;
+        let raw = super::regression::shifted_correlation(&x, &y, Some(&weights))?;
+        (squared, raw)
+    };
     let (r_squared, r_squared_scale) = match req.model {
         MedMed | Sinusoidal | Logistic => (None, "none"),
         Quadratic | Cubic | Quartic => (r_squared_original, "original"),
@@ -437,7 +500,7 @@ pub fn fit(req: Request) -> Result<Fit> {
         excluded_rows,
         iterations: fitted.iterations,
         converged: fitted.iterations.map(|_| true),
-        residual_rms: libm::sqrt(sse / total as f64),
+        residual_rms,
         assurance,
         coefficients: fitted.coefficients,
         r: fitted.r,
