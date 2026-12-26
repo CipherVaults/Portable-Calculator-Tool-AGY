@@ -425,11 +425,13 @@
     "addressTitle": "Hücre adresi mi, üs mü?",
     "address": "`=2A1` formülü `A1` değerini ikiyle çarpar. `E2` değerini ikiyle çarpmak için `=2*E2` yazın. Çarpma işareti olmadığında `=2E2` ifadesi `2 × 10²`, yani `200` anlamına gelir.",
     "title": "Elektronik tablo",
-    "first": "Örnek sayfada birim fiyatı 6 olan iki ürünün toplamı 12’dir. C1 hücresinde {formula} bulunur. Boş bir sayfada ilk satırı oluşturmak için A1’i seçin, formül alanına 2 yazın ve {exe} tuşuna basın. Aynı şekilde B1’e 6, C1’e formülü girin.",
-    "check": "C1’de 12 görünmelidir. A1’i 3 yapınca 18 beklenir. Eski değer kalırsa {recalc} kullanın. Başka bir hücre üzerinden bile olsa kendi hücresine dönen formül döngü oluşturur.",
+    "first": "Örnek sayfada birim fiyatı 6 olan iki ürünün toplamı 12’dir. C1 hücresinde {formula} bulunur. Tabloda yazılan sayı seçili hücreye girer. {exe} sayıyı kaydeder ve bir hücre aşağı iner. Yeni bir belgede ilk sayı, örneğin yerine boş bir sayfa açar. Orada ilk satırı yeniden oluşturmak için A1’e 2, B1’e 6, C1’e formülü girin.",
+    "check": "C1’de 12 görünmelidir. A1’i seçip formül alanında 3 yapınca 18 beklenir. Eski değer kalırsa {recalc} kullanın. Başka bir hücre üzerinden bile olsa kendi hücresine dönen formül döngü oluşturur.",
     "chart": "A ve B sütunlarına üç sayı çifti koyup {range} grafiğini çizin. A sütunu x, B sütunu y değerini verir. Tek sütunda x satır numarasıdır. Sayı eksik olan satırlar atlanır.",
     "preserve": "CSV içe aktarmadan önce çalışma kitabını ad vererek kaydedin. İçe aktarma mevcut sayfanın yerini alır. Sonuçları korumak için değerleri, hesapları korumak için formülleri dışa aktarın. Eşleşmiş ölçümleri bir arada tutmak için satırları bütün olarak sıralayın.",
-    "cells": "Izgara A1 ile Z999 arasındadır ve 2048 dolu hücre alır. Formülle doldururken {cell} formülle birlikte kayar. {fixedCell} iki koordinatı da sabit tutar. Tabloda A1 ile A3 arasındaki hücrelerde 2, 4 ve 6 vardır."
+    "cells": "Izgara A1 ile Z999 arasındadır ve 2048 dolu hücre alır. Formülle doldururken {cell} formülle birlikte kayar. {fixedCell} iki koordinatı da sabit tutar. Tabloda A1 ile A3 arasındaki hücrelerde 2, 4 ve 6 vardır.",
+    "copying": "Tabloda {tools} menüsünü açın ve {copy} seçeneğini seçin. Hücreleri ok tuşlarıyla veya dokunarak işaretleyip {exe} tuşuna basın. Yeni yerin ilk hücresine gidin ve yeniden {exe} tuşuna basın. {back} kopyalamayı bitirir. {fill} seçili hücreyi işaretlediğiniz bütün hücrelere kopyalar.",
+    "replacing": "Dolu hücreler değiştirilmeden önce ekranda gösterilir ve bir kez daha {exe} tuşuna basmanız beklenir. Son yapıştırma veya doldurmanın değiştirdiği hücreleri geri getirmek için {tools} menüsünü açıp {undo} seçeneğini seçin. Sonradan yazdığınız hücreler değişmez. Sayfa yeniden yüklendikten sonra {undo} kullanılamaz. O zaman {history} bölümünden daha eski bir kaydı açın."
   },
   "financial": {
     "title": "Finans",

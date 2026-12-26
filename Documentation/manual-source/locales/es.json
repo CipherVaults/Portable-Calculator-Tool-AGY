@@ -425,11 +425,13 @@
     "addressTitle": "¿Dirección de celda o exponente?",
     "address": "`=2A1` duplica el valor de `A1`. Para duplicar el de `E2`, escribe `=2*E2`. Sin el signo de multiplicación, `=2E2` significa `2 × 10²`, es decir, `200`.",
     "title": "Hoja de cálculo",
-    "first": "En la hoja de ejemplo, dos artículos a 6 cada uno cuestan 12. C1 contiene {formula}. Para reproducir la primera fila en una hoja vacía, selecciona A1, escribe 2 en el campo de fórmula y pulsa {exe}. Introduce 6 en B1 y la fórmula en C1 del mismo modo.",
-    "check": "C1 debe mostrar 12. Cambia A1 a 3 y espera 18. Si sigue el valor anterior, usa {recalc}. Una fórmula que apunta a su propia celda, incluso a través de otra, crea un ciclo.",
+    "first": "En la hoja de ejemplo, dos artículos a 6 cada uno cuestan 12. C1 contiene {formula}. Un número escrito en la cuadrícula va a la celda seleccionada. {exe} lo guarda y baja una celda. En un documento nuevo, el primer número sustituye el ejemplo por una hoja vacía. Para rehacer allí la primera fila, introduce 2 en A1, 6 en B1 y la fórmula en C1.",
+    "check": "C1 debe mostrar 12. Selecciona A1, cámbialo a 3 en el campo de fórmula y espera 18. Si sigue el valor anterior, usa {recalc}. Una fórmula que apunta a su propia celda, incluso a través de otra, crea un ciclo.",
     "chart": "Pon tres pares de números en A y B y representa {range}. A aporta x y B aporta y. Con una sola columna, x es el número de fila. Se omiten las filas donde falta algún número.",
     "preserve": "Guarda el libro con un nombre antes de importar CSV. La importación reemplaza la hoja actual. Exporta valores para conservar resultados o fórmulas para conservar cálculos. Ordena filas enteras para mantener juntas las mediciones emparejadas.",
-    "cells": "La cuadrícula va de A1 a Z999 y admite 2048 celdas ocupadas. Al copiar una fórmula, {cell} se desplaza con ella. {fixedCell} fija ambas coordenadas. La tabla usa 2, 4 y 6 en A1 a A3."
+    "cells": "La cuadrícula va de A1 a Z999 y admite 2048 celdas ocupadas. Al copiar una fórmula, {cell} se desplaza con ella. {fixedCell} fija ambas coordenadas. La tabla usa 2, 4 y 6 en A1 a A3.",
+    "copying": "En la cuadrícula, abre {tools} y elige {copy}. Marca las celdas con las flechas o con un toque y pulsa {exe}. Ve a la primera celda del nuevo lugar y pulsa {exe} otra vez. {back} termina la copia. {fill} copia la celda seleccionada en todas las celdas que marques.",
+    "replacing": "Antes de reemplazar celdas ocupadas, la pantalla las muestra y espera otro {exe}. Para recuperar las celdas del último pegado o relleno, abre {tools} y elige {undo}. Las celdas en las que hayas escrito después no cambian. Al recargar la página, {undo} deja de estar disponible. En ese caso, abre una entrada anterior en {history}."
   },
   "financial": {
     "title": "Finanzas",
