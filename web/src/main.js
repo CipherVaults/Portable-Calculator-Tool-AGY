@@ -75,7 +75,6 @@ import {
   loadHistoryEntries,
   loadMemoryBank,
   loadNote,
-  loadNotes,
   patchHistoryEntry,
   pruneExpiredHistoryEntries,
   putHistoryEntriesBatch,
@@ -2246,11 +2245,6 @@ async function boot() {
         return;
       }
       nextCountdowns = cdCheck.result.doc;
-    }
-
-    if ((await loadNotes(b.notes.map((note) => note.id))).some((note) => note?._readOnly)) {
-      showImportStatus(t("import.errorFailed", { reason: t("note.errorReadOnly") }), true);
-      return;
     }
 
     if (b.historyEntries.length > 0) {

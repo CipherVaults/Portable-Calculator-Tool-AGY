@@ -2298,7 +2298,7 @@ async function readBeforeImport({ settings, countdowns, notes, history, local })
   }
   const oldNotes = await loadNotes(notes.map((note) => note.id));
   for (const [i, note] of notes.entries()) {
-    if (oldNotes[i]?._readOnly) return null;
+    if (oldNotes[i]?._readOnly) return { refused: t("note.errorReadOnly") };
     before.notes.push([note.id, oldNotes[i], fingerprint(note)]);
   }
   if (history.length) {
@@ -2581,6 +2581,7 @@ export async function runImport(plan, commit) {
       }
       before = await readBeforeImport({ ...plan, history });
       if (!before) return refused;
+      if (before.refused) return { ...refused, error: new Error(before.refused) };
       if (db) await putImportRecord(db, { id, before });
     } catch {
       return refused;
