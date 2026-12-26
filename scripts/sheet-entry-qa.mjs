@@ -34,7 +34,7 @@ function delaySheetAnswers() {
   };
 }
 
-async function openSheet(browser, server, { phone = false, saved = null } = {}) {
+export async function openSheet(browser, server, { phone = false, saved = null } = {}) {
   const page = await browser.newPage({
     viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 960 },
     isMobile: phone, hasTouch: phone,
@@ -113,7 +113,7 @@ async function openSheet(browser, server, { phone = false, saved = null } = {}) 
 }
 
 const cellList = cells => Object.entries(cells).map(([address, source]) => ({ address, source }));
-const earlier = (cells, fields = {}) => ({
+export const earlier = (cells, fields = {}) => ({
   // A document saved before a sheet could be typed into directly.
   fields: { address: "A1", source: cells.A1 ?? "", range: "A1", ...fields }, cells: cellList(cells), tags: {}, books: [], activeBook: "", stale: false,
 });
@@ -481,12 +481,12 @@ export const sheetEntryCases = {
   },
 };
 
-export async function verifySheetEntry(browser, server, names = Object.keys(sheetEntryCases)) {
+export async function verifySheetEntry(browser, server, names, cases = sheetEntryCases) {
   const results = [];
-  for (const name of names) {
+  for (const name of names ?? Object.keys(cases)) {
     const opened = [];
     try {
-      const s = await sheetEntryCases[name](async options => {
+      const s = await cases[name](async options => {
         const next = await openSheet(browser, server, options);
         opened.push(next);
         return next;
