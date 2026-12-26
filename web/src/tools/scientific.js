@@ -21,6 +21,7 @@ import { createStatLab } from "./stat-lab.js";
 import { drawGuide, drawSignature, normalOrderTag, normalSignature, savedWorksheetSource } from "./worksheet.js";
 import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay, worksheetListItems, worksheetHistoryRow, worksheetPreview, worksheetRelation } from "./worksheet.js";
 import { answerExact, exactAnswers, exactClaims } from "./exact-answers.js";
+import { answerForm, hasComplexInput, isComplexAnswer, polarText, polarViews, rectangularText, takeConversion, usedBindings } from "./complex-answer.js";
 import { createStatLists } from "./stat-lists.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
@@ -211,7 +212,8 @@ export function initScientificTool({
     formHosts = new Map(),
     results = new Map(),
     symbols = new Map(),
-    proofs = exactAnswers();
+    proofs = exactAnswers(),
+    polarForms = polarViews();
   const session = openInstrumentSession(surface);
   let started = isToolActive();
   const deferredForms = new Map(Object.entries(session.initial?.forms || {}));
@@ -618,8 +620,8 @@ export function initScientificTool({
   function worksheetView(host) {
     const invalid = expression.getAttribute("aria-invalid") === "true";
     const ready = evaluated && !invalid;
-    const { pretty, decimal, shown, format, mode } = answerPresentation();
-    const hasExact = ready && !worksheetText && exact && exact !== decimal;
+    const { pretty, decimal, shown, format, mode, proven, full } = answerPresentation();
+    const hasExact = ready && !worksheetText && proven && proven !== decimal;
     const paired = hasExact && format !== "dms" && pretty !== decimal;
     const decimalKind = mode === "ENG" ? t("sci.formatEng")
       : mode === "SCI" || decimal.includes(" × 10^") ? t("sci.formatSci") : t("sci.formatDecimal");
@@ -628,8 +630,8 @@ export function initScientificTool({
     renderWorksheet(host, {
       source: normalizeExpressionNumbers(expression.value),
       primary: ready ? { text: pretty || shown, kind: pretty ? exactKind : decimalKind } : null,
-      secondary: paired ? (pretty ? { text: decimal, kind: decimalKind } : { text: exact, kind: exactKind }) : null,
-      copyValue: pretty ? exact : worksheetText || (format === "dms" && dmsText) || canonical,
+      secondary: paired ? (pretty ? { text: decimal, kind: decimalKind } : { text: proven, kind: exactKind }) : null,
+      copyValue: pretty ? proven : worksheetText || (format === "dms" && dmsText) || full,
       latest: ready && canonical !== ans && !worksheetText ? ans : "",
       notice: error.classList.contains("hidden") ? "" : error.textContent,
       position: ready ? resultNotes?.nextSeries : null,
@@ -750,16 +752,33 @@ export function initScientificTool({
   }
   function answerPresentation() {
     const format = approximateDisplay ? "decimal" : resultFormat;
+    const view = polarAnswer();
+    const proven = view ? view.exact : exact;
     const pretty = evaluated && !worksheetText &&
-      (format === "mixed" ? textbookMixed(exact) : ["exact", "improper"].includes(format) ? exact : null);
+      (format === "mixed" ? textbookMixed(proven) : ["exact", "improper"].includes(format) ? proven : null);
     const mode = format === "eng" ? "ENG" : format === "sci" ? "SCI" : numberFormat;
-    let decimal = textbookDecimal(canonical, mode, displayPolicy);
+    const digits = value => textbookDecimal(value, mode, displayPolicy);
+    let decimal = view ? polarText(view, digits)
+      : isComplexAnswer(canonical) ? rectangularText(canonical, digits) : digits(canonical);
     // As in Distribution, keep a tiny nonzero result legible even under FIX.
     if (mode === "FIX" && resultNotes?.warnings?.includes(scaledResultNote) &&
         /^0(?:\.0*)?$/.test(decimal) && /[1-9]/.test(canonical.split(/[Ee]/)[0]))
       decimal = textbookDecimal(canonical, "NORM", displayPolicy);
     const shown = (evaluated && (worksheetText || (format === "dms" && dmsText))) || decimal;
-    return { format, mode, pretty, decimal, shown };
+    return { format, mode, pretty, decimal, shown, proven, full: view ? view.value : canonical };
+  }
+  // The answer as r∠θ in the current angle unit, if it is shown that way. A form that
+  // isn't known yet, as after a reload, is painted once the engine has answered.
+  function polarAnswer() {
+    if (!evaluated || worksheetText || answerForm(expression.value, complexMode, canonical) !== "polar") return null;
+    const ticket = [canonical, exact, angleUnit];
+    const view = polarForms.peek(...ticket);
+    if (view === undefined) polarForms.load(...ticket).then(found => {
+      if (!found || !evaluated || ticket.some((part, i) => part !== [canonical, exact, angleUnit][i])) return;
+      paintValue();
+      refreshWorksheet();
+    });
+    return view ?? null;
   }
   // The LCD has its own viewport. A tall stack of fractions can place
   // the input, answer or correction below it. Never move the whole page.
@@ -872,7 +891,7 @@ export function initScientificTool({
     const store = worksheetStore(source);
     if (!store && /(?:→|->)\s*(?:[A-Za-z]+|[Yy][0-9]+)?\s*$/.test(source) && !/(?:→|->)\s*List\s*Ans\s*$/i.test(source))
       throw Error(t("sci.assignHint"));
-    const formula = store ? store.expression : source;
+    const { formula, form } = takeConversion(store ? store.expression : source);
     if (store && (!formula || /(?:→|->)(?!\s*\[)/.test(formula))) throw Error(t("sci.assignHint"));
     let recall;
     if (hasFunctionVariable(formula)) {
@@ -890,7 +909,13 @@ export function initScientificTool({
       if (row.nextSeries === undefined) row.nextSeries = position;
     }
     if (store && (row.special || row.values || row.destination)) throw Error(t("sci.assignHint"));
-    if (!recall) return store ? { ...row, source } : row;
+    if (form && row.special) throw Error(t("sci.invalid"));
+    // The worksheet and History keep the text of the form that was shown.
+    if (!row.special && answerForm(source, complexMode, row.value) === "polar") {
+      const view = await polarForms.load(row.value, row.exact, unit);
+      if (view) row.display = view.value;
+    }
+    if (!recall) return { ...row, source };
     // Display and store the entered expression. Decimal rendering of a
     // binary64 graph value must never promise an exact answer.
     return { ...row, source, functionGraph:recall.snapshot, exact:null,
@@ -966,8 +991,7 @@ export function initScientificTool({
     const root = mathDocument(reduced);
     const complexAns = previousAns.endsWith("i");
     const complexSource = substituteScientificBindings(reduced, bindings);
-    const hasExplicitImaginary =
-      (complexAns && /\bans\b/i.test(reduced)) || /(?:^|[^a-zA-Z_])i(?![a-zA-Z_])/.test(complexSource);
+    const hasExplicitImaginary = (complexAns && /\bans\b/i.test(reduced)) || hasComplexInput(complexSource);
     const allowComplexExtension = complexMode !== "real";
     let r = null;
     if (hasExplicitImaginary) {
@@ -1014,8 +1038,9 @@ export function initScientificTool({
 
     async function evaluateComplex() {
       const args = { expression: complexSource, ans: previousAns };
-      const reply = await engineCall("calc.complex.eval", { ...args, angleUnit: unit });
-      // Older engines reject the added field. Their radian evaluator remains
+      const reply = await engineCall("calc.complex.eval", { expression: reduced, angleUnit: unit,
+        bindings: { ...usedBindings(reduced, bindings), Ans: previousAns }, exact: exacts });
+      // Older engines reject the added fields. Their radian evaluator remains
       // valid for radian sessions and expressions independent of angular units.
       if (reply.error?.code === "invalid_request" &&
           (unit === "rad" || !/\b(?:a?sin|a?cos|a?tan|arg)\s*\(/i.test(complexSource)))
@@ -1148,8 +1173,10 @@ export function initScientificTool({
           ...(first.arithmeticTier ? { arithmeticTier: first.arithmeticTier } : {}),
           ...(first.precision != null ? { precision: first.precision } : {}),
         };
+        const view = answerForm(source, complexMode, value) === "polar" && polarForms.peek(value, first.exact, unit);
+        const proven = view ? view.exact : first.exact;
         const result =
-          first.special || (first.exact && resultFormat === "exact" && !approximate ? first.exact : value);
+          first.special || (proven && resultFormat === "exact" && !approximate ? proven : first.display);
         await recordHistory({
           tool: "scientific",
           calculator: "scientific",
@@ -1163,7 +1190,7 @@ export function initScientificTool({
             settings: settings(),
             inputs,
             result,
-            steps: [source + worksheetRelation(first.capsule, first.functionGraph) + (summary || value)],
+            steps: [source + worksheetRelation(first.capsule, first.functionGraph) + (summary || first.display)],
           },
         });
       }

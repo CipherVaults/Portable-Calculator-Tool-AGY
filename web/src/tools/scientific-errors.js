@@ -61,6 +61,11 @@ const scientificMessages = new Map([
   ["Expression document exceeds its limit.", "sci.shortSteps"],
   ["Logarithm requires a positive argument and a positive base other than one.", "sci.logBase"],
   ["Negative base raised to an even-denominator rational exponent is undefined in real numbers.", "sci.realPower"],
+  // The complex evaluator has its own grammar.
+  ["Missing formula operand.", "sci.needNumber"],
+  ["Unexpected token in formula.", "sci.checkOrder"],
+  ["Missing closing parenthesis.", "sci.closeGroup"],
+  ["Unknown complex expression symbol.", "sci.checkExpression"],
   ["Factorial is undefined for negative integers.", "sci.negativeFact"],
   ["A difference needs two entries.", "sci.deltaPair"],
   ["Invalid random integer interval.", "sci.randomInterval"],
