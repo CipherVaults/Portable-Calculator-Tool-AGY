@@ -131,9 +131,34 @@ function financeValues(form, keys) {
 }
 const loanInputs = (form, solved) =>
   financeValues(form, FINANCE_MODES.tvm.fields.split(" ").filter(key => key !== solved));
-const SAMPLE_PAYMENT = { value: FINANCE_DEFAULTS.pmt, inputs: Object.fromEntries(
-  FINANCE_MODES.tvm.fields.split(" ").filter(key => key !== "pmt").map(key => [key, FINANCE_DEFAULTS[key]])) };
-const sameValues = (a, b) => Object.keys(a).every(key => a[key] === b[key]);
+const SAMPLE_INPUTS = Object.fromEntries(FINANCE_MODES.tvm.fields.split(" ")
+  .filter(key => key !== "pmt").map(key => [key, FINANCE_DEFAULTS[key]]));
+const SAMPLE_LOAN = JSON.stringify(Object.fromEntries(LOAN_FIELDS.map(key => [key, FINANCE_DEFAULTS[key]])));
+const SAMPLE_ORIGINS = [["tvm.pmt", SAMPLE_INPUTS], ["amortization.pmt", SAMPLE_INPUTS]];
+// Read back which lines hold an answer, and the inputs it was worked out from.
+function savedOrigins(text) {
+  try {
+    return Object.entries(JSON.parse(text)).filter(([line, inputs]) => /^(?:tvm|amortization)\.(?:n|rate|pv|pmt|fv)$/.test(line) &&
+      inputs && typeof inputs === "object" && Object.values(inputs).every(value => typeof value === "string"));
+  } catch {
+    return [];
+  }
+}
+// Thirty digits decide whether two inputs are the same. Solving a loan back and
+// forth can change the last of its 34 digits, as in 15000.00000000000000000000000000001.
+function thirtyDigits(value) {
+  const [, sign, whole, part = "", power = "0"] = /^([+-]?)(\d+)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(value) ?? [];
+  if (whole === undefined) return value;
+  let digits = (whole + part).replace(/^0+/, ""), scale = Number(power) - part.length;
+  if (digits.length > 30) {
+    scale += digits.length - 30;
+    digits = String((BigInt(digits.slice(0, 31)) + 5n) / 10n);
+  }
+  const kept = digits.replace(/0+$/, "");
+  return kept ? sign.replace("+", "") + kept + "e" + (scale + digits.length - kept.length) : "0";
+}
+const sameValues = (a, b, keys = Object.keys(a)) =>
+  keys.every(key => a[key] === b[key] || thirtyDigits(a[key]) === thirtyDigits(b[key] ?? "?"));
 
 function financialRequest(state, readList, locales, emptied) {
   const request = { mode: state.mode };
@@ -288,15 +313,19 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     ticket = 0,
     failure = "",
     failedField = "",
+    // The language that the message about it is in.
+    failedLocale = "",
     // The open calendar's date box, what it held at first, and the text that a choice may replace.
     picking = null,
-    // The value held by the line that Solve for has hidden, with the inputs it belongs to.
-    answer = null,
+    // Whether the line that Solve for has hidden holds an answer to its present form.
+    answered = false,
     // The loan that Loan amortization already received from Compound interest.
-    carried = JSON.stringify(Object.fromEntries(LOAN_FIELDS.map(key => [key, FINANCE_DEFAULTS[key]])));
+    carried = SAMPLE_LOAN;
   // Other calculations keep their lines while one is open.
   const shelf = new Map();
-  const solvedFrom = new Map([["pmt", SAMPLE_PAYMENT]]);
+  // Lines that hold an answer, with the inputs it came from. Typing in a line ends that.
+  const origins = new Map(SAMPLE_ORIGINS);
+  // Lines emptied because their answer had become old.
   const emptied = new Set();
   const forms = new Map();
   const mirrors = new Map();
@@ -314,23 +343,23 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
   resetLocales();
   const openForm = () => ({ state, locales });
   const solvedLine = () => state.mode === "tvm" ? state.solve : "";
-  // On the calculator an answer line is also an input line. Take over what the
-  // solved line holds as the answer to the inputs beside it. The sample payment
-  // belongs to the sample loan alone, whatever has been typed around it.
-  function adoptAnswer() {
-    const key = solvedLine();
-    answer = !key ? null : { value: financeValue(openForm(), key), inputs: loanInputs(openForm(), key) };
-    if (key === "pmt" && answer.value === SAMPLE_PAYMENT.value) answer = SAMPLE_PAYMENT;
+  // On the calculator an answer line is also an input line. The hidden line is an
+  // answer only if it was worked out from the inputs beside it now. Anything else
+  // in it was typed, or is being reused on purpose, and stays.
+  function matchesOrigin() {
+    const key = solvedLine(), inputs = key && origins.get("tvm." + key);
+    return Boolean(inputs) && sameValues(inputs, loanInputs(openForm(), key));
   }
-  const answerIsOld = () => Boolean(answer) && !sameValues(answer.inputs, loanInputs(openForm(), solvedLine()));
+  const answerIsOld = () => answered && !matchesOrigin();
   // Before the solved line is shown or passed on, empty it if its inputs have changed.
   function releaseAnswer() {
-    const key = solvedLine();
-    if (key && answerIsOld() && state[key]) {
-      state[key] = "";
-      emptied.add("tvm." + key);
-    }
-    answer = null;
+    if (answerIsOld()) emptyLine(solvedLine());
+    answered = false;
+  }
+  function emptyLine(key) {
+    state[key] = "";
+    origins.delete("tvm." + key);
+    emptied.add("tvm." + key);
   }
   function keepAnswer(value) {
     const key = solvedLine();
@@ -338,8 +367,8 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     state[key] = formatLocaleScalarInput(value);
     locales.set(key, getCurrentLocale());
     emptied.delete("tvm." + key);
-    answer = { value: financeValue(openForm(), key), inputs: loanInputs(openForm(), key) };
-    solvedFrom.set(key, answer);
+    origins.set("tvm." + key, loanInputs(openForm(), key));
+    answered = true;
   }
   function putAside() {
     releaseAnswer();
@@ -357,12 +386,16 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
       if (locales.has(key)) locales.set(key, loan.locales.get(key));
       emptied.delete("amortization." + key);
       if (emptied.has("tvm." + key)) emptied.add("amortization." + key);
+      origins.delete("amortization." + key);
+      if (origins.has("tvm." + key)) origins.set("amortization." + key, origins.get("tvm." + key));
     }
   }
   function translateDate(raw, from, to) {
     if (from === to || !raw.trim()) return { raw, locale: to };
     const { iso } = readFinanceDate(raw, from);
-    return iso ? { raw: iso, locale: to } : { raw, locale: from };
+    if (iso) return { raw: iso, locale: to };
+    // A refused 13/1/2024 is a date in the new language. The line below it says which.
+    return { raw, locale: readFinanceDate(raw, to).iso ? to : from };
   }
   function drawNotes(form) {
     for (const button of form.querySelectorAll("[data-finance-calendar]")) {
@@ -371,7 +404,10 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     }
     for (const note of form.querySelectorAll("[data-finance-note]")) {
       const key = note.dataset.financeNote;
-      const text = fieldNote(key);
+      // The message is below the last line. Repeat it at the box on the small screen.
+      const failed = failedField === key && form.dataset.financeSurface === "lcd";
+      const text = failed ? failure : fieldNote(key);
+      note.classList.toggle("lcd-error", failed);
       note.dir = isRtlLocale() ? "rtl" : "ltr";
       if (note.textContent !== text) note.textContent = text;
       note.hidden = !text;
@@ -433,14 +469,17 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     const caption = { field: financeCaption(key) };
     if (emptied.has(state.mode + "." + key)) return t("finance.answerCleared", caption);
     // A payment may be used on purpose with another term or rate. Keep it, and say so.
-    const solved = solvedFrom.get(key);
-    if (!solved || financeValue(openForm(), key) !== solved.value) return "";
-    const shown = financeFields(state).filter(name => Object.hasOwn(solved.inputs, name));
-    return shown.every(name => financeValue(openForm(), name) === solved.inputs[name])
+    const inputs = origins.get(state.mode + "." + key);
+    if (!inputs) return "";
+    const shown = financeFields(state).filter(name => Object.hasOwn(inputs, name));
+    return sameValues(inputs, financeValues(openForm(), shown), shown)
       ? "" : t("finance.answerEarlier", caption);
   }
   function refreshLocale() {
     const current = getCurrentLocale();
+    // The message about a box explains it in the language that has just been left.
+    const outdated = failedField && failedLocale !== current;
+    if (outdated) failure = failedField = "";
     for (const [key, previous] of locales) {
       if (composing.has(key)) continue;
       const raw = state[key];
@@ -473,13 +512,14 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
           for (const option of field.options) option.textContent = t(option.value === "true" ? "finance.begin" : "finance.end");
       }
       form.querySelector('[type="submit"]').textContent = t("action.calculate");
-      drawNotes(form);
+      if (outdated) drawFailure(form); else drawNotes(form);
     }
     for (const host of mirrors.values()) drawResult(host);
   }
   function setState(key, value) {
-    // Choosing the current calculation or target again changes nothing.
-    if ((key === "mode" || key === "solve") && value === state[key]) return;
+    // Choosing the current calculation or target again changes nothing. Nor does
+    // DEL at the start of a line.
+    if (value === state[key]) return;
     ticket++;
     failure = failedField = "";
     result = null;
@@ -490,11 +530,13 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
       resetLocales(kept && Object.fromEntries(kept.locales));
       if (value === "amortization") carryLoan();
       refreshLocale();
-      adoptAnswer();
+      answered = matchesOrigin();
     } else {
       if (key === "solve") releaseAnswer();
       state[key] = value;
       emptied.delete(state.mode + "." + key);
+      origins.delete(state.mode + "." + key);
+      if (key === "solve") answered = matchesOrigin();
       if (locales.has(key) && !composing.has(key)) locales.set(key, getCurrentLocale());
     }
     for (const [surface, form] of forms) {
@@ -680,7 +722,18 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     const fields = { mode: state.mode, solve: state.solve };
     for (const key of FINANCE_MODES[state.mode].fields.split(" ")) fields[key] = state[key];
     if (answerIsOld()) fields[state.solve] = "";
+    saveOrigins(fields, line => line.startsWith(state.mode + "."));
     return { fields, numberLocales: Object.fromEntries(locales) };
+  }
+  // The limit for one saved line is 4096 characters.
+  function saveLine(fields, name, text) {
+    if (text.length <= 4096) fields[name] = text;
+  }
+  function saveOrigins(fields, wanted) {
+    const old = answerIsOld() ? "tvm." + state.solve : "";
+    saveLine(fields, "origins", JSON.stringify(Object.fromEntries(
+      [...origins].filter(([line]) => wanted(line) && line !== old))));
+    saveLine(fields, "emptied", [...emptied, ...(old ? [old] : [])].filter(wanted).join(" "));
   }
   // A session keeps every calculation that was used. History keeps only its own.
   function capture() {
@@ -693,8 +746,8 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
         if (kept.locales.has(key)) saved.numberLocales[mode + "-" + key] = kept.locales.get(key);
       }
     }
-    // The limit for one saved line is 4096 characters.
-    if (carried.length <= 4096) saved.fields.carried = carried;
+    saveLine(saved.fields, "carried", carried);
+    saveOrigins(saved.fields, () => true);
     return saved;
   }
   function restoreShelf({ fields, numberLocales }) {
@@ -718,6 +771,21 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
       const control = form.querySelector('[data-finance-field="' + key + '"]');
       if (control) updateDraftText(control, text);
     }
+  }
+  function restoreOrigins(fields, one) {
+    const wanted = line => !one || line.startsWith(state.mode + ".");
+    if (typeof fields.origins === "string") {
+      for (const [line, inputs] of savedOrigins(fields.origins)) if (wanted(line)) origins.set(line, inputs);
+      for (const line of (typeof fields.emptied === "string" ? fields.emptied : "").split(" ")) if (line && wanted(line)) emptied.add(line);
+      return;
+    }
+    // Earlier versions did not record this. Their sample payment is recognizable.
+    // Hidden beside another loan it is not an answer, so do not offer it as one.
+    const sample = form => form && financeValue(form, "pmt") === FINANCE_DEFAULTS.pmt;
+    const kept = mode => state.mode === mode ? openForm() : shelf.get(mode);
+    for (const mode of ["tvm", "amortization"])
+      if (wanted(mode + ".") && (!kept(mode) || sample(kept(mode)))) origins.set(mode + ".pmt", SAMPLE_INPUTS);
+    if (solvedLine() === "pmt" && sample(openForm()) && !matchesOrigin()) emptyLine("pmt");
   }
   async function calculate(save = true, show = save) {
     const current = ++ticket;
@@ -759,13 +827,15 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
       if (ticket !== current) return;
       failure = e.message;
       failedField = e.financeField ?? "";
+      failedLocale = getCurrentLocale();
       // Return to the box that needs correcting. When its form is already open, leave
       // it in place: drawing it again would send the next key to another box.
       if (show && (state.solve === "irr" || (failedField && !forms.get("lcd")?.isConnected))) changeTab("parameters");
       result = null;
       for (const host of mirrors.values()) drawResult(host);
       for (const form of forms.values()) drawFailure(form);
-      if (show && failedField) forms.get("lcd")?.querySelector('[role="alert"]').scrollIntoView({ block: "nearest" });
+      if (show && failedField)
+        forms.get("lcd")?.querySelector('[data-finance-note="' + failedField + '"]').parentElement.scrollIntoView({ block: "nearest" });
     }
   }
   function makeForm(surface) {
@@ -827,10 +897,19 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
       return true;
     },
     restore(data, commit = true) {
-      const fields = data?.fields;
-      if (fields && Object.hasOwn(FINANCE_MODES, fields.mode)) {
-        putAside();
-        restoreShelf(data);
+      const fields = data?.fields, known = Boolean(fields) && Object.hasOwn(FINANCE_MODES, fields.mode);
+      if (known) {
+        // A History entry replaces one calculation. A session, such as an opened
+        // project, replaces them all.
+        if (data.workbench) {
+          putAside();
+          for (const line of [...origins.keys(), ...emptied])
+            if (line.startsWith(fields.mode + ".")) { origins.delete(line); emptied.delete(line); }
+        } else {
+          for (const store of [shelf, origins, emptied]) store.clear();
+          carried = SAMPLE_LOAN;
+          restoreShelf(data);
+        }
         state = financeDefaults(fields.mode);
         for (const key of FINANCE_MODES[fields.mode].fields.split(" "))
           if (typeof fields[key] === "string") state[key] = fields[key];
@@ -839,8 +918,8 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
       failure = failedField = "";
       result = null;
       resetLocales(data?.numberLocales);
-      for (const name of emptied) if (name.startsWith(state.mode + ".")) emptied.delete(name);
-      adoptAnswer();
+      if (known) restoreOrigins(fields, Boolean(data.workbench));
+      answered = matchesOrigin();
       ticket++;
       for (const [surface, form] of forms) drawForm(form, surface);
       for (const host of mirrors.values()) drawResult(host);
