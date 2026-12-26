@@ -542,3 +542,31 @@ fn a_root_on_a_sample_does_not_hide_the_next_root() {
     // range: x^2-x+0.25 is never negative.
     assert_eq!(set(&solve("x^2-x+0.25", -2.0, 2.0, "lt")), (vec![], vec![]));
 }
+
+#[test]
+fn every_dip_is_searched_past_128() {
+    // sin(pi*x)^2 - 1e-9 < 0 holds within 1.0066e-5 of each integer
+    // (asin(sqrt(1e-9))/pi). With 129 and 130 integers in the window, and the
+    // window shifted so no integer is a sample, every range is found.
+    let half = 1.006_584_242_e-5;
+    for (lo, hi, n) in [
+        (0.4871, 129.4871, 129),
+        (0.4871, 130.4871, 130),
+        (0.1234, 127.1234, 127),
+    ] {
+        let out = solve("sin(pi*x)^2-1e-9", lo, hi, "lt");
+        assert!(out["result"].get("incomplete").is_none(), "{out}");
+        assert_eq!(out["result"]["coverage"], "sampledSignChangesInWindow");
+        let s = set(&out);
+        assert_eq!(s.0.len(), n, "[{lo}, {hi}]");
+        for (k, &(a, b, lc, hc)) in s.0.iter().enumerate() {
+            let centre = (k + 1) as f64;
+            assert!(
+                (a - (centre - half)).abs() < 1e-9
+                    && (b - (centre + half)).abs() < 1e-9
+                    && !lc
+                    && !hc
+            );
+        }
+    }
+}

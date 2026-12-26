@@ -45,9 +45,19 @@ pub struct Solution {
     points: Vec<f64>,
     coverage: &'static str,
     work: u32,
+    /// Present, and true, only when some dips between samples were not
+    /// searched because the work limit ran out: the set may miss narrow
+    /// ranges or touching points there.
+    #[serde(skip_serializing_if = "core::ops::Not::not")]
+    incomplete: bool,
 }
 
 pub fn solve(req: Request) -> Result<Solution> {
+    solve_within(req, DIP_WORK)
+}
+
+/// `solve` with the dip search limited to `dip_work` evaluations.
+fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
     const COUNT: u32 = 1024;
     let span = finite(req.x_max - req.x_min)?;
     if span <= 0.0 {
@@ -272,10 +282,18 @@ pub fn solve(req: Request) -> Result<Solution> {
         a = b;
         fa = fb;
     }
-    // Search every dip or none, so the answer never depends on where the
-    // work ran out. Beyond the limit the sampled answer stands.
-    if dips.len() <= MAX_DIPS {
+    // Search every dip. A dip needs three samples, so there are at most
+    // COUNT / 2 of them; the work is bounded by DIP_WORK evaluations. If that
+    // runs out, the remaining dips are not searched and the reply says so
+    // (incomplete: true, its own coverage value) instead of looking complete.
+    let mut incomplete = false;
+    {
+        let start = work.get();
         for (lo, hi) in dips {
+            if work.get() - start >= dip_work {
+                incomplete = true;
+                break;
+            }
             let value = |x: f64| {
                 work.set(work.get() + 1);
                 p.eval(x)
@@ -376,13 +394,19 @@ pub fn solve(req: Request) -> Result<Solution> {
     Ok(Solution {
         intervals,
         points,
-        coverage: "sampledSignChangesInWindow",
+        coverage: if incomplete {
+            "sampledSignChangesInWindowDipSearchIncomplete"
+        } else {
+            "sampledSignChangesInWindow"
+        },
         work: work.get(),
+        incomplete,
     })
 }
 
-/// At most this many dips are searched, at a few hundred evaluations each.
-const MAX_DIPS: usize = 128;
+/// The dips together get at most this many evaluations, about 20 ms here
+/// (sin(pi*x)^2-1e-9 with 511 dips takes about a third of it).
+const DIP_WORK: u32 = 300_000;
 
 enum Dip {
     /// The function crosses zero twice, at these two numbers.
@@ -584,5 +608,36 @@ mod nonfinite_dips {
             assert_eq!(found(beside(bad)), None, "beside the crossing, {bad}");
             assert_eq!(found(clean(bad)), None, "doubling steps, {bad}");
         }
+    }
+}
+
+#[cfg(test)]
+mod dip_work_limit {
+    use super::{solve_within, Relation, Request, DIP_WORK};
+    use crate::AngleUnit;
+
+    fn ask(dip_work: u32) -> super::Solution {
+        let req = Request {
+            expression: "sin(pi*x)^2-1e-9".into(),
+            x_min: 0.4871,
+            x_max: 129.4871,
+            relation: Relation::Lt,
+            angle_unit: AngleUnit::Rad,
+        };
+        solve_within(req, dip_work).unwrap()
+    }
+
+    #[test]
+    fn a_dip_search_cut_short_says_so() {
+        // 129 narrow ranges, one per integer, none of them on a sample.
+        let full = ask(DIP_WORK);
+        assert_eq!((full.intervals.len(), full.incomplete), (129, false));
+        assert_eq!(full.coverage, "sampledSignChangesInWindow");
+        let short = ask(1000);
+        assert!(short.incomplete && short.intervals.len() < 129);
+        assert_eq!(
+            short.coverage,
+            "sampledSignChangesInWindowDipSearchIncomplete"
+        );
     }
 }
