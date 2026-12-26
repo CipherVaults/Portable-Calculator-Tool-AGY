@@ -269,6 +269,12 @@ export function buildHistoryCsv(entries, notesById, snapshotField) {
   return lines.join("\r\n") + "\r\n";
 }
 
+// A stopped or busy engine sends these answers, not the validator. They say
+// nothing about the data that was checked, so it must not be called damaged.
+const NO_VERDICT = new Set(["engine_not_ready", "worker_error", "worker_crashed", "worker_restarted",
+  "timeout", "queue_full", "cancelled"]);
+export const gaveNoVerdict = (answer) => NO_VERDICT.has(answer?.error?.code);
+
 function isPlainObj(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v);
 }
@@ -276,7 +282,7 @@ function isPlainObj(v) {
 function validateMemoryBankPart(bank) {
   if (bank === null || bank === undefined) return { ok: true, value: null };
   if (!isPlainObj(bank) || !Array.isArray(bank.slots) || bank.slots.length > MAX_MEMORY_SLOTS) {
-    return { ok: false, code: "invalid_memory_bank", message: "Memory bank part is invalid or exceeds 20 slots." };
+    return { ok: false, code: "invalid_memory_bank", part: "memory", message: "Memory bank part is invalid or exceeds 20 slots." };
   }
   const slots = [];
   for (let i = 0; i < bank.slots.length; i++) {
@@ -288,7 +294,7 @@ function validateMemoryBankPart(bank) {
       slot.value.length > 192 ||
       (slot.display !== undefined && (typeof slot.display !== "string" || slot.display.length > 256))
     ) {
-      return { ok: false, code: "invalid_memory_bank", message: "Memory slot #" + (i + 1) + " is invalid." };
+      return { ok: false, code: "invalid_memory_bank", part: "memory", item: i + 1, message: "Memory slot #" + (i + 1) + " is invalid." };
     }
     slots.push({
       value: slot.value,
@@ -301,26 +307,26 @@ function validateMemoryBankPart(bank) {
 export function validateStatListFilesPart(listFiles) {
   if (listFiles === null || listFiles === undefined) return { ok: true, value: null };
   if (!isPlainObj(listFiles)) {
-    return { ok: false, code: "invalid_stat_lists", message: "Statistical list files part must be an object." };
+    return { ok: false, code: "invalid_stat_lists", part: "lists", message: "Statistical list files part must be an object." };
   }
   const out = {};
   const validCell = (v) => typeof v === "string" && v.length <= 192 && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(v);
   for (const [fileId, fileDoc] of Object.entries(listFiles)) {
     if (!/^[1-6]$/.test(fileId)) {
-      return { ok: false, code: "invalid_stat_lists", message: "Invalid list file index: " + fileId };
+      return { ok: false, code: "invalid_stat_lists", part: "lists", message: "Invalid list file index: " + fileId };
     }
     if (fileDoc === null) {
       out[fileId] = null;
       continue;
     }
     if (!isPlainObj(fileDoc)) {
-      return { ok: false, code: "invalid_stat_lists", message: "List file " + fileId + " is invalid." };
+      return { ok: false, code: "invalid_stat_lists", part: "lists", item: Number(fileId), message: "List file " + fileId + " is invalid." };
     }
     if (typeof fileDoc.version === "number" && fileDoc.version > 1) {
       return { ok: false, code: "newer_schema", message: "List file " + fileId + " uses a newer schema version." };
     }
     if (fileDoc.version !== 1 || !Array.isArray(fileDoc.lists) || fileDoc.lists.length !== 26) {
-      return { ok: false, code: "invalid_stat_lists", message: "List file " + fileId + " must contain 26 lists." };
+      return { ok: false, code: "invalid_stat_lists", part: "lists", item: Number(fileId), message: "List file " + fileId + " must contain 26 lists." };
     }
     for (let li = 0; li < fileDoc.lists.length; li++) {
       const l = fileDoc.lists[li];
@@ -336,7 +342,7 @@ export function validateStatListFilesPart(listFiles) {
         l.colors.length !== l.values.length ||
         !l.colors.every((c) => Number.isInteger(c) && c >= 0 && c <= 3)
       ) {
-        return { ok: false, code: "invalid_stat_lists", message: "List file " + fileId + " list #" + (li + 1) + " is invalid." };
+        return { ok: false, code: "invalid_stat_lists", part: "lists", item: Number(fileId), message: "List file " + fileId + " list #" + (li + 1) + " is invalid." };
       }
     }
     out[fileId] = fileDoc;
@@ -347,20 +353,20 @@ export function validateStatListFilesPart(listFiles) {
 function validateGeometryFiguresPart(figures) {
   if (figures === null || figures === undefined) return { ok: true, value: null };
   if (!isPlainObj(figures)) {
-    return { ok: false, code: "invalid_geometry_figures", message: "Geometry figures part must be an object." };
+    return { ok: false, code: "invalid_geometry_figures", part: "figures", message: "Geometry figures part must be an object." };
   }
   const names = Object.keys(figures);
   if (names.length > 200) {
-    return { ok: false, code: "invalid_geometry_figures", message: "Geometry figures count exceeds 200." };
+    return { ok: false, code: "invalid_geometry_figures", part: "figures", message: "Geometry figures count exceeds 200." };
   }
   const out = {};
   for (const name of names) {
     if (!name || Array.from(name).length > 64 || /[\u0000-\u001f\u007f]/.test(name)) {
-      return { ok: false, code: "invalid_geometry_figures", message: "Invalid geometry figure name." };
+      return { ok: false, code: "invalid_geometry_figures", part: "figures", message: "Invalid geometry figure name." };
     }
     const doc = figures[name];
     if (!isPlainObj(doc)) {
-      return { ok: false, code: "invalid_geometry_figures", message: "Geometry figure '" + name + "' is invalid." };
+      return { ok: false, code: "invalid_geometry_figures", part: "figures", message: "Geometry figure '" + name + "' is invalid." };
     }
     if (typeof doc.version === "number" && doc.version > 1) {
       return { ok: false, code: "newer_schema", message: "Geometry figure '" + name + "' uses a newer schema version." };
@@ -372,7 +378,7 @@ function validateGeometryFiguresPart(figures) {
       !Array.isArray(doc.figure.measures) ||
       !Array.isArray(doc.figure.constraints)
     ) {
-      return { ok: false, code: "invalid_geometry_figures", message: "Geometry figure '" + name + "' has invalid structure." };
+      return { ok: false, code: "invalid_geometry_figures", part: "figures", message: "Geometry figure '" + name + "' has invalid structure." };
     }
     setOwnEntry(out, name, doc);
   }
@@ -407,7 +413,7 @@ function validateProjectPart(project) {
       !isPlainObj(s.graph) ||
       !isPlainObj(s.forms)
     ) {
-      return { ok: false, code: "invalid_scientific_session", message: "Scientific session payload is invalid." };
+      return { ok: false, code: "invalid_scientific_session", part: "session", message: "Scientific session payload is invalid." };
     }
     scientificSession = s;
   }
@@ -504,6 +510,8 @@ function checkAhead(items, usable, ask, most = 32, characters = 4_000_000) {
  * Atomic pre-validation of an imported JSON bundle BEFORE touching live stores.
  * Accepts v1 (legacy) and v2 (complete project) bundles.
  * Accepts an optional async engineValidator(op, payload) to run Rust pcalc-api validators.
+ * A refusal says where the problem is (part, item counted from 1), for importRefusedText. Its
+ * message is for diagnostics only: it is English and can hold names out of the file.
  */
 export async function validateImportBundle(rawText, engineValidator = null) {
   if (typeof rawText === "string" && byteLengthUtf8(rawText) > MAX_BUNDLE_IMPORT_BYTES) {
@@ -564,12 +572,12 @@ export async function validateImportBundle(rawText, engineValidator = null) {
       return { ok: false, code: "newer_schema", message: "Settings part uses a newer schemaVersion." };
     }
     if (sv.status !== "ok") {
-      return { ok: false, code: "invalid_settings", message: "Settings part is invalid." };
+      return { ok: false, code: "invalid_settings", part: "settings", message: "Settings part is invalid." };
     }
     if (engineValidator) {
       const check = await engineValidator("settings.validate", parts.settings);
       if (check.ok !== "true") {
-        return { ok: false, code: "invalid_settings", message: check.error?.message || "Invalid settings." };
+        return { ok: false, code: "invalid_settings", part: "settings", unchecked: gaveNoVerdict(check), message: check.error?.message || "Invalid settings." };
       }
       out.settings = check.result.doc;
     } else {
@@ -588,12 +596,12 @@ export async function validateImportBundle(rawText, engineValidator = null) {
       return { ok: false, code: "newer_schema", message: "Countdowns part uses a newer schemaVersion." };
     }
     if (sv.status !== "ok" || !Array.isArray(parts.countdowns.items)) {
-      return { ok: false, code: "invalid_countdowns", message: "Countdowns part is invalid." };
+      return { ok: false, code: "invalid_countdowns", part: "countdowns", message: "Countdowns part is invalid." };
     }
     if (engineValidator) {
       const check = await engineValidator("countdowns.validate", parts.countdowns);
       if (check.ok !== "true") {
-        return { ok: false, code: "invalid_countdowns", message: check.error?.message || "Invalid countdowns." };
+        return { ok: false, code: "invalid_countdowns", part: "countdowns", unchecked: gaveNoVerdict(check), message: check.error?.message || "Invalid countdowns." };
       }
       out.countdowns = check.result.doc;
     } else {
@@ -607,14 +615,14 @@ export async function validateImportBundle(rawText, engineValidator = null) {
       return { ok: false, code: "newer_schema", message: "History part uses a newer schemaVersion." };
     }
     if (sv.status !== "ok" || !Array.isArray(parts.history.entries)) {
-      return { ok: false, code: "invalid_history", message: "History part is invalid." };
+      return { ok: false, code: "invalid_history", part: "history", message: "History part is invalid." };
     }
     const answers = engineValidator && checkAhead(parts.history.entries, (entry) => isPlainObj(entry) && Boolean(entry.id),
       (entry) => engineValidator("history.validate_entry", entry));
     for (let i = 0; i < parts.history.entries.length; i++) {
       const entry = parts.history.entries[i];
       if (!entry || typeof entry !== "object" || !entry.id) {
-        return { ok: false, code: "invalid_history_entry", message: "History entry #" + i + " is invalid." };
+        return { ok: false, code: "invalid_history_entry", part: "history", item: i + 1, message: "History entry #" + i + " is invalid." };
       }
       if (engineValidator) {
         const check = await answers(i);
@@ -622,6 +630,9 @@ export async function validateImportBundle(rawText, engineValidator = null) {
           return {
             ok: false,
             code: "invalid_history_entry",
+            part: "history",
+            item: i + 1,
+            unchecked: gaveNoVerdict(check),
             message: "History entry #" + i + ": " + (check.error?.message || "invalid"),
           };
         }
@@ -634,7 +645,7 @@ export async function validateImportBundle(rawText, engineValidator = null) {
 
   if (parts.notes !== null && parts.notes !== undefined) {
     if (!Array.isArray(parts.notes)) {
-      return { ok: false, code: "invalid_notes", message: "Notes part must be an array." };
+      return { ok: false, code: "invalid_notes", part: "notes", message: "Notes part must be an array." };
     }
     const answers = engineValidator && checkAhead(parts.notes,
       (note) => inspectRawSchemaVersion(note).status === "ok" && checkNoteLimits(note.headline, note.body).ok,
@@ -646,11 +657,11 @@ export async function validateImportBundle(rawText, engineValidator = null) {
         return { ok: false, code: "newer_schema", message: "Note #" + i + " uses a newer schemaVersion." };
       }
       if (sv.status !== "ok") {
-        return { ok: false, code: "invalid_note", message: "Note #" + i + " is invalid." };
+        return { ok: false, code: "invalid_note", part: "notes", item: i + 1, message: "Note #" + i + " is invalid." };
       }
       const lim = checkNoteLimits(note.headline, note.body);
       if (!lim.ok) {
-        return { ok: false, code: lim.code, message: "Note #" + i + ": " + lim.message };
+        return { ok: false, code: lim.code, part: "notes", item: i + 1, message: "Note #" + i + ": " + lim.message };
       }
       if (engineValidator) {
         const check = await answers(i);
@@ -658,6 +669,9 @@ export async function validateImportBundle(rawText, engineValidator = null) {
           return {
             ok: false,
             code: "invalid_note",
+            part: "notes",
+            item: i + 1,
+            unchecked: gaveNoVerdict(check),
             message: "Note #" + i + ": " + (check.error?.message || "invalid"),
           };
         }

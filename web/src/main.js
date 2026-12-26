@@ -36,6 +36,7 @@ import {
 } from "./i18n.js";
 import { applyTheme, initThemeSystem, normalizeThemePreference, onThemeChange } from "./theme.js";
 import { initSpecimenView } from "./specimen.js";
+import { ImportRefusal, importFailedText, importRefusedText } from "./import-reasons.js";
 import {
   MAX_BUNDLE_IMPORT_BYTES,
   MAX_COUNTDOWNS,
@@ -43,6 +44,7 @@ import {
   MAX_HISTORY_UNPROTECTED,
   buildExportBundle,
   buildHistoryCsv,
+  gaveNoVerdict,
   isProtectedEntry,
   normalizeRetentionDays,
   preflightExportBundle,
@@ -2197,10 +2199,15 @@ async function boot() {
       showImportStatus(t("import.errorTooLarge"), true);
       return;
     }
-    const text = await file.text();
-    const validated = await validateImportBundle(text, engineCall);
+    let validated;
+    try {
+      validated = await validateImportBundle(await file.text(), engineCall);
+    } catch {
+      // The file can no longer be read, or the engine is gone.
+      validated = { ok: false, unchecked: true };
+    }
     if (!validated.ok) {
-      showImportStatus(t("import.errorFailed", { reason: validated.message }), true);
+      showImportStatus(importRefusedText(validated), true);
       return;
     }
     const b = validated.bundle;
@@ -2220,7 +2227,7 @@ async function boot() {
           : { ...b.settings };
       const settingsCheck = await engineCall("settings.validate", nextSettings);
       if (settingsCheck.ok !== "true") {
-        showImportStatus(t("import.errorFailed", { reason: settingsCheck.error?.message || t("action.settings") }), true);
+        showImportStatus(importRefusedText({ part: "settings", unchecked: gaveNoVerdict(settingsCheck) }), true);
         return;
       }
       nextSettings = settingsCheck.result.doc;
@@ -2241,7 +2248,7 @@ async function boot() {
       }
       const cdCheck = await engineCall("countdowns.validate", nextCountdowns);
       if (cdCheck.ok !== "true") {
-        showImportStatus(t("import.errorFailed", { reason: cdCheck.error?.message || t("nav.countdown") }), true);
+        showImportStatus(importRefusedText({ part: "countdowns", unchecked: gaveNoVerdict(cdCheck) }), true);
         return;
       }
       nextCountdowns = cdCheck.result.doc;
@@ -2291,16 +2298,16 @@ async function boot() {
       local: projectLocalValues(b.project, prevProjectSnap?.key),
     }, async (history) => {
       if (nextSettings && !await saveDoc("settings", nextSettings, { replace: true })) {
-        throw Error(t("action.settings"));
+        throw new ImportRefusal(t("action.settings"));
       }
       if (nextCountdowns) {
         const saved = await importCountdowns(b.countdowns.items);
-        if (!saved.document) throw Error(t("nav.countdown"));
+        if (!saved.document) throw new ImportRefusal(t("nav.countdown"));
         nextCountdowns = saved.document;
       }
-      if (!await saveNotes(b.notes)) throw Error(t("note.errorSaveFailed"));
+      if (!await saveNotes(b.notes)) throw new ImportRefusal(t("note.errorSaveFailed"));
       if (history.length > 0 && !await putHistoryEntriesBatch(history, [], b.notes)) {
-        throw Error(
+        throw new ImportRefusal(
           getLastHistoryError() === "protected_cap_reached"
             ? t("history.protectedCapReached", { max: MAX_HISTORY_PROTECTED })
             : t("store.historyWriteFailed"),
@@ -2308,17 +2315,17 @@ async function boot() {
       }
       if (b.project) {
         if (b.project.geometryFigures && !importGeometryFigures(b.project.geometryFigures)) {
-          throw Error(t("geo.app"));
+          throw new ImportRefusal(t("geo.app"));
         }
         if (b.project.memoryBank && !saveMemoryBank(b.project.memoryBank)) {
-          throw Error(t("rail.memoryStatus"));
+          throw new ImportRefusal(t("rail.memoryStatus"));
         }
         if (b.project.scientificSession || b.project.statListFiles) {
           const okProj = scientificTool?.applyImportedProject?.({
             scientificSession: b.project.scientificSession,
             statListFiles: b.project.statListFiles,
           });
-          if (okProj === false) throw Error(t("tool.scientific"));
+          if (okProj === false) throw new ImportRefusal(t("tool.scientific"));
         }
       }
     });
@@ -2327,7 +2334,7 @@ async function boot() {
       // Storage may not answer now. Say so first.
       if (!outcome.undone) showImportStatus(t("import.undoPending"), true);
       await reloadSharedHistory();
-      if (outcome.undone) showImportStatus(t("import.errorFailed", { reason: outcome.error?.message || t("import.storageUnavailable") }), true);
+      if (outcome.undone) showImportStatus(importFailedText(outcome.error), true);
       return;
     }
 

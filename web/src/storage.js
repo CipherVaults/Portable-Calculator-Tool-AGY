@@ -19,12 +19,14 @@ import {
   checkNoteLimits,
   enforceHistoryCaps,
   fitImportedHistory,
+  gaveNoVerdict,
   inspectRawSchemaVersion,
   isProtectedEntry,
   setOwnEntry,
   isExpiredHistoryEntry,
   normalizeRetentionDays,
 } from "./storage-core.js";
+import { ImportRefusal } from "./import-reasons.js";
 import {
   BACKUPS_STORE,
   DB_NAME,
@@ -346,13 +348,9 @@ export async function listCorruptBackups() {
   }
 }
 
-// A stopped or busy engine sends these answers, not the validator. They say
-// nothing about the stored data, so it must not be treated as damaged.
-const NO_VERDICT = new Set(["engine_not_ready", "worker_error", "worker_crashed", "worker_restarted",
-  "timeout", "queue_full", "cancelled"]);
 async function checkStored(op, doc) {
   const result = await engineCall(op, doc);
-  if (NO_VERDICT.has(result.error?.code)) throw new Error("The engine did not check the stored data.");
+  if (gaveNoVerdict(result)) throw new Error("The engine did not check the stored data.");
   return result;
 }
 
@@ -2580,7 +2578,7 @@ export async function runImport(plan, commit) {
       }
       before = await readBeforeImport({ ...plan, history });
       if (!before) return refused;
-      if (before.refused) return { ...refused, error: new Error(before.refused) };
+      if (before.refused) return { ...refused, error: new ImportRefusal(before.refused) };
       if (db) await putImportRecord(db, { id, before });
     } catch {
       return refused;

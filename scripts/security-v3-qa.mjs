@@ -737,7 +737,7 @@ async function runBrowserProbes(base) {
     const fullText = JSON.stringify(midImport);
     for (const cut of [Math.floor(fullText.length * 0.6), fullText.length - 1]) {
       const st = await importAndWait(`window.__sa3.importText(${JSON.stringify(fullText.slice(0, cut))})`);
-      check("browser", st.error && st.text.includes("not valid JSON"), `truncated backup at ${cut} must be rejected: ${st.text}`);
+      check("browser", st.error && st.text.includes(en["import.reasonDamaged"]), `truncated backup at ${cut} must be rejected: ${st.text}`);
     }
     const corrupt = structuredClone(midImport);
     corrupt.parts.project.memoryBank.slots = Array.from({ length: 21 }, () => ({ value: "1" }));

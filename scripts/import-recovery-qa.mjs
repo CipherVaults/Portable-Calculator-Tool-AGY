@@ -29,6 +29,8 @@ import { isDeepStrictEqual } from "node:util";
 import { launchCdpBrowser } from "./browser-boot.mjs";
 import { startStaticServer } from "./serve-web.mjs";
 import { buildExportBundle } from "../web/src/storage-core.js";
+import { I18N_CATALOGS } from "../web/src/i18n-catalogs.js";
+import { expectedText } from "./import-reasons-cases.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const row = (id, text, extra = {}) => ({ id, tool: "percent", calculator: "change", expression: text, result: "1.00%",
@@ -312,7 +314,7 @@ export async function verifyImportRecovery(page, url) {
   const newer = Array.from({ length: 5 }, (_, i) => row("newer" + i, "newer " + i, { timestampMs: 1767000000000 + i }));
   const middle = newer.concat(fill.slice(0, 60)).map((item, i) => i === 40 ? { ...item, tool: "nothing" } : item);
   const refused = await load(bundle(null, [], middle, []));
-  check(refused.error && refused.text.includes("#40") && await kept() === 1999 && (await dump()).history.length === 1999, "one bad entry inside a group must stop the import before anything is stored: " + refused.text);
+  check(refused.error && refused.text === expectedText(I18N_CATALOGS.en, "reasonItem", "history", 41) && await kept() === 1999 && (await dump()).history.length === 1999, "one bad entry inside a group must stop the import before anything is stored: " + refused.text);
   const broken = await load(bundle(null, [], newer, [], project("11", {}, {}, { ...session, seed: "not a seed" })));
   check(broken.error && await kept() === 1999, "a rejected import must not remove entries from a full history");
   const full = await load(bundle(null, [], newer, []));
