@@ -27,6 +27,24 @@ async function offered(s, name) {
   await s.press("back");
   return count === 1;
 }
+const button = (s, key) => s.lcd.locator("button[data-i18n='" + key + "']");
+const fillGroup = s => s.lcd.locator("details", { has: s.page.locator("summary[data-i18n='lcd.fill']") }).last();
+async function place(s, address) {
+  await s.address.fill(address);
+  await s.address.evaluate(field => field.dispatchEvent(new Event("change", { bubbles: true })));
+}
+async function fillButton(s, range) {
+  if (!await fillGroup(s).locator("input").isVisible()) await fillGroup(s).locator("summary").click();
+  await fillGroup(s).locator("input").fill(range);
+  await fillGroup(s).locator("button").click();
+}
+async function sequence(s, range, fields) {
+  await s.lcd.locator("[data-field=range]").fill(range);
+  await button(s, "sci.sequenceFill").click();
+  const boxes = s.lcd.locator("dialog input");
+  for (const [i, value] of fields.entries()) await boxes.nth(i).fill(value);
+}
+const tabOf = s => s.page.locator("#card-scientific").getAttribute("data-lcd-tab");
 const editing = s => s.lcd.locator("details", { has: s.page.locator("[data-i18n='sci.keyPaste']") }).first().locator("summary").click();
 
 export const sheetToolsCases = {
@@ -390,12 +408,14 @@ export const sheetToolsCases = {
     await s.address.fill("A2");
     await s.address.evaluate(field => field.dispatchEvent(new Event("change", { bubbles: true })));
     await s.lcd.locator("button[data-i18n='sci.keyPaste']").click();
+    await s.press("exe");
     await back("A2", { ...mine, A2: "10" });
     await s.cell("A1").click();
     const group = s.lcd.locator("details", { has: s.page.locator("summary[data-i18n='lcd.fill']") }).last();
     await group.locator("summary").click();
     await group.locator("input").fill("a2:a4");
     await group.locator("button").click();
+    await s.press("exe");
     await back("A2:A4", { ...mine, A2: "10", A3: "10", A4: "10" });
     // Cut and paste: both ends go back.
     await s.cell("A3").click();
@@ -435,7 +455,7 @@ export const sheetToolsCases = {
     await s.press("exe back");
     await s.settle();
     assert.equal((await s.document()).cells.C4, "10");
-    // A Fill button that is still waiting offers no Undo for the step before it.
+    // While the Fill button still waits for answers, Undo already means that fill.
     await s.cell("B1").click();
     const group = s.lcd.locator("details", { has: s.page.locator("summary[data-i18n='lcd.fill']") }).last();
     await group.locator("summary").click();
@@ -443,7 +463,7 @@ export const sheetToolsCases = {
     await s.delay(1500);
     await group.locator("button").click();
     await s.burst("tools");
-    assert.equal(await s.lcd.locator("#sciLcdMenu button").filter({ hasText: "Undo" }).count(), 0);
+    assert.match(await s.lcd.locator("#sciLcdMenu button").filter({ hasText: "Undo" }).innerText(), /Undo B1:B3$/);
     await s.press("back");
     await s.settle();
     await s.delay(0);
@@ -493,6 +513,229 @@ export const sheetToolsCases = {
     await s.cell("A1").waitFor();
     assert.equal(await offered(s, "Undo"), false);
     assert.deepEqual((await s.document()).cells, doc.cells);
+    return s;
+  },
+  async buttonask(open) {
+    // Paste and Fill on the Formula tab ask on the grid, in the same words as TOOLS.
+    const s = await open({ saved: { ...earlier(mine), tags: { A1: 2 } } });
+    const before = await kept(s);
+    await s.cell("A1").click();
+    await editing(s);
+    await button(s, "action.copy").click();
+    await place(s, "A2");
+    await button(s, "sci.keyPaste").click();
+    assert.equal(await tabOf(s), "cells");
+    assert.match(await note(s).innerText(), /Confirm replacement A1 → A2\n+A2: 20/);
+    assert.equal(await s.selected(), "A2");
+    assert.deepEqual(await kept(s), before);
+    // BACK leaves the question, then the paste. An arrow moves the target, as with TOOLS.
+    await s.press("back");
+    assert.match(await note(s).innerText(), /Paste selection A1 → A2/);
+    await s.press("back");
+    assert.equal(await note(s).count(), 0);
+    assert.deepEqual(await kept(s), before);
+    await s.cell("A2").click();
+    await button(s, "sci.keyPaste").click();
+    await s.press("down");
+    assert.match(await note(s).innerText(), /Paste selection A1 → A3/);
+    await s.press("exe");
+    assert.match(await note(s).innerText(), /A3: 30/);
+    await s.press("exe");
+    await s.settle();
+    // One press of the button is one paste.
+    assert.equal(await note(s).count(), 0);
+    assert.deepEqual(await kept(s), { ...before, cells: { ...mine, A3: "10" }, tags: { A1: 2, A3: 2 } });
+    await tools(s, "Undo A3");
+    await s.settle();
+    assert.deepEqual(await kept(s), before);
+    await s.cell("A1").click();
+    await fillButton(s, "A1:A3");
+    assert.match(await note(s).innerText(), /Confirm replacement A1 → A1:A3\n+A2: 20 · A3: 30/);
+    await note(s).locator("[data-i18n='action.cancel']").click();
+    assert.match(await note(s).innerText(), /Fill range A1 → A1:A3/);
+    await note(s).locator("[data-i18n='action.cancel']").click();
+    assert.equal(await note(s).count(), 0);
+    assert.deepEqual(await kept(s), before);
+    // HOME and a reload in the middle change nothing either.
+    await s.cell("A1").click();
+    await fillButton(s, "A1:A3");
+    await s.press("home");
+    await s.page.locator("#sciHomeGrid [data-app=calculate]").click();
+    await s.app();
+    await s.cell("A1").waitFor();
+    assert.equal(await note(s).count(), 0);
+    await s.cell("A1").click();
+    await fillButton(s, "A1:A3");
+    assert.deepEqual(await kept(s), before);
+    await s.load();
+    await s.app();
+    await s.cell("A1").waitFor();
+    assert.deepEqual(await kept(s), before);
+    return s;
+  },
+  async buttonplain(open) {
+    // An empty place, or the same content again, needs no question.
+    const s = await open({ saved: earlier(mine) });
+    await s.cell("B1").click();
+    await editing(s);
+    await button(s, "action.copy").click();
+    await place(s, "C1");
+    await button(s, "sci.keyPaste").click();
+    await s.settle();
+    assert.notEqual(await tabOf(s), "cells");
+    assert.equal(await s.source.inputValue(), "=B1*2+$A$1");
+    assert.equal((await s.document()).cells.C1, "=B1*2+$A$1");
+    await button(s, "sci.keyPaste").click();
+    await s.settle();
+    assert.notEqual(await tabOf(s), "cells");
+    await place(s, "B1");
+    await fillButton(s, "b3:b1");
+    await s.settle();
+    assert.equal(await tabOf(s), "cells");
+    assert.equal(await note(s).count(), 0);
+    const cells = { ...mine, B2: "=A2*2+$A$1", B3: "=A3*2+$A$1", C1: "=B1*2+$A$1" };
+    assert.deepEqual((await s.document()).cells, cells);
+    // A place outside the sheet, an empty source and a bad range say so and change nothing.
+    await s.cell("B1").click();
+    for (const range of ["A1", "X1:Z999", "nonsense"]) {
+      await fillButton(s, range);
+      await s.settle();
+      assert.ok((await s.lcd.locator("form > .lcd-error").innerText()).trim(), range);
+      assert.notEqual(await tabOf(s), "cells");
+    }
+    await place(s, "D9");
+    await fillButton(s, "D9:D12");
+    assert.ok((await s.lcd.locator("form > .lcd-error").innerText()).trim());
+    assert.deepEqual((await s.document()).cells, cells);
+    return s;
+  },
+  async buttondraft(open) {
+    // A formula typed just before is stored first, as before a TOOLS fill.
+    const s = await open({ saved: earlier(mine) });
+    await s.cell("D9").click();
+    await s.source.fill("=A9+1");
+    await fillButton(s, "D9:D10");
+    await s.settle();
+    assert.deepEqual((await s.document()).cells, { ...mine, D9: "=A9+1", D10: "=A10+1" });
+    return s;
+  },
+  async buttonfast(open) {
+    // Quick presses never answer the question, and slow answers lose nothing.
+    const s = await open({ saved: earlier(mine) });
+    await s.delay(500);
+    await s.cell("A1").click();
+    await editing(s);
+    await button(s, "action.copy").click();
+    await place(s, "A2");
+    await button(s, "sci.keyPaste").evaluate(node => { for (let i = 0; i < 5; i++) node.click(); });
+    assert.match(await note(s).innerText(), /A2: 20/);
+    assert.deepEqual((await s.document()).cells, mine);
+    await s.burst("exe exe exe");
+    await s.settle();
+    assert.deepEqual((await s.document()).cells, { ...mine, A2: "10" });
+    await s.tab("cells");
+    await tools(s, "Undo A2");
+    await s.cell("B1").click();
+    await fillGroup(s).locator("summary").click();
+    await fillGroup(s).locator("input").fill("B1:B3");
+    await fillGroup(s).locator("button").evaluate(node => { for (let i = 0; i < 3; i++) node.click(); });
+    // Type on before the fill has its answers.
+    await s.burst("down down down 4 exe");
+    await s.settle();
+    await s.delay(0);
+    const cells = { ...mine, B2: "=A2*2+$A$1", B3: "=A3*2+$A$1", B4: "4" };
+    assert.deepEqual((await s.document()).cells, cells);
+    assert.equal((await s.cells()).B3, "70");
+    await tools(s, "Undo B1:B3");
+    await s.settle();
+    assert.deepEqual((await s.document()).cells, { ...mine, B4: "4" });
+    return s;
+  },
+  async sequence(open) {
+    const s = await open({ saved: earlier(mine) });
+    await s.cell("C1").click();
+    await editing(s);
+    // Into empty cells at once, as before.
+    await sequence(s, "C1:C3", ["x^2", "x", "1", "1"]);
+    await s.lcd.locator("dialog [data-i18n='lcd.fill']").click();
+    await s.page.waitForFunction(() => !document.querySelector("#sciLcd dialog").open);
+    await s.settle();
+    const cells = { ...mine, C1: "1", C2: "4", C3: "9" };
+    assert.deepEqual((await s.document()).cells, cells);
+    assert.notEqual(await tabOf(s), "cells");
+    // Over filled cells it asks. BACK, an arrow or a tap gives the sequence up.
+    await s.tab("cells");
+    for (const leave of [() => s.press("back"), () => s.press("down"), () => s.cell("D4").click()]) {
+      await s.cell("C1").click();
+      await sequence(s, "C2:C4", ["x*100", "x", "1", "1"]);
+      await s.lcd.locator("dialog [data-i18n='lcd.fill']").click();
+      await note(s).waitFor();
+      assert.match(await note(s).innerText(), /Confirm replacement C2:C4\n+C2: 4 · C3: 9/);
+      await leave();
+      assert.equal(await note(s).count(), 0);
+      assert.deepEqual((await s.document()).cells, cells);
+    }
+    await s.cell("C1").click();
+    await sequence(s, "C2:C4", ["x*100", "x", "1", "1"]);
+    await s.lcd.locator("dialog [data-i18n='lcd.fill']").click();
+    await note(s).waitFor();
+    await s.press("exe");
+    await s.settle();
+    assert.deepEqual((await s.document()).cells, { ...cells, C2: "100", C3: "200", C4: "300" });
+    await tools(s, "Undo C2:C4");
+    await s.settle();
+    assert.deepEqual((await s.document()).cells, cells);
+    // Cancel while the values are still being worked out.
+    await s.cell("C1").click();
+    await sequence(s, "D1:D3", ["x", "x", "1", "1"]);
+    await s.lcd.locator("dialog").evaluate(dialog => {
+      dialog.querySelector("[data-i18n='lcd.fill']").click();
+      dialog.querySelector("[data-i18n='action.cancel']").click();
+    });
+    await s.page.waitForTimeout(400);
+    assert.deepEqual((await s.document()).cells, cells);
+    return s;
+  },
+  async buttoncut(open) {
+    // Cut changes nothing by itself. Its paste asks only for cells that would be lost.
+    const s = await open({ saved: earlier(mine) });
+    await s.cell("A2").click();
+    await editing(s);
+    await s.lcd.locator("[data-field=range]").fill("A2:A3");
+    await button(s, "sci.cut").click();
+    assert.deepEqual((await s.document()).cells, mine);
+    // One row up: A2 is part of the cut, so only A1 would be lost.
+    await place(s, "A1");
+    await button(s, "sci.keyPaste").click();
+    assert.match(await note(s).innerText(), /A2:A3 → A1:A2\n+A1: 10\n/);
+    await s.press("back back");
+    assert.deepEqual((await s.document()).cells, mine);
+    await s.cell("D1").click();
+    await button(s, "sci.keyPaste").click();
+    await s.settle();
+    const { A2, A3, ...rest } = mine;
+    assert.deepEqual((await s.document()).cells, { ...rest, D1: A2, D2: A3 });
+    await tools(s, "Undo D1:D2");
+    await s.settle();
+    assert.deepEqual((await s.document()).cells, mine);
+    // Nothing is left to paste. The button says so.
+    await s.cell("D1").click();
+    await button(s, "sci.keyPaste").click();
+    assert.ok((await s.lcd.locator("form > .lcd-error").innerText()).trim());
+    return s;
+  },
+  async marked(open) {
+    // Cells marked with SHIFT and a click are the ones the Fill button uses.
+    const s = await open({ saved: earlier(mine) });
+    await s.cell("B1").click();
+    await s.tab("cells");
+    await s.cell("B3").click({ modifiers: ["Shift"] });
+    await s.tab("formula");
+    await fillGroup(s).locator("summary").click();
+    assert.equal(await fillGroup(s).locator("input").inputValue(), "B1:B3");
+    await fillGroup(s).locator("button").click();
+    await s.settle();
+    assert.deepEqual((await s.document()).cells, { ...mine, B2: "=A2*2+$A$1", B3: "=A3*2+$A$1" });
     return s;
   },
   async touch(open) {
