@@ -17,6 +17,7 @@
 //   5. The page asks once for each write, and never makes the same write itself after asking.
 //   6. When the worker wakes up after the result, nothing changes any more.
 //   7. The next start finds the same data. It finishes an undo that was still open, and says so once.
+// A failure of 1 alone is marked "only late": the machine was too slow for the limit, and the data is right.
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -27,6 +28,7 @@ import { buildExportBundle } from "../web/src/storage-core.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const LIMIT = 30_000; // The limit of import-recovery-qa.mjs. It must not grow.
+const PATIENCE = 4 * LIMIT; // On a busy machine a case goes on after LIMIT. That is a failure, but then its data is still checked.
 const LATE = 8_000; // Longer than any wait for a sign of life in the app so far (5 s), well inside LIMIT.
 const MANY = 205; // The app uses the worker above 200.
 
@@ -131,10 +133,10 @@ export const CASES = {
 
 // Runs in the worker, before its own code. The plan comes with the first message.
 export const FAULTS = `(() => {
-  let plan = null, plans = [], active = false, woken = false, writing = false; const waiting = [];
+  let plan = null, plans = [], active = false, woken = false, writing = false, ready = false; const waiting = [], paced = [];
   const news = new BroadcastChannel("storage-worker-qa");
-  news.onmessage = ({ data }) => { if (data === "end") self.close(); if (data === "wake") { woken = true; for (const go of waiting.splice(0)) go(); } };
-  const hold = (go) => plan.how === "dead" ? self.close() : plan.how === "late" ? setTimeout(go, plan.late) : waiting.push(go);
+  news.onmessage = ({ data }) => { if (data === "end") self.close(); if (data === "go") { ready = true; for (const go of paced.splice(0)) go(); } if (data === "wake") { woken = true; for (const go of waiting.splice(0)) go(); } };
+  const hold = (go) => plan.how === "dead" ? self.close() : plan.how === "late" ? setTimeout(() => plan.paced && !ready ? paced.push(go) : go(), plan.late) : waiting.push(go);
   self.addEventListener("message", (event) => {
     if (event.data?.open) { plans = event.data.open.test ?? []; return; }
     const { history, notes } = event.data ?? {};
@@ -167,9 +169,20 @@ const PAGE = `(() => {
   addEventListener("error", (event) => Q.errors.push(String(event.message)));
   addEventListener("unhandledrejection", (event) => Q.errors.push("rejection: " + (event.reason?.message ?? event.reason)));
   if (/locks=none/.test(location.search)) Object.defineProperty(Navigator.prototype, "locks", { get: () => undefined, configurable: true });
-  new BroadcastChannel("storage-worker-qa").onmessage = ({ data }) => { if (/^reached/.test(data)) Q.reached += 1; };
+  new BroadcastChannel("storage-worker-qa").onmessage = ({ data }) => { if (/^reached/.test(data)) Q.reached += 1; if (data === "go") Q.go(); };
   const plans = JSON.parse(sessionStorage.getItem("wq:plan") ?? "[]"); const troubles = (plans[0]?.page ?? "").split("+"); const trouble = (what) => troubles.includes(what); let opened = 0;
-  let held = false; let skew = 0; Q.noteTx = 0; const late = []; const now = performance.now.bind(performance); performance.now = () => now() + skew;
+  let held = false; let skew = 0; Q.noteTx = 0; const late = []; const now = performance.now.bind(performance); performance.now = () => (stopped ?? now()) + skew;
+  // "paced": this window must still wait for its worker when the test looks at the second one. If that takes longer than the app's
+  // own wait, the wait begins again when the test says "go". For the app's clock, the time until then did not pass.
+  let stopped = null; let asking = false; let ready = !plans[0]?.paced; const paced = new Map(); Q.paced = 0; const wait = window.setTimeout, stop = window.clearTimeout;
+  window.setTimeout = (act, ms, ...rest) => {
+    if (!asking) return wait(act, ms, ...rest);
+    asking = false; // The first timer after the job was sent is the app's wait for the answer.
+    const run = () => { if (ready) return act(...rest); stopped = now() - ms; paced.set(id, { again: () => wait(run, ms) }); };
+    const id = wait(run, ms); return id;
+  };
+  window.clearTimeout = (id) => { stop(paced.get(id)?.timer ?? id); paced.delete(id); };
+  Q.go = () => { ready = true; if (stopped !== null) { Q.paced = now() - stopped; skew -= Q.paced; stopped = null; } for (const item of paced.values()) item.timer = item.again(); };
   // From now on only the troubles in "next". A read that hung is answered.
   Q.heal = (next) => { plans.length = troubles.length = 0; if (next) troubles.push(...next.split("+")); Q.asked = []; Q.pageWrites = Q.noteTx = 0; opened = 0; for (const go of late.splice(0)) go(); };
   const begin = IDBDatabase.prototype.transaction;
@@ -228,8 +241,10 @@ const PAGE = `(() => {
       if (message?.open && trouble("no worker")) { worker.terminate(); throw new DOMException("test: no worker", "InvalidStateError"); }
       if (message?.open && ++opened > 1 && trouble("mute worker")) return;
       if (message?.open && opened > 1 && trouble("one worker")) return void setTimeout(() => worker.onmessage({ data: { ready: false } }));
+      if (message?.open) { const sent = now(); Q.started = null; worker.addEventListener("message", ({ data }) => { if (data?.ready) Q.started = now() - sent; }); }
       if (message?.open) message = { ...message, open: { ...message.open, test: plans } };
       else if (message?.history || message?.notes) Q.asked.push((message.history?.uncapped || message.notes?.undo ? "undo " : "") + (message.history ? "history" : "notes"));
+      asking = !ready && !message?.open && Q.asked.at(-1) === plans[0].job;
       return post(message, ...rest);
     };
     worker.addEventListener("message", ({ data }) => { if (data?.answer && trouble("clock answer")) skew = 30_000; });
@@ -297,17 +312,56 @@ export async function verifyStorageWorker(page, target, names = Object.keys(CASE
   let other = null;
   const boot = async (it = page, extra = "") => {
     await it.goto(target + "?w=" + Math.random() + extra);
-    await it.waitFor(`document.documentElement.dataset.engineReady === "true"`, LIMIT);
+    await it.waitFor(`document.documentElement.dataset.engineReady === "true"`, PATIENCE);
     await it.evaluate(TOOLS);
   };
   const said = async (limit, it = page) => { for (const end = Date.now() + limit; Date.now() < end; await pause(50)) { const now = await it.evaluate(`window.__q.said()`); if (now) return now; } return null; };
-  const stored = (it = page) => it.evaluate(`Promise.race([window.__q.stored(), new Promise((ok) => setTimeout(() => ok(null), 5000))])`);
+  // null when the store does not answer. That is what a "held" case waits for, and otherwise only a slow machine.
+  const stored = async (it = page, limit = PATIENCE) => { await it.evaluate(`void (window.__q.reading = null)`); for (const end = Date.now() + limit; ;) {
+    const state = await it.evaluate(`(() => { const Q = window.__q; Q.reading ??= Q.stored(); return Promise.race([Q.reading, new Promise((ok) => setTimeout(() => ok(null), 5000))]); })()`);
+    if (state || Date.now() >= end) return state;
+  } };
+  // The result that a window shows. One that comes after the limit is a failure of 1, and the case goes on with it.
+  const answer = async (expect, who, it = page, limit = LIMIT) => { const start = Date.now(); const result = await said(PATIENCE, it); const took = Date.now() - start;
+    expect(result, `${who} has no result at all, not even after ${PATIENCE / 1000} s`);
+    if (result) expect(took <= limit, `1. ${who} has its result only after ${(took / 1000).toFixed(1)} s`);
+    return result; };
+  // False when the import is over and its worker never got the job that the case is about.
+  const reach = async (expect) => { const start = Date.now(); await page.waitFor(`window.__q.reached > 0 || window.__q.said()`, PATIENCE);
+    if (!await page.evaluate(`window.__q.reached`)) return false;
+    expect(Date.now() - start < LIMIT, `1. the storage worker got its first job only after ${((Date.now() - start) / 1000).toFixed(1)} s`);
+    return true; };
   const load = (data, it = page) => it.evaluate(`window.__q.import(${JSON.stringify(JSON.stringify(data))})`);
   const wipe = () => page.evaluate(`(async () => { sessionStorage.clear(); const db = await new Promise((ok, no) => { const q = indexedDB.open("portable-calculator-tool-v1", 2); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
     const tx = db.transaction([...db.objectStoreNames], "readwrite"); for (const name of db.objectStoreNames) tx.objectStore(name).clear(); await new Promise((ok, no) => { tx.oncomplete = ok; tx.onabort = () => no(tx.error); }); db.close(); })()`);
   const results = [];
   for (const name of names) {
-    const plan = CASES[name]; const wrong = [];
+    const wrong = [];
+    try {
+      await runCase(name, wrong);
+    } catch (error) {
+      wrong.push("the test stopped: " + error.message);
+      results.push({ name, took: 0, wrong });
+      report(name, 0, wrong);
+    }
+  }
+  return results;
+
+  // The app waits 5 seconds for a new worker and then stores the file itself. On a busy machine that can happen in any case.
+  // The situation of the case never came, so it did not pass, but what the app did instead must be right.
+  async function withoutWorker(which, expect) {
+    const result = await answer(expect, "the window"); const state = await stored(); const now = which(state);
+    const started = await page.evaluate(`window.__q.started`); // Undefined: none was asked to start. Null: it did not answer in time.
+    const slow = started === null || started >= 5000;
+    expect(false, `${slow ? "1. " : ""}the case did not happen: ${slow ? "the storage worker needed more than 5 s to start" : "no storage worker was used, start: " + started}. The app stored the file without it.`);
+    expect(result && (result.error ? now === "old" || state?.open : now === "new"), `2. it said "${result?.text}", but storage is ${now}`);
+    await page.evaluate(`sessionStorage.clear()`);
+    await boot();
+    expect(which(await stored()) === (result?.error ? "old" : "new"), "7. the next start has " + which(await stored()));
+  }
+
+  async function runCase(name, wrong) {
+    const plan = CASES[name];
     const replace = plan.replace || plan.same;
     const many = plan.many ?? MANY; const which = plan.full ? (s) => !s ? "not readable" : s.oldRows !== 1795 || s.twoRows > 1 ? `mixed (${s.oldRows} old entries)` : s.newRows === many && s.newNotes === Number(Boolean(plan.oneNote)) ? "new" : s.newRows + s.newNotes === 0 ? "old" : "mixed"
       : plan.edited ? (s) => !s ? "not readable" : s.twoNotes === 0 ? judge(many, 2)(s) : judge(many, 2)({ ...s, newNotes: s.newRows ? s.newNotes + 1 : s.newNotes, oldNotes: s.newRows ? s.oldNotes : s.oldNotes + 1 })
@@ -317,22 +371,23 @@ export async function verifyStorageWorker(page, target, names = Object.keys(CASE
     await wipe();
     await boot();
     await load(plan.full ? plain("old", Array.from({ length: 1795 }, (_, i) => "p" + i)) : bundle("old", [...ids(replace ? many : 1), "keep"]));
-    if ((await said(LIMIT))?.error !== false) throw Error(name + ": the starting data must import");
-    await page.evaluate(`sessionStorage.setItem("wq:faults", ${JSON.stringify(FAULTS)}); sessionStorage.setItem("wq:plan", ${JSON.stringify(JSON.stringify(plan.at || plan.page ? [plan, plan.then].filter(Boolean).map((item) => ({ late: LATE, ...item })) : []))})`);
+    if ((await said(PATIENCE))?.error !== false) throw Error(name + ": the starting data must import");
+    await page.evaluate(`sessionStorage.setItem("wq:faults", ${JSON.stringify(FAULTS)}); sessionStorage.setItem("wq:plan", ${JSON.stringify(JSON.stringify(plan.at || plan.page ? [plan, plan.then].filter(Boolean).map((item) => ({ late: LATE, paced: Boolean(plan.two && !plan.closed && !plan.locks && !plan.two.endsWith("after")), ...item })) : []))})`);
     await boot(); // Finishes the first import.
     if (which(await stored()) !== "old") throw Error(name + ": the starting data is not stored");
     const done = (took) => { results.push({ name, took, wrong }); report(name, took, wrong); };
     if (plan.locks) await boot(page, "&locks=" + plan.locks);
     if (plan.two && !other) { other = await openSecond(); await prepare(other); }
     if (plan.newer) await page.evaluate(`window.__q.newer()`);
+    if (plan.two === "import") await boot(other); // Open before the import has to wait for its lock.
     const from = Date.now();
     await load((plan.full ? plain : bundle)(plan.same ? "old" : "new", ids(many), plan.oneNote));
     if (plan.two) {
-      done(await secondWindow(plan, { from, many, expect }));
-      continue;
+      done(await secondWindow(plan, { from, many, expect, which }));
+      return;
     }
     if (plan.same) {
-      const result = await said(LIMIT); const took = Date.now() - from;
+      const result = await answer(expect, "the window"); const took = Date.now() - from;
       expect(result && !result.error, "2. the data is there, but it said: " + result?.text);
       await page.evaluate(`window.__q.mine()`);
       const before = await stored();
@@ -344,10 +399,10 @@ export async function verifyStorageWorker(page, target, names = Object.keys(CASE
       await boot();
       expect(JSON.stringify(await stored()) === JSON.stringify(before), "7. the next start changed the later edit");
       done(took);
-      continue;
+      return;
     }
     if (plan.page === "close") {
-      await page.waitFor(`window.__q.reached > 0`, LIMIT);
+      if (!await reach(expect)) { await withoutWorker(which, expect); done(Date.now() - from); return; }
       await pause(1500);
       await page.evaluate(plan.next ? `sessionStorage.setItem("wq:plan", ${JSON.stringify(JSON.stringify([{ page: plan.next }]))})` : `sessionStorage.clear()`);
       const closed = Date.now();
@@ -369,33 +424,32 @@ export async function verifyStorageWorker(page, target, names = Object.keys(CASE
       expect(took < LIMIT, `1. the next start took ${took} ms`);
       results.push({ name, took, wrong });
       report(name, took, wrong);
-      continue;
+      return;
     }
     if (plan.meanwhile) {
-      await page.waitFor(`window.__q.reached > 0`, LIMIT);
+      if (!await reach(expect)) { await withoutWorker(which, expect); done(Date.now() - from); return; }
       await page.evaluate(`window.__q.${plan.meanwhile}()`);
     }
     if (plan.page === "edit") {
-      await page.waitFor(`window.__q.reached > 0`, LIMIT);
+      if (!await reach(expect)) { await withoutWorker(which, expect); done(Date.now() - from); return; }
       await pause(2000);
       await page.evaluate(`window.__q.edit()`);
     }
     const limit = plan.limit ?? LIMIT;
-    const result = await said(limit);
+    const result = await answer(expect, "the window", page, limit);
     const took = Date.now() - from;
     if (plan.newer) expect(result?.text.includes("This note is read-only because it was saved by a newer version or could not be verified."), "the reason is missing: " + result?.text);
     const seen = await page.evaluate(`({ asked: window.__q.asked, reached: window.__q.reached, pageWrites: window.__q.pageWrites })`);
-    if ((plan.at && plan.job !== "none" && !seen.asked.length) || (plan.at && plan.job !== "none" && !seen.reached)) throw Error(`${name}: the test did not reach the worker (${JSON.stringify(seen)})`);
-    expect(result, `1. no result after ${limit / 1000} s`);
-    let before = await stored();
+    if (plan.at && plan.job !== "none" && !(seen.asked.length && seen.reached)) { await withoutWorker(which, expect); done(took); return; }
+    let before = await stored(page, plan.held ? 0 : PATIENCE);
     if (plan.held && result) {
       expect(before === null, "the test must hold the store until now");
       expect(result.error, "2. nobody can know the result, but it said: " + result.text);
       if (plan.again === "stuck") {
         const start = Date.now();
         await load(bundle("new", ids(many)));
-        const next = await said(LIMIT);
-        expect(next?.error, `1. a new try while storage is stuck must say that it cannot be done: ${next?.text ?? "no result"}`);
+        const next = await answer(expect, "the new try");
+        expect(next?.error, `2. a new try while storage is stuck must say that it cannot be done: ${next?.text ?? "no result"}`);
         expect(next?.text === result.text, `the new try must give the same message: ${next?.text}`);
         expect(Date.now() - start < LIMIT, "1. the new try took too long");
       }
@@ -427,7 +481,7 @@ export async function verifyStorageWorker(page, target, names = Object.keys(CASE
       await page.evaluate(`window.__q.heal(${JSON.stringify(plan.next ?? "")})`);
       const start = Date.now();
       await load(bundle("new", ids(many)));
-      again = await said(LIMIT);
+      again = await answer(expect, "the second import");
       expect(again && !again.error, "importing again must work: " + again?.text);
       expect(Date.now() - start < LIMIT, "1. importing again took too long");
       await page.evaluate(`window.__q.tell("wake")`);
@@ -450,17 +504,16 @@ export async function verifyStorageWorker(page, target, names = Object.keys(CASE
     if (result) expect(Boolean(told) === Boolean(before?.open), `7. the next start must ${before?.open ? "say that it finished the undo" : "not speak of an import that was already settled"}`);
     done(took);
   }
-  return results;
 
   // While the first window's import runs, or after it ended with an unknown result, the second window starts or imports 205 other entries.
-  async function secondWindow(plan, { from, many, expect }) {
+  async function secondWindow(plan, { from, many, expect, which }) {
     const later = plan.two.endsWith("after"); const query = plan.locks ? "&locks=" + plan.locks : "";
     const two = bundle("two", ids(MANY).map((id) => "t" + id));
-    if (plan.two.startsWith("import") && !later) await boot(other); // Open before the import has to wait for its lock.
-    await page.waitFor(`window.__q.reached > 0`, LIMIT);
-    let first = later ? await said(LIMIT) : null; let took = Date.now() - from;
+    if (!await reach(expect)) { await withoutWorker(which, expect); await other.goto("about:blank"); return Date.now() - from; }
+    let first = later ? await answer(expect, "the first window") : null; let took = Date.now() - from;
     if (later) expect(first?.error, "the first window must not know the result: " + first?.text);
-    const docs = () => page.evaluate(`Promise.race([window.__q.docs(), new Promise((ok) => setTimeout(() => ok(null), 1000))])`);
+    const docs = () => page.evaluate(`Promise.race([window.__q.docs(), new Promise((ok) => setTimeout(() => ok(null), 20_000))])`);
+    const paced = () => page.evaluate(`window.__q.paced`); // Not the app's time.
     const mark = later || plan.locks ? null : (await docs())?.writer;
     if (!later && !plan.locks) expect(mark, "the first window's worker has no mark");
     if (plan.closed) await page.goto("about:blank");
@@ -468,29 +521,32 @@ export async function verifyStorageWorker(page, target, names = Object.keys(CASE
     if (plan.two.startsWith("start") || later) {
       await boot(other, query);
       banner = await other.evaluate(`window.__q.banner()`);
-      expect(Date.now() - start < LIMIT, "1. the second window took too long to start");
+      expect(Date.now() - start < LIMIT, `1. the second window took ${((Date.now() - start) / 1000).toFixed(1)} s to start`);
       expect(Boolean(banner) === later, `7. the second window must ${later ? "finish the undo and say so" : "leave the running import alone"}: ${banner}`);
     }
-    if (plan.two === "start" && plan.how === "late") {
+    if (plan.two === "start" && !plan.locks) {
       expect((await docs())?.writer === mark, "the second window took the first worker's right to write away");
       expect(!await page.evaluate(`window.__q.said()`), "the first import must still run");
+      await page.evaluate(`window.__q.tell("go")`);
     }
     if (plan.two.startsWith("import")) {
       await load(two, other);
       if (!later && !plan.closed) {
         await pause(1000);
         expect((await docs())?.writer === mark, "the second import took the first worker's right to write away");
+        expect(!await page.evaluate(`window.__q.said()`), "the first import must still run");
+        await page.evaluate(`window.__q.tell("go")`);
       }
-      const wait = said(LIMIT, other);
+      const wait = said(PATIENCE, other);
       if (!later && !plan.closed) {
-        first = await said(LIMIT); took = Date.now() - from;
-        expect(first, "1. the first window has no result");
+        first = await answer(expect, "the first window"); took = Date.now() - from - await paced();
       }
       second = await wait;
+      const all = Date.now() - start - (plan.closed ? 0 : await paced());
       expect(second && !second.error, "the second import must work: " + second?.text);
-      expect(Date.now() - start < LIMIT, "1. the second window has no result in time");
+      expect(all < LIMIT, `1. the second window has its result only after ${(all / 1000).toFixed(1)} s`);
     } else if (!later) {
-      first = await said(LIMIT); took = Date.now() - from;
+      first = await answer(expect, "the first window"); took = Date.now() - from - await paced();
     }
     if (!plan.closed && !later) expect(first && first.error === (plan.first === "old"), `2. the first window must end with "${plan.first}": ${first?.text}`);
     const state = await stored(other);
@@ -514,6 +570,9 @@ export async function verifyStorageWorker(page, target, names = Object.keys(CASE
   }
 }
 
+// Every problem of a case is about the time (1), and none about the data or what the app said.
+export const onlyLate = (wrong) => wrong.length > 0 && wrong.every((text) => text.startsWith("1. "));
+
 // A copy of the served build whose storage worker starts with FAULTS.
 export function withFaults(dir) {
   const copy = mkdtempSync(join(tmpdir(), "pct-storage-worker-"));
@@ -530,9 +589,9 @@ async function main() {
   const browser = await launchCdpBrowser();
   try {
     const results = await verifyStorageWorker(await browser.newPage(), server.url + (kind === "single" ? "/portable-calculator-tool.html" : "/index.html"), names.length ? names : undefined,
-      (name, took, wrong) => console.log(`${wrong.length ? "FAIL" : "ok  "} ${name} (${(took / 1000).toFixed(1)} s)${wrong.map((text) => "\n       " + text).join("")}`), () => browser.newPage());
-    const failed = results.filter((item) => item.wrong.length).length;
-    console.log(`storage-worker-qa ${failed ? "FAIL" : "OK"} (${kind}): ${results.length - failed} of ${results.length} cases.`);
+      (name, took, wrong) => console.log(`${wrong.length ? "FAIL" : "ok  "} ${name} (${(took / 1000).toFixed(1)} s)${onlyLate(wrong) ? " only late" : ""}${wrong.map((text) => "\n       " + text).join("")}`), () => browser.newPage());
+    const failed = results.filter((item) => item.wrong.length).length; const late = results.filter((item) => onlyLate(item.wrong)).length;
+    console.log(`storage-worker-qa ${failed ? "FAIL" : "OK"} (${kind}): ${results.length - failed} of ${results.length} cases.${late ? ` Only late: ${late}.` : ""}`);
     if (failed) process.exitCode = 1;
   } finally {
     await browser.close();
