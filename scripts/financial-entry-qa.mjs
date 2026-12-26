@@ -1,5 +1,5 @@
 // Date entry and the reuse of a computed payment in Financial.
-//   node scripts/financial-entry-qa.mjs [--engine chromium|firefox|webkit] [--group dates|loan|faults|calendar] [case ...]
+//   node scripts/financial-entry-qa.mjs [--engine chromium|firefox|webkit] [--group dates|loan|faults|draft|calendar] [case ...]
 // Chromium uses the locally installed Chrome or Edge. Firefox and WebKit use Playwright's own builds.
 import { chromium, firefox, webkit } from "playwright-core";
 import { findLocalBrowser } from "./browser-boot.mjs";

@@ -94,6 +94,22 @@ export function financialEntryCases(page) {
     await evaluate(`[...document.querySelectorAll("#historyList .history-item")].at(-1)
       .querySelectorAll(".hcard-replay-btn")[${button}].click()`);
   };
+  const exportProject = async () => {
+    await evaluate(`(() => {
+      const make = URL.createObjectURL;
+      URL.createObjectURL = blob => { window.project = blob; return make.call(URL, new Blob([])); };
+      document.getElementById("exportJsonBtn").click();
+    })()`);
+    await settle("!!window.project");
+    await evaluate("window.project.text().then(text => sessionStorage.setItem('project', text))");
+    await settle("!!sessionStorage.getItem('project')");
+  };
+  const importProject = () => evaluate(`(() => {
+    const input = document.getElementById("importFileInput"), files = new DataTransfer();
+    files.items.add(new File([sessionStorage.getItem("project")], "project.json", { type: "application/json" }));
+    input.files = files.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
   // Whether a line can be seen on the calculator's screen, without scrolling.
   const visible = name => evaluate(`(() => {
     const box = document.querySelector(${JSON.stringify(field(name))}).getBoundingClientRect();
@@ -431,7 +447,7 @@ export function financialEntryCases(page) {
       const box = await read(field("pmt"));
       return equal([box, await calculate("bal")], ["-12,005", "1056.44"]);
     }],
-    "loan-own-amortization": ["Amortization keeps its own edits until the loan changes", "en", async () => {
+    "loan-own-amortization": ["Amortization keeps its own edits when the loan changes", "en", async () => {
       await finance("tvm", "pmt");
       await loan(A);
       await calculate("pmt");
@@ -448,8 +464,8 @@ export function financialEntryCases(page) {
       const payment = await calculate("pmt");
       await back();
       await choose("mode", "amortization");
-      return { ok: own === "-1300" && payment !== null && await read(field("pmt")) === payment &&
-        await read(field("pv")) === "300000" && await read(field("pm1")) === "13",
+      return { ok: own === "-1300" && payment !== null && await read(field("pmt")) === "-1300" &&
+        await read(field("pv")) === "200000" && await read(field("pm1")) === "13",
         saw: { own, payment, pmt: await read(field("pmt")), pm1: await read(field("pm1")) } };
     }],
     "loan-reload": ["A reload keeps the loan, the payment and the other calculation", "en", async () => {
@@ -583,24 +599,12 @@ export function financialEntryCases(page) {
     "fault-import": ["Opening a project does not mix in the loan that was open before", "en", async () => {
       await finance("simple");
       await loan({ pv: "5000" });
-      await evaluate(`(() => {
-        const make = URL.createObjectURL;
-        URL.createObjectURL = blob => { window.project = blob; return make.call(URL, new Blob([])); };
-        document.getElementById("exportJsonBtn").click();
-      })()`);
-      await settle("!!window.project");
-      await evaluate("window.project.text().then(text => sessionStorage.setItem('project', text))");
-      await settle("!!sessionStorage.getItem('project')");
+      await exportProject();
       await choose("mode", "tvm");
       await loan(A);
       await calculate("pmt");
       await back();
-      await evaluate(`(() => {
-        const input = document.getElementById("importFileInput"), files = new DataTransfer();
-        files.items.add(new File([sessionStorage.getItem("project")], "project.json", { type: "application/json" }));
-        input.files = files.files;
-        input.dispatchEvent(new Event("change", { bubbles: true }));
-      })()`);
+      await importProject();
       await settle(`document.querySelector(${JSON.stringify(field("mode"))})?.value === "simple"`, 8000);
       const boxes = [await read(field("mode")), await read(field("pv"))];
       await choose("mode", "tvm");
@@ -716,6 +720,373 @@ export function financialEntryCases(page) {
       await language("en");
       await type("start", "/2024", false);
       return equal([box, await calculate("days")], ["5/3", "1687"]);
+    }],
+  };
+  // The user's own lines in Loan amortization, and the button that offers the computed loan.
+  const LINES = ["rate", "pv", "pmt", "payments", "compounds", "begin"];
+  const lines = async () => { const values = []; for (const name of LINES) values.push(await read(field(name))); return values; };
+  const offer = () => evaluate(`(() => {
+    const block = document.querySelector('${LCD}.financial-offer');
+    return block && !block.hidden && block.getClientRects().length ? block.innerText : null;
+  })()`).then(text => text === null ? null : ascii(text).replace(/\s+/g, " ").trim());
+  const useOffer = () => click(LCD + ".financial-offer button");
+  const negative = async (name, digits) => {
+    await type(name, "");
+    await keys("shift minus " + [...digits].join(" "));
+  };
+  const solve = async values => {
+    await choose("mode", "tvm");
+    await choose("solve", "pmt");
+    await loan(values);
+    const payment = await calculate("pmt");
+    await back();
+    return payment;
+  };
+  // Solve a loan, type a payment of one's own in Loan amortization, then solve another loan.
+  const ownPayment = async () => {
+    await finance("tvm", "pmt");
+    await solve(A);
+    await choose("mode", "amortization");
+    await loan({ pm1: "13", pm2: "24" });
+    await negative("pmt", "1300");
+  };
+  const drafts = {
+    "draft-kept": ["A new loan does not replace the lines the user typed, and is offered by name", "en", async () => {
+      await ownPayment();
+      const payment = await solve({ pv: "300000" });
+      await choose("mode", "amortization");
+      const text = await offer();
+      return { ok: JSON.stringify(await lines()) === JSON.stringify(["6", "200000", "-1300", "12", "12", "false"]) &&
+        !!text && text.includes("Compound interest") && text.includes("300000") && text.includes(payment.slice(0, 9)),
+        saw: [await lines(), text] };
+    }],
+    "draft-use": ["The button brings the whole loan and leaves the payment range", "en", async () => {
+      await ownPayment();
+      const payment = await solve({ pv: "300000" });
+      await choose("mode", "amortization");
+      await useOffer();
+      const boxes = [...await lines(), await read(field("pm1")), await read(field("pm2"))];
+      const balance = await calculate("bal");
+      return { ok: JSON.stringify(boxes) === JSON.stringify(["6", "300000", payment, "12", "12", "false", "13", "24"]) &&
+        near(balance ?? "", "292404.706500268070403900538346681332") && await offer() === null,
+        saw: [boxes, balance, await offer()] };
+    }],
+    "draft-live": ["The button appears while typing, and the line being typed in does not move", "en", async () => {
+      await finance("tvm", "pmt");
+      await solve(A);
+      await choose("mode", "amortization");
+      const before = await offer();
+      await click(field("compounds"));
+      const top = () => evaluate(`document.querySelector(${JSON.stringify(field("compounds"))}).getBoundingClientRect().top`);
+      const at = await top();
+      await keys("ac");
+      const moved = Math.abs(await top() - at);
+      await keys("4");
+      return { ok: before === null && moved < 2 && Math.abs(await top() - at) < 2 && await offer() !== null &&
+        await read(field("compounds")) === "4", saw: [before, at, moved, await top(), await offer()] };
+    }],
+    "draft-untouched": ["Lines nobody touched still receive each new loan, with no button", "en", async () => {
+      await finance("tvm", "pmt");
+      const first = await solve(A);
+      await choose("mode", "amortization");
+      const one = [...await lines(), await offer()];
+      const second = await solve({ pv: "300000" });
+      await choose("mode", "amortization");
+      const two = [...await lines(), await offer()];
+      return equal([one, two], [["6", "200000", first, "12", "12", "false", null], ["6", "300000", second, "12", "12", "false", null]]);
+    }],
+    "draft-range": ["Changing only the payment range does not hold back a new loan", "en", async () => {
+      await finance("tvm", "pmt");
+      await solve(A);
+      await choose("mode", "amortization");
+      await loan({ pm1: "13", pm2: "24" });
+      const payment = await solve({ pv: "300000" });
+      await choose("mode", "amortization");
+      return equal([await read(field("pv")), await read(field("pmt")), await read(field("pm1")), await offer()],
+        ["300000", payment, "13", null]);
+    }],
+    "draft-follows-again": ["After the button is used, the next loan arrives by itself again", "en", async () => {
+      await ownPayment();
+      await useOffer();
+      const payment = await solve({ pv: "300000" });
+      await choose("mode", "amortization");
+      return equal([await read(field("pv")), await read(field("pmt")), await offer()], ["300000", payment, null]);
+    }],
+    "draft-edit-again": ["Editing after the button is used makes the lines the user's own again", "en", async () => {
+      await ownPayment();
+      await useOffer();
+      await loan({ rate: "5" });
+      await solve({ pv: "300000" });
+      await choose("mode", "amortization");
+      const text = await offer();
+      return { ok: await read(field("rate")) === "5" && await read(field("pv")) === "200000" && !!text, saw: [await lines(), text] };
+    }],
+    "draft-every-line": ["Any one of the six loan lines counts", "en", async () => {
+      const saw = [];
+      let ok = true;
+      await finance("tvm", "pmt");
+      let pv = 200000;
+      await solve(A);
+      for (const [name, value] of [["rate", "5"], ["pv", "1234"], ["pmt", "77"], ["payments", "4"], ["compounds", "2"], ["begin", "true"]]) {
+        await choose("mode", "amortization");
+        if (name === "begin") await choose(name, value);
+        else await loan({ [name]: value });
+        await solve({ pv: String(pv += 1000) });
+        await choose("mode", "amortization");
+        const held = await read(field(name)), text = await offer();
+        ok &&= held === value && !!text;
+        saw.push([name, held, !!text]);
+        if (text) await useOffer();
+      }
+      return { ok, saw };
+    }],
+    "draft-cleared": ["Emptying a line counts as an edit too", "en", async () => {
+      await finance("tvm", "pmt");
+      await solve(A);
+      await choose("mode", "amortization");
+      await loan({ pmt: "" });
+      await solve({ pv: "300000" });
+      await choose("mode", "amortization");
+      return { ok: await read(field("pmt")) === "" && await read(field("pv")) === "200000" && await offer() !== null,
+        saw: [await lines(), await offer()] };
+    }],
+    "draft-reload": ["A reload keeps the typed lines, the button and the rule", "en", async () => {
+      await ownPayment();
+      const payment = await solve({ pv: "300000" });
+      await choose("mode", "amortization");
+      const before = [await lines(), await offer()];
+      await reload();
+      const after = [await lines(), await offer()];
+      await solve({ pv: "400000" });
+      await choose("mode", "amortization");
+      const later = await lines();
+      return { ok: JSON.stringify(before) === JSON.stringify(after) && before[1]?.includes(payment.slice(0, 9)) &&
+        later[1] === "200000" && later[2] === "-1300", saw: [before, after, later] };
+    }],
+    "draft-stale": ["A loan that was changed and not solved again is never offered half finished", "en", async () => {
+      await ownPayment();
+      const payment = await solve({ pv: "300000" });
+      await loan({ rate: "7" });
+      await choose("mode", "amortization");
+      const text = await offer();
+      await useOffer();
+      const boxes = await lines();
+      await choose("mode", "tvm");
+      await choose("mode", "amortization");
+      return { ok: !!text && text.includes("I% 6") && JSON.stringify(boxes) === JSON.stringify(["6", "300000", payment, "12", "12", "false"]) &&
+        JSON.stringify(await lines()) === JSON.stringify(boxes), saw: [text, boxes, await lines()] };
+    }],
+    "draft-sample-solved": ["Solving the untouched sample does not replace typed lines", "en", async () => {
+      await finance("amortization");
+      await loan({ pv: "45000" });
+      await choose("mode", "tvm");
+      await choose("solve", "pmt");
+      await calculate("pmt");
+      await choose("mode", "amortization");
+      return { ok: await read(field("pv")) === "45000" && await offer() !== null, saw: [await lines(), await offer()] };
+    }],
+    "draft-unsolved": ["An amount that was never solved is not passed on as if it were", "en", async () => {
+      await finance("tvm", "pv");
+      await loan({ rate: "7" });
+      await choose("mode", "amortization");
+      const boxes = [await read(field("rate")), await read(field("pv")), await note("pv")];
+      const no = await refused(await calculate("bal"), "PV");
+      return { ok: boxes[0] === "7" && boxes[1] === "" && boxes[2].includes("PV") && no.ok, saw: [boxes, no.saw] };
+    }],
+    "draft-unsolved-typed": ["A typed amount that is still to be solved for is not passed on either", "en", async () => {
+      await finance("tvm", "pmt");
+      await loan({ pv: "250000" });
+      await choose("solve", "pv");
+      await negative("pmt", "1500");
+      await choose("mode", "amortization");
+      const boxes = [await read(field("pmt")), await read(field("pv")), await note("pv")];
+      const no = await refused(await calculate("bal"), "PV");
+      await choose("mode", "tvm");
+      await choose("solve", "pmt");
+      return { ok: boxes[0] === "-1500" && boxes[1] === "" && boxes[2].includes("PV") && no.ok &&
+        await read(field("pv")) === "250000", saw: [boxes, no.saw, await read(field("pv"))] };
+    }],
+    "draft-looked-at": ["Looking at another target after solving passes the whole loan on", "en", async () => {
+      await finance("tvm", "pmt");
+      await loan({ pv: "100000", rate: "5" });
+      const payment = await calculate("pmt");
+      await choose("solve", "pv");
+      await choose("mode", "amortization");
+      return equal([await read(field("rate")), await read(field("pv")), await read(field("pmt")), await note("pv")],
+        ["5", "100000", payment, ""]);
+    }],
+    "draft-nothing-computed": ["With no computed loan there is nothing to offer", "en", async () => {
+      await finance("amortization");
+      await loan({ pv: "45000" });
+      return equal([await read(field("pv")), await offer()], ["45000", null]);
+    }],
+    "draft-same": ["A loan equal to the lines on screen is not offered", "en", async () => {
+      await finance("tvm", "pmt");
+      await solve(A);
+      await choose("mode", "amortization");
+      await loan({ rate: "5" });
+      const one = await offer();
+      await loan({ rate: "6" });
+      return { ok: one !== null && await offer() === null, saw: [one, await offer()] };
+    }],
+    "draft-old-session": ["Work saved before this rule opens with its typed lines, and keeps them", "en", async () => {
+      await ownPayment();
+      await evaluate("dispatchEvent(new Event('pagehide'))");
+      await evaluate(`(() => {
+        const saved = JSON.parse(localStorage.getItem("pcalc:instrument:main")), form = saved.document.forms.financial;
+        const wanted = ["mode", "solve", "rate", "pv", "pmt", "payments", "compounds", "begin", "pm1", "pm2"];
+        for (const part of [form.fields, form.numberLocales])
+          for (const name of Object.keys(part)) if (!wanted.includes(name)) delete part[name];
+        sessionStorage.setItem("old", JSON.stringify(saved));
+      })()`);
+      await open("en", true, `localStorage.setItem("pcalc:instrument:main", sessionStorage.getItem("old"))`);
+      await app("financial");
+      const before = await lines();
+      const payment = await solve({ pv: "300000" });
+      await choose("mode", "amortization");
+      const text = await offer();
+      return { ok: before[1] === "200000" && before[2] === "-1300" && JSON.stringify(before) === JSON.stringify(await lines()) &&
+        payment !== null && !!text, saw: [before, await lines(), text] };
+    }],
+    "draft-history": ["A schedule opened from History keeps its values when another loan is solved", "en", async () => {
+      await ownPayment();
+      const balance = await calculate("bal");
+      await back();
+      await useOffer();
+      await history(0, 2);
+      await settle(`document.querySelector(${JSON.stringify(field("pmt"))})?.value === "-1300"`);
+      // The oldest entry is the loan. Open the schedule, which is the newest.
+      await evaluate(`document.querySelector("#historyList .history-item .hcard-replay-btn").click()`);
+      await settle(`!!document.querySelector("#sciLcd [data-option]")`);
+      await keys("back");
+      await back();
+      const before = [await read(field("mode")), ...await lines()];
+      await solve({ pv: "300000" });
+      await choose("mode", "amortization");
+      const text = await offer();
+      return { ok: balance !== null && before[0] === "amortization" && before[3] === "-1300" &&
+        JSON.stringify(before.slice(1)) === JSON.stringify(await lines()) && !!text, saw: [before, await lines(), text] };
+    }],
+    "draft-history-first": ["Also when Loan amortization has not been open since the other loan was solved", "en", async () => {
+      await finance("tvm", "pmt");
+      const payment = await solve(A);
+      await choose("mode", "amortization");
+      await calculate("bal");
+      await solve({ pv: "300000" });
+      await settle(`document.querySelectorAll("#historyList .history-item").length >= 3`);
+      await evaluate(`document.querySelectorAll("#historyList .history-item")[1].querySelector(".hcard-replay-btn").click()`);
+      await settle(`!!document.querySelector("#sciLcd [data-option]")`);
+      await keys("back");
+      await back();
+      const before = [await read(field("mode")), ...await lines()];
+      await choose("mode", "simple");
+      await choose("mode", "amortization");
+      const text = await offer();
+      return { ok: before[0] === "amortization" && before[2] === "200000" && before[3] === payment &&
+        JSON.stringify(before.slice(1)) === JSON.stringify(await lines()) && !!text?.includes("300000"), saw: [before, await lines(), text] };
+    }],
+    "draft-panel": ["In the side panel no line and no button moves while typing", "en", async () => {
+      await finance("tvm", "pmt");
+      await solve(A);
+      await choose("mode", "amortization");
+      const places = () => evaluate(`JSON.stringify([...document.querySelectorAll('#sciWbSolverPane .financial-form :is([data-finance-field], [type="submit"])')]
+        .map(node => { const box = node.getBoundingClientRect(); return [Math.round(box.left), Math.round(box.top)]; }))`);
+      const before = await places();
+      await evaluate(`(() => {
+        const box = document.querySelector('#sciWbSolverPane [data-finance-field="pmt"]');
+        box.focus(); box.value = "-1300"; box.dispatchEvent(new Event("input", { bubbles: true }));
+      })()`);
+      const button = '#sciWbSolverPane .financial-offer button', shown = await evaluate(`!!document.querySelector('${button}')?.getClientRects().length`);
+      const after = await places();
+      await click(button);
+      return { ok: before.length > 10 && before === after && shown && near(await read(field("pmt")), PAYMENT, 1e-32),
+        saw: [before, after, shown, await read(field("pmt"))] };
+    }],
+    "draft-keys-after": ["After the button is used, the calculator's keys go to the line edited before", "en", async () => {
+      await finance("tvm", "pmt");
+      await solve(A);
+      await choose("mode", "amortization");
+      await loan({ rate: "5" });
+      await useOffer();
+      await keys("ac 4");
+      return equal([await read(field("pm1")), await read(field("rate")), await offer() !== null], ["1", "4", true]);
+    }],
+    "draft-touch-arrows": ["On a touch phone the arrows do not leave OK on the button", "en", async () => {
+      await ownPayment();
+      await evaluate(`(() => {
+        const real = window.matchMedia.bind(window);
+        window.matchMedia = query => /pointer:\\s*coarse/.test(query)
+          ? { matches: true, addEventListener() {}, removeEventListener() {} } : real(query);
+        document.querySelector(${JSON.stringify(field("mode"))}).focus();
+      })()`);
+      await keys("down");
+      return { ok: await offer() !== null && await evaluate("!document.activeElement.matches('.financial-offer button')"),
+        saw: await evaluate("document.activeElement.outerHTML.slice(0, 120)") };
+    }],
+    "draft-history-loan": ["A loan opened from History is offered, not forced", "en", async () => {
+      await finance("tvm", "pmt");
+      const payment = await solve(A);
+      await solve({ pv: "300000" });
+      await choose("mode", "amortization");
+      await negative("pmt", "1300");
+      await history(0, 2);
+      await settle(`!!document.querySelector("#sciLcd [data-option]")`);
+      await keys("back");
+      await choose("mode", "amortization");
+      const text = await offer();
+      return { ok: await read(field("pmt")) === "-1300" && await read(field("pv")) === "300000" && !!text &&
+        text.includes("200000") && text.includes(payment.slice(0, 9)), saw: [await lines(), text] };
+    }],
+    "draft-import": ["Opening a project brings its own typed lines and loan, not the ones before", "en", async () => {
+      await ownPayment();
+      const kept = [await lines(), await offer()];
+      await exportProject();
+      await solve({ pv: "300000" });
+      await choose("mode", "amortization");
+      await loan({ pv: "999" });
+      await importProject();
+      await settle(`document.querySelector(${JSON.stringify(field("pv"))})?.value === "200000"`, 8000);
+      return equal([await lines(), await offer()], kept);
+    }],
+    "draft-arrows": ["The arrow keys go past the button to the next line", "en", async () => {
+      await ownPayment();
+      await evaluate(`document.querySelector(${JSON.stringify(field("mode"))}).focus()`);
+      await keys("down");
+      return { ok: await offer() !== null && await evaluate("document.activeElement.dataset.financeField") === "pm1",
+        saw: [await offer(), await evaluate("document.activeElement.outerHTML.slice(0, 120)")] };
+    }],
+    "draft-keyboard": ["Tab reaches the button, and Enter uses it", "en", async () => {
+      await ownPayment();
+      await evaluate(`document.querySelector(${JSON.stringify(field("mode"))}).focus()`);
+      await press("Tab");
+      const button = await evaluate(`document.activeElement.matches('${LCD}.financial-offer button')`);
+      await press("Return");
+      return { ok: button && near(await read(field("pmt")), PAYMENT, 1e-32) && await offer() === null &&
+        await evaluate("document.activeElement.dataset.financeField") === "pmt", saw: [button, await lines()] };
+    }],
+    "draft-names": ["The offer is written in all 12 languages", "en", async () => {
+      await ownPayment();
+      const names = [], sentences = [];
+      for (const code of ["en", "ar", "es", "fr", "de", "pt-BR", "it", "ru", "tr", "zh-Hans", "ja", "ko"]) {
+        await language(code);
+        names.push(await read(LCD + ".financial-offer button", "textContent"));
+        sentences.push(await offer());
+      }
+      return { ok: new Set(names).size === 12 && names.every(name => name && !name.includes("finance.") && !name.includes("{")) &&
+        sentences.every(text => text?.includes("200000") && !text.includes("finance.")), saw: [names, sentences] };
+    }],
+    "draft-comma": ["Typed lines and the offered loan keep their values in German", "de", async () => {
+      await finance("tvm", "pmt");
+      await evaluate(`(() => { for (const [name, value] of [["n","100"],["rate","0"],["pv","1200,5"],["fv","0"]]) {
+        const box = document.querySelector('#sciLcdViewport [data-finance-field="' + name + '"]');
+        box.value = value; box.dispatchEvent(new Event("input", { bubbles: true })); } })()`);
+      await calculate("pmt");
+      await choose("mode", "amortization");
+      await loan({ pv: "900" });
+      const text = await offer();
+      await useOffer();
+      return { ok: !!text?.includes("1200,5") && text.includes("-12,005") && await read(field("pv")) === "1200,5" && await read(field("pmt")) === "-12,005" && await calculate("bal") === "1056.44",
+        saw: [text, await lines()] };
     }],
   };
   // The browser draws the calendar, so stand in for it: record each opening and
@@ -926,5 +1297,5 @@ export function financialEntryCases(page) {
     }],
   };
   const list = (group, cases) => Object.entries(cases).map(([id, [title, lang, run]]) => ({ group, id, title, lang, run }));
-  return [...list("dates", dates), ...list("loan", loans), ...list("faults", faults), ...list("calendar", calendars)];
+  return [...list("dates", dates), ...list("loan", loans), ...list("faults", faults), ...list("draft", drafts), ...list("calendar", calendars)];
 }
