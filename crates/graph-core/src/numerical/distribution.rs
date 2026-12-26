@@ -3,6 +3,8 @@
 use super::{domain, finite, scaled_probability::ScaledProbability, student_tail, Result};
 use serde::{Deserialize, Serialize};
 
+mod discrete;
+
 #[derive(Clone, Copy, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Family {
@@ -620,12 +622,10 @@ fn beta_large_a_small_b(a: f64, b: f64, x: f64, y: f64) -> Option<f64> {
 fn hyper_mass(population: u32, successes: u32, draws: u32, x: f64) -> (f64, f64, f64) {
     let lo = draws.saturating_sub(population - successes);
     let hi = draws.min(successes);
-    let mode = (((draws + 1) as u64 * (successes + 1) as u64) / (population + 2) as u64) as u32;
-    let mode = mode.clamp(lo, hi);
     let mut below = 0.0;
     let mut above = 0.0;
     let mut point = 0.0;
-    let mut add = |k: u32, weight: f64| {
+    let add = |k: u32, weight: f64| {
         if f64::from(k) <= x {
             below += weight;
         } else {
@@ -635,6 +635,23 @@ fn hyper_mass(population: u32, successes: u32, draws: u32, x: f64) -> (f64, f64,
             point = weight;
         }
     };
+    hyper_terms(population, successes, draws, lo, hi, add);
+    let sum = below + above;
+    (point / sum, below / sum, above / sum)
+}
+
+// Recenter the same recurrence on any nonempty part of the support.
+// The maximum weight in that part is 1, even for a very rare event.
+fn hyper_terms(
+    population: u32,
+    successes: u32,
+    draws: u32,
+    lo: u32,
+    hi: u32,
+    mut add: impl FnMut(u32, f64),
+) -> u32 {
+    let mode = (((draws + 1) as u64 * (successes + 1) as u64) / (population + 2) as u64) as u32;
+    let mode = mode.clamp(lo, hi);
     add(mode, 1.0);
     let mut weight = 1.0;
     for k in (lo + 1..=mode).rev() {
@@ -648,8 +665,7 @@ fn hyper_mass(population: u32, successes: u32, draws: u32, x: f64) -> (f64, f64,
             / (f64::from(k + 1) * f64::from(population - successes - (draws - k) + 1));
         add(k + 1, weight);
     }
-    let sum = below + above;
-    (point / sum, below / sum, above / sum)
+    mode
 }
 
 /// For p = s / 2^d, every n-trial mass has denominator 2^(nd).
@@ -928,7 +944,7 @@ impl Family {
                 if x > 1e9 {
                     return Ok(0.0);
                 }
-                -lambda + x * libm::log(lambda) - libm::lgamma(x + 1.0)
+                discrete::poisson_log_mass(lambda, x)
             }
             Self::Binomial { n, p } => {
                 let n = f64::from(n);
@@ -1373,10 +1389,13 @@ pub(super) fn evaluate_measured(
         };
         return Ok((probability, tail));
     }
-    if let Family::Binomial { n, p } = f {
+    if f.discrete() {
         let result = evaluate_validated(f, q)?;
         let tail = match &result {
-            Probability::Finite { value } if *value < 1e-295 => binomial_tail(n, p, &q),
+            Probability::Finite { value } if *value < 1e-295 => match f {
+                Family::Binomial { n, p } => binomial_tail(n, p, &q),
+                _ => discrete::tail(f, q),
+            },
             _ => None,
         };
         return Ok((result, tail));
@@ -1456,6 +1475,11 @@ fn evaluate_validated(f: Family, q: Query) -> Result<Probability> {
         Query::Interval { lo, hi } => {
             if lo > hi {
                 return Err(domain("Interval endpoints must be ordered."));
+            }
+            if let Family::Geometric { p } = f {
+                return Ok(Probability::Finite {
+                    value: bounded(discrete::geometric_interval(p, lo, hi))?,
+                });
             }
             let a = f.tails(if f.discrete() {
                 libm::ceil(lo) - 1.0

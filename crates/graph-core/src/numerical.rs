@@ -1030,6 +1030,8 @@ pub struct MeasuredProbability {
     student_tail: Option<scaled_probability::ScaledProbability>,
     #[serde(rename = "binomialTail", skip_serializing_if = "Option::is_none")]
     binomial_tail: Option<scaled_probability::ScaledProbability>,
+    #[serde(rename = "discreteTail", skip_serializing_if = "Option::is_none")]
+    discrete_tail: Option<scaled_probability::ScaledProbability>,
     #[serde(flatten)]
     assurance: crate::assurance::Assurance,
 }
@@ -1067,17 +1069,19 @@ fn probability(
     }
     let bounds = cumulative_bounds(family, &query);
     let (probability, extended) = distribution::evaluate_measured(family, query)?;
-    let (normal_tail, student_tail, binomial_tail) = match family {
-        distribution::Family::Normal { .. } => (extended, None, None),
-        distribution::Family::StudentT { .. } => (None, extended, None),
-        distribution::Family::Binomial { .. } => (None, None, extended),
-        _ => (None, None, None),
+    let (normal_tail, student_tail, binomial_tail, discrete_tail) = match family {
+        distribution::Family::Normal { .. } => (extended, None, None, None),
+        distribution::Family::StudentT { .. } => (None, extended, None, None),
+        distribution::Family::Binomial { .. } => (None, None, extended, None),
+        _ if family.discrete() => (None, None, None, extended),
+        _ => (None, None, None, None),
     };
     Ok(MeasuredProbability {
         bounds,
         normal_tail,
         student_tail,
         binomial_tail,
+        discrete_tail,
         probability,
         assurance,
     })

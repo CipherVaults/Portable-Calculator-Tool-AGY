@@ -34,7 +34,7 @@ export function worksheetSymbol(token) {
 // Keep the decimal string intact. Decimal34 extends well below the
 // binary64 range. A strict bound must never turn into a stored zero.
 export function extendedProbability(row) {
-  return row.studentTail ?? row.normalTail ?? row.binomialTail;
+  return row.studentTail ?? row.normalTail ?? row.binomialTail ?? row.discreteTail;
 }
 
 export function probabilityText(tail) {

@@ -478,6 +478,18 @@ function getCalcGoldenCases() {
         {kind:"interval",lo:-2,hi:8},{kind:"cdf",x:4},{kind:"survival",x:6},{kind:"inverse",p:0.5}
       ]}), expectOk:true,
     })),
+    // Preserve tiny positive discrete events and strict bounds alongside
+    // impossible outcomes on both sides of the raw ABI.
+    ...[
+      [{kind:"geometric",p:0.5},2001],
+      [{kind:"poisson",lambda:1},200],
+      [{kind:"hypergeometric",population:100000,successes:200,draws:200},200],
+    ].map(([family,k]) => ({
+      op:"calc.stats", req:JSON.stringify({action:"distributionBatch",family,queries:[
+        {kind:"rightInclusive",x:k},{kind:"survival",x:k-1},{kind:"density",x:k},
+        {kind:"interval",lo:k,hi:k+1},{kind:"cdf",x:-1},{kind:"rightInclusive",x:1e9}
+      ]}), expectOk:true,
+    })),
     { op:"calc.stats", req:JSON.stringify({action:"distribution",family:{kind:"normal",mean:-1e308,sigma:1e308},
       query:{kind:"cdf",x:1e308}}), expectOk:true },
     // Reject ambiguous literals before implicit multiplication, including raw document fallback.
