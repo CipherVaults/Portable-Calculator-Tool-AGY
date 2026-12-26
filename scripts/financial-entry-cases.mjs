@@ -82,6 +82,24 @@ export function financialEntryCases(page) {
     const text = await alertText();
     return { ok: saw === null && text.includes(label), saw: { answer: saw, message: text } };
   };
+  const note = async name => ascii(await read(LCD + '[data-finance-note="' + name + '"]', "textContent"));
+  const reload = async () => {
+    await evaluate("dispatchEvent(new Event('pagehide'))");
+    await open("en", true);
+    await app("financial");
+  };
+  // Press a button of the oldest History entry: 0 restores it, 1 calculates it again.
+  const history = async (button, count) => {
+    await settle(`document.querySelectorAll("#historyList .history-item").length >= ${count}`);
+    await evaluate(`[...document.querySelectorAll("#historyList .history-item")].at(-1)
+      .querySelectorAll(".hcard-replay-btn")[${button}].click()`);
+  };
+  // Whether a line can be seen on the calculator's screen, without scrolling.
+  const visible = name => evaluate(`(() => {
+    const box = document.querySelector(${JSON.stringify(field(name))}).getBoundingClientRect();
+    const seen = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return seen?.dataset.financeField === ${JSON.stringify(name)};
+  })()`);
   const language = code => evaluate(`(() => {
     const select = document.getElementById("settingsLangSelect");
     select.value = ${JSON.stringify(code)};
@@ -498,6 +516,208 @@ export function financialEntryCases(page) {
       return equal([pv, await read(field("pmt"))], ["200000", payment]);
     }],
   };
+  const faults = {
+    "fault-reload-note": ["A reload still marks a payment that belongs to other values", "en", async () => {
+      await finance("tvm", "pmt");
+      await loan(A);
+      const payment = await calculate("pmt");
+      await choose("mode", "amortization");
+      await loan({ rate: "5" });
+      const before = await note("pmt");
+      await reload();
+      return { ok: before.includes("PMT") && await note("pmt") === before && await read(field("pmt")) === payment,
+        saw: [before, await note("pmt")] };
+    }],
+    "fault-reload-emptied": ["A reload still says why a line is empty", "en", async () => {
+      await finance("tvm", "pmt");
+      await loan(A);
+      await calculate("pmt");
+      await loan({ rate: "7" });
+      await choose("mode", "amortization");
+      const before = await note("pmt");
+      await reload();
+      const after = await note("pmt");
+      const no = await refused(await calculate("bal"), "PMT");
+      return { ok: before.includes("PMT") && after === before && no.ok && no.saw.message === before, saw: [before, after, no.saw] };
+    }],
+    "fault-reload-emptied-hidden": ["Also when the old payment was not on screen yet", "en", async () => {
+      await finance("tvm", "pmt");
+      await loan(A);
+      await calculate("pmt");
+      await loan({ rate: "7" });
+      await reload();
+      await choose("solve", "fv");
+      return { ok: await read(field("pmt")) === "" && (await note("pmt")).includes("PMT"),
+        saw: [await read(field("pmt")), await note("pmt")] };
+    }],
+    "fault-history-restore": ["Restore original brings the payment and what it belongs to", "en", async () => {
+      await finance("tvm", "pmt");
+      await loan(A);
+      const payment = await calculate("pmt");
+      await loan({ pv: "100000" });
+      await calculate("pmt");
+      await back();
+      await history(0, 2);
+      // The saved answer opens in front of the lines. Back closes it.
+      await settle(`!!document.querySelector("#sciLcd [data-option]")`);
+      await keys("back");
+      await back();
+      const boxes = [await read(field("pv"))];
+      await choose("solve", "fv");
+      boxes.push(await read(field("pmt")), await note("pmt"));
+      await loan({ rate: "7" });
+      return { ok: JSON.stringify(boxes) === JSON.stringify(["200000", payment, ""]) && (await note("pmt")).includes("PMT"),
+        saw: [boxes, await note("pmt")] };
+    }],
+    "fault-history-own-edits": ["Opening a loan from History leaves another calculation's typed lines", "en", async () => {
+      await finance("tvm", "pmt");
+      await loan(A);
+      await calculate("pmt");
+      await choose("mode", "simple");
+      await loan({ pv: "4321" });
+      await history(1, 1);
+      await settle(`document.querySelector(${JSON.stringify(LCD + '[data-finance-result="pmt"]')})`);
+      await choose("mode", "simple");
+      return equal(await read(field("pv")), "4321");
+    }],
+    "fault-import": ["Opening a project does not mix in the loan that was open before", "en", async () => {
+      await finance("simple");
+      await loan({ pv: "5000" });
+      await evaluate(`(() => {
+        const make = URL.createObjectURL;
+        URL.createObjectURL = blob => { window.project = blob; return make.call(URL, new Blob([])); };
+        document.getElementById("exportJsonBtn").click();
+      })()`);
+      await settle("!!window.project");
+      await evaluate("window.project.text().then(text => sessionStorage.setItem('project', text))");
+      await settle("!!sessionStorage.getItem('project')");
+      await choose("mode", "tvm");
+      await loan(A);
+      await calculate("pmt");
+      await back();
+      await evaluate(`(() => {
+        const input = document.getElementById("importFileInput"), files = new DataTransfer();
+        files.items.add(new File([sessionStorage.getItem("project")], "project.json", { type: "application/json" }));
+        input.files = files.files;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      })()`);
+      await settle(`document.querySelector(${JSON.stringify(field("mode"))})?.value === "simple"`, 8000);
+      const boxes = [await read(field("mode")), await read(field("pv"))];
+      await choose("mode", "tvm");
+      boxes.push(await read(field("pv")));
+      await choose("mode", "amortization");
+      boxes.push(await read(field("pv")), await note("pmt"));
+      return equal(boxes, ["simple", "5000", "100000", "100000", ""]);
+    }],
+    "fault-typed-payment": ["A typed payment is kept when the calculation is opened again", "en", async () => {
+      await finance("tvm", "fv");
+      await type("pmt", "");
+      await keys("shift minus 1 3 0 0");
+      await choose("solve", "pmt");
+      await choose("mode", "simple");
+      await choose("mode", "tvm");
+      await loan({ rate: "7" });
+      await choose("solve", "fv");
+      return equal([await read(field("pmt")), await note("pmt")], ["-1300", ""]);
+    }],
+    "fault-untouched-zero": ["An untouched FV of 0 is not taken for an old answer", "en", async () => {
+      await finance("tvm", "fv");
+      await choose("mode", "simple");
+      await choose("mode", "tvm");
+      await loan({ rate: "7" });
+      await choose("solve", "pmt");
+      return equal([await read(field("fv")), await note("fv")], ["0", ""]);
+    }],
+    "fault-retyped-answer": ["Typing over an answer ends its link with the old loan", "en", async () => {
+      await finance("tvm", "pmt");
+      await loan(A);
+      await calculate("pmt");
+      await choose("solve", "fv");
+      await type("pmt", "");
+      await keys("shift minus 1 3 0 0");
+      await loan({ rate: "7" });
+      const before = await note("pmt");
+      await reload();
+      return equal([before, await read(field("pmt")), await note("pmt")], ["", "-1300", ""]);
+    }],
+    "fault-looked-at": ["Looking at another target does not keep a payment past a change of rate", "en", async () => {
+      await finance("tvm", "pmt");
+      await loan(A);
+      await calculate("pmt");
+      await choose("solve", "fv");
+      await choose("solve", "pmt");
+      await loan({ rate: "7" });
+      await choose("mode", "amortization");
+      const no = await refused(await calculate("bal"), "PMT");
+      return { ok: await read(field("pmt")) === "" && no.ok, saw: [await read(field("pmt")), no.saw] };
+    }],
+    "fault-looked-at-sample": ["Nor does it let the sample payment through", "en", async () => {
+      await finance("tvm", "fv");
+      await choose("solve", "pmt");
+      await loan({ pv: "200000" });
+      await choose("mode", "amortization");
+      const no = await refused(await calculate("bal"), "PMT");
+      return { ok: await read(field("pmt")) === "" && no.ok, saw: [await read(field("pmt")), no.saw] };
+    }],
+    "fault-key-without-effect": ["A key that changes no text is not an edit", "en", async () => {
+      await finance("tvm", "pmt");
+      await loan(A);
+      const payment = await calculate("pmt");
+      await choose("mode", "amortization");
+      await click(field("pmt"));
+      await evaluate(`document.querySelector(${JSON.stringify(field("pmt"))}).dispatchEvent(new Event("input", { bubbles: true }))`);
+      await loan({ pv: "150000" });
+      return { ok: await read(field("pmt")) === payment && (await note("pmt")).includes("PMT"), saw: await note("pmt") };
+    }],
+    "fault-last-digit": ["Solving the amount back does not make the payment look old", "en", async () => {
+      await finance("tvm", "pmt");
+      await loan({ n: "180", rate: "3", pv: "15000", fv: "0" });
+      await calculate("pmt");
+      await choose("solve", "pv");
+      const pv = await calculate("pv");
+      await choose("mode", "amortization");
+      const same = await note("pmt");
+      await loan({ pv: "15000.01" });
+      return { ok: near(pv ?? "", "15000") && same === "" && (await note("pmt")).includes("PMT"), saw: [pv, same, await note("pmt")] };
+    }],
+    "fault-refused-seen": ["The date to correct is on the screen, with the message under it", "en", async () => {
+      await finance("bond", "price");
+      await type("start", "31/12/2024");
+      await keys("exe");
+      await settle(`!!document.querySelector(${JSON.stringify(LCD + '[role="alert"]:not(:empty)')})`);
+      const message = await alertText();
+      return { ok: message.includes("d₁") && await visible("start") && await note("start") === message,
+        saw: [message, await note("start"), await visible("start")] };
+    }],
+    "fault-refused-corrected": ["The message under the box goes away with the first correction", "en", async () => {
+      await finance("bond", "price");
+      await type("start", "31/12/2024");
+      await keys("exe");
+      await settle(`!!document.querySelector(${JSON.stringify(LCD + '[role="alert"]:not(:empty)')})`);
+      await keys("ac");
+      const cleared = [await alertText(), await note("start"), await visible("start")];
+      await type("start", "2024-12-31");
+      const price = await calculate("price");
+      return { ok: JSON.stringify(cleared) === '["","",true]' && price !== null, saw: [cleared, price] };
+    }],
+    "fault-date-language": ["A date the old language refused is read in the new one", "en", async () => {
+      await finance("days", "between");
+      await type("start", "13/1/2024");
+      const no = await refused(await calculate("days"), "d₁");
+      await language("de");
+      const text = await note("start");
+      return { ok: no.ok && text.includes("13. Januar 2024") && await calculate("days") === "1798", saw: [no.saw, text] };
+    }],
+    "fault-date-unfinished": ["An unfinished date still keeps its order after a language change", "en", async () => {
+      await finance("days", "between");
+      await type("start", "5/3");
+      await language("de");
+      const box = await read(field("start"));
+      await language("en");
+      await type("start", "/2024", false);
+      return equal([box, await calculate("days")], ["5/3", "1687"]);
+    }],
+  };
   // The browser draws the calendar, so stand in for it: record each opening and
   // deliver a choice the way a date box does. A person has to try the real one.
   const CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
@@ -706,5 +926,5 @@ export function financialEntryCases(page) {
     }],
   };
   const list = (group, cases) => Object.entries(cases).map(([id, [title, lang, run]]) => ({ group, id, title, lang, run }));
-  return [...list("dates", dates), ...list("loan", loans), ...list("calendar", calendars)];
+  return [...list("dates", dates), ...list("loan", loans), ...list("faults", faults), ...list("calendar", calendars)];
 }
