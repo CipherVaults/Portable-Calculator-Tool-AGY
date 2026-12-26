@@ -2330,10 +2330,10 @@ async function boot() {
     });
     if (!outcome.ok) {
       scientificTool?.sessionRestored?.(prevProjectSnap);
+      // Storage may not answer now. Say so first.
+      if (!outcome.undone) showImportStatus(t("import.undoPending"), true);
       await reloadSharedHistory();
-      showImportStatus(outcome.undone
-        ? t("import.errorFailed", { reason: outcome.error?.message || t("import.storageUnavailable") })
-        : t("import.undoPending"), true);
+      if (outcome.undone) showImportStatus(t("import.errorFailed", { reason: outcome.error?.message || t("import.storageUnavailable") }), true);
       return;
     }
 
