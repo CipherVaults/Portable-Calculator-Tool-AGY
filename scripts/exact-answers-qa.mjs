@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 
 const cases = {};
 
-function controls(page) {
+export function controls(page) {
   const run = (fn, ...args) => page.evaluate("(" + fn + ")(..." + JSON.stringify(args) + ")");
   async function until(what, fn, ...args) {
     const end = Date.now() + 15000;
@@ -269,10 +269,10 @@ cases.complex = async ({ lines, line, state, reopen }) => {
   await lines(["1", "1"]);
   await reopen(d => { d.options.complexMode = "rect"; return d; });
   await lines(["1/3→A", "1/3"], ["Ans*3", "1"]);
-  const shown = await line("A*i");
-  assert.ok(/i$/.test(shown) && !shown.includes("/"), shown);
-  await line("Ans*3");
-  assert.equal((await state()).exact, false);
+  // The engine proves complex answers too. A rounded one still shows no fraction.
+  await lines(["A*i", "(1/3)i"], ["Ans*3", "i"]);
+  const shown = await line("ln(2)*i");
+  assert.ok(/^0\.693.*i$/.test(shown) && !(await state()).exact, shown);
   await lines(["A*3", "1"]);
 };
 cases.longFractions = async ({ lines, decimal }) => {
@@ -287,7 +287,9 @@ export function storeDocument(next) {
   localStorage.setItem(key, JSON.stringify({ version: 1, revision: old.revision + 1, document: next }));
 }
 
-export async function verifyExactAnswers(open, names = []) {
+export const verifyExactAnswers = (open, names = []) => runCases("Exact answers", cases, open, names);
+
+export async function runCases(title, cases, open, names = []) {
   const chosen = Object.keys(cases).filter(name => !names.length || names.includes(name));
   let failed = 0;
   for (const name of chosen) {
@@ -302,11 +304,11 @@ export async function verifyExactAnswers(open, names = []) {
       await page.close();
     }
   }
-  if (failed) throw Error("Exact answers: " + failed + " of " + chosen.length + " cases failed.");
-  console.log("Exact answers OK (" + chosen.length + " cases).");
+  if (failed) throw Error(title + ": " + failed + " of " + chosen.length + " cases failed.");
+  console.log(title + " OK (" + chosen.length + " cases).");
 }
 
-async function main() {
+export async function inBrowser(verify) {
   const [{ startStaticServer }, playwright] = await Promise.all([import("./serve-web.mjs"), import("playwright-core")]);
   const server = await startStaticServer();
   const browser = await playwright[process.env.PCT_BROWSER || "chromium"].launch();
@@ -327,11 +329,11 @@ async function main() {
     };
   };
   try {
-    await verifyExactAnswers(open, process.argv.slice(2));
+    await verify(open);
   } finally {
     await browser.close();
     await server.close();
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-  main().catch(error => { console.error(error.message); process.exit(1); });
+  inBrowser(open => verifyExactAnswers(open, process.argv.slice(2))).catch(error => { console.error(error.message); process.exit(1); });
