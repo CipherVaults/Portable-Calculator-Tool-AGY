@@ -1,5 +1,5 @@
 import { FINANCE_MODES, financeFieldLabel } from "./instrument-directory.js";
-import { el, updateDraftText, trackDraftComposition } from "../dom.js";
+import { el, focusableWithin, updateDraftText, trackDraftComposition } from "../dom.js";
 import { SVG_NS } from "../icons.js";
 import { engineCall } from "../engine.js";
 import { t, normalizeAsciiDigits, localizeDigits, calcErrorMessage, getCurrentLocale, normalizeLocale, isRtlLocale } from "../i18n.js";
@@ -66,6 +66,25 @@ function spokenFinanceDate({ year, month, day }) {
     year: localizeDigits(String(year)), month: t("cal.monthsInDate").split("|")[month - 1],
     day: localizeDigits(String(day)), weekday: t("date.weekdays").split("|")[(date.getUTCDay() + 6) % 7],
   });
+}
+
+// The browser's own calendar needs a date box that can be opened from a button.
+// Browsers on iPhone and iPad accept the request and open nothing. Leave the
+// button out there instead of offering one that does nothing.
+function hasNativeCalendar() {
+  const box = el("input", { type: "date" });
+  const { userAgent, maxTouchPoints } = navigator;
+  return box.type === "date" && typeof box.showPicker === "function" &&
+    !/iPhone|iPad|iPod/.test(userAgent) && !(/Macintosh/.test(userAgent) && maxTouchPoints > 1);
+}
+function calendarIcon() {
+  const icon = document.createElementNS(SVG_NS, "svg");
+  icon.setAttribute("viewBox", "0 0 16 16");
+  icon.setAttribute("aria-hidden", "true");
+  const lines = document.createElementNS(SVG_NS, "path");
+  lines.setAttribute("d", "M2 3.5h12v10.5h-12zM2 7h12M5 1.5v3.5M11 1.5v3.5M5 10.5h2M9 10.5h2");
+  icon.append(lines);
+  return icon;
 }
 
 function fieldProblem(key, message) {
@@ -269,6 +288,8 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     ticket = 0,
     failure = "",
     failedField = "",
+    // The open calendar's date box, what it held at first, and the text that a choice may replace.
+    picking = null,
     // The value held by the line that Solve for has hidden, with the inputs it belongs to.
     answer = null,
     // The loan that Loan amortization already received from Compound interest.
@@ -344,6 +365,10 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     return iso ? { raw: iso, locale: to } : { raw, locale: from };
   }
   function drawNotes(form) {
+    for (const button of form.querySelectorAll("[data-finance-calendar]")) {
+      button.title = t("finance.calendarOpen", { field: financeCaption(button.dataset.financeCalendar) });
+      button.setAttribute("aria-label", button.title);
+    }
     for (const note of form.querySelectorAll("[data-finance-note]")) {
       const key = note.dataset.financeNote;
       const text = fieldNote(key);
@@ -355,10 +380,51 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
       else control.removeAttribute("aria-invalid");
     }
   }
-  function drawFailure(form) {
+  function calendarButton(key, control) {
+    const box = el("input", {
+      type: "date", className: "financial-calendar-source",
+      attrs: { tabindex: "-1", "aria-hidden": "true", min: "0001-01-01", max: "9999-12-31" },
+    });
+    const button = el("button", {
+      type: "button", className: "financial-calendar", dataset: { financeCalendar: key }, attrs: { "aria-haspopup": "dialog" },
+    }, [calendarIcon()]);
+    const typedDate = () => readFinanceDate(state[key], locales.get(key)).iso ?? "";
+    // The hidden box only carries the calendar. If a browser focuses it, the
+    // calculator's keys must still type in the visible date.
+    box.addEventListener("focusin", event => event.stopPropagation());
+    button.addEventListener("click", () => {
+      control.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      box.value = typedDate();
+      picking = { box, first: box.value, typed: state[key], text: state[key] };
+      try {
+        box.showPicker();
+      } catch {
+        picking = null;
+        failure = t("finance.calendarRefused", { field: financeCaption(key) });
+        for (const form of forms.values()) drawFailure(form, true);
+        button.form.querySelector('[role="alert"]').scrollIntoView({ block: "nearest" });
+      }
+    });
+    // Take a choice only while the date is as it was when the calendar opened.
+    // Anything typed since then is newer. Calendars report each day the reader
+    // moves over, and report the first one again when that is cancelled. Then
+    // put back the text exactly as it was typed.
+    const take = () => {
+      if (picking?.box !== box || !box.isConnected || state[key] !== picking.text) return;
+      const text = box.value === picking.first ? picking.typed : box.value;
+      if (text === state[key]) return;
+      const { first, typed } = picking;
+      setState(key, text);
+      picking = { box, first, typed, text };
+    };
+    box.addEventListener("input", take);
+    box.addEventListener("change", take);
+    return [box, button];
+  }
+  function drawFailure(form, translated = Boolean(failedField)) {
     const alert = form.querySelector('[role="alert"]');
     alert.textContent = failure;
-    alert.dir = failedField ? (isRtlLocale() ? "rtl" : "ltr") : state.solve === "irr" ? "auto" : "";
+    alert.dir = translated ? (isRtlLocale() ? "rtl" : "ltr") : state.solve === "irr" ? "auto" : "";
     drawNotes(form);
   }
   function fieldNote(key) {
@@ -463,7 +529,8 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     const id = "finance-note-" + surface + "-" + key;
     control.setAttribute("aria-describedby", id);
     form.append(el("div", { className: "financial-field" }, [
-      line, el("p", { id, className: "financial-note", dataset: { financeNote: key } }),
+      line, ...(FINANCE_DATES.has(key) && hasNativeCalendar() ? calendarButton(key, control) : []),
+      el("p", { id, className: "financial-note", dataset: { financeNote: key } }),
     ]));
   }
   function drawForm(form, surface) {
@@ -703,7 +770,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
   }
   function makeForm(surface) {
     if (!forms.has(surface)) {
-      const form = el("form", { className: "lcd-form financial-form" });
+      const form = el("form", { className: "lcd-form financial-form", attrs: { novalidate: "" } });
       form.addEventListener("submit", (e) => {
         e.preventDefault();
         calculate();
@@ -741,7 +808,16 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     capture,
     calculate,
     refreshLocale,
-    move() {
+    // The calculator's arrows go from one line to the next. Step over a calendar
+    // button, because the keys would go on typing in the line before it.
+    move(key) {
+      const step = { up: -1, "page-up": -1, down: 1, "page-down": 1 }[key];
+      const form = forms.get("lcd");
+      if (step && form?.isConnected) {
+        const stops = focusableWithin(form);
+        const next = stops[stops.indexOf(document.activeElement) + step];
+        if (next?.matches("[data-finance-calendar]")) next.focus({ preventScroll: true });
+      }
       return false;
     },
     restoreRates(snapshot) {

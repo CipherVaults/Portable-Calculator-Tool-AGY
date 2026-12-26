@@ -1019,6 +1019,45 @@
   gap: 0.2em;
   align-content: start;
 }
+.financial-field:has(.financial-calendar) {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.financial-field > .financial-note { grid-column: 1 / -1; }
+:is(#sciLcdViewport, #sciWbSolverPane) .financial-form .financial-calendar {
+  display: grid;
+  place-content: center;
+  align-self: center;
+  justify-self: auto;
+  min-inline-size: 26px;
+  min-block-size: 24px;
+  margin: 0;
+  padding: 0;
+}
+/* Keep clear of a scrollbar that the browser draws over the calculator's screen. */
+#sciLcdViewport .financial-form .financial-calendar { margin-inline-end: 12px; }
+.financial-calendar svg {
+  inline-size: 1.15em;
+  block-size: 1.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+/* Rendered, because a browser opens its calendar beside this box, but never seen. */
+.financial-form .financial-calendar-source {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+@media (pointer: coarse) {
+  :is(#sciLcdViewport, #sciWbSolverPane) .financial-form .financial-calendar { min-inline-size: 34px; min-block-size: 32px; }
+}
 .financial-note {
   justify-self: end;
   margin: 0;
