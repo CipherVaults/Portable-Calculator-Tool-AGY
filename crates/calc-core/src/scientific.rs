@@ -8,6 +8,7 @@
 //! - 20-slot memory integration and interactive keypad reducer (`scientific_press`).
 #![forbid(unsafe_code)]
 
+pub(crate) mod complex;
 mod exact;
 
 use calc_num::{AngleUnit, Dec, NumError};

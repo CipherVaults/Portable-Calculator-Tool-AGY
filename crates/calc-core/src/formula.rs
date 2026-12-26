@@ -209,6 +209,8 @@ struct Parser<'a> {
     pos: usize,
     nodes: usize,
     implicit: bool,
+    /// Accept `@` for ∠ and `~` for ᴇ, which only complex expressions use.
+    polar: bool,
     is_variable: &'a dyn Fn(&str) -> bool,
 }
 
@@ -253,7 +255,7 @@ impl Parser<'_> {
                 if !minus {
                     self.pos += 1;
                 }
-                let a = self.expr(6, depth + 1)?;
+                let a = self.expr(7, depth + 1)?;
                 if minus {
                     Expr::Unary(Box::new(a))
                 } else {
@@ -304,13 +306,15 @@ impl Parser<'_> {
                 self.implicit && matches!(op, b'(' | b'A'..=b'Z' | b'a'..=b'z' | b'_' | b'$');
             let op = if implied { b'*' } else { op };
             let precedence = if implied {
-                6
+                7
             } else {
                 match op {
                     b'=' | b'<' | b'>' => 1,
                     b'+' | b'-' => 3,
                     b'*' | b'/' => 5,
-                    b'^' => 7,
+                    b'@' if self.polar => 6,
+                    b'^' => 8,
+                    b'~' if self.polar => 9,
                     _ => break,
                 }
             };
@@ -327,7 +331,7 @@ impl Parser<'_> {
                 _ => op,
             };
             let rhs = self.expr(
-                if op == b'^' {
+                if matches!(op, b'^' | b'@') {
                     precedence
                 } else {
                     precedence + 1
@@ -361,6 +365,20 @@ pub(crate) fn parse_with(
     implicit: bool,
     is_variable: &dyn Fn(&str) -> bool,
 ) -> Result<Expr> {
+    parse_grammar(source, implicit, false, is_variable)
+}
+
+/// Implicit products and the two operators of [`Parser::polar`].
+pub(crate) fn parse_polar(source: &str, is_variable: &dyn Fn(&str) -> bool) -> Result<Expr> {
+    parse_grammar(source, true, true, is_variable)
+}
+
+fn parse_grammar(
+    source: &str,
+    implicit: bool,
+    polar: bool,
+    is_variable: &dyn Fn(&str) -> bool,
+) -> Result<Expr> {
     if source.len() > 1024 {
         return Err(invalid("Formula exceeds 1024 bytes."));
     }
@@ -376,6 +394,7 @@ pub(crate) fn parse_with(
         pos: 0,
         nodes: 0,
         implicit,
+        polar,
         is_variable,
     };
     let ast = parser.expr(0, 0)?;
