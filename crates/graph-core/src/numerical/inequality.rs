@@ -171,6 +171,7 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
     // step. Next to a real root the values grow with the distance; rounding
     // noise of an expanded square (x^2-x+0.25 near 0.5) scatters or repeats.
     // Subnormal values may repeat: near 0 they are coarse (x*(x-1e-6)).
+    // Leading values that underflow to 0 are skipped.
     let rising = |from: f64, to: f64, side: f64, first: f64| -> Result<bool> {
         let way = if to > from {
             f64::INFINITY
@@ -182,7 +183,15 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
         let mut last = 0.0_f64;
         let mut checks = 0;
         while step < reach {
-            let v = side * raw(from + step.copysign(to - from))?;
+            let x = from + step.copysign(to - from);
+            let v = side * raw(x)?;
+            // Next to a root at 0 the first values can underflow to 0
+            // ((x-0)*(x-1e-8)*(x-6e-8)): skip those, they prove nothing
+            // either way.
+            if v == 0.0 && last == 0.0 && p.zero_depends_on_underflow(x) {
+                step *= 2.0;
+                continue;
+            }
             let grows = v > last || (v > 0.0 && v == last && v < f64::MIN_POSITIVE);
             if !grows {
                 return Ok(false);
@@ -243,7 +252,28 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
     // Two roots `s1` and `s2` with the sign `side` between them: real when
     // the middle has that sign and is clearly away from 0 (more than 1e-7 of
     // `size`) or the values rise steadily from both roots toward it.
+    // Rounding noise can hold one sign at a few chosen points (the middle,
+    // doubling steps from the roots) by chance: an expanded (x-9.29)^3 near
+    // 9.29 gave a sliver 40 spacings wide. A real stretch between two roots
+    // is at least 64 spacings wide and has its sign at 16 evenly spaced
+    // points inside too; noise there flips from one number to the next.
+    let settled = |s1: f64, s2: f64, side: f64| -> Result<bool> {
+        let (lo, hi) = (s1.min(s2), s1.max(s2));
+        let big = lo.abs().max(hi.abs());
+        if hi - lo < 64.0 * (libm::nextafter(big, f64::INFINITY) - big) {
+            return Ok(false);
+        }
+        for k in 1..=16 {
+            if side * raw(lo + (hi - lo) * (f64::from(k) / 17.0))? <= 0.0 {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    };
     let real_between = |s1: f64, s2: f64, side: f64, size: f64| -> Result<bool> {
+        if !settled(s1, s2, side)? {
+            return Ok(false);
+        }
         let middle = s1 + (s2 - s1) * 0.5;
         let between = side * raw(middle)?;
         if between <= 0.0 {
@@ -373,7 +403,18 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
                 let trusted = reach * f64::powi(2.0, -24);
                 let m = |i: usize| points[i].1.abs();
                 for k in first + 1..points.len().saturating_sub(1) {
-                    if (points[k - 1].0 - r).abs() >= trusted && m(k) < m(k - 1) && m(k) < m(k + 1)
+                    // Both ends keep the walk's sign, and the low value too
+                    // unless it is 0 (a step can land on a root): a dip search
+                    // needs ends of one sign (sin(50/x) near 0 changes sign
+                    // between steps, and a dip across that gave ends that are
+                    // not roots).
+                    let signs = good(points[k - 1].1)
+                        && (good(points[k].1) || points[k].1 == 0.0)
+                        && good(points[k + 1].1);
+                    if signs
+                        && (points[k - 1].0 - r).abs() >= trusted
+                        && m(k) < m(k - 1)
+                        && m(k) < m(k + 1)
                     {
                         let (x0, x1) = (points[k - 1].0, points[k + 1].0);
                         dip = Some((x0.min(x1), x0.max(x1)));

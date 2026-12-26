@@ -730,3 +730,34 @@ fn three_or_four_close_roots_are_all_found() {
         (vec![], vec![0.0])
     );
 }
+
+#[test]
+fn rounding_noise_beside_an_expanded_multiple_root_is_not_a_range() {
+    // (x-9.29)^3 and (x+1.77)^4 typed out: near the root the computed values
+    // are rounding noise. The answer may miss the root by rounding, but it
+    // must not hold slivers that the function cannot have.
+    let cube = "1*x^3-27.87*x^2+258.9123*x-801.765089";
+    for relation in ["ge", "gt", "le", "lt"] {
+        let s = set(&solve(cube, 0.0, 10.0, relation));
+        assert!(s.0.len() + s.1.len() <= 1, "{cube} {relation}: {s:?}");
+    }
+    let quartic = "1*x^4+7.08*x^3+18.7974*x^2+22.180932*x+9.81506241";
+    for relation in ["le", "lt"] {
+        let s = set(&solve(quartic, -2.5, 1.7, relation));
+        assert!(s.0.is_empty(), "{quartic} {relation}: {s:?}");
+    }
+    // Near 0, sin(50/x) changes sign faster than the samples. Every end of
+    // the answer must still be a root, wherever the search stops.
+    for (lo, hi) in [(-2.0, 1.0), (0.01, 1.0)] {
+        for relation in ["le", "lt", "ge", "gt"] {
+            let (intervals, points) = set(&solve("sin(50/x)", lo, hi, relation));
+            let ends = intervals.iter().flat_map(|i| [i.0, i.1]).chain(points);
+            for x in ends.filter(|&x| x != lo && x != hi) {
+                assert!(
+                    (50.0 / x).sin().abs() < 1e-6,
+                    "sin(50/x) {relation} on [{lo}, {hi}]: end {x}"
+                );
+            }
+        }
+    }
+}
