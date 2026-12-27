@@ -1054,8 +1054,18 @@ export function mountScienceForm(
     clearMessage();
     if (key !== "exe") {
       const row = input.closest(".sci-matrix-input-row");
-      const step = row ? row.querySelectorAll("input").length : 1;
-      const destination = coefficients[at + (key === "down" ? step : -step)];
+      const direction = key === "down" ? 1 : -1;
+      let destination = coefficients[at + direction];
+      if (row) {
+        // At the A/B boundary the adjacent row can have a different width.
+        // Keep the column where possible and stop at the last cell otherwise.
+        const rows = [...fields.querySelectorAll(".sci-matrix-input-row")];
+        const adjacent = rows[rows.indexOf(row) + direction];
+        if (!adjacent) return false;
+        const column = [...row.querySelectorAll("input")].indexOf(input);
+        const cells = adjacent.querySelectorAll("input");
+        destination = cells[Math.min(column, cells.length - 1)];
+      }
       if (!destination) return false;
       selectCoefficient(destination, focus);
     } else if (invalidCoefficient(input)) {

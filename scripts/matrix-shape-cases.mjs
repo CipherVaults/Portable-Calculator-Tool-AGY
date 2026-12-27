@@ -440,6 +440,29 @@ export function matrixShapeCases(page) {
       await choose("cols", 2);
       return equal([await boxes("A"), (await exe()).map(row => row.map(v => v.replace(",", ".")))], [[["1,5", "2,5"]], [["1.5"], ["2.5"]]]);
     }],
+    "operand-arrows": ["Up and Down cross unequal grids by one row, keeping the nearest column", "en", async () => {
+      const saw = [], expected = [];
+      const walk = async (from, direction, to) => {
+        await click(id(from));
+        await keys(direction);
+        saw.push(await evaluate("document.activeElement.id"));
+        expected.push("sci-matrix-" + to);
+      };
+      for (const op of ["mul", "augment"]) {
+        await sized(op, 2, 2, 3);
+        await walk("B00", "up", "A10");
+        await walk("B01", "up", "A11");
+        await walk("B02", "up", "A11");
+        await walk("A11", "down", "B01");
+        await choose("cols", 3);
+        await choose("colsB", 1);
+        await walk("A10", "down", "B00");
+        await walk("A12", "down", "B00");
+        await walk("B00", "up", "A10");
+        await walk("B10", "up", "B00");
+      }
+      return equal(saw, expected);
+    }],
     "key-is-visible": ["The cell that takes the next key is scrolled into view", "en", async () => {
       await sized("mul", 2, 3, 2);
       await fill("A", count(1, 2, 3));
