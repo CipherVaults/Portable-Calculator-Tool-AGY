@@ -1936,6 +1936,8 @@
   "sci.registerLength": "Use a list of 1–16 values. Its length must match the height of an existing matrix.",
   "sci.realList": "Lists accept real values only.",
   "sci.registerRectangle": "Select A to recall this rectangle in RREF(A).",
+  "sci.registerShape": "{{register}} is {{size}}, but {{grid}} must be {{needed}} here to fit the numbers already entered. Nothing was changed.",
+  "sci.registerWide": "{{register}} doesn’t fit here. [A | B] can have at most 16 columns in total. Nothing was changed.",
   "sci.crossLength": "For u × v, use two or three components.",
   "sci.complexVector": "For complex components, choose u + v, u − v or su.",
   "sci.register": "Register",

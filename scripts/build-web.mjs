@@ -109,6 +109,7 @@ const JS_BUNDLE_ORDER = [
   "src/tools/instrument-graph.js",
   "src/tools/matrix-entry.js",
   "src/tools/scientific-coefficients.js",
+  "src/tools/matrix-shape.js",
   "src/tools/scientific-panels.js",
   "src/tools/worksheet-arrays.js",
   "src/tools/worksheet.js",

@@ -1936,6 +1936,8 @@
   "sci.registerLength": "Usa un elenco di 1–16 valori. La sua lunghezza deve corrispondere al numero di righe della matrice esistente.",
   "sci.realList": "Gli elenchi accettano solo valori reali.",
   "sci.registerRectangle": "Scegli A per richiamare la matrice rettangolare in RREF(A).",
+  "sci.registerShape": "{{register}} è {{size}}, ma qui {{grid}} deve essere {{needed}} per adattarsi ai numeri già inseriti. Non è stato modificato nulla.",
+  "sci.registerWide": "{{register}} non entra qui. [A | B] può avere al massimo 16 colonne in totale. Non è stato modificato nulla.",
   "sci.crossLength": "Per u × v usa due o tre componenti.",
   "sci.complexVector": "Per componenti complesse scegli u + v, u − v o su.",
   "sci.register": "Registro",

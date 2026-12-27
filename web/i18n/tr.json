@@ -1936,6 +1936,8 @@
   "sci.registerLength": "1–16 değer içeren bir liste kullanın. Listenin uzunluğu mevcut matrisin satır sayısına eşit olmalıdır.",
   "sci.realList": "Listeler yalnızca gerçek değerleri kabul eder.",
   "sci.registerRectangle": "Dikdörtgen matrisi RREF(A) içinde çağırmak için A’yı seçin.",
+  "sci.registerShape": "{{register}} boyutu {{size}}, ancak girilmiş sayılara uyması için burada {{grid}} boyutu {{needed}} olmalıdır. Hiçbir şey değiştirilmedi.",
+  "sci.registerWide": "{{register}} buraya sığmıyor. [A | B] toplamda en fazla 16 sütun içerebilir. Hiçbir şey değiştirilmedi.",
   "sci.crossLength": "u × v için iki veya üç bileşen kullanın.",
   "sci.complexVector": "Karmaşık bileşenler için u + v, u − v veya su seçin.",
   "sci.register": "Yazmaç",
