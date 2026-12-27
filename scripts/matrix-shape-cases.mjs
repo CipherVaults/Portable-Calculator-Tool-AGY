@@ -41,9 +41,12 @@ export function matrixShapeCases(page) {
     await keys("ac " + [...String(text)].map(c => KEY[c] ?? c).join(" "));
   };
   // Paste-free bulk entry for the larger grids. The keypad is covered above it.
-  const put = values => evaluate(`Object.entries(${js(values)}).every(([key, value]) => {
+  const put = values => evaluate(`Object.entries(${js(values)}).every(([key, value], index, all) => {
     const input = document.querySelector("#sci-matrix-" + key);
     if (!input) return false;
+    // A real edit moves the caret as well as changing the text. EXE
+    // advances the active coefficient, so bulk entry must move focus too.
+    if (index === all.length - 1) input.focus({ preventScroll: true });
     input.value = value;
     input.dispatchEvent(new Event("input", { bubbles: true }));
     return true;
@@ -65,8 +68,8 @@ export function matrixShapeCases(page) {
   })()`);
   const answer = () => evaluate(`[...document.querySelectorAll("${LCD}.matrix-answer > .matrix-scroll:first-child .book-matrix-row")]
     .map(row => [...row.children].map(cell => cell.textContent.replaceAll("−", "-").replace(/\\s/g, "")))`);
-  const exe = async () => {
-    await keys("exe");
+  const exe = async (key = "exe") => {
+    await keys(key);
     await settle(`document.querySelector("#card-scientific").dataset.lcdTab === "result" || !!document.querySelector("${LCD}.field-error:not(:empty)")`, 2500);
     return answer();
   };
@@ -102,7 +105,182 @@ export function matrixShapeCases(page) {
   const has = key => evaluate(`!!document.querySelector(${js(LCD + id(key))})`);
   const equal = (saw, expected) => ({ ok: js(saw) === js(expected), saw, expected });
 
+  const observeRequests = () => evaluate(`(() => {
+    const post = Worker.prototype.postMessage;
+    window.matrixShapeSent = [];
+    Worker.prototype.postMessage = function (message, ...rest) {
+      if (message?.op === "calc.matrix") window.matrixShapeSent.push(JSON.parse(message.req));
+      return post.call(this, message, ...rest);
+    };
+  })()`);
+  const requests = () => evaluate("window.matrixShapeSent");
+
   const cases = {
+    "live-cell-templates": ["The real keypad edits the new cells, one per EXE, with localized decimal, fraction and root", "de", async () => {
+      await sized("transpose", 1, 3);
+      await observeRequests();
+      await keys("4 decimal 1 2 5 exe fraction 1 down 2 exe radical 9");
+      const before = [await boxes("A"), await requests(), await evaluate("document.activeElement.id")];
+      const result = await exe();
+      const sent = await requests();
+      return equal([before, result.map(row => row[0].replace(",", ".")), sent],
+        [[[["4,125", "((1)/(2))", "sqrt(9)"]], [], "sci-matrix-A02"], ["4.125", "0.5", "3"],
+          [{ action: "transpose", a: [["4.125", "0.5", "3"]] }]]);
+    }],
+    "live-incomplete": ["An empty denominator stays editable and keeps the example and result unavailable", "en", async () => {
+      await sized("transpose", 1, 2);
+      await observeRequests();
+      await keys("2 exe fraction 1 down 0 exe");
+      const held = await evaluate('[document.activeElement.id, document.activeElement.getAttribute("aria-invalid"), document.querySelector("#sci-matrix-example").disabled]');
+      const sent = await requests();
+      await keys("ac 4");
+      return equal([held, sent, await exe()], [["sci-matrix-A01", "true", true], [], [["2"], ["4"]]]);
+    }],
+    "live-scalar": ["Fractions and roots in a scale factor use the real coefficient resolver", "en", async () => {
+      await sized("scale", 1, 3);
+      await observeRequests();
+      await fill("A", [["2", "4", "6"]]);
+      await click(id("scalar"));
+      await keys("ac fraction 1 down 2");
+      const half = await exe();
+      await back();
+      await choose("action", "rowScale");
+      await click(id("scalar"));
+      await keys("ac radical 9");
+      const times = await exe();
+      return equal([half, times, (await requests()).map(req => [req.action, req.scalar, req.a])],
+        [[["1", "2", "3"]], [["6", "12", "18"]], [
+          ["scale", "0.5", [["2", "4", "6"]]], ["rowScale", "3", [["2", "4", "6"]]],
+        ]]);
+    }],
+    "scalar-independent": ["A bad scale factor blocks a solve but cannot block storing a complete grid", "en", async () => {
+      await sized("scale", 1, 2);
+      await observeRequests();
+      await fill("A", [["2", "3"]]);
+      await put({ scalar: "1/0" });
+      await exe();
+      const blocked = [await requests(), (await alert()) !== "", await evaluate("document.activeElement.id")];
+      await register("store", "J");
+      const state = await saved();
+      return equal([blocked, state.bank?.mat?.J, state.fields.scalar], [[[], true, "sci-matrix-scalar"], [["2", "3"]], "1/0"]);
+    }],
+    "hidden-reload": ["Only visible cells go to the engine. Hidden text keeps its locale across a reload", "en", async () => {
+      await sized("transpose", 2, 3);
+      await fill("A", [["1", "2", "3.125"], ["4", "5", "-"]]);
+      await choose("cols", 2);
+      await observeRequests();
+      const answer = await exe();
+      const sent = await requests();
+      const state = await saved();
+      await open("en", true);
+      await app();
+      await back();
+      await evaluate('(() => { const s = document.getElementById("settingsLangSelect"); s.value = "de"; s.dispatchEvent(new Event("change", { bubbles: true })); return 1; })()');
+      await settle('document.documentElement.lang === "de"');
+      await choose("cols", 3);
+      return equal([answer, sent, state.fields.A02, state.matrixShapes?.views?.transpose?.numberLocales?.A02, await boxes("A")],
+        [[["1", "4"], ["2", "5"]], [{ action: "transpose", a: [["1", "2"], ["4", "5"]] }],
+          undefined, "en", [["1", "2", "3,125"], ["4", "5", "-"]]]);
+    }],
+    "shape-drafts": ["A product and its second unfinished operand survive other sizes, operations and reload", "en", async () => {
+      await sized("mul", 2, 3, 4);
+      const a = count(1, 2, 3), b = count(11, 3, 4);
+      b[0][3] = "-";
+      b[2][2] = "sqrt(3)";
+      await fill("A", a);
+      await fill("B", b);
+      await choose("action", "transpose");
+      const carried = await boxes("A");
+      await put({ A01: "91" });
+      await choose("action", "det");
+      await put({ A00: "19" });
+      const state = await saved();
+      await open("en", true);
+      await app();
+      await back();
+      const square = await boxes("A");
+      await choose("action", "mul");
+      return equal([carried, state.operandDrafts?.["rectangle:3x4"]?.fields?.B03, square, await boxes("A"), await boxes("B")],
+        [a, "-", [["19", ""], ["", ""]], [["1", "91", "3"], ["4", "5", "6"]], b]);
+    }],
+    "square-from-sides": ["A square chosen by rows and columns remains the same operand for det and inverse", "en", async () => {
+      await sized("transpose", 3, 3);
+      const cells = [["1", "0", "0"], ["0", "2", "0"], ["0", "0", "3"]];
+      await fill("A", cells);
+      await choose("action", "det");
+      const det = await boxes("A");
+      await choose("action", "inverse");
+      return equal([det, await boxes("A")], [cells, cells]);
+    }],
+    "reload-square-choice": ["A 4 × 4 square choice survives a rectangular project reload", "en", async () => {
+      await start("det");
+      await choose("size", 4);
+      await put({ A33: "73" });
+      await choose("action", "transpose");
+      await choose("rows", 3);
+      await choose("cols", 2);
+      await fill("A", count(1, 3, 2));
+      const state = await saved();
+      await open("en", true);
+      await app();
+      await back();
+      const rect = await boxes("A");
+      await choose("action", "det");
+      const square = await boxes("A");
+      return equal([state.matrixShapes?.square, rect, square.length, square[3]?.[3]], ["4", count(1, 3, 2), 4, "73"]);
+    }],
+    "hidden-square-switch": ["A smaller square with hidden cells keeps its own size when another operation changes size", "en", async () => {
+      await sized("transpose", 3, 3);
+      const a = count(1, 3, 3);
+      await fill("A", a);
+      await choose("size", 2);
+      await choose("action", "det");
+      await choose("size", 4);
+      await put({ A33: "19" });
+      await choose("action", "transpose");
+      const small = await boxes("A");
+      await choose("size", 3);
+      return equal([small, await boxes("A")], [[["1", "2"], ["4", "5"]], a]);
+    }],
+    "hidden-limit": ["Both 16 × 16 operands can shrink to one cell and return after reload", "en", async () => {
+      await start("mul");
+      await choose("size", 16);
+      const a = count(1, 16, 16), b = count(257, 16, 16);
+      await fill("A", a);
+      await fill("B", b);
+      await choose("size", 1);
+      const state = await saved();
+      const hidden = state.matrixShapes?.views?.mul?.fields ?? {};
+      await open("en", true);
+      await app();
+      await back();
+      await choose("size", 16);
+      const first = await boxes("A"), second = await boxes("B");
+      return equal([state.fields.A00, state.fields.B00, Object.keys(hidden).filter(k => /^[AB]\d/.test(k)).length,
+        hidden.A15_15, hidden.B15_15, js(first) === js(a), js(second) === js(b)],
+        ["1", "257", 510, "256", "512", true, true]);
+    }],
+    "hidden-example-guard": ["A hidden partial entry prevents an example from being mixed into the draft", "en", async () => {
+      await start("transpose");
+      await put({ A11: "-" });
+      await choose("size", 1);
+      const locked = await evaluate('document.querySelector("#sci-matrix-example").disabled');
+      await choose("size", 2);
+      return equal([locked, await boxes("A")], [true, [["", ""], ["", "-"]]]);
+    }],
+    "register-then-expression": ["A recalled rectangle accepts a new keypad fraction without changing its register", "en", async () => {
+      await store("J", [["3", "4", "5"]]);
+      await choose("action", "transpose");
+      await register("recall", "J");
+      await observeRequests();
+      await click(id("A01"));
+      await keys("ac fraction 1 down 2 exe");
+      const active = await evaluate("document.activeElement.id");
+      const result = await exe();
+      const state = await saved();
+      return equal([active, result, await requests(), state.bank?.mat?.J],
+        ["sci-matrix-A02", [["3"], ["0.5"], ["5"]], [{ action: "transpose", a: [["3", "0.5", "5"]] }], [["3", "4", "5"]]]);
+    }],
     "transpose-3x2": ["The guide's 3 × 2 matrix is transposed", "en", async () => {
       await sized("transpose", 3, 2);
       for (const [key, value] of Object.entries({ A00: 1, A01: 2, A10: 3, A11: 4, A20: 5, A21: 6 })) await type(key, value);
@@ -290,15 +468,16 @@ export function matrixShapeCases(page) {
       await choose("cols", 3);
       return equal(await boxes("A"), [["1", "0", ""], ["0", "1", ""]]);
     }],
-    "example-reopened": ["The untouched example is still an example after reopening", "en", async () => {
+    "example-reopened": ["A loaded example persists but cannot silently fill new cells", "en", async () => {
       await start("transpose");
       await choose("cols", 3);
+      await click(id("example"));
       await saved();
       await open("en", true);
       await app();
       await back();
       await choose("rows", 3);
-      return equal(await boxes("A"), [["1", "0", "0"], ["0", "1", "0"], ["0", "0", "1"]]);
+      return equal(await boxes("A"), [["1", "0", "0"], ["0", "1", "0"], ["", "", ""]]);
     }],
     "empty-cell": ["EXE goes to an empty cell, and saving a grid with one says why it can't", "en", async () => {
       await sized("transpose", 1, 2);
@@ -306,11 +485,14 @@ export function matrixShapeCases(page) {
       const none = await exe();
       const at = await evaluate("document.activeElement.id");
       await register("store", "P");
-      return equal([none, at, await alert()], [[], "sci-matrix-A01", words("en", "sci.rowError", {})]);
+      return equal([none, at, await alert()], [[], "sci-matrix-A01", "A[1,2] · " + words("en", "sci.rowError", {})]);
     }],
-    "square-shortcut": ["The square menu still sets both grids, and untouched grids still show the identity", "en", async () => {
+    "square-shortcut": ["The square menu leaves both grids blank until Load example is chosen", "en", async () => {
       await start("add");
       await choose("size", 3);
+      const blanks = [await boxes("A"), await boxes("B")].flat(2);
+      if (blanks.length !== 18 || blanks.some(Boolean)) return equal(blanks, Array(18).fill(""));
+      await click(id("example"));
       const eye = [["1", "0", "0"], ["0", "1", "0"], ["0", "0", "1"]];
       return equal([await boxes("A"), await boxes("B"), await exe()], [eye, eye, [["2", "0", "0"], ["0", "2", "0"], ["0", "0", "2"]]]);
     }],
@@ -422,13 +604,17 @@ export function matrixShapeCases(page) {
       await store("P", [["17", "0", "0"], ["0", "17", "0"], ["1", "2", "3"]]);
       await choose("action", "add");
       await register("recall", "P", "B");
-      const second = [await boxes("B"), await boxes("A"), await exe()];
+      const blank = Array.from({ length: 3 }, () => ["", "", ""]);
+      const P = [["17", "0", "0"], ["0", "17", "0"], ["1", "2", "3"]], eye = [["1", "0", "0"], ["0", "1", "0"], ["0", "0", "1"]];
+      const first = [await boxes("B"), await boxes("A")];
+      await fill("A", eye);
+      const sum = await exe("ok");
       await back();
       await choose("action", "sub");
       await register("recall", "P", "A");
-      const P = [["17", "0", "0"], ["0", "17", "0"], ["1", "2", "3"]], eye = [["1", "0", "0"], ["0", "1", "0"], ["0", "0", "1"]];
-      return equal([second, await boxes("A"), await boxes("B"), await exe()],
-        [[P, eye, [["18", "0", "0"], ["0", "18", "0"], ["1", "2", "4"]]], P, eye, [["16", "0", "0"], ["0", "16", "0"], ["1", "2", "2"]]]);
+      await fill("B", eye);
+      return equal([first, sum, await boxes("A"), await boxes("B"), await exe()],
+        [[P, blank], [["18", "0", "0"], ["0", "18", "0"], ["1", "2", "4"]], P, eye, [["16", "0", "0"], ["0", "16", "0"], ["1", "2", "2"]]]);
     }],
     "store-rectangle": ["B of a 3 × 1 shape is saved and comes back", "en", async () => {
       await sized("mul", 2, 3, 1);
@@ -463,12 +649,13 @@ export function matrixShapeCases(page) {
       return equal([before, sum, await exe()], [[count(1, 3, 3), count(11, 3, 3)],
         [["12", "14", "16"], ["18", "20", "22"], ["24", "26", "28"]], [["5", "7"], ["6", "8"]]]);
     }],
-    "old-example": ["The untouched example of an earlier version still makes room for a register", "en", async () => {
+    "old-example": ["An earlier unmarked identity may be typed and must survive a conflicting recall", "en", async () => {
       await store("P", [["7", "8", "9"]]);
       const { bank } = await saved();
       await plant({ op: "add", size: "2", fields: { A00: "1", A01: "0", A10: "0", A11: "1", B00: "1", B01: "0", B10: "0", B11: "1", matrixMode: "real" }, bank });
       await register("recall", "P");
-      return equal([await boxes("A"), await boxes("B"), await exe()], [[["7", "8", "9"]], [["1", "0", "0"]], [["8", "8", "9"]]]);
+      const eye = [["1", "0"], ["0", "1"]];
+      return equal([await boxes("A"), await boxes("B"), (await alert()).includes("Mat P")], [eye, eye, true]);
     }],
     "old-widest-augment": ["A 16 × 16 [A | B] of an earlier version can be made smaller in its own menus", "en", async () => {
       await start("augment");

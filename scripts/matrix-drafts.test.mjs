@@ -67,3 +67,51 @@ test("valid hidden cells count toward the original session byte limit", async ()
   assert.equal(exportPlan.recoveryOnly, true);
   assert.equal((await validateImportBundle(exportPlan.json)).code, "session_too_large");
 });
+
+test("non-square operand drafts validate the actual row, column and optional complex mode", async () => {
+  const complete = documentFor({
+    "rectangle:2x3": draft({ A12: "3/2", B00: "-2" }, { A12: "fr" }),
+    "rectangle:3x16:complex": { ...draft({ B2_15: "3i" }), selected: true },
+  });
+  assert.equal(isInstrumentSessionDocument(complete), true);
+  const plan = preflightExportBundle(bundle(complete));
+  assert.equal(plan.ok, true);
+  assert.equal((await validateImportBundle(plan.json)).ok, true);
+  for (const wrong of [
+    { "rectangle:2x2": draft({}) }, { "rectangle:0x3": draft({}) }, { "rectangle:1x17": draft({}) },
+    { "rectangle:2x3": draft({ A13: "5" }) }, { "rectangle:2x3": draft({ B20: "-" }) },
+    { "rectangle:2x3": draft({ v01: "1" }) }, { "rectangle:3x16": draft({ B3_15: "3" }) },
+    { "rectangle:2x3": { ...draft({}), selected: true } },
+  ]) assert.equal(isInstrumentSessionDocument(documentFor(wrong)), false);
+});
+
+test("only bounded off-grid cells and the operation's own controls belong in a saved rectangular view", async () => {
+  const session = (views, square = "2") => {
+    const doc = documentFor();
+    doc.forms.matrix.matrixShapes = { square, views };
+    return doc;
+  };
+  const m = { rows: "2", cols: "3", colsB: "4" };
+  const sample = session({
+    mul: draft({ ...m, A03: "4.125", B34: "sqrt(" }, { A03: "en", B34: "de" }),
+    rowAdd: draft({ rows: "3", cols: "1", rowA: "2", rowB: "1", scalar: "1/2", A2_10: "-" }, { scalar: "ja" }),
+  }, "4");
+  assert.equal(isInstrumentSessionDocument(sample), true);
+  const plan = preflightExportBundle(bundle(sample));
+  assert.equal(plan.ok, true);
+  assert.equal((await validateImportBundle(plan.json)).ok, true);
+  for (const doc of [
+    session({}, ""), session({}, "17"), session({ inverse: draft({ rows: "2", cols: "3" }) }),
+    session({ mul: draft({ ...m, B23: "x" }) }), session({ mul: draft({ ...m, A12: "y" }) }),
+    session({ mul: draft({ ...m, scalar: "2" }) }), session({ mul: draft({ ...m, colsB: "17" }) }),
+    session({ transpose: draft({ ...m }) }), session({ transpose: draft({ rows: "1", cols: "2", B02: "3" }) }),
+    session({ transpose: draft({ rows: "1", cols: "2", A16_0: "0" }) }),
+    session({ mul: draft({ ...m, A2_03: "1" }) }), session({ mul: draft({ ...m }, { A04: "en" }) }),
+    session({ mul: draft({ ...m, A04: "5" }, { A04: "unknown" }) }),
+    session({ mul: draft({ ...m, A04: "0".repeat(4097) }) }),
+    session({ mul: draft({ ...m, A04: 1 }) }), session({ mul: { ...draft(m), extra: true } }),
+  ]) assert.equal(isInstrumentSessionDocument(doc), false, JSON.stringify(doc.forms.matrix));
+  const wrong = documentFor();
+  wrong.forms.equation = { fields: {}, matrixShapes: { square: "2", views: {} } };
+  assert.equal(isInstrumentSessionDocument(wrong), false);
+});

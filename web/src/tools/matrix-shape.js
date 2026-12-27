@@ -89,15 +89,69 @@ export function neededSize(op, operand, shape) {
 const hiddenCells = new WeakMap();
 export const forgetHiddenCells = size => hiddenCells.delete(size);
 
+// Returning from a different square must preserve a cropped draft even
+// when its visible rows and columns now happen to be equal.
+export function hasHiddenCells(size, op) {
+  return ["A", "B"].some(name => hiddenCells.get(size)?.get(op + name)?.size);
+}
+
+// The visible form and operandDrafts already hold the active cells and the
+// other grids. Save only the operation's dimensions, parameters and cells
+// outside its current rectangle. None of these are History or Mat Ans.
+export function captureMatrixShapes(size, drafts, active, square) {
+  const views = {};
+  for (const [op, draft] of new Map([...drafts, [active.op, active]])) {
+    if (!acceptsRectangle(op)) continue;
+    const fields = {}, numberLocales = {};
+    const source = draft.fields;
+    const unequal = source.rows !== source.cols || (source.colsB && source.colsB !== source.rows);
+    for (const name of ["A", "B"]) {
+      for (const [key, [value, locale]] of hiddenCells.get(size)?.get(op + name) ?? []) {
+        if (!value || Object.hasOwn(source, key)) continue;
+        fields[key] = value;
+        if (locale) numberLocales[key] = locale;
+      }
+    }
+    // A fully visible square follows the square selector. Keep per-operation
+    // controls for a resized grid without freezing an untouched starter grid.
+    const controls = Object.entries({ scalar: "2", rowA: "1", rowB: "2" })
+      .some(([key, value]) => source[key] !== undefined && source[key] !== value);
+    if (!Object.keys(fields).length && (op === active.op || (!unequal && !controls))) continue;
+    for (const key of ["rows", "cols", "colsB", "scalar", "rowA", "rowB"]) {
+      if (source[key] === undefined) continue;
+      fields[key] = source[key];
+      if (draft.numberLocales[key]) numberLocales[key] = draft.numberLocales[key];
+    }
+    views[op] = { fields, numberLocales };
+  }
+  return Object.keys(views).length || (!active.size && square !== "2") ? { square, views } : null;
+}
+
+export function restoreMatrixShapes(size, drafts, { square, views }) {
+  const hidden = new Map();
+  for (const [op, view] of Object.entries(views)) {
+    const fields = {}, numberLocales = {};
+    for (const [key, text] of Object.entries(view.fields)) {
+      const locale = view.numberLocales[key];
+      if (/^[AB]\d/.test(key)) {
+        const name = op + key[0];
+        if (!hidden.has(name)) hidden.set(name, new Map());
+        hidden.get(name).set(key, [text, locale]);
+      } else {
+        fields[key] = text;
+        if (locale) numberLocales[key] = locale;
+      }
+    }
+    drafts.set(op, { fields, numberLocales });
+  }
+  hiddenCells.set(size, hidden);
+  return square;
+}
+
 /* Draw the menus and grids of one operation. grid, cellKey, inputs and locales
  * belong to the form, which reads, saves and restores the cells as before. */
-export function mountMatrixShape({ op, start, size, fields, inputs, locales, grid, cellKey, changed, refreshLocale }) {
+export function mountMatrixShape({ op, start, size, fields, inputs, locales, grid, cellKey, changed, refreshLocale, bindGrid }) {
   const operands = Object.hasOwn(matrixPairs, op) ? ["A", "B"] : ["A"];
-  // Names the grids that still show the example. It is saved with the fields,
-  // so that a typed identity is never taken for the example later.
-  const example = el("output");
-  example.value = operands.join("");
-  inputs.set("example", example);
   let shape = start;
   const hidden = name => {
     if (!hiddenCells.has(size)) hiddenCells.set(size, new Map());
@@ -134,26 +188,34 @@ export function mountMatrixShape({ op, start, size, fields, inputs, locales, gri
     const [rows, cols] = operandSize(op, name, shape);
     return Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => inputs.get(cellKey(name, r, c))));
   }
-  // The example, an identity, may be redrawn at another size. A number that was
-  // typed, recalled or restored stays, and new cells beside it start empty.
-  function draw(next, empty = false) {
-    if (!empty) for (const name of operands) {
-      if (example.value.includes(name)) continue;
-      cells(name).forEach((row, r) => row.forEach((cell, c) =>
-        hidden(name).set(cellKey(name, r, c), [cell.value, locales.get(cell)])));
+  // Keep only the cells outside the current grid. A restored grid and a
+  // newly revealed cell both start blank unless the user supplied a value.
+  function draw(next, fresh = false, initial = false) {
+    if (!fresh) for (const name of operands) {
+      cells(name).forEach((row, r) => row.forEach((cell, c) => {
+        const key = cellKey(name, r, c);
+        if (cell.value) hidden(name).set(key, [cell.value, locales.get(cell)]);
+        else hidden(name).delete(key);
+      }));
     }
     for (const key of [...inputs.keys()]) if (/^[AB]\d/.test(key)) inputs.delete(key);
     shape = next;
     body.replaceChildren();
     for (const name of operands) {
       const [rows, cols] = operandSize(op, name, shape);
-      const old = empty ? new Map() : example.value.includes(name) ? null : hidden(name);
-      grid(name, rows, cols, old && Array.from({ length: rows }, (_, r) =>
-        Array.from({ length: cols }, (_, c) => old.get(cellKey(name, r, c))?.[0] ?? "")), body);
+      const old = hidden(name);
+      const values = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) =>
+        fresh ? "" : old.get(cellKey(name, r, c))?.[0] ?? ""));
+      grid(name, rows, cols, values, body);
       body.lastElementChild.querySelector("legend").textContent = name + " · " + matrixSizeText([rows, cols]);
-      for (const [key, [, locale]] of old ?? []) if (locale && inputs.has(key)) locales.set(inputs.get(key), locale);
+      if (!fresh) for (const [key, [, locale]] of old) {
+        if (!inputs.has(key)) continue;
+        if (locale) locales.set(inputs.get(key), locale);
+        old.delete(key);
+      }
     }
     sync();
+    if (!initial) bindGrid();
   }
   function resize(next) {
     draw(next);
@@ -174,16 +236,14 @@ export function mountMatrixShape({ op, start, size, fields, inputs, locales, gri
     for (const option of size.options)
       if (option !== other) {
         const side = Number(option.value);
-        option.disabled = startShape(op, [side, side]).cols !== side;
+        const candidate = startShape(op, [side, side]);
+        option.disabled = candidate.cols !== side || (candidate.colsB ?? side) !== side;
       }
     const square = operands.every(name => operandSize(op, name, shape).every(side => side === shape.rows));
     other.textContent = square ? "" : operands.map(name => matrixSizeText(operandSize(op, name, shape))).join(", ");
     size.value = square ? String(shape.rows) : "";
   }
   body.addEventListener("input", event => {
-    const name = operands.find(name => cells(name).flat().includes(event.target));
-    if (!name) return;
-    example.value = example.value.replace(name, "");
     // Show the cell that took the key. Only the grid and the LCD scroll.
     for (const box of [event.target.closest(".sci-matrix-input"), event.target.closest(".lcd-content")]) {
       if (!box) continue;
@@ -192,10 +252,16 @@ export function mountMatrixShape({ op, start, size, fields, inputs, locales, gri
       box.scrollTop += Math.min(0, at.top - frame.top) || Math.max(0, at.bottom - frame.bottom);
     }
   });
-  draw(start);
+  draw(start, true, true);
 
   return {
     size: name => operandSize(op, name, shape),
+    hasHidden: () => hasHiddenCells(size, op),
+    loadExample() {
+      for (const name of operands) cells(name).forEach((row, r) => row.forEach((cell, c) => {
+        cell.value = r === c ? "1" : "0";
+      }));
+    },
     // Nothing is stored or calculated from a grid with a gap.
     filled(name) {
       if (cells(name).flat().some(cell => !cell.value.trim())) throw Error(t("sci.rowError"));
@@ -204,7 +270,7 @@ export function mountMatrixShape({ op, start, size, fields, inputs, locales, gri
     square: side => resize(startShape(op, [side, side])),
     // Make room for a register, or refuse before anything has changed.
     place(name, register, rows, cols) {
-      const free = operands.filter(other => other !== name && example.value.includes(other));
+      const free = operands.filter(other => other !== name && cells(other).flat().every(cell => !cell.value));
       const plain = text => "\u2066" + text + "\u2069"; // keep names and sizes left to right
       let next = shapeAround(op, name, [rows, cols], shape);
       if (!validShape(op, next) && free.length) {
@@ -224,22 +290,9 @@ export function mountMatrixShape({ op, start, size, fields, inputs, locales, gri
       for (const each of operands) hidden(each).clear();
       draw(next);
       hidden(name).clear();
-      example.value = example.value.replace(name, "");
     },
     restore(saved) {
-      const next = savedShape(op, saved), mark = saved.fields?.example;
-      // Only an identity can be the example. Earlier versions saved no sizes and no
-      // mark, and there an identity always grew as one.
-      const earlier = !["rows", "cols", "colsB", "example"].some(key => Object.hasOwn(saved.fields ?? {}, key));
-      const identity = name => {
-        const [rows, cols] = operandSize(op, name, next);
-        return Array.from({ length: rows * cols }, (_, i) => [Math.floor(i / cols), i % cols])
-          .every(([r, c]) => saved.fields?.[cellKey(name, r, c)] === (r === c ? "1" : "0"));
-      };
-      example.value = operands.filter(name => (earlier || String(mark ?? "").includes(name)) && identity(name)).join("");
-      // A draft has no size of its own. An untouched one opens at the size in use now.
-      if (saved.size === undefined && example.value === operands.join("")) return;
-      draw(next, true);
+      draw(savedShape(op, saved), true);
     },
     // Name the sizes in History only where the title would hide them.
     caption() {

@@ -3,7 +3,8 @@
  * explicitly, so a blank field can never be silently submitted as zero. */
 import { distributionCount, distributionProbability, extendedProbability, probabilityText } from "./distribution-data.js";
 import { mountMatrixEntry, matrixAnswer, matrixAnswerBank } from "./matrix-entry.js";
-import { acceptsRectangle, forgetHiddenCells, mountMatrixShape, startShape } from "./matrix-shape.js";
+import { acceptsRectangle, forgetHiddenCells, mountMatrixShape, operandSize, savedShape, startShape,
+  captureMatrixShapes, hasHiddenCells, restoreMatrixShapes } from "./matrix-shape.js";
 import { SCI_OPERATIONS } from "./instrument-directory.js";
 import { statMessages, statNote } from "./scientific-errors.js";
 import { vectorExact, vectorExactAnswer } from "./vector-exact.js";
@@ -961,6 +962,22 @@ export function mountScienceForm(
   function markCoefficient(node) {
     for (const input of coefficients) input.toggleAttribute("data-coefficient-active", input === node);
   }
+  // A resize or recall replaces the grid inputs. The keypad, validation and
+  // expression resolver all need the same new nodes, in visible row order.
+  function bindGrid() {
+    coefficients = Array.from(fields.querySelectorAll(".sci-matrix-input input"));
+    bindCoefficients();
+  }
+  function bindCoefficients() {
+    for (const input of coefficients) {
+      input.setAttribute("aria-describedby", "sci-" + kind + "-hint");
+      input.addEventListener("focus", () => markCoefficient(input));
+      input.addEventListener("input", () => {
+        input.removeAttribute("aria-invalid");
+        markCoefficient(input);
+      });
+    }
+  }
   function prepareCoefficients() {
     const equation = kind === "equation" && !["solver", "root", "solveN"].includes(action.value);
     const matrix = kind === "matrix" && !["rref", "identity"].includes(action.value);
@@ -972,23 +989,17 @@ export function mountScienceForm(
     form.noValidate = enabled;
     if (!enabled) return;
     const values = coefficients.map(input => input.value);
-    for (const input of coefficients) {
-      input.value = "";
-      input.setAttribute("aria-describedby", "sci-" + kind + "-hint");
-      input.addEventListener("focus", () => markCoefficient(input));
-      input.addEventListener("input", () => {
-        input.removeAttribute("aria-invalid");
-        markCoefficient(input);
-      });
-    }
+    for (const input of coefficients) input.value = "";
+    bindCoefficients();
     const key = matrix ? "sci.matrixCellHint" : "sci.coefficientHint";
     const hint = el("span", { id: "sci-" + kind + "-hint", text: t(key), dataset: { i18n: key } });
     example = el("button", { type: "button", id: "sci-" + kind + "-example",
       text: t("sci.useExample"), dataset: { i18n: "sci.useExample" } });
     example.addEventListener("click", () => {
-      if (coefficients.some(input => input.value)) return;
+      if (shape?.hasHidden() || coefficients.some(input => input.value)) return;
+      shape?.loadExample();
       coefficients.forEach((input, index) => {
-        input.value = formatLocaleScalarInput(values[index]);
+        if (!shape) input.value = formatLocaleScalarInput(values[index]);
         input.removeAttribute("aria-invalid");
         locales.set(input, getCurrentLocale());
       });
@@ -996,7 +1007,9 @@ export function mountScienceForm(
       changed();
       schedule();
     });
-    fields.prepend(el("div", { className: "sci-equation-hint" }, [hint, example]));
+    const line = el("div", { className: "sci-equation-hint" }, [hint, example]);
+    if (shape) fields.querySelector(".matrix-shape").after(line);
+    else fields.prepend(line);
   }
   function invalidCoefficient(node) {
     try {
@@ -1028,6 +1041,8 @@ export function mountScienceForm(
   }
   function advanceCoefficient(input, key, focus) {
     if (!coefficients.length || !form.isConnected || document.activeElement === go) return false;
+    if (kind === "matrix" && key !== "exe" && form.contains(document.activeElement) &&
+        document.activeElement.tagName === "SELECT") return false;
     const at = coefficients.indexOf(input);
     if (at < 0) return false;
     // A complete recalled operand is ready for calculation. A fallback
@@ -1056,7 +1071,7 @@ export function mountScienceForm(
     const values = new Map();
     if (readField("matrixMode") === "complex") return values;
     const entries = Array.from(inputs).filter(([key, input]) => {
-      if (kind !== "distribution") return key.startsWith(operand) && coefficients.includes(input);
+      if (kind !== "distribution") return key.startsWith(operand) && (coefficients.includes(input) || key === "scalar");
       // A single real parameter may use a calculator template. Preserve
       // the count checks, batch grammar and inactive interval endpoint.
       if (["query", "n", "population", "successes", "draws"].includes(key)) return false;
@@ -1084,7 +1099,7 @@ export function mountScienceForm(
       inputs.get("matrixMode").value = saved.fields.matrixMode === "complex" ? "complex" : "real";
       rectangle.restore(saved.fields);
     }
-    if (shape && saved?.fields) shape.restore(saved);
+    if (shape && saved?.fields && saved.size !== undefined) shape.restore(saved);
     for (const [k, input] of inputs) {
       if (typeof saved?.fields?.[k] !== "string") continue;
       if ((rectangle || shape) && ["rows", "cols", "colsB", "example", "rowText", "rowSyntax"].includes(k)) continue;
@@ -1114,26 +1129,41 @@ export function mountScienceForm(
   // fields (exponent, row numbers, scalar). A single-operand operation
   // doesn't own B or v, so those cells survive a round trip as well.
   const operands = new Map();
-  function operandGroup(key) {
+  function isSquare(fields) {
+    return fields.rows === fields.cols && (!fields.colsB || fields.colsB === fields.rows);
+  }
+  function operandGroup(key, fields, name = "A") {
     if (kind !== "matrix" || !key || key === "rref") return "";
     const [op, n] = key.split(":");
     if (op === "identity") return "";
+    if (acceptsRectangle(op)) {
+      // A and B can now have different sizes. In A × B the rows of B
+      // follow the columns of A. Only share cells with a matching grid.
+      const [rows, cols] = operandSize(op, name, savedShape(op, { fields }));
+      return rows === cols ? "square:" + rows : "rectangle:" + rows + "x" + cols;
+    }
     return (SCI_VECTOR_OPS.includes(op) ? "vector:" : "square:") + n;
   }
   function keepOperands(key, values) {
-    const group = operandGroup(key);
-    if (!group) return;
-    // Angle, dot and norm accept real vectors only. Never let their
-    // temporary inputs overwrite vectors from a complex arithmetic draft.
-    const keyForMode = values.fields.matrixMode === "complex" ? group + ":complex" : group;
-    if (values.fields.matrixMode) operands.set(group + ":mode", keyForMode);
-    const next = operands.get(keyForMode) ?? { fields: {}, numberLocales: {} };
+    if (!operandGroup(key, values.fields)) return;
+    const complex = values.fields.matrixMode === "complex";
+    const groups = new Map();
     for (const [name, value] of Object.entries(values.fields)) {
-      if (name !== "matrixMode" && !/^[ABuv]\d/.test(name)) continue;
+      if (!/^[ABuv]\d/.test(name)) continue;
+      const prefix = name[0];
+      if (!groups.has(prefix)) {
+        const group = operandGroup(key, values.fields, prefix);
+        const id = complex ? group + ":complex" : group;
+        if (values.fields.matrixMode) operands.set(group + ":mode", id);
+        const next = operands.get(id) ?? { fields: {}, numberLocales: {} };
+        if (values.fields.matrixMode) next.fields.matrixMode = values.fields.matrixMode;
+        groups.set(prefix, next);
+        operands.set(id, next);
+      }
+      const next = groups.get(prefix);
       next.fields[name] = value;
       next.numberLocales[name] = values.numberLocales[name];
     }
-    operands.set(keyForMode, next);
   }
   // The visible form already owns its current cells. Save only the other
   // nonempty drafts, once per shape and mode, with their original locales.
@@ -1142,13 +1172,15 @@ export function mountScienceForm(
     const values = { op: action.value, size: size.value, ...snapshot() };
     if (kind !== "matrix") return values;
     values.bank = structuredClone(bank);
-    const group = operandGroup(currentKey);
-    const active = values.fields.matrixMode === "complex" ? group + ":complex" : group;
+    const group = operandGroup(currentKey, values.fields);
+    const groupB = values.fields.B00 !== undefined ? operandGroup(currentKey, values.fields, "B") : group;
     const hidden = {};
     for (const [key, draft] of operands) {
       if (typeof draft === "string") continue;
       const fields = {}, numberLocales = {};
       for (const [name, value] of Object.entries(draft.fields)) {
+        const id = name[0] === "B" ? groupB : group;
+        const active = values.fields.matrixMode === "complex" ? id + ":complex" : id;
         if (!value || name === "matrixMode" || (key === active && Object.hasOwn(values.fields, name))) continue;
         fields[name] = value;
         if (draft.numberLocales[name]) numberLocales[name] = draft.numberLocales[name];
@@ -1158,6 +1190,8 @@ export function mountScienceForm(
         (base !== group || !values.fields.matrixMode);
       if (selected || Object.keys(fields).length) hidden[key] = { fields, numberLocales, ...(selected ? { selected } : {}) };
     }
+    const shapes = captureMatrixShapes(size, drafts, values, square);
+    if (shapes) values.matrixShapes = shapes;
     if (Object.keys(hidden).length) values.operandDrafts = hidden;
     return values;
   }
@@ -1166,6 +1200,8 @@ export function mountScienceForm(
   function prepareMatrixSession(data) {
     drafts.clear();
     operands.clear();
+    forgetHiddenCells(size);
+    square = data.matrixShapes ? restoreMatrixShapes(size, drafts, data.matrixShapes) : "2";
     currentKey = "";
     for (const [key, draft] of Object.entries(data.operandDrafts ?? {})) {
       const matrixMode = key.endsWith(":complex") ? "complex" : "real";
@@ -1184,8 +1220,11 @@ export function mountScienceForm(
     const op = action.value;
     const vector = kind === "matrix" && SCI_VECTOR_OPS.includes(op);
     // The other operations keep the last square chosen, not a rectangle's size.
-    if (!shape) square = size.value;
+    if (size.value) square = size.value;
     const carried = shape?.size("A") ?? [Number(square), Number(square)];
+    const saved = drafts.get(op);
+    const initial = acceptsRectangle(op) && saved?.fields?.rows && (!isSquare(saved.fields) || hasHiddenCells(size, op))
+      ? savedShape(op, saved) : startShape(op, carried);
     shape?.remove();
     shape = null;
     size.value = square;
@@ -1269,7 +1308,7 @@ export function mountScienceForm(
             ? scienceComplexPair(raw, "en") : scienceDecimalInput(raw, "en"),
         });
       } else if (shaped) {
-        shape = mountMatrixShape({ op, start: startShape(op, carried), size, fields, inputs, locales, grid, cellKey, changed, refreshLocale });
+        shape = mountMatrixShape({ op, start: initial, size, fields, inputs, locales, grid, cellKey, changed, refreshLocale, bindGrid });
       } else grid("A", n, n);
       if (!vector || Object.hasOwn(VECTOR_ARITHMETIC, op))
         choice(fields, "matrixMode", "sci.complexMode", [["real", "ℝ"], ["complex", "a + bi"]]);
@@ -1341,12 +1380,31 @@ export function mountScienceForm(
     }
     prepareCoefficients();
     const draft = drafts.get(currentKey);
-    const group = operandGroup(currentKey);
-    const mode = inputs.has("matrixMode") && operands.get(group + ":mode");
-    const shared = operands.get(mode || group);
-    if (shared) {
-      setValues({ fields: { ...draft?.fields, ...shared.fields },
-        numberLocales: { ...draft?.numberLocales, ...shared.numberLocales } });
+    const live = shape ? snapshot().fields : null;
+    const group = operandGroup(currentKey, live);
+    if (group) {
+      const mode = inputs.has("matrixMode") ? operands.get(group + ":mode") : null;
+      const complex = mode?.endsWith(":complex");
+      const fields = { ...draft?.fields }, numberLocales = { ...draft?.numberLocales };
+      // A saved operation contributes only its controls. Dimensions were
+      // chosen above. An empty grid must not inherit an unrelated draft.
+      for (const name of Object.keys(fields)) if (/^[ABuv]\d/.test(name)) {
+        delete fields[name];
+        delete numberLocales[name];
+      }
+      if (inputs.has("matrixMode")) fields.matrixMode = complex ? "complex" : "real";
+      for (const name of ["A", "B", "u", "v"]) {
+        if (!inputs.has(name + "00")) continue;
+        const source = operandGroup(currentKey, live, name) + (complex ? ":complex" : "");
+        const shared = operands.get(source);
+        if (!shared) continue;
+        for (const [key, text] of Object.entries(shared.fields)) {
+          if (key[0] !== name || !inputs.has(key)) continue;
+          fields[key] = text;
+          numberLocales[key] = shared.numberLocales[key];
+        }
+      }
+      setValues({ fields, numberLocales });
     } else setValues(draft);
     changed();
   }
@@ -1479,7 +1537,7 @@ export function mountScienceForm(
         return ["calc.vector", {
           action, angleUnit: angle, a: a[0],
           ...(b ? { b: b[0] } : {}),
-          ...(op === "vScale" ? { scalar: decimalText("scalar") } : {}),
+          ...(op === "vScale" ? { scalar: coefficient("scalar") } : {}),
         }];
       }
       // Complex vector addition, subtraction and scaling are the same
@@ -1490,7 +1548,7 @@ export function mountScienceForm(
         : { action, a, ...(b ? { b } : {}) };
       if (inputs.has("scalar")) {
         if (request.aComplex) request.scalarComplex = scienceComplexPair(readField("scalar"), language("scalar"));
-        else request.scalar = decimalText("scalar");
+        else request.scalar = coefficient("scalar");
       }
       if (inputs.has("exponent")) request.exponent = numeric("exponent");
       if (inputs.has("rowA")) request.rowA = numeric("rowA") - 1;
@@ -1583,7 +1641,7 @@ export function mountScienceForm(
     ];
   }
   function changed() {
-    if (example) example.disabled = coefficients.some(input => input.value !== "");
+    if (example) example.disabled = shape?.hasHidden() || coefficients.some(input => input.value !== "");
     const status = fields.querySelector(".matrix-status");
     if (status) status.textContent = "";
     rectangle?.feedback();
@@ -1620,7 +1678,8 @@ export function mountScienceForm(
   async function calculate(save = true, restoring = false) {
     if (kind === "stat") syncStatistics();
     if (coefficients.length && form.isConnected && !restoring) {
-      const invalid = coefficients.find(invalidCoefficient);
+      const scalar = kind === "matrix" && inputs.get("scalar");
+      const invalid = coefficients.find(invalidCoefficient) || (scalar && invalidCoefficient(scalar) && scalar);
       if (invalid) {
         selectCoefficient(invalid, input => input.focus({ preventScroll: true }));
         return;
@@ -1784,6 +1843,7 @@ export function mountScienceForm(
   });
   fields.addEventListener("input", event => {
     const { target } = event;
+    if (kind === "matrix" && target === inputs.get("scalar")) target.removeAttribute("aria-invalid");
     if (locales.has(target))
       locales.set(target, composing.has(target) ? editLocales.get(target) ?? getCurrentLocale() : getCurrentLocale());
     if (kind === "stat" && statColumns().some(k => inputs.get(k) === event.target)) {
@@ -1843,7 +1903,7 @@ export function mountScienceForm(
       size.value = square;
       if (kind === "matrix" && data.bank) bank = structuredClone(data.bank);
       rebuild();
-      forgetHiddenCells(size);
+      if (!data.matrixShapes) forgetHiddenCells(size);
       setValues(data);
       changed();
       if (commit) await calculate(false, restoring);
