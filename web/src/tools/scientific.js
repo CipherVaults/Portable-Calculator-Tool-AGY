@@ -1870,6 +1870,7 @@ export function initScientificTool({
           changed: () => session.schedule(),
           complexMode: () => complexMode,
           quartiles: () => quartiles,
+          fractionResult: () => fractionResult,
           decimal: (x) => textbookDecimal(x, numberFormat, displayPolicy),
           preview() {
             results.delete(kind);
@@ -3002,6 +3003,7 @@ export function initScientificTool({
       default: return;
     }
     applyInstrumentDisplay(lcd, screenStyle);
+    if (key === "number" || key === "fractionResult") forms.get("matrix")?.formatInverse(null);
     if (key === "numbers" && companionTab === "home") drawCompanionList();
     drawChrome();
     session.schedule();
@@ -3387,6 +3389,24 @@ export function initScientificTool({
         lastField = null;
         return;
       }
+    }
+    // FORMAT belongs to the matrix result while an inverse is on
+    // screen. Leave the Calculate worksheet and its standing format alone.
+    if (key === "format" && app === "matrix" && tab === "result" && !lcdScreenStack.length &&
+        (!modifier || modifier === "shift") && forms.get("matrix")?.hasInverseResult()) {
+      const panel = forms.get("matrix");
+      const toggle = (modifier === "shift") !== (formatKey === "toggle");
+      modifier = "";
+      if (!panel.hasInverseFractions()) {
+        // The worksheet toggle would silently change a different app.
+        hw.announce(t("sci.formatDecimal"));
+      } else if (toggle) panel.formatInverse("toggle");
+      else frame("menu", t("sci.format"), [
+        ["exact", "sci.formatExact"], ["decimal", "sci.formatDecimal"],
+        ["improper", "lcd.improper"], ["mixed", "sci.formatMixed"],
+      ].map(([mode, label]) => ({ label: t(label), run: () => panel.formatInverse(mode) })));
+      drawChrome();
+      return;
     }
     if (key === "format" && (!modifier || modifier === "shift") && canAssign() && evaluated) {
       const entries = worksheetListItems(worksheetText);
