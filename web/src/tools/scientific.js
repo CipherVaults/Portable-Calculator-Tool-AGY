@@ -11,7 +11,7 @@ import { mountInstrumentHardware, instrumentGlyph } from "./instrument-hardware.
 import { createInstrumentGraph } from "./instrument-graph.js";
 import { createMathEditor, mathDocument, fractionTemplate } from "./math-document.js";
 import { instrumentSettingItems, createSettingPanel, applyInstrumentDisplay } from "./instrument-settings.js";
-import { openInstrumentSession, validNumberedSeries } from "./instrument-session.js";
+import { openInstrumentSession, planInstrumentSession, validNumberedSeries } from "./instrument-session.js";
 import { createDatabaseApp } from "./database.js";
 import { createFinancialApp } from "./financial.js";
 import { createProbSimApp } from "./prob-sim.js";
@@ -3959,15 +3959,13 @@ export function initScientificTool({
     importForReload: parts => session.importForReload(parts),
     exportStatListFiles: () => session.exportAllListFiles(),
     snapshotProjectStorage: () => ({
+      key: session.key,
       rawEnvelope: session.snapshotRawEnvelope(),
       rawLists: session.snapshotRawListFiles(),
     }),
-    restoreProjectStorage: (snap) => {
-      if (!snap) return;
-      session.restoreRawListFiles(snap.rawLists);
-      session.restoreRawEnvelope(snap.rawEnvelope);
-    },
+    sessionRestored: (snap) => session.envelopeRestored(snap?.rawEnvelope ?? null),
     applyImportedProject: ({ scientificSession, statListFiles } = {}) => {
+      if (scientificSession && !planInstrumentSession(scientificSession, session.getState().nextRevision).ok) return false;
       if (statListFiles && typeof statListFiles === "object") {
         if (!session.importAllListFiles(statListFiles)) return false;
       }
@@ -3979,6 +3977,7 @@ export function initScientificTool({
       render();
       return true;
     },
+    canImportProject: () => session.canImport(),
     getPersistState: () => session.getState(),
     onDeactivated: () => graph.stop(),
     onActivated: () => {

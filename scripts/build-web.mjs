@@ -64,6 +64,8 @@ const JS_BUNDLE_ORDER = [
   "src/tools/catalog-history.js",
   "src/tools/instrument-directory.js",
   "src/storage-core.js",
+  "src/import-reasons.js",
+  "src/storage-tx.js",
   "src/platform-capabilities.js",
   "src/base64.js",
   "src/key-samples.js",
@@ -202,6 +204,21 @@ function stripModuleSyntax(code) {
   return out.trim();
 }
 
+// The storage worker runs the same transactions as the page.
+function packageStorageWorker() {
+  const parts = ["src/tools/distribution-data.js", "src/tools/catalog-units.js", "src/tools/catalog-history.js", "src/storage-core.js",
+    "src/storage-tx.js", "src/worker/storage-worker.js"];
+  const code = '"use strict";\n' + parts.map((rel) =>
+    `/* --- ${rel} --- */\n${stripModuleSyntax(readFileSync(join(WEB_SRC, rel), "utf8"))}`).join("\n\n") + "\n";
+  // The concatenator removes imports. Check startup as well as syntax so
+  // a missing dependency cannot silently send every import to the page.
+  const worker = new Script(code, { filename: "storage-worker.js", displayErrors: false });
+  const self = {};
+  worker.runInNewContext({ self, TextEncoder }, { timeout: 5000 });
+  if (typeof self.onmessage !== "function") throw Error("Storage worker did not start.");
+  return code;
+}
+
 function escapeScriptData(text) {
   return text.replace(/<\/script/gi, "<\\/script");
 }
@@ -236,6 +253,7 @@ function buildServedPwa(stamp, served, manualHtml) {
   const integrity = "sha256-" + sha256Base64(readFileSync(ENGINE_WASM));
   writeFileSync(index, stampBuild(served.html, stamp, integrity));
   writeFileSync(join(OUT_WEB, "src", "main.js"), served.js);
+  writeFileSync(join(OUT_WEB, "src", "worker", "storage-worker.js"), packageStorageWorker());
   mkdirSync(join(OUT_WEB, "styles"), { recursive: true });
   writeFileSync(join(OUT_WEB, "styles", "launch.css"), served.launchCss);
   writeFileSync(join(OUT_WEB, "styles", "app.css"), served.css);
@@ -549,6 +567,7 @@ function prepareSingleFileHtml(manualBody) {
   const bodyInject =
     `<template id="pcalc-manual-template">${manualBody}</template>\n` +
     `<script id="pcalc-worker-src" type="text/plain">${escapeScriptData(workerSrc)}</script>\n` +
+    `<script id="pcalc-storage-worker-src" type="text/plain">${escapeScriptData(packageStorageWorker())}</script>\n` +
     `<script id="pcalc-wasm-b64" type="application/octet-stream">${wasmB64}</script>\n` +
     `<script>${jsBundle}</script>\n`;
 

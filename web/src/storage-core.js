@@ -2,7 +2,7 @@
  * Zero DOM dependencies so both browser runtime and Node safety-eval can verify identically.
  */
 
-import { isCatalogHistory } from "./tools/catalog-history.js";
+import { planInstrumentSession } from "./tools/instrument-session.js";
 
 export const CURRENT_SCHEMA_VERSION = 1;
 export const CURRENT_BUNDLE_VERSION = 2;
@@ -27,6 +27,15 @@ export const RETENTION_OPTIONS = Object.freeze([
   { value: "365", days: 365, labelKey: "modal.settings.retention1y" },
   { value: "forever", days: null, labelKey: "modal.settings.retentionForever" },
 ]);
+
+/**
+ * Returns a retention period that Settings offers (30, 90 or 365 days), or null ("Forever")
+ * for any other value, so a stored or imported value that Settings shows as "Forever"
+ * never prunes history.
+ */
+export function normalizeRetentionDays(value) {
+  return RETENTION_OPTIONS.some((option) => option.days !== null && option.days === value) ? value : null;
+}
 
 const textEncoder = new TextEncoder();
 
@@ -141,23 +150,52 @@ export function enforceHistoryCaps(
 }
 
 /**
+ * An import must not push saved entries out of a full history. Of the imported
+ * ones that need a new place, keep the newest that fit. The rest is still in
+ * the backup file. Returns { entries, leftOut }.
+ */
+export function fitImportedHistory(saved, incoming, maxUnprotected = MAX_HISTORY_UNPROTECTED) {
+  const counts = (row) => Number(Boolean(row) && !isProtectedEntry(row));
+  const stored = new Map(saved.map((row) => [row.id, row]));
+  const imported = [...new Map(incoming.map((row) => [row.id, row])).values()];
+  const places = (row) => counts(row) - counts(stored.get(row.id));
+  let room = maxUnprotected - saved.reduce((n, row) => n + counts(row), 0)
+    + imported.filter((row) => places(row) < 0).length;
+  const dropped = new Set(
+    imported.filter((row) => places(row) > 0)
+      .sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0))
+      .filter(() => --room < 0),
+  );
+  return { entries: imported.filter((row) => !dropped.has(row)), leftOut: dropped.size };
+}
+
+/**
  * Prunes UNPROTECTED entries older than retentionDays (protected entries are never auto-pruned).
  */
 export function pruneHistoryByRetention(entries, retentionDays, nowMs = Date.now()) {
   if (!Number.isInteger(retentionDays) || retentionDays <= 0) {
     return { kept: [...entries], prunedIds: [] };
   }
-  const cutoff = nowMs - retentionDays * 86_400_000;
   const kept = [];
   const prunedIds = [];
   for (const entry of entries) {
-    if (isProtectedEntry(entry) || (entry.timestampMs || 0) >= cutoff) {
+    if (!isExpiredHistoryEntry(entry, retentionDays, nowMs)) {
       kept.push(entry);
     } else {
       prunedIds.push(entry.id);
     }
   }
   return { kept, prunedIds };
+}
+
+/**
+ * True when retention removes this entry at `nowMs`: it is unprotected and older than
+ * `retentionDays`. The selection above and the check made again when the deletion is
+ * written both use it, so they agree about an entry exactly at the cutoff.
+ */
+export function isExpiredHistoryEntry(entry, retentionDays, nowMs) {
+  const cutoff = nowMs - retentionDays * 86_400_000;
+  return !(isProtectedEntry(entry) || (entry.timestampMs || 0) >= cutoff);
 }
 
 // A complete signed decimal literal ("-2", "+0.5", "-1.5e-3") cannot carry a formula,
@@ -230,6 +268,12 @@ export function buildHistoryCsv(entries, notesById, snapshotField) {
   return lines.join("\r\n") + "\r\n";
 }
 
+// A stopped or busy engine sends these answers, not the validator. They say
+// nothing about the data that was checked, so it must not be called damaged.
+const NO_VERDICT = new Set(["engine_not_ready", "worker_error", "worker_crashed", "worker_restarted",
+  "timeout", "queue_full", "cancelled"]);
+export const gaveNoVerdict = (answer) => NO_VERDICT.has(answer?.error?.code);
+
 function isPlainObj(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v);
 }
@@ -237,7 +281,7 @@ function isPlainObj(v) {
 function validateMemoryBankPart(bank) {
   if (bank === null || bank === undefined) return { ok: true, value: null };
   if (!isPlainObj(bank) || !Array.isArray(bank.slots) || bank.slots.length > MAX_MEMORY_SLOTS) {
-    return { ok: false, code: "invalid_memory_bank", message: "Memory bank part is invalid or exceeds 20 slots." };
+    return { ok: false, code: "invalid_memory_bank", part: "memory", message: "Memory bank part is invalid or exceeds 20 slots." };
   }
   const slots = [];
   for (let i = 0; i < bank.slots.length; i++) {
@@ -249,7 +293,7 @@ function validateMemoryBankPart(bank) {
       slot.value.length > 192 ||
       (slot.display !== undefined && (typeof slot.display !== "string" || slot.display.length > 256))
     ) {
-      return { ok: false, code: "invalid_memory_bank", message: "Memory slot #" + (i + 1) + " is invalid." };
+      return { ok: false, code: "invalid_memory_bank", part: "memory", item: i + 1, message: "Memory slot #" + (i + 1) + " is invalid." };
     }
     slots.push({
       value: slot.value,
@@ -262,26 +306,26 @@ function validateMemoryBankPart(bank) {
 export function validateStatListFilesPart(listFiles) {
   if (listFiles === null || listFiles === undefined) return { ok: true, value: null };
   if (!isPlainObj(listFiles)) {
-    return { ok: false, code: "invalid_stat_lists", message: "Statistical list files part must be an object." };
+    return { ok: false, code: "invalid_stat_lists", part: "lists", message: "Statistical list files part must be an object." };
   }
   const out = {};
   const validCell = (v) => typeof v === "string" && v.length <= 192 && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(v);
   for (const [fileId, fileDoc] of Object.entries(listFiles)) {
     if (!/^[1-6]$/.test(fileId)) {
-      return { ok: false, code: "invalid_stat_lists", message: "Invalid list file index: " + fileId };
+      return { ok: false, code: "invalid_stat_lists", part: "lists", message: "Invalid list file index: " + fileId };
     }
     if (fileDoc === null) {
       out[fileId] = null;
       continue;
     }
     if (!isPlainObj(fileDoc)) {
-      return { ok: false, code: "invalid_stat_lists", message: "List file " + fileId + " is invalid." };
+      return { ok: false, code: "invalid_stat_lists", part: "lists", item: Number(fileId), message: "List file " + fileId + " is invalid." };
     }
     if (typeof fileDoc.version === "number" && fileDoc.version > 1) {
       return { ok: false, code: "newer_schema", message: "List file " + fileId + " uses a newer schema version." };
     }
     if (fileDoc.version !== 1 || !Array.isArray(fileDoc.lists) || fileDoc.lists.length !== 26) {
-      return { ok: false, code: "invalid_stat_lists", message: "List file " + fileId + " must contain 26 lists." };
+      return { ok: false, code: "invalid_stat_lists", part: "lists", item: Number(fileId), message: "List file " + fileId + " must contain 26 lists." };
     }
     for (let li = 0; li < fileDoc.lists.length; li++) {
       const l = fileDoc.lists[li];
@@ -297,7 +341,7 @@ export function validateStatListFilesPart(listFiles) {
         l.colors.length !== l.values.length ||
         !l.colors.every((c) => Number.isInteger(c) && c >= 0 && c <= 3)
       ) {
-        return { ok: false, code: "invalid_stat_lists", message: "List file " + fileId + " list #" + (li + 1) + " is invalid." };
+        return { ok: false, code: "invalid_stat_lists", part: "lists", item: Number(fileId), message: "List file " + fileId + " list #" + (li + 1) + " is invalid." };
       }
     }
     out[fileId] = fileDoc;
@@ -308,20 +352,20 @@ export function validateStatListFilesPart(listFiles) {
 function validateGeometryFiguresPart(figures) {
   if (figures === null || figures === undefined) return { ok: true, value: null };
   if (!isPlainObj(figures)) {
-    return { ok: false, code: "invalid_geometry_figures", message: "Geometry figures part must be an object." };
+    return { ok: false, code: "invalid_geometry_figures", part: "figures", message: "Geometry figures part must be an object." };
   }
   const names = Object.keys(figures);
   if (names.length > 200) {
-    return { ok: false, code: "invalid_geometry_figures", message: "Geometry figures count exceeds 200." };
+    return { ok: false, code: "invalid_geometry_figures", part: "figures", message: "Geometry figures count exceeds 200." };
   }
   const out = {};
   for (const name of names) {
     if (!name || Array.from(name).length > 64 || /[\u0000-\u001f\u007f]/.test(name)) {
-      return { ok: false, code: "invalid_geometry_figures", message: "Invalid geometry figure name." };
+      return { ok: false, code: "invalid_geometry_figures", part: "figures", message: "Invalid geometry figure name." };
     }
     const doc = figures[name];
     if (!isPlainObj(doc)) {
-      return { ok: false, code: "invalid_geometry_figures", message: "Geometry figure '" + name + "' is invalid." };
+      return { ok: false, code: "invalid_geometry_figures", part: "figures", message: "Geometry figure '" + name + "' is invalid." };
     }
     if (typeof doc.version === "number" && doc.version > 1) {
       return { ok: false, code: "newer_schema", message: "Geometry figure '" + name + "' uses a newer schema version." };
@@ -333,14 +377,14 @@ function validateGeometryFiguresPart(figures) {
       !Array.isArray(doc.figure.measures) ||
       !Array.isArray(doc.figure.constraints)
     ) {
-      return { ok: false, code: "invalid_geometry_figures", message: "Geometry figure '" + name + "' has invalid structure." };
+      return { ok: false, code: "invalid_geometry_figures", part: "figures", message: "Geometry figure '" + name + "' has invalid structure." };
     }
     setOwnEntry(out, name, doc);
   }
   return { ok: true, value: out };
 }
 
-function validateProjectPart(project) {
+function validateProjectPart(project, nextRevision) {
   if (project === null || project === undefined) return { ok: true, value: null };
   if (!isPlainObj(project)) {
     return { ok: false, code: "invalid_project", message: "Project part must be an object." };
@@ -357,20 +401,9 @@ function validateProjectPart(project) {
 
   let scientificSession = null;
   if (project.scientificSession !== null && project.scientificSession !== undefined) {
-    const s = project.scientificSession;
-    if (
-      !isPlainObj(s) ||
-      typeof s.app !== "string" ||
-      typeof s.tab !== "string" ||
-      (s.catalogHistory !== undefined && !isCatalogHistory(s.catalogHistory)) ||
-      !isPlainObj(s.calculator) ||
-      !isPlainObj(s.options) ||
-      !isPlainObj(s.graph) ||
-      !isPlainObj(s.forms)
-    ) {
-      return { ok: false, code: "invalid_scientific_session", message: "Scientific session payload is invalid." };
-    }
-    scientificSession = s;
+    const plan = planInstrumentSession(project.scientificSession, nextRevision);
+    if (!plan.ok) return plan;
+    scientificSession = project.scientificSession;
   }
 
   return {
@@ -423,17 +456,41 @@ export function buildExportBundle({ appVersion, settings, countdowns, historyEnt
 }
 
 /**
- * Preflights an export bundle's exact UTF-8 byte size against the aligned import guard
- * so every export marked restorable is guaranteed importable by the same version (UX-05).
+ * Check the file limit independently of the local session limit. Preserve
+ * irreplaceable work as recovery JSON even if this app cannot restore it.
+ * Without a destination, revision 1 is the smallest possible stored envelope.
  */
-export function preflightExportBundle(bundle, maxBytes = MAX_BUNDLE_IMPORT_BYTES) {
+export function preflightExportBundle(bundle, maxBytes = MAX_BUNDLE_IMPORT_BYTES, nextRevision = 1) {
   const json = JSON.stringify(bundle, null, 2) + "\n";
   const bytes = byteLengthUtf8(json);
-  return {
-    ok: bytes <= maxBytes,
-    json,
-    bytes,
-    maxBytes,
+  const result = { ok: bytes <= maxBytes, json, bytes, maxBytes };
+  const doc = bundle?.parts?.project?.scientificSession;
+  if (!result.ok || doc == null) return result;
+  const plan = planInstrumentSession(doc, nextRevision);
+  return plan.ok ? result : { ...result, ok: false, code: plan.code, recoveryOnly: true };
+}
+
+// Some browsers need about 15 ms for every answer that is waited for, so asking
+// about one item at a time took half a minute for a full history. Ask about a
+// few items together. The caller still reads the answers one by one, in order,
+// so the limits, the first bad item and its number stay the same.
+function checkAhead(items, usable, ask, most = 32, characters = 4_000_000) {
+  let from = 0;
+  let answers = [];
+  return async (i) => {
+    if (i >= from + answers.length) {
+      const group = [items[i]];
+      let size = JSON.stringify(items[i]).length;
+      for (const item of items.slice(i + 1, i + most)) {
+        if (!usable(item) || (size += JSON.stringify(item).length) > characters) break;
+        group.push(item);
+      }
+      from = i;
+      answers = await Promise.all(group.map(ask));
+    }
+    // One item can stop the engine for its whole group. Ask again about this one alone.
+    const answer = answers[i - from];
+    return answer.ok === "true" || answers.length === 1 ? answer : ask(items[i]);
   };
 }
 
@@ -441,8 +498,10 @@ export function preflightExportBundle(bundle, maxBytes = MAX_BUNDLE_IMPORT_BYTES
  * Atomic pre-validation of an imported JSON bundle BEFORE touching live stores.
  * Accepts v1 (legacy) and v2 (complete project) bundles.
  * Accepts an optional async engineValidator(op, payload) to run Rust pcalc-api validators.
+ * A refusal says where the problem is (part, item counted from 1), for importRefusedText. Its
+ * message is for diagnostics only: it is English and can hold names out of the file.
  */
-export async function validateImportBundle(rawText, engineValidator = null) {
+export async function validateImportBundle(rawText, engineValidator = null, nextRevision = 1) {
   if (typeof rawText === "string" && byteLengthUtf8(rawText) > MAX_BUNDLE_IMPORT_BYTES) {
     return {
       ok: false,
@@ -501,16 +560,21 @@ export async function validateImportBundle(rawText, engineValidator = null) {
       return { ok: false, code: "newer_schema", message: "Settings part uses a newer schemaVersion." };
     }
     if (sv.status !== "ok") {
-      return { ok: false, code: "invalid_settings", message: "Settings part is invalid." };
+      return { ok: false, code: "invalid_settings", part: "settings", message: "Settings part is invalid." };
     }
     if (engineValidator) {
       const check = await engineValidator("settings.validate", parts.settings);
       if (check.ok !== "true") {
-        return { ok: false, code: "invalid_settings", message: check.error?.message || "Invalid settings." };
+        return { ok: false, code: "invalid_settings", part: "settings", unchecked: gaveNoVerdict(check), message: check.error?.message || "Invalid settings." };
       }
       out.settings = check.result.doc;
     } else {
       out.settings = parts.settings;
+    }
+    // Keep only a retention period that Settings offers. Any other value becomes null
+    // ("Forever"), so the Settings dialog and the next startup treat history the same way.
+    if (isPlainObj(out.settings) && Object.hasOwn(out.settings, "historyRetentionDays")) {
+      out.settings = { ...out.settings, historyRetentionDays: normalizeRetentionDays(out.settings.historyRetentionDays) };
     }
   }
 
@@ -520,12 +584,12 @@ export async function validateImportBundle(rawText, engineValidator = null) {
       return { ok: false, code: "newer_schema", message: "Countdowns part uses a newer schemaVersion." };
     }
     if (sv.status !== "ok" || !Array.isArray(parts.countdowns.items)) {
-      return { ok: false, code: "invalid_countdowns", message: "Countdowns part is invalid." };
+      return { ok: false, code: "invalid_countdowns", part: "countdowns", message: "Countdowns part is invalid." };
     }
     if (engineValidator) {
       const check = await engineValidator("countdowns.validate", parts.countdowns);
       if (check.ok !== "true") {
-        return { ok: false, code: "invalid_countdowns", message: check.error?.message || "Invalid countdowns." };
+        return { ok: false, code: "invalid_countdowns", part: "countdowns", unchecked: gaveNoVerdict(check), message: check.error?.message || "Invalid countdowns." };
       }
       out.countdowns = check.result.doc;
     } else {
@@ -539,19 +603,24 @@ export async function validateImportBundle(rawText, engineValidator = null) {
       return { ok: false, code: "newer_schema", message: "History part uses a newer schemaVersion." };
     }
     if (sv.status !== "ok" || !Array.isArray(parts.history.entries)) {
-      return { ok: false, code: "invalid_history", message: "History part is invalid." };
+      return { ok: false, code: "invalid_history", part: "history", message: "History part is invalid." };
     }
+    const answers = engineValidator && checkAhead(parts.history.entries, (entry) => isPlainObj(entry) && Boolean(entry.id),
+      (entry) => engineValidator("history.validate_entry", entry));
     for (let i = 0; i < parts.history.entries.length; i++) {
       const entry = parts.history.entries[i];
       if (!entry || typeof entry !== "object" || !entry.id) {
-        return { ok: false, code: "invalid_history_entry", message: "History entry #" + i + " is invalid." };
+        return { ok: false, code: "invalid_history_entry", part: "history", item: i + 1, message: "History entry #" + i + " is invalid." };
       }
       if (engineValidator) {
-        const check = await engineValidator("history.validate_entry", entry);
+        const check = await answers(i);
         if (check.ok !== "true") {
           return {
             ok: false,
             code: "invalid_history_entry",
+            part: "history",
+            item: i + 1,
+            unchecked: gaveNoVerdict(check),
             message: "History entry #" + i + ": " + (check.error?.message || "invalid"),
           };
         }
@@ -564,8 +633,11 @@ export async function validateImportBundle(rawText, engineValidator = null) {
 
   if (parts.notes !== null && parts.notes !== undefined) {
     if (!Array.isArray(parts.notes)) {
-      return { ok: false, code: "invalid_notes", message: "Notes part must be an array." };
+      return { ok: false, code: "invalid_notes", part: "notes", message: "Notes part must be an array." };
     }
+    const answers = engineValidator && checkAhead(parts.notes,
+      (note) => inspectRawSchemaVersion(note).status === "ok" && checkNoteLimits(note.headline, note.body).ok,
+      (note) => engineValidator("notes.validate", note));
     for (let i = 0; i < parts.notes.length; i++) {
       const note = parts.notes[i];
       const sv = inspectRawSchemaVersion(note);
@@ -573,18 +645,21 @@ export async function validateImportBundle(rawText, engineValidator = null) {
         return { ok: false, code: "newer_schema", message: "Note #" + i + " uses a newer schemaVersion." };
       }
       if (sv.status !== "ok") {
-        return { ok: false, code: "invalid_note", message: "Note #" + i + " is invalid." };
+        return { ok: false, code: "invalid_note", part: "notes", item: i + 1, message: "Note #" + i + " is invalid." };
       }
       const lim = checkNoteLimits(note.headline, note.body);
       if (!lim.ok) {
-        return { ok: false, code: lim.code, message: "Note #" + i + ": " + lim.message };
+        return { ok: false, code: lim.code, part: "notes", item: i + 1, message: "Note #" + i + ": " + lim.message };
       }
       if (engineValidator) {
-        const check = await engineValidator("notes.validate", note);
+        const check = await answers(i);
         if (check.ok !== "true") {
           return {
             ok: false,
             code: "invalid_note",
+            part: "notes",
+            item: i + 1,
+            unchecked: gaveNoVerdict(check),
             message: "Note #" + i + ": " + (check.error?.message || "invalid"),
           };
         }
@@ -596,7 +671,7 @@ export async function validateImportBundle(rawText, engineValidator = null) {
   }
 
   if (parts.project !== null && parts.project !== undefined) {
-    const projCheck = validateProjectPart(parts.project);
+    const projCheck = validateProjectPart(parts.project, nextRevision);
     if (!projCheck.ok) return projCheck;
     out.project = projCheck.value;
   }

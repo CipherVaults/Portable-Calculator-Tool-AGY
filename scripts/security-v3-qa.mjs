@@ -478,7 +478,8 @@ const PAGE_HELPERS = `(() => {
       const db = await openDb();
       try {
         const local = {};
-        for (const k of Object.keys(localStorage).sort()) local[k] = localStorage.getItem(k);
+        // The mark of the latest import is bookkeeping, not saved work.
+        for (const k of Object.keys(localStorage).sort()) if (k !== "pcalc:v1:importDone") local[k] = localStorage.getItem(k);
         return {
           history: (await all(db, "history_entries")).sort(byId),
           notes: (await all(db, "notes")).sort(byId),
@@ -736,7 +737,7 @@ async function runBrowserProbes(base) {
     const fullText = JSON.stringify(midImport);
     for (const cut of [Math.floor(fullText.length * 0.6), fullText.length - 1]) {
       const st = await importAndWait(`window.__sa3.importText(${JSON.stringify(fullText.slice(0, cut))})`);
-      check("browser", st.error && st.text.includes("not valid JSON"), `truncated backup at ${cut} must be rejected: ${st.text}`);
+      check("browser", st.error && st.text.includes(en["import.reasonDamaged"]), `truncated backup at ${cut} must be rejected: ${st.text}`);
     }
     const corrupt = structuredClone(midImport);
     corrupt.parts.project.memoryBank.slots = Array.from({ length: 21 }, () => ({ value: "1" }));
