@@ -661,8 +661,13 @@ export function matrixShapeCases(page) {
       await start("augment");
       const fields = Object.fromEntries(["A", "B"].flatMap(name => count(1, 16, 16).flatMap((row, r) => row.map((v, c) => [cell(name, r, c), v]))));
       await plant({ op: "augment", size: "16", fields: { ...fields, matrixMode: "real" } });
-      const steps = [await choose("cols", 1), await choose("colsB", 15), await choose("rows", 1)];
-      return equal([steps, await exe()], [[true, true, true], [["1", ...count(1, 1, 15)[0]]]]);
+      const first = await choose("cols", 1);
+      // One column plus 16 is still too wide to calculate. The draft
+      // must save the first edit, including every cell that it hides.
+      const halfway = await saved();
+      const next = [await choose("colsB", 15), await choose("rows", 1)];
+      return equal([first, halfway.fields.cols, halfway.fields.colsB, halfway.matrixShapes?.views?.augment?.fields.A15_15, next, await exe()],
+        [true, "1", "16", "256", [true, true], [["1", ...count(1, 1, 15)[0]]]]);
     }],
     "old-wide-augment": ["A 9 × 9 [A | B] saved by an earlier version shows every number and is refused until it fits", "en", async () => {
       await start("augment");

@@ -1,4 +1,4 @@
-import { acceptsRectangle, operandSize, validShape } from "./matrix-shape.js";
+import { acceptsRectangle, operandSize } from "./matrix-shape.js";
 import { validFunctionRecall, validGraphInputs } from "./function-recall.js";
 import { validPlotOptions } from "./plot-preferences.js";
 import { normalizeLocale, t } from "../i18n.js";
@@ -95,7 +95,9 @@ function instrumentMatrixShapes(state) {
     const extra = op === "mul" || op === "augment";
     if (!side(f.rows) || !side(f.cols) || (extra ? !side(f.colsB) : f.colsB !== undefined)) return false;
     const shape = { rows: Number(f.rows), cols: Number(f.cols), colsB: Number(f.colsB) };
-    if (!validShape(op, shape)) return false;
+    // Each grid is bounded above. A legacy [A | B] may still be wider
+    // than 16 in total after the first edit. Keep that unfinished draft
+    // while the menus and engine continue to limit the result to 16.
     return Object.keys(f).every(name => {
       if (["rows", "cols", "colsB"].includes(name)) return true;
       if (name === "scalar") return ["scale", "rowScale", "rowAdd"].includes(op);

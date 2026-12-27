@@ -94,6 +94,8 @@ test("only bounded off-grid cells and the operation's own controls belong in a s
   const m = { rows: "2", cols: "3", colsB: "4" };
   const sample = session({
     mul: draft({ ...m, A03: "4.125", B34: "sqrt(" }, { A03: "en", B34: "de" }),
+    // Legacy join being repaired. The total remains 17 after one edit.
+    augment: draft({ rows: "16", cols: "1", colsB: "16", A15_15: "-" }, { A15_15: "fr" }),
     rowAdd: draft({ rows: "3", cols: "1", rowA: "2", rowB: "1", scalar: "1/2", A2_10: "-" }, { scalar: "ja" }),
   }, "4");
   assert.equal(isInstrumentSessionDocument(sample), true);
@@ -105,6 +107,7 @@ test("only bounded off-grid cells and the operation's own controls belong in a s
     session({ mul: draft({ ...m, B23: "x" }) }), session({ mul: draft({ ...m, A12: "y" }) }),
     session({ mul: draft({ ...m, scalar: "2" }) }), session({ mul: draft({ ...m, colsB: "17" }) }),
     session({ transpose: draft({ ...m }) }), session({ transpose: draft({ rows: "1", cols: "2", B02: "3" }) }),
+    session({ augment: draft({ rows: "16", cols: "1", colsB: "17", A15_15: "-" }) }),
     session({ transpose: draft({ rows: "1", cols: "2", A16_0: "0" }) }),
     session({ mul: draft({ ...m, A2_03: "1" }) }), session({ mul: draft({ ...m }, { A04: "en" }) }),
     session({ mul: draft({ ...m, A04: "5" }, { A04: "unknown" }) }),
