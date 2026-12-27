@@ -1935,6 +1935,8 @@
   "sci.registerLength": "列表需包含 1 至 16 个值。如果矩阵已存在，列表长度必须与矩阵行数一致。",
   "sci.realList": "列表仅支持实数。",
   "sci.registerRectangle": "选择 A，在 RREF(A) 中调出此非方阵。",
+  "sci.registerShape": "{{register}} 的大小为 {{size}}，但此处 {{grid}} 须为 {{needed}}，才能与已输入的数值匹配。未做任何更改。",
+  "sci.registerWide": "{{register}} 在此处放不下。[A | B] 总共最多 16 列。未做任何更改。",
   "sci.crossLength": "计算 u × v 时，请使用二维或三维向量。",
   "sci.complexVector": "如果分量为复数，请选择 u + v、u − v 或 su。",
   "sci.register": "寄存器",

@@ -1,3 +1,4 @@
+import { acceptsRectangle, operandSize, validShape } from "./matrix-shape.js";
 import { validFunctionRecall, validGraphInputs } from "./function-recall.js";
 import { validPlotOptions } from "./plot-preferences.js";
 import { normalizeLocale, t } from "../i18n.js";
@@ -67,19 +68,48 @@ function instrumentOperandDrafts(drafts) {
   if (!instrumentSessionOwn(drafts) || Object.keys(drafts).length > 64) return false;
   return Object.entries(drafts).every(([key, draft]) => {
     const shape = /^(square|vector):([1-9]|1[0-6])(:complex)?$/.exec(key);
-    if (!shape || !instrumentSessionOwn(draft) ||
+    const rect = /^rectangle:([1-9]|1[0-6])x([1-9]|1[0-6])(:complex)?$/.exec(key);
+    if ((!shape && !rect) || (rect && rect[1] === rect[2]) || !instrumentSessionOwn(draft) ||
         !Object.keys(draft).every(k => ["fields", "numberLocales", "selected"].includes(k)) ||
         !instrumentSessionFields(draft.fields, 512) || !instrumentNumberLocales(draft) ||
-        (draft.selected !== undefined && (!shape[3] || draft.selected !== true))) return false;
-    const vector = shape[1] === "vector", n = Number(shape[2]);
+        (draft.selected !== undefined && (!(shape ?? rect)[3] || draft.selected !== true))) return false;
+    const vector = shape?.[1] === "vector";
+    const rows = vector ? 1 : Number(rect?.[1] ?? shape[2]), cols = Number((shape ?? rect)[2]);
     return Object.keys(draft.fields).every(name => {
       const parts = /^([ABuv])(?:(\d)(\d)|(\d|1[0-5])_(\d|1[0-5]))$/.exec(name);
       if (!parts || !(vector ? "uv" : "AB").includes(parts[1])) return false;
       const row = Number(parts[2] ?? parts[4]), col = Number(parts[3] ?? parts[5]);
-      return (row >= 10 || col >= 10) === name.includes("_") && row < (vector ? 1 : n) && col < n;
+      return (row >= 10 || col >= 10) === name.includes("_") && row < rows && col < cols;
     });
   });
 }
+function instrumentMatrixShapes(state) {
+  const side = v => typeof v === "string" && /^(?:[1-9]|1[0-6])$/.test(v);
+  if (!instrumentSessionOwn(state) || !side(state.square) || !instrumentSessionOwn(state.views) ||
+      !Object.keys(state).every(k => ["square", "views"].includes(k))) return false;
+  return Object.entries(state.views).every(([op, view]) => {
+    if (!acceptsRectangle(op) || !instrumentSessionOwn(view) ||
+        !Object.keys(view).every(k => ["fields", "numberLocales"].includes(k)) ||
+        !instrumentSessionFields(view.fields, 518) || !instrumentNumberLocales(view)) return false;
+    const f = view.fields, pair = ["add", "sub", "mul", "augment"].includes(op);
+    const extra = op === "mul" || op === "augment";
+    if (!side(f.rows) || !side(f.cols) || (extra ? !side(f.colsB) : f.colsB !== undefined)) return false;
+    const shape = { rows: Number(f.rows), cols: Number(f.cols), colsB: Number(f.colsB) };
+    if (!validShape(op, shape)) return false;
+    return Object.keys(f).every(name => {
+      if (["rows", "cols", "colsB"].includes(name)) return true;
+      if (name === "scalar") return ["scale", "rowScale", "rowAdd"].includes(op);
+      if (name === "rowA") return ["rowSwap", "rowScale", "rowAdd"].includes(op);
+      if (name === "rowB") return ["rowSwap", "rowAdd"].includes(op);
+      const parts = /^([AB])(?:(\d)(\d)|(\d|1[0-5])_(\d|1[0-5]))$/.exec(name);
+      if (!parts || (!pair && parts[1] === "B")) return false;
+      const [rows, cols] = operandSize(op, parts[1], shape);
+      const row = Number(parts[2] ?? parts[4]), col = Number(parts[3] ?? parts[5]);
+      return (row >= 10 || col >= 10) === name.includes("_") && (row >= rows || col >= cols);
+    });
+  });
+}
+
 const instrumentScalarNames = new Set(["Xbar", "R2", "FResult", "RResult", "SimResult", "PlyResult"]);
 function instrumentBindings(v) {
   return (
@@ -241,6 +271,7 @@ export function isInstrumentSessionDocument(s) {
       (data.books === undefined || (id === "sheet" && instrumentWorkbooks(data.books))) &&
       (data.activeBook === undefined || (id === "sheet" && instrumentSessionText(data.activeBook,64) &&
         (data.activeBook === "" || data.books?.some(book => book.name === data.activeBook)))) &&
+      (data.matrixShapes === undefined || (id === "matrix" && instrumentMatrixShapes(data.matrixShapes))) &&
       (data.operandDrafts === undefined || (id === "matrix" && instrumentOperandDrafts(data.operandDrafts))) &&
       (data.bank === undefined || (id === "matrix" && instrumentRegisterBank(data.bank))),
   );
