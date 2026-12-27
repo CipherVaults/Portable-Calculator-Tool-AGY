@@ -121,6 +121,22 @@ async function confidence({ page, lcd, key, write, selected }) {
     assert.equal(plain(await level.inputValue()), bad.replaceAll(" ",""));
     assert.equal(plain(await sigma.inputValue()),"1");
     assert.equal(await level.getAttribute("aria-invalid"),"true");
+    // Text content alone cannot detect reversed Arabic-Indic operands.
+    const statements = await error.locator("bdi").evaluateAll(elements => elements.map(el => {
+      const parts = [], walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const text = walker.currentNode;
+        for (let i = 0; i < text.length; i++) {
+          const span = new Range();
+          span.setStart(text, i);
+          span.setEnd(text, i + 1);
+          const { left, top } = span.getBoundingClientRect();
+          parts.push({ left, top, value:text.data[i] });
+        }
+      }
+      return parts.sort((a,b) => a.top-b.top || a.left-b.left).map(p => p.value).join("");
+    }));
+    assert.deepEqual(statements.map(plain),["0 < C < 1","0.95 = 95%"]);
     assert.equal(await level.getAttribute("aria-describedby"), await error.getAttribute("id"));
     assert((await error.innerText()).includes(await level.getAttribute("aria-label")));
     assert.match(plain(await error.innerText()), /0 < C < 1.+0\.95 = 95%/);

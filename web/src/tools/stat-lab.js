@@ -1798,9 +1798,12 @@ export function createStatLab({ listBook, changed, changeTab, focusDeckField, sa
         level.setAttribute("aria-invalid", "true");
         level.setAttribute("aria-describedby", notice.id);
         notice.textContent = statCaption("level");
-        // Keep the inequalities and percentage in reading order in RTL.
+        // Isolating the example alone still swaps the Arabic-Indic numbers
+        // around "=". Keep each mathematical statement in its written order.
         for (const text of [statNo("0 < C < 1"), formatLocaleScalarInput(0.95) + " = " + statNo(95) + "%"])
-          notice.append(" · ", el("bdi", { text, attrs: { dir: "ltr" } }));
+          notice.append(" · ", el("bdi", { attrs:{ dir:"ltr" } }, [
+            el("bdo", { text, attrs:{ dir:"ltr" } }),
+          ]));
       }
       root.append(notice);
     }
