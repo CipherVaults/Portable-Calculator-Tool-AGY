@@ -75,6 +75,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       locales.set(key, next.locale);
     }
     applyI18nToDom(inputs);
+    if (id === "inequality" || id === "base") applyI18nToDom(output);
     submit.textContent = t("action.calculate");
     if (id === "sheet" && sheetCells.length) {
       applyI18nToDom(desk);
@@ -249,6 +250,15 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   }
   function syncCompanion() {
     if (!companion?.isConnected || lcdHost?.closest("#card-scientific")?.dataset.lcdApp!==id) return;
+    if (id === "inequality" || id === "base") {
+      const title = t(id === "inequality" ? "lcd.inequality" : "lcd.baseN");
+      const result = output.hasChildNodes() ? output.cloneNode(true)
+        : el("p", { className: "companion-note", text: t("platform.emptyResult") });
+      // Only the original LCD announces a changed result.
+      result.removeAttribute("aria-live");
+      companion.replaceChildren(el("h2", { text: title }), result);
+      return;
+    }
     const title=t(id==="sheet"?"lcd.sheet":"lcd.recursion");
     const children=[el("h2",{text:title})];
     if (activePlot) children.push(worksheetPlot(activePlot.series,activePlot.title));
@@ -971,7 +981,22 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         (i) => (i.loClosed ? "[" : "(") + (i.lo ?? "−∞") + ", " + (i.hi ?? "+∞") + (i.hiClosed ? "]" : ")"),
       );
       for (const p of data.points || []) intervals.push("{" + p + "}");
-      output.textContent = intervals.join(" ∪ ") || "∅";
+      // A sampled empty set is not a proof of no solutions. Keep the
+      // warning ahead of long interval lists, including in History.
+      const sampling = data.coverage?.startsWith("sampledSignChangesInWindow");
+      const partial = data.incomplete === true;
+      const rounding = data.uncertainEdges?.length > 0;
+      const range = el("div", { className: "inequality-intervals", text: intervals.join(" ∪ ") || "∅",
+        attrs: { dir: "ltr" } });
+      output.replaceChildren();
+      const note = key => output.append(el("div", {
+        ...translated(key), className: key === "lcd.searchWindow" ? "interval-note" : "interval-note area-warning",
+        attrs: { dir: "auto" },
+      }));
+      if (partial) note("lcd.searchPartial");
+      if (rounding) note("lcd.searchRounding");
+      if (sampling && !partial) note("lcd.searchWindow");
+      output.append(range);
     } else if (id === "base") {
       const r = data.readouts;
       output.replaceChildren(
@@ -1348,6 +1373,10 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   inputs.addEventListener("input", () => {
     // A stored entry still needs its answer. Typing the next one doesn't cancel it.
     if (!unanswered.length) generation++;
+    if ((id === "inequality" || id === "base") && output.hasChildNodes()) {
+      output.replaceChildren();
+      syncCompanion();
+    }
     error.textContent = "";
   });
   if (id === "sheet") calculate(false, false, null, true);

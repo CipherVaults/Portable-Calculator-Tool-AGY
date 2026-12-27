@@ -238,6 +238,7 @@
   "inequalities": {
     "title": "Inequalities",
     "first": "For {smaller}, choose the polynomial model, enter 1, −5, 6 and select the strict less-than sign. Factoring gives {closeRoots}. At {halfWay} one factor is positive and one negative.",
+    "window": "The interval search samples the chosen range. An empty result can miss an isolated point. For example, x² − x + 0.25 ≤ 0 holds only at x = 0.5. Use the polynomial model with coefficients 1, −1 and 0.25 to check it. If the calculator warns that the search is incomplete, narrow the range and repeat.",
     "test": "The answer is {between}. Switch to ≤ and repeat. The two endpoints now count because the product is zero there. For a general expression choose the interval model and check the search bounds."
   },
   "matrices": {

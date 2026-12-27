@@ -238,6 +238,7 @@
   "inequalities": {
     "title": "Ungleichungen",
     "first": "Wählen Sie für {smaller} den Polynommodus. Geben Sie 1, −5, 6 ein und wählen Sie das strenge Kleinerzeichen. Die Zerlegung ergibt {closeRoots}. Bei {halfWay} ist ein Faktor positiv und der andere negativ.",
+    "window": "Die Intervallsuche prüft Stichproben im gewählten Bereich. Ein leeres Ergebnis kann eine einzelne Lösung übersehen. Zum Beispiel gilt x² − x + 0,25 ≤ 0 nur bei x = 0,5. Prüfen Sie dies im Polynommodell mit den Koeffizienten 1, −1 und 0,25. Wenn die Suche unvollständig ist, grenzen Sie den Bereich ein und wiederholen Sie sie.",
     "test": "Die Lösung ist {between}. Wechseln Sie zu ≤ und wiederholen Sie die Rechnung. Jetzt zählen beide Randpunkte, weil das Produkt dort null ist. Prüfen Sie für allgemeine Ausdrücke die Grenzen des Suchintervalls."
   },
   "matrices": {
