@@ -202,6 +202,7 @@ export function initScientificTool({
     onTraceChange: () => session.schedule(),
     isToolActive,
     confirmWindow: () => confirmGraphWindow,
+    tableWithGraph: () => tableWithGraph,
     plotStyle: () => plotStyle,
     onEditFunction: (target, field, fromCompanion) => {
       if (app !== target || tab !== "functions" || lcdScreenStack.length) setApp(target, "functions");
@@ -243,7 +244,8 @@ export function initScientificTool({
     rootPi = true,
     engineeringSymbols = false,
     showOptionNumbers = true,
-    confirmGraphWindow = true;
+    confirmGraphWindow = true,
+    tableWithGraph = false;
   let ans = "0",
     canonical = "0",
     exact = null,
@@ -420,6 +422,7 @@ export function initScientificTool({
         lcdSize: screenStyle.size,
         lcdLight: screenStyle.light,
         confirmGraphWindow,
+        tableWithGraph,
         plot: { ...plotStyle },
         formatKey,
         exponentKey,
@@ -2637,7 +2640,7 @@ export function initScientificTool({
       complex: { complex: "rect", "a+bi": "rect" }[complexMode] || complexMode,
       enlarged: hw.enlarged(),
       exponent: exponentKey, format: formatKey,
-      graph: app === "graph", confirm: confirmGraphWindow,
+      graph: app === "graph", confirm: confirmGraphWindow, tableWithGraph,
       plot: graphApp() ? plotStyle : null,
     };
   }
@@ -2756,6 +2759,10 @@ export function initScientificTool({
       case "exponent": exponentKey = value; break;
       case "format": formatKey = value; break;
       case "window": confirmGraphWindow = value; break;
+      case "tableWithGraph":
+        tableWithGraph = value;
+        graph.resetTableWindow();
+        break;
       case "axes": case "grid": case "labels": case "coordinates": case "equations":
         plotStyle[key] = value;
         graph.restyle();
@@ -3916,6 +3923,7 @@ export function initScientificTool({
       light: o.lcdLight ?? displayDefaults.light,
     };
     confirmGraphWindow = o.confirmGraphWindow ?? true;
+    tableWithGraph = o.tableWithGraph ?? false;
     plotStyle = { ...(o.plot ?? plotDefaults) };
     formatKey = o.formatKey ?? "toggle";
     exponentKey = o.exponentKey ?? "engineering";

@@ -83,6 +83,7 @@ export function instrumentSettingItems(s, apply) {
       entry("resetPlot", t("lcd.resetPlot"), null, true),
     ],
   });
+  if (s.graph) items.push(toggle("tableWithGraph", t("lcd.tableWithGraph"), s.tableWithGraph));
   return items;
 }
 

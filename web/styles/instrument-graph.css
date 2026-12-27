@@ -9,6 +9,53 @@
 }
 .ig-link { display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); block-size: 100%; }
 .ig-link-plot, .ig-link-table { min-block-size: 0; overflow: auto; }
+.ig-link[data-window] {
+  direction: ltr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 2px;
+}
+.ig-link[data-window] > [role=region] {
+  box-sizing: border-box;
+  border: 2px solid transparent;
+}
+.ig-link[data-window] > [aria-current=true] {
+  border-color: var(--graph-paper-axis);
+}
+.ig-link[data-window] > .ig-trace-entry {
+  position: static;
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+}
+.ig-link[data-window] .ig-picked > :first-child {
+  box-shadow: inset 3px 0 currentColor;
+  font-weight: bold;
+}
+.ig-link[data-window] .ig-linked-cell {
+  color: var(--graph-paper-bg);
+  background: var(--graph-paper-axis);
+  font-weight: bold;
+}
+.ig-link[data-window] .ig-link-plot:has(.ig-draw-table) {
+  display: grid;
+  place-items: center;
+}
+#sciLcdViewport .ig-draw-table {
+  max-inline-size: 95%;
+  min-block-size: 44px;
+  padding: .25em .5em;
+  font: inherit;
+  cursor: pointer;
+  color: var(--graph-paper-axis);
+  background: var(--graph-paper-bg);
+  border: 1px solid currentColor;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ig-link[data-window] .ig-link-table p {
+  margin: .5em;
+  overflow-wrap: anywhere;
+}
 .prob-results { display: grid; align-content: start; gap: 0.35em; }
 .prob-heading, .prob-export { display: flex; align-items: center; justify-content: space-between; gap: 0.5em; }
 .prob-heading { border-block-end: 1px solid var(--border-default); padding-block-end: 0.25em; }

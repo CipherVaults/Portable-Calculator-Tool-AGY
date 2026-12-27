@@ -551,6 +551,7 @@ export function createInstrumentGraph({
   onTraceChange = () => {},
   isToolActive = () => true,
   confirmWindow = () => true,
+  tableWithGraph = () => false,
   plotStyle = () => plotDefaults,
   onEditFunction = () => null,
   recordHistory,
@@ -1018,7 +1019,42 @@ export function createInstrumentGraph({
   // The two corners form a temporary overlay, never a stored plot. Leave the
   // current analysis, Trace pins and previous window untouched until commit.
   let regionZoom = null, drag = null;
-  const tracing = d => lcd && app === "graph" && tab === "graph" && d.traceActive &&
+  // The preference is persistent. A newly opened table starts with a blank
+  // plot and the cursor in the table, even after restoring a saved session.
+  let tableWindow = "table", tablePlotDrawn = false;
+  const splitTable = () => app === "graph" && tab === "table" && tableWithGraph();
+  const plotActive = () => splitTable() && tableWindow === "graph";
+  const graphLinked = () => splitTable() && tableWindow === "link";
+  const canDrawTable = d => !d.error && d.result?.table?.rows.length && d.result.sample?.curves.length &&
+    d.functions.some(visibleRow);
+  function resetTableWindow() {
+    tableWindow = "table";
+    tablePlotDrawn = false;
+    if (!lcd || app !== "graph" || tab !== "table") return;
+    closeTraceEditor(false);
+    getDoc().traceActive = false;
+    clearTracePins(getDoc());
+    render();
+    resumeTableEntry();
+  }
+  function activateWindow(next) {
+    const d = getDoc();
+    if (!splitTable() || traceEditor || tableJobs.size || (next !== "table" && !canDrawTable(d))) return;
+    if (next === "link" && !tablePlotDrawn) return;
+    tableWindow = next;
+    if (next === "graph") tablePlotDrawn = true;
+    clearTracePins(d);
+    d.action = "";
+    d.traceActive = false;
+    if (!visibleRow(d.functions[d.selected])) d.selected = Math.max(0, d.functions.findIndex(visibleRow));
+    if (next === "link") goToTableRow(d, d.row);
+    else {
+      render();
+      if (next === "table") resumeTableEntry();
+      onTraceChange();
+    }
+  }
+  const tracing = d => lcd && app === "graph" && (tab === "graph" || plotActive()) && d.traceActive &&
     !d.action && !d.modify && !d.sketchMode;
   const pointLabel = point => "(" + point.map(igNumber).join(", ") + ")";
   function closeTraceEditor(focus = true) {
@@ -1178,6 +1214,10 @@ export function createInstrumentGraph({
       return true;
     }
     const d = getDoc();
+    if (graphLinked() || (plotActive() && !tracing(d))) {
+      activateWindow("table");
+      return true;
+    }
     if (d.error && d.issue && !d.loading) {
       editIssue(d, false);
       return true;
@@ -1256,7 +1296,7 @@ export function createInstrumentGraph({
   // the cursor's line. The result is an ordinary list of x-values, so the
   // range, a saved session and History keep their present form.
   const onTableTab = () => app === "graph" && ["table", "link"].includes(tab);
-  const canEditTable = d => lcd && onTableTab() && !d.error && !!(d.result?.table || d.loading) &&
+  const canEditTable = d => lcd && onTableTab() && !plotActive() && !d.error && !!(d.result?.table || d.loading) &&
     igTableLength(d) >= 1 && igTableLength(d) <= 200;
   const tableEntry = () => traceEditor?.table ? traceEditor : null;
   // Expressions are worked out in the background, so the next number can be
@@ -1269,7 +1309,7 @@ export function createInstrumentGraph({
     if (traceEditor || regionZoom || !canEditTable(d)) return;
     const { form, input, error } = numberEntry(tableDomain(d), t("db.edit"), "tableX");
     form.classList.add("ig-table-entry");
-    (lcd.querySelector(".ig-link-plot .ig-plot") || lcd).append(form);
+    (lcd.querySelector(".ig-link[data-window], .ig-link-plot .ig-plot") || lcd).append(form);
     const refuse = () => {
       input.setAttribute("aria-invalid", "true");
       error.textContent = t("error.invalidNumber");
@@ -1312,12 +1352,21 @@ export function createInstrumentGraph({
     if (!row) return;
     const edge = form?.parentElement === host ? form.getBoundingClientRect().top : host.getBoundingClientRect().bottom;
     host.scrollTop += Math.max(0, row.getBoundingClientRect().bottom - edge);
+    if (splitTable()) {
+      const rect = host.getBoundingClientRect();
+      host.scrollTop += Math.min(0, row.getBoundingClientRect().top - rect.top);
+      const cell = row.querySelector(".ig-linked-cell") || row.cells[0];
+      if (cell) {
+        const at = cell.getBoundingClientRect();
+        host.scrollLeft += Math.min(0, at.left - rect.left) + Math.max(0, at.right - rect.right);
+      }
+    }
   }
   function goToTableRow(d, row, editedTable = null) {
     d.action = "";
     d.row = Math.max(0, Math.min(igTableLength(d) - 1, row));
     d.trace = igTableInput(d, d.row);
-    d.traceActive = true;
+    d.traceActive = !splitTable() || graphLinked();
     refresh(false, false, editedTable);
     onTraceChange();
   }
@@ -1407,7 +1456,7 @@ export function createInstrumentGraph({
   }
   function startTraceEntry(text, explicit = false) {
     const d = getDoc();
-    if (onTableTab()) {
+    if (onTableTab() && !plotActive()) {
       const opens = /^(?:[0-9.,+π(-]|[a-z]\w*\()/i.test(normalizeExpressionNumbers(text));
       return opens ? startTableEntry("") : undefined;
     }
@@ -1419,7 +1468,7 @@ export function createInstrumentGraph({
     const axis = coefficient || igTraceAxis(d);
     const { form, input, error } = numberEntry(axis, t(coefficient ? "bundle.modify" : "graph.traceTitle"),
       coefficient ? "coefficient" : "trace");
-    plot.append(form);
+    (lcd.querySelector(".ig-link[data-window]") || plot).append(form);
     const editor = { form, doc:d, revision: 0, coefficient };
     traceEditor = editor;
     input.addEventListener("input", () => {
@@ -1615,6 +1664,7 @@ export function createInstrumentGraph({
     if(["graph","conic"].includes(app)) bindSketch(canvas,activeDoc,trace=>call("graph.explore",exploreRequest(activeDoc,trace)),onSketchUpdate);
     bindPlotGesture(canvas, {
       active: () => canvas.isConnected && !lcd?.inert && !traceEditor && !regionZoom &&
+        (!splitTable() || plotActive()) &&
         (compact || !browseOnly) && activeDoc === getDoc() && (!drag || drag.canvas === canvas),
       currentView: () => activeDoc.window,
       preview: view => {
@@ -1671,7 +1721,7 @@ export function createInstrumentGraph({
       readout = parameter + pointLabel(point);
       coordinate = true;
     }
-    else if (tracing(d) && !d.loading && d.result) readout = t("graph.traceUndefined");
+    else if ((tracing(d) || graphLinked()) && !d.loading && d.result) readout = t("graph.traceUndefined");
     if (readout) {
       const output = igElement("output", "ig-readout", readout);
       if (answer) {
@@ -1768,7 +1818,7 @@ export function createInstrumentGraph({
       const slot = d.functions.find(f => f.id === c.id);
       if (mixed && slot?.plotType && slot.plotType !== "rect")
         cols.push({label:"x"+c.id.slice(1), read:r=>r.xCoordinates?.[i]});
-      cols.push({label:(c.horizontal?"x":"y")+c.id.slice(1),read:r=>r.values[i]});
+      cols.push({label:(c.horizontal?"x":"y")+c.id.slice(1),read:r=>r.values[i],curve:d.functions.indexOf(slot)});
     });
     else d.functions.forEach((f,i)=>{
       // The worker leaves gaps for disabled rows. Keep the original
@@ -1777,7 +1827,7 @@ export function createInstrumentGraph({
       const sub=igSubscript(i);
       if (projected || (mixed && f.plotType && f.plotType!=="rect"))
         cols.push({label:"x"+sub,read:r=>projected ? r.values[i]?.xCoordinate : r.xCoordinates?.[i]});
-      cols.push({label:"y"+sub,read:r=>projected ? r.values[i]?.y : r.values[i]});
+      cols.push({label:"y"+sub,read:r=>projected ? r.values[i]?.y : r.values[i],curve:i});
     });
     if (table.rows.some(r => r.derivatives)) d.functions.forEach((f, i) => {
       if (visibleRow(f)) cols.push({label:"dy"+igSubscript(i)+"/dx",read:r=>r.derivatives?.[i]});
@@ -1807,11 +1857,29 @@ export function createInstrumentGraph({
       const ri = start + i,
         tr = igElement("tr");
       tr.dataset.row = String(ri);
-      tr.classList.toggle("ig-picked", d.row === ri);
-      columns.forEach((col, k) => tr.append(igElement("td", null, k && r.pending ? "" : igNumber(col.read(r)))));
+      tr.classList.toggle("ig-picked", d.row === ri && !(compact && plotActive()));
+      columns.forEach((col, k) => {
+        const td = igElement("td", null, k && r.pending ? "" : igNumber(col.read(r)));
+        if (compact && graphLinked() && d.row === ri && col.curve === d.selected) {
+          td.classList.add("ig-linked-cell");
+          td.setAttribute("aria-current", "true");
+        }
+        tr.append(td);
+      });
       tr.tabIndex = ri === d.row ? 0 : -1;
-      const select = () => {
+      const select = event => {
         if (tableEntry()) return storeTableEntry(ri);
+        if (splitTable()) {
+          if (traceEditor) return;
+          if (plotActive()) {
+            tableWindow = "table";
+            clearTracePins(d);
+          }
+          const curve = columns[event?.target.cellIndex]?.curve;
+          if (graphLinked() && visibleRow(d.functions[curve])) d.selected = curve;
+          goToTableRow(d, ri);
+          return;
+        }
         d.row = ri;
         d.trace = r.x;
         d.traceActive = true;
@@ -2901,6 +2969,28 @@ export function createInstrumentGraph({
         lcd.dataset.graphForm = formTab ? marker : "";
         if (formTab) formView(lcd);
         else if (d.error) lcd.append(problemView(d, false));
+        else if (splitTable()) {
+          const split = igElement("div", "ig-link"), plot = igElement("div", "ig-link-plot");
+          const table = igElement("div", "ig-link-table");
+          split.dataset.window = tableWindow;
+          for (const [pane, title] of [[plot, "graph.title"], [table, "graph.tableTitle"]]) {
+            pane.setAttribute("role", "region");
+            pane.setAttribute("aria-label", t(title));
+            pane.setAttribute("aria-current", String(plotActive() === (pane === plot)));
+          }
+          lcd.append(split);
+          split.append(plot, table);
+          if (tablePlotDrawn && (canDrawTable(d) || d.loading)) canvasView(plot, true);
+          else if (canDrawTable(d)) {
+            const draw = igElement("button", "ig-draw-table", t("graph.switchWindow"));
+            draw.type = "button";
+            draw.addEventListener("click", () => activateWindow("graph"));
+            plot.append(draw);
+          }
+          if (!d.loading && !d.result?.table) table.append(igElement("p", null, t("graph.tableEmpty")));
+          else displayTable(table, true);
+          revealTableRow();
+        }
         else if (tab === "link") {
           const split=igElement("div","ig-link"),plot=igElement("div","ig-link-plot"),table=igElement("div","ig-link-table");
           lcd.append(split);split.append(plot,table);canvasView(plot,true);displayTable(table,true);
@@ -3091,6 +3181,37 @@ export function createInstrumentGraph({
       return run();
     } });
     const entries = [];
+    if (id === "graph" && splitTable()) {
+      const d = getDoc();
+      // A switch cannot submit a half-written cell or a trace value.
+      if (traceEditor) return [action(t("db.edit"), () => traceEditor?.form.querySelector("input")?.focus())];
+      if (canDrawTable(d) && !tableJobs.size) {
+        entries.push(action(t("graph.switchWindow"), () => activateWindow(plotActive() ? "table" : "graph")));
+        if (tablePlotDrawn) entries.push(action(t("graph.graphLink"), () =>
+          activateWindow(graphLinked() ? "table" : "link")));
+      }
+      if (plotActive()) {
+        entries.push(action(t("graph.traceTitle"), () => {
+          d.traceActive = true;
+          igClampTrace(d);
+          refresh();
+          onTraceChange();
+        }));
+        if (d.tracePins.length) entries.push(action(t("graph.clearPoints"), () => {
+          clearTracePins(d);
+          render();
+        }));
+        entries.push(action(t("graph.zoomIn"), () => zoom(0.75)), action(t("graph.zoomOut"), () => zoom(4 / 3)));
+        entries.push(action(t("graph.viewBack"), () => previousWindow(d)));
+      } else {
+        if (canEditTable(d)) entries.push(action(t("db.edit"),
+          () => editTableRow(formatLocaleScalarInput(igTableInputs(d)[d.row]))));
+        entries.push(action(t("graph.tableTitle"), () => edit("table")));
+        if (d.result?.table) entries.push(action(t("graph.tableCopyCsv"), copyTable));
+      }
+      if (recordHistory && d.result?.table) entries.push(action(t("graph.saveHistory"), saveHistory));
+      return entries;
+    }
     if (id === "graph" && canEditTable(getDoc()) && !tableEntry())
       entries.push(action(t("db.edit"), () => {
         const d = getDoc();
@@ -3507,7 +3628,16 @@ export function createInstrumentGraph({
       return true;
     }
     if (modifying(d)) return moveCoefficient(d, key, delta);
-    if (tab === "table" || tab === "link") {
+    if (graphLinked() && (key === "left" || key === "right")) {
+      let curve = d.selected + delta;
+      while (d.functions[curve] && !visibleRow(d.functions[curve])) curve += delta;
+      if (d.functions[curve]) {
+        d.selected = curve;
+        goToTableRow(d, d.row);
+      }
+      return true;
+    }
+    if ((tab === "table" && !plotActive()) || tab === "link") {
       goToTableRow(d, d.row + delta);
       return true;
     } else if (app === "dynamic") {
@@ -3885,6 +4015,10 @@ export function createInstrumentGraph({
       return true;
     },
     mount(host, id, next, refreshPlot = true) {
+      if (!lcd || id !== app || next !== tab || next !== "table") {
+        tableWindow = "table";
+        tablePlotDrawn = false;
+      }
       if (id !== app) leavePlot();
       else if (next !== "graph") {
         stop();
@@ -3948,6 +4082,7 @@ export function createInstrumentGraph({
     refreshLocale,
     startTraceEntry,
     cancelTableEntry,
+    resetTableWindow,
     traceBack,
     tools,
     refresh,
