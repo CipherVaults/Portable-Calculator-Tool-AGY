@@ -436,7 +436,7 @@ test("copy the visible expression and answer once and paste only the formula", a
   assert.equal(await copy(), null);
   await tap("catalog");
   assert.equal(await firstGroup(), group, "Copy must not renumber the catalog");
-  await page.evaluate("Array.from(sciLcdMenu.querySelectorAll('button')).at(-1).click()");
+  await page.evaluate('sciLcdMenu.querySelector(\'button[aria-label="Last screen text"]\').click()');
   assert.deepEqual(await page.evaluate("[sciScreenText.readOnly, sciScreenText.value, document.activeElement === sciScreenText]"),
     [true, "2+3", true]);
   await page.evaluate("sciLcdSoftbar.querySelectorAll('button')[2].click()");

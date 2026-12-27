@@ -547,6 +547,11 @@ export function initScientificTool({
     session.schedule();
   }
   const operator = /^[+*/^!%×÷−→°-]/;
+  function startsCalculation(text) {
+    // Clearing every row leaves Ans intact. It is available even with an
+    // empty worksheet, including between a rapid EXE, AC and the next key.
+    return expression.value === "" && editingRow === null && !wrapNext && /^[+*/×÷−-]$/.test(text);
+  }
   function waitingForAnswer() {
     return awaitingResult !== null && awaitingResult.ticket === exprRevision &&
       expression.selectionStart === awaitingResult.caret && expression.selectionEnd === awaitingResult.caret &&
@@ -619,11 +624,10 @@ export function initScientificTool({
         return;
       }
       const replace = !erase && (waiting || followsAnswer());
-      // The shifted (−) key starts a negative number. The ordinary
-      // subtraction key still chains the preceding answer, including lists.
-      const newLine = !erase && !field.value && editingRow === null && !wrapNext &&
-        worksheetRows.length > 0 && /^[+*/×÷−-]$/.test(text);
-      if ((replace || newLine) && entry !== "negative" && operator.test(text))
+      // A pasted -3 and the shifted (−) key supply a sign. Only an
+      // operator key should turn that subtraction into Ans−3.
+      if (!erase && entry !== "negative" && entry !== "paste" && operator.test(text) &&
+          (replace || startsCalculation(text)))
         text = chainAnswer() + text.replace(/^×/, "*").replace(/^÷/, "/").replace(/^−/, "-");
       if (wrapNext && !erase) {
         mathEditor.wrapFollowing();
@@ -1141,7 +1145,10 @@ export function initScientificTool({
   // the first typed character and let native paste, IME and undo run normally.
   expression.addEventListener("beforeinput", ev => {
     if (!ev.cancelable || ev.defaultPrevented || ev.isComposing || ev.inputType !== "insertText" ||
-        ev.data?.length !== 1 || !(followsAnswer() || waitingForAnswer())) return;
+        ev.data?.length !== 1) return;
+    // A typed leading hyphen still enters a negative literal. The keypad
+    // and numeric pad have distinct subtraction keys.
+    if (!followsAnswer() && !waitingForAnswer() && (ev.data === "-" || !startsCalculation(ev.data))) return;
     ev.preventDefault();
     insert(ev.data);
   }, true);
@@ -3094,8 +3101,9 @@ export function initScientificTool({
             selectionMenu(f);
           }
         }
-      } else if (key === "decimal") insert(clipboard);
-      else if (key === "exp10") copyScreenText();
+      } else if (key === "decimal") {
+        if (clipboard) insert(clipboard, false, "paste");
+      } else if (key === "exp10") copyScreenText();
       else if (key === "format") {
         if (formatKey === "toggle") showMenu("format");
         else toggleFormat();
@@ -3308,6 +3316,10 @@ export function initScientificTool({
     if (inField && !lcdScreenStack.length && !["Enter", "Escape"].includes(ev.key)) {
       // Leave editing, selection and input-method composition to the field.
       if (ev.target === expression) {
+        if (ev.code === "NumpadSubtract" && ev.key === "-" && startsCalculation(ev.key)) {
+          ev.preventDefault();
+          insert(ev.key);
+        }
         if (ev.key.length === 1) flashCharacter(ev.key, ev);
         else if (ev.key === "Backspace" || ev.key === "Delete") hw.flash("delete", ev);
         else if (ev.key.startsWith("Arrow")) hw.flash(key, ev);

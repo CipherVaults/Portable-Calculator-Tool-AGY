@@ -67,7 +67,7 @@ function controls(page, url) {
 }
 
 for (const mode of ["answer", "edit"]) {
-  test("same-turn 2+3 EXE ×4 EXE in " + mode, async ({ page, tap, result }) => {
+  const chooseMode = async page => {
     if (mode === "edit") {
       await page.evaluate("settingsBtn.click()");
       await page.waitFor('!settingsModal.classList.contains("hidden")');
@@ -77,6 +77,14 @@ for (const mode of ["answer", "edit"]) {
       await page.evaluate("closeSettingsBtn.click()");
     }
     assert.equal(await page.evaluate("sciAfterResult.value"), mode);
+  };
+  test("same-turn 7 EXE AC +1 EXE keeps the pending answer in " + mode, async ({ page, tap, result }) => {
+    await chooseMode(page);
+    await tap("7", "exe", "ac", "plus", "1", "exe");
+    checkResult(await result(2), [["7", "0", "7"], ["Ans+1", "7", "8"]]);
+  });
+  test("same-turn 2+3 EXE ×4 EXE in " + mode, async ({ page, tap, result }) => {
+    await chooseMode(page);
     await tap(...start, ...multiply);
     checkTimes(await result(2), mode === "edit");
     await page.evaluate("shortcutsBtn.click()");
@@ -209,7 +217,8 @@ test("ordinary and mixed fraction keys keep one operand through division, signs 
       "((2)/(3))+((1)+(1)/(2))", "13/6"],
     [["6", "divide", "2", "fraction", "3"], "6/((2)/(3))", "9"],
     [["1", "fraction", "2", "right", "square"], "((1)/(2))^2", "1/4"],
-    [["minus", ...mixed], "-" + value, "-9/4"],
+    [["minus", ...mixed], "Ans-" + value, "-2"],
+    [["shift", "minus", ...mixed], "-" + value, "-9/4"],
     [["shift", "fraction", "shift", "minus", "2", "right", "1", "down", "4"], "-" + value, "-9/4"],
     [["3", "times", ...mixed], "3*" + value, "27/4"],
     [["6", "divide", ...mixed], "6/" + value, "8/3"],
@@ -248,7 +257,7 @@ test("mixed number boxes work by pointer, keyboard and Undo inside an open call"
   await slot("whole");
   await tap("delete", "delete");
   assert.equal((await read()).source, "-((3)/(5))");
-  await tap("ac", "minus", "2");
+  await tap("ac", "shift", "minus", "2");
   await page.evaluate("sciExprInput.select()");
   await tap("shift", "fraction", "1", "down", "4");
   assert.equal((await read()).source, "-((2)+(1)/(4))");

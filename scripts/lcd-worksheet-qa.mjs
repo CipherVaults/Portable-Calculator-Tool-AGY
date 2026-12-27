@@ -81,7 +81,7 @@ function controls(page, phone) {
     assert.equal(await sheet.locator(selected).count(), 1, "One line selected");
     await insideLCD(sheet.locator(row(n) + " " + line(kind) + selected), "Row " + n + " " + kind);
   };
-  return { page, expr, sheet, tap, state, caret, committed, submit, expectSelected };
+  return { page, phone, expr, sheet, tap, state, caret, committed, submit, expectSelected };
 }
 
 async function simple({ sheet, tap, committed, expr, caret, expectSelected, digits }) {
@@ -379,6 +379,152 @@ async function ansAndEngineering({ page, sheet, expr, submit, tap, state, commit
   assert.equal(await decimal.innerText(), "2.468 × 10^3");
 }
 
+async function afterResult(page, phone, mode, change = false) {
+  const hit = locator => phone ? locator.tap() : locator.click();
+  const workspace = page.locator("#sciPhoneWorkspaces");
+  if (phone) await hit(workspace);
+  await hit(page.locator("#settingsBtn"));
+  const jump = page.locator("#settingsSectionSelect");
+  if (await jump.isVisible()) await jump.selectOption("scientific");
+  else await hit(page.locator("[data-settings-target=scientific]"));
+  const choice = page.locator("#sciAfterResult");
+  if (change) {
+    await choice.selectOption(mode);
+    await page.waitForFunction(() => !document.getElementById("sciAfterResult").disabled);
+  }
+  assert.equal(await choice.inputValue(), mode);
+  assert.equal(await page.locator(mode === "edit" ? "#afterResultEdit" : "#afterResultAnswer").isVisible(), true);
+  await hit(page.locator("#closeSettingsBtn"));
+  if (phone && await workspace.getAttribute("aria-expanded") === "true") await hit(workspace);
+}
+
+// The preference changes where a key goes immediately after EXE. Once AC
+// starts a new line, both modes use the same arithmetic operator keys.
+async function answerMemory({ page, phone, expr, sheet, tap, state, committed, edit }) {
+  if (edit) await afterResult(page, phone, "edit", true);
+  const result = async (n, formula, value) => {
+    assert.equal(await expr.inputValue(), formula);
+    await tap("exe");
+    const saved = await committed(n, formula);
+    assert.equal(saved.calculator.ans, value);
+    return saved;
+  };
+  const cleared = async expected => {
+    await page.waitForFunction(() => document.documentElement.dataset.sessionState === "saved" &&
+      JSON.parse(localStorage.getItem("pcalc:instrument:main")).document.worksheet.length === 0);
+    assert.equal(await sheet.locator("[data-lcd-row]").count(), 0);
+    assert.equal(await expr.inputValue(), "");
+    assert.equal((await state()).calculator.ans, expected);
+  };
+  await tap("7");
+  await result(1, "7", "7");
+  await tap("ac", "plus", "1");
+  await result(2, "Ans+1", "8");
+  await tap("ac", "minus", "1");
+  await result(3, "Ans-1", "7");
+  await tap("ac", "shift", "minus", "8", "times", "7", "minus", "shift", "minus", "6");
+  await result(4, "-8*7--6", "-50");
+  await tap("ac", "ac");
+  await cleared("-50");
+  await tap("divide", "2");
+  await result(1, "Ans/2", "-25");
+  await tap("ac");
+  await expr.focus();
+  await page.keyboard.type("+1");
+  await result(2, "Ans+1", "-24");
+  await tap("ac");
+  await expr.focus();
+  await page.keyboard.type("-4");
+  await result(3, "-4", "-4");
+  await tap("ac");
+  await expr.focus();
+  await page.keyboard.press("NumpadSubtract");
+  await page.keyboard.type("3");
+  await result(4, "Ans-3", "-7");
+  await tap("ac", "1", "divide", "3", "exe");
+  const third = await committed(5, "1/3");
+  assert.equal(third.exacts.Ans, "1/3");
+  const clear = page.locator('#sciLcdMenu button[aria-label="Clear worksheet"]');
+  await tap("tools");
+  await clear.click();
+  await page.locator('#sciLcdMenu button[aria-label="cancel"]').waitFor();
+  await clear.click();
+  await cleared(third.calculator.ans);
+  await tap("shift", "ac");
+  const lcd = page.locator("#sciLcd");
+  assert.equal(await lcd.getAttribute("data-power"), "off");
+  await page.keyboard.press("9");
+  await tap("on");
+  assert.equal(await lcd.getAttribute("data-power"), "on");
+  await cleared(third.calculator.ans);
+  await page.reload();
+  await page.waitForSelector("html[data-engine-ready=true]");
+  await cleared(third.calculator.ans);
+  assert.equal((await state()).exacts.Ans, "1/3");
+  // The settings modal refreshes its fields when opened.
+  await afterResult(page, phone, edit ? "edit" : "answer");
+  await tap("times", "3");
+  await result(1, "Ans*3", "1");
+  await tap("ac", "2", "plus", "3");
+  await result(2, "2+3", "5");
+  await tap("times", "4");
+  await result(3, edit ? "2+3*4" : "Ans*4", edit ? "14" : "20");
+}
+
+async function copyEarlierResult({ page, phone, sheet, tap, state, committed, caret, expectSelected, edit }) {
+  if (edit) await afterResult(page, phone, "edit", true);
+  await tap("7", "times", "8", "exe");
+  await committed(1, "7*8");
+  await tap("ac", "9", "exe");
+  const before = await committed(2, "9");
+  await tap("shift", "decimal");
+  assert.deepEqual(await caret(), ["9", 1, 1], "An empty clipboard must leave the answer alone");
+  await tap("ac", "2", "plus", "up", "down");
+  assert.equal(await sheet.locator(selected).count(), 0);
+  assert.deepEqual(await caret(), ["2+", 2, 2]);
+  await tap("up", "up", "up");
+  await expectSelected(1, "answer");
+  await tap("ok");
+  assert.equal(await sheet.locator(selected).count(), 0);
+  assert.deepEqual(await caret(), ["2+", 2, 2]);
+  assert.deepEqual((await state()).worksheet, before.worksheet);
+  assert.equal((await state()).calculator.ans, "9");
+  await tap("shift", "decimal", "exe");
+  assert.equal((await committed(3, "2+56")).calculator.ans, "58");
+  await tap("ac", "1", "minus", "4", "exe");
+  assert.equal((await committed(4, "1-4")).calculator.ans, "-3");
+  await tap("ac", "9", "exe");
+  const rows = await committed(5, "9");
+  // TOOLS manages the pair. Back returns to the same selected result.
+  await tap("up", "up", "up");
+  await expectSelected(4, "answer");
+  await tap("tools");
+  await page.locator('#sciLcdMenu button[aria-label="Delete row 4"]').waitFor();
+  await tap("back");
+  await expectSelected(4, "answer");
+  await tap("ok");
+  assert.deepEqual(await caret(), ["9", 1, 1]);
+  if (edit) await tap("ac");
+  await tap("shift", "decimal");
+  assert.deepEqual(await caret(), ["-3", 2, 2], "Pasting a signed value must not subtract it from Ans");
+  await tap("ac", "2", "plus", "times", "3", "left", "left");
+  const draft = ["2+*3", 2, 2];
+  assert.deepEqual(await caret(), draft);
+  await tap("up", "up", "up", "ok");
+  assert.deepEqual(await caret(), draft);
+  await tap("shift", "decimal");
+  assert.deepEqual(await caret(), ["2+-3*3", 4, 4]);
+  await tap("exe");
+  const copied = await committed(6, "2+-3*3");
+  assert.equal(copied.calculator.ans, "-7");
+  assert.deepEqual(copied.worksheet.slice(0, 5), rows.worksheet);
+  // The separate History tab recalls a formula for correction.
+  await tap("ac", "2", "plus", "next", "down", "down", "ok");
+  assert.equal((await caret())[0], "1-4");
+  assert.deepEqual((await state()).worksheet, copied.worksheet);
+  assert.equal((await state()).calculator.ans, "-7");
+}
+
 // Count the two separators in mixed fractions. Crossing the ten-character
 // threshold changes the initial presentation, never the saved operand.
 async function formatAndPrecision({ page, sheet, expr, submit, tap, state }) {
@@ -405,7 +551,7 @@ async function formatAndPrecision({ page, sheet, expr, submit, tap, state }) {
 }
 
 async function runCase(browser, server, task, options = {}) {
-  const { phone = false, lang = "en", theme = "terminal", scale = 100, width = 414 } = options;
+  const { phone = false, lang = "en", theme = "terminal", scale = 100, width = 414, edit = false } = options;
   const digits = lang === "ar" ? "arabic-indic" : "latin";
   const page = await browser.newPage({
     viewport: phone ? { width, height: 896 } : { width: 1366, height: 812 },
@@ -424,7 +570,7 @@ async function runCase(browser, server, task, options = {}) {
     await page.waitForFunction(() => document.getElementById("keySoundOptions").hidden);
     assert.deepEqual(await page.locator("html").evaluate(el => [el.lang, el.dataset.theme, el.dataset.digits, el.dataset.scale]),
       [lang, theme, digits, String(scale)]);
-    await task({ ...controls(page, phone), digits });
+    await task({ ...controls(page, phone), digits, edit });
     assert.deepEqual(faults, []);
   } catch (error) {
     throw new Error([task.name, lang, theme, scale, phone ? width : "desktop"].join(" ") + " " + error.message, { cause: error });
@@ -435,6 +581,10 @@ async function runCase(browser, server, task, options = {}) {
 
 export async function verifyLcdWorksheet(browser, server) {
   const tests = [
+    ...[answerMemory, copyEarlierResult].flatMap(task => [
+      () => runCase(browser, server, task),
+      () => runCase(browser, server, task, { phone: true, edit: true }),
+    ]),
     () => runCase(browser, server, ansAndEngineering, { phone: true }),
     () => runCase(browser, server, formatAndPrecision),
     () => runCase(browser, server, deleteRows),
