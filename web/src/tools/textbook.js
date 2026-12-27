@@ -3,6 +3,7 @@
 import { el } from "../dom.js";
 import { localizeDigits } from "../i18n.js";
 import { worksheetSymbol } from "./distribution-data.js";
+import { operatorNotation } from "./catalog-operators.js";
 
 function bookText(text) {
   return document.createTextNode(localizeDigits(String(text)));
@@ -185,7 +186,8 @@ export function textbookExpression(source, editable = false) {
         continue;
       }
       if (op === ")" || op === ",") break;
-      const power = { "=": 5, "+": 10, "-": 10, "*": 20, "/": 20, "∠": 22, "⁄":29, "^": 30, "ᴇ":32 }[op];
+      const infix = operatorNotation(op);
+      const power = infix?.[1] ?? { "+": 10, "-": 10, "*": 20, "/": 20, "∠": 22, "⁄":29, "^": 30, "ᴇ":32 }[op];
       const implicit = power === undefined && /^[\d.(a-zA-Zπθ]/u.test(op);
       if (!implicit && power === undefined) throw new RangeError();
       const p = implicit ? (worksheetSymbol(op) ? 28 : 24) : power;
@@ -215,7 +217,7 @@ export function textbookExpression(source, editable = false) {
       else
         left = bookRow(
           left,
-          implicit ? "" : { "∠": "∠", "=": " = ", "*": " × ", "+": " + ", "-": " − " }[op],
+          implicit ? "" : infix ? " " + infix[0] + " " : { "∠": "∠", "*": " × ", "+": " + ", "-": " − " }[op],
           right,
         );
       left = ranged(left, begin, pos, p);

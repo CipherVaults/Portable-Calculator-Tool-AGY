@@ -348,6 +348,8 @@ export const functionExamples = {
   "RndFix(□,□)": ["RndFix(1.2345,2)", "1.23"],
   "MOD(□,□)": ["MOD(17,5)", "2"],
   "MOD_Exp(□,□,□)": ["MOD_Exp(2,5,7)", "4"],
+  "Int÷": ["17 IntDiv 7", "2"],
+  "Rmdr": ["17 Rmdr 7", "3"],
   // sci.trigHyp
   "sin(": ["sin(30)", "0.5"],
   "cos(": ["cos(60)", "0.5"],
