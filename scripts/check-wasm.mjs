@@ -620,6 +620,16 @@ function getCalcGoldenCases() {
         ? { expectOk: true, expectFields: { frameIndex, frameCount, parameterValue } }
         : { expectOk: false, expectCode: "domain_error", expectField: "parameter.step", expectSpan: null }),
     })),
+    ...[0, 1, 2, 3].map(selectedMember => ({
+      op: "graph.explore",
+      req: JSON.stringify({
+        functions: [{ id: "f1", expression: "{1,2}x" }, { id: "f2", expression: "Ax^2-1,[A=1,2,3]" }],
+        window: { xMin: -2, xMax: 2, yMin: -4, yMax: 4 },
+        selected: 1, selectedMember, trace: 1, xs: [1],
+      }),
+      expectOk: selectedMember < 3,
+      ...(selectedMember === 3 ? { expectCode: "domain_error" } : {}),
+    })),
     // A failing expanded relation keeps its row, never a span in generated source.
     ...[
       [{ expression: "y=3..2" }, "syntax_error", "functions[1].expression", null],
