@@ -34,6 +34,7 @@ import {
   substituteScientificBindings,
 } from "./scientific-catalog.js";
 
+import { quartileCaption, savedQuartileMethod } from "./quartile-method.js";
 import { LCD_APPS, LCD_NAMES, LCD_TABS, LCD_TAB_NAMES, LCD_OPTION_KEYS } from "./instrument-directory.js";
 
 const LCD_ALPHA_KEYS = [
@@ -224,6 +225,7 @@ export function initScientificTool({
     displayPolicy = { fixDigits: 6, sciDigits: 10, norm: 1 },
     complexMode = "real",
     resultFormat = "exact",
+    quartiles = "standard",
     showOptionNumbers = true,
     confirmGraphWindow = true;
   let ans = "0",
@@ -302,6 +304,7 @@ export function initScientificTool({
           return saved;
         },
         publishVariable,
+        quartiles: () => quartiles,
       });
       statLab.restore(session.initial?.statLab);
     }
@@ -374,6 +377,7 @@ export function initScientificTool({
         plot: { ...plotStyle },
         formatKey,
         exponentKey,
+        quartiles,
       },
       worksheet: worksheetRows.map(row => ({ ...row, ...normalOrderTag(row.source) })),
       worksheetWrites: writesAfter.slice(),
@@ -1260,6 +1264,7 @@ export function initScientificTool({
           storeList,
           changed: () => session.schedule(),
           complexMode: () => complexMode,
+          quartiles: () => quartiles,
           decimal: (x) => textbookDecimal(x, numberFormat, displayPolicy),
           preview() {
             results.delete(kind);
@@ -2146,6 +2151,7 @@ export function initScientificTool({
       exponent: exponentKey, format: formatKey,
       graph: app === "graph", confirm: confirmGraphWindow,
       plot: graphApp() ? plotStyle : null,
+      quartiles: app === "stat" ? quartiles : null,
     };
   }
   function syncSettingPanel() {
@@ -2229,6 +2235,11 @@ export function initScientificTool({
       case "numbers": showOptionNumbers = value; break;
       case "exponent": exponentKey = value; break;
       case "format": formatKey = value; break;
+      case "quartiles":
+        quartiles = value;
+        statLab?.quartilesChanged();
+        forms.get("stat")?.quartilesChanged();
+        break;
       case "window": confirmGraphWindow = value; break;
       case "axes": case "grid": case "labels": case "coordinates": case "equations":
         plotStyle[key] = value;
@@ -3225,6 +3236,12 @@ export function initScientificTool({
         fields: { ...data.fields, query, x: data.fields?.x ?? data.fields?.k },
       };
     }
+    // A reopened summary brings back the method of its numbers, for a box plot too.
+    const summaryRow = !recalculate && data.workbench === "stat" && ["summary", "paired"].includes(data.op);
+    if (summaryRow) {
+      quartiles = savedQuartileMethod(data.quartiles);
+      statLab?.quartilesChanged();
+    }
     if (data.workbench && LCD_TABS[data.workbench]) {
       setApp(data.workbench, data.workbench === "stat" ? "parameters" : undefined);
       if (forms.has(app)) {
@@ -3234,6 +3251,8 @@ export function initScientificTool({
         if (frozen) {
           const text = historySnapshot(entry)?.result ?? entry.result;
           const lines = [...text.split("\n"), ...savedWarnings(data.capsule).filter(w => !text.includes(w))];
+          // Rows from before the choice don't name their method.
+          if (summaryRow && !data.quartiles) lines.push(quartileCaption({ quartileMode: "standard" }, t));
           results.set(app, { text, node: el("div", { className: "sci-saved-answer" },
             lines.map(line => el("p", { text: line, attrs: { dir: "auto" } }))) });
           changeTab("result");
@@ -3319,6 +3338,7 @@ export function initScientificTool({
     plotStyle = { ...(o.plot ?? plotDefaults) };
     formatKey = o.formatKey ?? "toggle";
     exponentKey = o.exponentKey ?? "engineering";
+    quartiles = savedQuartileMethod(o.quartiles);
     seed = saved.seed ?? 1;
     series = saved.series ?? null;
     worksheetText = c.special ?? "";
