@@ -134,7 +134,8 @@ export function textbookExpression(source, editable = false) {
       const bar = inner?.classList?.contains("book-fraction");
       grouped = !bar;
       if (bar) {
-        const parens = minPower || tokens[pos] === "^";
+        // 22 is the right side of ∠: 1∠½π needs none.
+        const parens = (minPower && minPower !== 22) || tokens[pos] === "^";
         left = parens ? bookRow("(", inner, ")") : inner;
       } else left = bookRow("(", body, ")");
     } else if (first === "-" || first === "+") {
@@ -184,7 +185,7 @@ export function textbookExpression(source, editable = false) {
         continue;
       }
       if (op === ")" || op === ",") break;
-      const power = { "=": 5, "+": 10, "-": 10, "*": 20, "/": 20, "⁄":29, "^": 30, "ᴇ":32 }[op];
+      const power = { "=": 5, "+": 10, "-": 10, "*": 20, "/": 20, "∠": 22, "⁄":29, "^": 30, "ᴇ":32 }[op];
       const implicit = power === undefined && /^[\d.(a-zA-Zπθ]/u.test(op);
       if (!implicit && power === undefined) throw new RangeError();
       const p = implicit ? (worksheetSymbol(op) ? 28 : 24) : power;
@@ -192,7 +193,7 @@ export function textbookExpression(source, editable = false) {
       const group = op + ":" + pos;
       if (!implicit) pos++;
       const exponentSlot = op === "ᴇ" && tokens[pos] === "(";
-      const right = read(op === "^" ? p : p + 1, depth + 1);
+      const right = read(op === "^" || op === "∠" ? p : p + 1, depth + 1);
       if (op === "ᴇ") {
         if (exponentSlot) {
           const exponent = lane(right,"exponent",group,1,true);
@@ -214,7 +215,7 @@ export function textbookExpression(source, editable = false) {
       else
         left = bookRow(
           left,
-          implicit ? "" : { "=": " = ", "*": " × ", "+": " + ", "-": " − " }[op],
+          implicit ? "" : { "∠": "∠", "=": " = ", "*": " × ", "+": " + ", "-": " − " }[op],
           right,
         );
       left = ranged(left, begin, pos, p);

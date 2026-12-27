@@ -788,6 +788,7 @@
   "sci.checkEnd": "식 끝에 숫자, 기호 또는 닫는 괄호가 더 있는지 확인하세요.",
   "sci.closeGroup": "괄호를 닫은 뒤 계산하세요.",
   "sci.checkOrder": "숫자, 연산자, 괄호의 순서를 확인하세요.",
+  "sci.polarParts": "∠ 양쪽에 실수를 입력하세요.",
   "sci.unsupportedChar": "지원하지 않는 문자 ‘{{symbol}}’을 삭제하거나 바꾸세요.",
   "sci.emptyFunction": "{{fn}}( ) 안에 값을 하나 이상 입력하세요.",
   "sci.checkCall": "함수 이름 {{fn}} 및 필요한 인수 개수를 확인하세요. 입력한 인수는 {{n}}개입니다.",
