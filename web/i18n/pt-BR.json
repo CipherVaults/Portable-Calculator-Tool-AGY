@@ -739,6 +739,7 @@
   "sci.areaTolerance": "Use uma tolerância positiva ou deixe o campo em branco.",
   "sci.areaConvergence": "Não há resultado confiável. A integral pode divergir.",
   "sci.areaLimit": "O limite de avaliações foi atingido. Divida o intervalo e confira cada parte.",
+  "sci.areaRounding": "O arredondamento limita este resultado. Ele só é confiável dentro do erro estimado. Adicionar pontos de divisão não ajuda.",
   "sci.areaError": "Erro estimado",
   "sci.areaWork": "Avaliações da função",
   "sci.areaDetails": "Método e precisão",

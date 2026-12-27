@@ -739,6 +739,7 @@
   "sci.areaTolerance": "Usa una tolleranza positiva o lascia vuoto il campo.",
   "sci.areaConvergence": "Nessun risultato attendibile. L’integrale potrebbe divergere.",
   "sci.areaLimit": "È stato raggiunto il limite di valutazioni. Dividi l’intervallo e controlla ogni parte.",
+  "sci.areaRounding": "L’arrotondamento limita questo risultato. È affidabile solo entro l’errore stimato. Aggiungere punti di suddivisione non aiuta.",
   "sci.areaError": "Errore stimato",
   "sci.areaWork": "Valutazioni della funzione",
   "sci.areaDetails": "Metodo e precisione",

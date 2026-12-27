@@ -106,12 +106,14 @@ impl CompiledProgram {
                 Add | Sub | Min | Max | Mod => required.extend([false, op == Mod]),
                 _ => required.push(false),
             }
-            if nonzero {
+            // cosh is at least 1, also where it overflows and no root search
+            // could finish.
+            if nonzero && op != Cosh {
                 // A zero of a required-nonzero operand is a pole unless it is
                 // a removable point of the integrand.
                 let Some(roots) = operand(i + 1).and_then(|d| {
                     d.vanishing_roots(bounds)
-                        .or_else(|| d.sampled_roots(bounds))
+                        .or_else(|| d.sampled_roots(bounds, 32))
                 }) else {
                     return true;
                 };
@@ -167,21 +169,21 @@ impl CompiledProgram {
     }
 
     /// Zeros of a form the level solver does not support (such as
-    /// exp(x) - 1): exact zeros on a 33-point grid and sign changes between
+    /// exp(x) - 1): exact zeros on a grid of `cells` and sign changes between
     /// neighbours, each refined by bisection. `None` when a sample is not
     /// finite. Like `may_vanish`, the grid can miss a pair of close zeros.
-    fn sampled_roots(&self, bounds: [f64; 2]) -> Option<Vec<f64>> {
+    pub(super) fn sampled_roots(&self, bounds: [f64; 2], cells: u32) -> Option<Vec<f64>> {
         let [lo, hi] = bounds;
         let at = |i: u32| {
-            if i == 32 {
+            if i == cells {
                 hi
             } else {
-                lo + (hi - lo) * (f64::from(i) / 32.0)
+                lo + (hi - lo) * (f64::from(i) / f64::from(cells))
             }
         };
         let mut roots = Vec::new();
         let mut last: Option<(f64, f64)> = None;
-        for i in 0..=32 {
+        for i in 0..=cells {
             let x = at(i);
             let v = self.eval(x);
             if !v.is_finite() {

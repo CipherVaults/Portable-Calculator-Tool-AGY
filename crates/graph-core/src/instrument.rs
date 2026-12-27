@@ -1,8 +1,8 @@
 //! Addressed graph calculations for the handheld and its desktop companion.
 use crate::assurance::Assurance;
-use crate::compiler::compile_bound;
+use crate::compiler::{compile_bound, Landmarks};
 use crate::explore::{self, Region};
-use crate::numerical::{domain, integrate_at};
+use crate::numerical::{domain, integrate_between};
 use crate::sampler::{sample_bound, validate_functions_list, PlotType};
 use crate::{AngleUnit, FunctionSpec, GraphError, SampleRequest, SampleResult, TraceRequest};
 use serde::{Deserialize, Serialize};
@@ -646,33 +646,31 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
             res.work = work;
             cuts.extend(crossings.into_iter().filter(|x| *x > lo && *x < hi));
             cuts.push(hi);
-            let mut points = Vec::new();
-            let left = f.for_integration([lo, hi], &mut points);
-            let right = other
-                .as_ref()
-                .map(|g| g.for_integration([lo, hi], &mut points));
+            let mut landmarks = Landmarks::default();
+            let left = landmarks.add(&f, [lo, hi]);
+            let right = other.as_ref().map(|g| landmarks.add(g, [lo, hi]));
             let quadrature_evaluations = std::cell::Cell::new(0u32);
-            let mut value = 0.0;
+            let area = integrate_between(
+                &|x, low| {
+                    quadrature_evaluations.set(quadrature_evaluations.get() + 1);
+                    let mut y = left.eval_bounded(x, low);
+                    if let Some(g) = &right {
+                        let (v, e) = g.eval_bounded(x, low);
+                        y = (y.0 - v, y.1 + e + 0.5 * f64::EPSILON * (y.0 - v).abs());
+                    }
+                    if req.action != Integral {
+                        y.0 = y.0.abs();
+                    }
+                    y
+                },
+                &cuts,
+                &landmarks,
+                cuts.len() == 2
+                    && (f.may_have_flat_tail()
+                        || other.as_ref().is_some_and(|p| p.may_have_flat_tail())),
+            )?;
             for ab in cuts.windows(2) {
                 let (l, h) = (ab[0], ab[1]);
-                value += integrate_at(
-                    &|x, low| {
-                        quadrature_evaluations.set(quadrature_evaluations.get() + 1);
-                        let y = left.eval_pair(x, low)
-                            - right.as_ref().map_or(0.0, |g| g.eval_pair(x, low));
-                        if req.action == Integral {
-                            y
-                        } else {
-                            y.abs()
-                        }
-                    },
-                    l,
-                    h,
-                    &points,
-                    cuts.len() == 2
-                        && (f.may_have_flat_tail()
-                            || other.as_ref().is_some_and(|p| p.may_have_flat_tail())),
-                )?;
                 let mut polygon = Vec::with_capacity(130);
                 for i in 0..=64 {
                     let x = l + (h - l) * f64::from(i) / 64.0;
@@ -691,10 +689,14 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
                 return Err(crate::numerical::unresolved_area());
             }
             res.work += quadrature_evaluations.get();
+            if area.limited {
+                res.assurance.convergence = "not_converged";
+                res.assurance.error_estimate = Some(area.error);
+            }
             res.integral = Some(if a > b && req.action == Integral {
-                -value
+                -area.value
             } else {
-                value
+                area.value
             });
         }
     }
