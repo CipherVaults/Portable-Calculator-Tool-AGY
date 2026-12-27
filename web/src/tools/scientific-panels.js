@@ -2,7 +2,7 @@
  * Decimal inputs stay strings. Floating graph and distribution inputs are parsed
  * explicitly, so a blank field can never be silently submitted as zero. */
 import { distributionCount, distributionProbability, extendedProbability, probabilityText } from "./distribution-data.js";
-import { mountMatrixEntry, matrixAnswer, matrixAnswerBank } from "./matrix-entry.js";
+import { mountMatrixEntry, matrixAnswer, matrixAnswerBank, inverseFractions, inverseDisplay } from "./matrix-entry.js";
 import { SCI_OPERATIONS } from "./instrument-directory.js";
 import { statMessages, statNote } from "./scientific-errors.js";
 import { vectorExact, vectorExactAnswer } from "./vector-exact.js";
@@ -517,7 +517,7 @@ export function mountScienceForm(
   host,
   { angleUnit, settings, complexMode, decimal, preview, publish, recordHistory, surface, bindings = () => ({}),
     readList, listFile, storeList, registerWrite = () => {}, changed: schedule = () => {}, capsule,
-    quartiles = () => "standard" },
+    quartiles = () => "standard", fractionResult = () => "improper" },
 ) {
   const actions = SCI_OPERATIONS[kind];
   const action = el("select", { id: "sci-" + kind + "-action" });
@@ -568,6 +568,7 @@ export function mountScienceForm(
   let revision = 0;
   let restoringTicket = null;
   let result = null;
+  let inverseProof = null, inverseFormat = null;
   let polarResult = null;
   let curve = null;
   let bank = {};
@@ -1587,6 +1588,16 @@ export function mountScienceForm(
     preview(kind, expression());
     if (result) publish(kind, {...panelAnswer(), data:result});
   }
+  function inverseView() {
+    return inverseDisplay(inverseProof, inverseFormat, settings(), fractionResult());
+  }
+  function formatInverse(mode) {
+    if (!result || !inverseProof) return;
+    inverseFormat = mode === "toggle" ? (inverseView()?.primary ? "decimal" : "exact") : mode;
+    // A standing setting may change while the user is in Calculate.
+    // Refresh the cached view without navigating or writing a second answer.
+    publish(kind, { ...panelAnswer(), data: result }, null, true);
+  }
   function panelAnswer() {
     if (kind === "equation" && result.target && result.converged === false)
       return solverFailure(result, Boolean(readField("lower")));
@@ -1596,7 +1607,7 @@ export function mountScienceForm(
     }
     if (kind === "matrix")
       return vectorExactAnswer(matrixAnswer(answer, result,
-        scienceDiagnosticRows(result).filter(([, value]) => value !== "—")), result, decimal);
+        scienceDiagnosticRows(result).filter(([, value]) => value !== "—"), inverseView()), result, decimal);
     const diagnostics = scienceDiagnosticRows(result).map(([k, v]) => k + " = " + v);
     const method = quartileCaption(result, t);
     if (method) diagnostics.unshift(method);
@@ -1658,6 +1669,14 @@ export function mountScienceForm(
       // The choice changed while this answer was on its way.
       if (quartilesOutdated([response.result], quartiles())) return calculate(save, restoring);
       result = response.result;
+      if (kind === "matrix") {
+        inverseFormat = null;
+        inverseProof = inverseFractions(result, args, (r, c) => {
+          const key = cellKey("A", r, c);
+          const input = parseLocalizedNumber(values.fields[key], values.numberLocales[key]);
+          return input.ok && !input.empty ? input.canonical : null;
+        });
+      }
       if (kind === "matrix" && args.aComplex && Array.isArray(result.value)) {
         if (Array.isArray(result.value[0]?.[0]) || (opKey === "det" && !Array.isArray(result.value[0])))
           result = {...result, valueComplex:result.value};
@@ -1801,6 +1820,9 @@ export function mountScienceForm(
       changed();
       return true;
     },
+    hasInverseResult: () => Boolean(result && action.value === "inverse"),
+    hasInverseFractions: () => Boolean(result && inverseProof),
+    formatInverse,
     hasResult: () => Boolean(result),
     restoring: () => restoringTicket === revision,
     recalculate: (record = false, restoring = false) => calculate(record, restoring),

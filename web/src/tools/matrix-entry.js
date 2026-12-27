@@ -1,5 +1,6 @@
 /* RREF accepts a rectangle. Keep dimensions and values explicit when editing,
  * pasting or replaying an earlier version's single-line input. */
+import { textbookMatrix, textbookMixed } from "./textbook.js";
 import { el } from "../dom.js";
 import { t, localizeDigits, normalizeAsciiDigits } from "../i18n.js";
 import { formatLocaleScalarInput } from "../locale-number.js";
@@ -211,9 +212,45 @@ export function mountMatrixEntry({ fields, inputs, locales, grid, cellKey, refre
   };
 }
 
+// A proof applies to the Decimal34 cells received by the engine. A rounded
+// quotient, root or constant typed in a box may represent a different number.
+// Only plain numeric literals known to reach the engine unchanged qualify.
+export function inverseFractions(result, args, literal) {
+  const { exact, value } = result;
+  const n = args.a?.length;
+  if (args.action !== "inverse" || result.method !== "gauss_jordan_inverse" || !n ||
+      !Array.isArray(exact) || exact.length !== n ||
+      !Array.isArray(value) || value.length !== n) return null;
+  let fraction = false, compact = true, decimal = false;
+  for (let r = 0; r < n; r++) {
+    if (![exact[r], value[r], args.a[r]].every(row => Array.isArray(row) && row.length === n)) return null;
+    for (let c = 0; c < n; c++) {
+      const input = args.a[r][c], cell = exact[r][c];
+      // Match signed, locale-normalized text byte for byte. A plain literal
+      // with at most 34 significant digits fits Decimal34 without rounding.
+      if (typeof input !== "string" || !/^-?\d+(?:\.\d+)?$/.test(input) ||
+          input.replace(/[-.]/g, "").replace(/^0+|0+$/g, "").length > 34 || literal(r, c) !== input ||
+          typeof cell !== "string" || !/^-?\d+(?:\/[1-9]\d*)?$/.test(cell)) return null;
+      if (input.includes(".")) decimal = true;
+      if (cell.includes("/")) fraction = true;
+      if ((textbookMixed(cell) ?? cell).replace(/^-/, "").length > 10) compact = false;
+    }
+  }
+  return fraction ? { rows: exact, compact, decimal } : null;
+}
+
+export function inverseDisplay(proof, requested, settings, preference) {
+  if (!proof || (proof.decimal && (!requested || requested === "decimal"))) return null;
+  const automatic = proof.compact && settings.numberFormat === "NORM";
+  const format = requested ?? (automatic ? settings.resultFormat : "decimal");
+  const mixed = format === "mixed" || (format === "exact" && preference === "mixed");
+  const rows = mixed ? proof.rows.map(row => row.map(cell => textbookMixed(cell) ?? cell)) : proof.rows;
+  return { rows, primary: ["exact", "mixed", "improper"].includes(format) };
+}
+
 // The LCD, History and CSV share the same ordered values. The API identifies
 // columns from zero, while the keypad labels and matrix positions start at one.
-export function matrixAnswer(answer, result, diagnostics) {
+export function matrixAnswer(answer, result, diagnostics, inverse) {
   const facts = [];
   if (Number.isInteger(result.rank) && Array.isArray(result.pivots)) {
     const pivots = result.pivots.map(column => column + 1).join(" · ") || "—";
@@ -227,14 +264,26 @@ export function matrixAnswer(answer, result, diagnostics) {
   const children = [scroll(answer.node)];
   if (facts.length) children.push(el("div", { className: "matrix-facts" }, facts.map(([name, value]) =>
     el("span", {}, [name + " = ", el("bdi", { text: localizeDigits(value), attrs: { dir: "ltr" } })]))));
-  if (Array.isArray(result.exact) && result.exact.length) {
+  // The decimal projection and diagnostics remain intact for registers,
+  // History and CSV. Only the two visible representations exchange places.
+  const exact = result.method === "gauss_jordan_inverse" ? inverse?.rows : result.exact;
+  if (Array.isArray(exact) && exact.length) {
     const label = t("sci.exactValues");
-    const table = el("table", { className: "lcd-data", attrs: { dir: "ltr" } }, [
-      el("tbody", {}, result.exact.map(row =>
-        el("tr", {}, row.map(v => el("td", { text: localizeDigits(v) }))))),
-    ]);
-    text.push(label + " · " + result.exact.map(row => "[" + row.join(", ") + "]").join(" "));
-    children.push(details(label, [scroll(table)], "matrix-exact"));
+    const line = label + " · " + exact.map(row => "[" + row.join(", ") + "]").join(" ");
+    text.push(line);
+    if (inverse?.primary) {
+      const matrix = textbookMatrix(exact);
+      matrix.setAttribute("role", "math");
+      matrix.setAttribute("aria-label", localizeDigits(line));
+      children[0] = scroll(matrix);
+      children.push(details(t("sci.formatDecimal"), [scroll(answer.node)], "matrix-decimal"));
+    } else {
+      const table = el("table", { className: "lcd-data", attrs: { dir: "ltr" } }, [
+        el("tbody", {}, exact.map(row =>
+          el("tr", {}, row.map(v => el("td", { text: localizeDigits(v) }))))),
+      ]);
+      children.push(details(label, [scroll(table)], "matrix-exact"));
+    }
   }
   const notes = [];
   for (const [name, value] of diagnostics) {

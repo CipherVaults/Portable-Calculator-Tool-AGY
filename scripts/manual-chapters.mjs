@@ -415,6 +415,11 @@ export function renderBook(ctx) {
         break;
       case "matrices":
         body = p(c.first) + pair("matrix", "det(A)", "det(A) = −2") + callout(u.ifWrong, c.check) +
+          h("inverse", c.inverseTitle + " · A⁻¹") +
+          p(c.inverseKeys, {matrixMode: app("sci.matrix"), operation: app("sci.operation"), dimensions: app("sci.dimensions")}) +
+          p(c.inverseGrid) +
+          p(c.inverseRead, {exactChoice: app("sci.formatExact"), decimalChoice: app("sci.formatDecimal")}) +
+          p(c.inverseLimits) +
           h("row-reduction", "RREF(A)") +
           withPicture(p(c.grid, {rows: app("sci.rows"), cols: app("sci.cols")}) +
             p(c.pivots, {rank: app("sci.rank"), pivot: app("sci.pivotCols")}),
