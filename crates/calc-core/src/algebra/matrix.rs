@@ -3,12 +3,21 @@ use crate::fraction::Fraction;
 mod eigen;
 
 type ComplexMatrix = Vec<Vec<Complex>>;
+type RationalMatrix = Vec<Vec<Fraction>>;
 const MATRIX_DOMAIN: &str = "Rectangular matrices, one through sixteen rows and columns.";
 
 #[derive(Serialize)]
 #[serde(untagged)]
 pub enum MatrixOutput {
     Scalar(AlgebraResult),
+    // The assurance (including the residual) still describes value. The
+    // extra array certifies the inverse of the supplied Decimal34 cells.
+    RationalInverse {
+        value: Matrix,
+        exact: Vec<Vec<String>>,
+        #[serde(flatten)]
+        assurance: Assurance,
+    },
     Reduced {
         value: Matrix,
         rank: usize,
@@ -84,7 +93,29 @@ pub(super) fn reduced(a: &Matrix) -> Result<(Vec<Vec<Fraction>>, Vec<usize>)> {
     Ok((r, pivots))
 }
 
-fn inverse_exact_fraction(a: &Matrix) -> Option<Result<Matrix>> {
+fn fraction_labels(r: &[Vec<Fraction>]) -> Vec<Vec<String>> {
+    r.iter()
+        .map(|row| {
+            row.iter()
+                .map(|f| {
+                    if f.den == 1 {
+                        f.num.to_string()
+                    } else {
+                        format!("{}/{}", f.num, f.den)
+                    }
+                })
+                .collect()
+        })
+        .collect()
+}
+
+fn decimal_projection(r: &[Vec<Fraction>]) -> Result<Matrix> {
+    r.iter()
+        .map(|row| row.iter().map(|f| fraction_to_dec(*f)).collect())
+        .collect::<Result<_>>()
+}
+
+fn inverse_exact_fraction(a: &Matrix) -> Option<Result<RationalMatrix>> {
     let n = a.len();
     let mut aug: Vec<Vec<Fraction>> = a
         .iter()
@@ -128,30 +159,31 @@ fn inverse_exact_fraction(a: &Matrix) -> Option<Result<Matrix>> {
             }
         }
     }
-    let out = aug
-        .iter()
-        .map(|row| {
-            row[n..(2 * n)]
-                .iter()
-                .map(|&f| fraction_to_dec(f))
-                .collect::<Result<Vec<_>>>()
-        })
-        .collect::<Result<Matrix>>();
-    Some(out)
+    // Keep the right half produced by this elimination. Reconstructing a
+    // fraction from a rounded quotient would lose the proof.
+    for row in &mut aug {
+        row.drain(..n);
+    }
+    Some(Ok(aug))
 }
 
-fn invert_matrix(a: &Matrix) -> Result<Matrix> {
+fn real_inverse(a: &Matrix) -> Result<(Matrix, Option<RationalMatrix>)> {
     let n = square(a)?;
     if n == 1 {
         if a[0][0].is_zero() {
             return Err(domain("The matrix is singular."));
         }
-        return Ok(vec![vec![Dec::ONE.div(a[0][0])?]]);
+        return Ok((vec![vec![Dec::ONE.div(a[0][0])?]], None));
     }
     if let Some(res) = inverse_exact_fraction(a) {
-        return res;
+        let proof = res?;
+        return Ok((decimal_projection(&proof)?, Some(proof)));
     }
-    Ok(real_parts(&complex_inverse(&lift(a))?))
+    Ok((real_parts(&complex_inverse(&lift(a))?), None))
+}
+
+fn invert_matrix(a: &Matrix) -> Result<Matrix> {
+    real_inverse(a).map(|(value, _)| value)
 }
 
 impl Complex {
@@ -554,24 +586,8 @@ fn reduced_output(real: &Matrix, mut a: ComplexMatrix, complex: bool) -> Result<
     };
     if !complex {
         if let Ok((r, pivots)) = reduced(real) {
-            let exact = r
-                .iter()
-                .map(|row| {
-                    row.iter()
-                        .map(|f| {
-                            if f.den == 1 {
-                                f.num.to_string()
-                            } else {
-                                format!("{}/{}", f.num, f.den)
-                            }
-                        })
-                        .collect()
-                })
-                .collect();
-            let value = r
-                .iter()
-                .map(|row| row.iter().map(|f| fraction_to_dec(*f)).collect())
-                .collect::<Result<_>>()?;
+            let exact = fraction_labels(&r);
+            let value = decimal_projection(&r)?;
             let mut assurance = Assurance::exact("exact_rational", MATRIX_DOMAIN);
             assurance.limitations.push(
                 "The exact array holds fractions; the value array gives decimal projections.",
@@ -673,8 +689,20 @@ pub fn matrix(req: MatrixRequest) -> Result<MatrixOutput> {
     match req.action {
         Identity => output(identity(rows), Assurance::exact("identity", MATRIX_DOMAIN)),
         Rref => reduced_output(&req.a, a, complex),
+        Inverse if !complex => {
+            let (value, proof) = real_inverse(&req.a)?;
+            let assurance = inverse_assurance(&a, &lift(&value));
+            match proof {
+                Some(rows) => Ok(MatrixOutput::RationalInverse {
+                    value,
+                    exact: fraction_labels(&rows),
+                    assurance,
+                }),
+                None => scalar(Value::Matrix(value), assurance),
+            }
+        }
         Inverse => {
-            let inverse = invert_input(&a, complex)?;
+            let inverse = complex_inverse(&a)?;
             let info = inverse_assurance(&a, &inverse);
             output(inverse, info)
         }
@@ -927,14 +955,16 @@ mod tests {
         }
     }
     fn matrix_value(req: MatrixRequest) -> (Matrix, Assurance) {
-        let MatrixOutput::Scalar(AlgebraResult {
-            value: Value::Matrix(a),
-            assurance,
-        }) = matrix(req).unwrap()
-        else {
-            panic!("Expected a real matrix")
-        };
-        (a, assurance)
+        match matrix(req).unwrap() {
+            MatrixOutput::Scalar(AlgebraResult {
+                value: Value::Matrix(value),
+                assurance,
+            })
+            | MatrixOutput::RationalInverse {
+                value, assurance, ..
+            } => (value, assurance),
+            _ => panic!("Expected a real matrix"),
+        }
     }
     fn complex_value(req: MatrixRequest) -> Vec<Vec<[Dec; 2]>> {
         let MatrixOutput::Scalar(AlgebraResult {

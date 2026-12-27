@@ -261,6 +261,10 @@ fn eval_matrix(
     })?;
     Ok(match out {
         MatrixOutput::Scalar(r) => (result_data(r.value), r.assurance),
+        // Mat Ans stores the same decimal projection as before.
+        MatrixOutput::RationalInverse {
+            value, assurance, ..
+        } => (Data::Matrix(map_cells(value, Cell::Real)), assurance),
         MatrixOutput::Reduced {
             value,
             mut assurance,
