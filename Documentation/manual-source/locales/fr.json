@@ -210,6 +210,8 @@
   "memory": {
     "title": "Variables, listes et mémoire",
     "store": "En mode standard, tapez 12 et appuyez sur {store}. Effacez l’affichage et appuyez sur {recall}. Vérifiez que 12 réapparaît. Le volet mémoire donne accès aux valeurs plus anciennes.",
+    "alphaRegisters": "Dans {calculate}, tapez la valeur puis {storeArrow}. Utilisez {alpha} et la touche de la lettre, {rKey} pour r ou {thetaKey} pour θ. Appuyez sur {exe} pour mettre à jour la variable et {ans}. R et r sont deux variables distinctes.",
+    "alphaRange": "Pour affecter la valeur à plusieurs variables consécutives, insérez {rangeMark} depuis {catalog} → {symbols}. Les deux extrémités sont incluses.",
     "lists": "Dans Calcul, {sampleList} écrit trois nombres dans List 1. Ensuite, {cList} donne les sommes cumulées 1, 3 et 6. Chaque somme inclut les termes précédents.",
     "functionTitle": "Appliquer une fonction à une liste",
     "map": "Dans Calcul, la fonction s’applique à chaque élément dans l’ordre. Utilisez le point décimal et séparez les éléments par des virgules. Les exemples sont en degrés (`Deg`). Ici, `List 1` contient 1, 2 et 3. La première position est 1.",

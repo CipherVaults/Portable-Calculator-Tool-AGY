@@ -337,7 +337,16 @@ export function renderBook(ctx) {
             DISTRIBUTION_NAMES.map(name => [math(name), math(name + "[□]")]));
         break;
       case "memory":
-        body = p(c.store) + h("lists", app("lab.lists")) + p(c.lists) + callout(u.warning, c.warn) +
+        body = p(c.store) + h("alpha", app("lcd.variables")) +
+          p(c.alphaRegisters) + p(c.alphaRange, { symbols: app("lcd.symbols") }) +
+          table(app("lcd.variables"), [u.input, u.output], [
+            ["5 → r", "r = 5"],
+            ["3 → θ", "θ = 3"],
+            ["r² + θ²", "34"],
+            ["10 → A~F", "A = B = C = D = E = F = 10"],
+            ["A + F", "20"],
+          ].map(row => row.map(math)), { formulaPairs: true }) +
+          h("lists", app("lab.lists")) + p(c.lists) + callout(u.warning, c.warn) +
           h("functions", c.functionTitle) +
           withPicture(p(c.map), shoot("list-sine", "sin({30,45,60}) · Deg")) +
           table(u.example + " · Deg", [u.input, u.output], [

@@ -210,6 +210,8 @@
   "memory": {
     "title": "Variablen, Listen und Speicher",
     "store": "Geben Sie in Standard 12 ein und drücken Sie {store}. Leeren Sie die Anzeige und drücken Sie {recall}. Es sollte wieder 12 erscheinen. Ältere Werte finden Sie im Speicherfenster.",
+    "alphaRegisters": "In {calculate} nach dem Wert {storeArrow} drücken. Mit {alpha} und der Buchstabentaste einen Buchstaben eingeben, mit {rKey} ein r und mit {thetaKey} ein θ. {exe} aktualisiert die Variable und {ans}. R und r sind getrennte Variablen.",
+    "alphaRange": "Für mehrere aufeinanderfolgende Variablen unter {catalog} → {symbols} das Zeichen {rangeMark} einfügen. Beide Grenzen gehören zum Bereich.",
     "lists": "Im Rechenblatt schreibt {sampleList} drei Zahlen in List 1. Anschließend liefert {cList} die laufenden Summen 1, 3 und 6. Jede Summe enthält die vorigen Werte.",
     "functionTitle": "Eine Funktion auf eine Liste anwenden",
     "map": "Im Rechenmodus wird die Funktion der Reihe nach auf jeden Eintrag angewendet. Verwenden Sie einen Dezimalpunkt und trennen Sie die Einträge mit Kommas. Die Beispiele verwenden Grad (`Deg`). Hier enthält `List 1` die Zahlen 1, 2 und 3. Die Zählung beginnt bei 1.",

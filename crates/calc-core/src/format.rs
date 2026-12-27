@@ -359,6 +359,8 @@ pub enum Node {
 // Names are case-sensitive. The distribution result p and memory P are distinct.
 const DOCUMENT_SYMBOLS: &[&str] = &[
     "Ans",
+    "r",
+    "θ",
     "Xbar",
     "R2",
     "FResult",

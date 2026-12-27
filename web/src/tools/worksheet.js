@@ -46,11 +46,19 @@ export function sexagesimalInput(source, ans) {
   return output + source.slice(previous);
 }
 
-// Only a final, single capital letter denotes scalar storage. A list destination
-// and a bracketed unit conversion belong to their existing evaluators.
+// Registers are single characters in menu order. This is also the order
+// used for inclusive ranges, independent of the UI language and collation.
+export const ALPHA_REGISTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZrθ";
+
+// A list, a matrix and a bracketed unit conversion have their own evaluators.
+// Return the complete set of destinations before changing any register.
 export function worksheetStore(source) {
-  const match = /(?:→|->)\s*([A-Z])\s*$/.exec(source);
-  return match ? { expression: source.slice(0, match.index).trim(), name: match[1], end: match.index } : null;
+  const match = /(?:→|->)\s*([A-Zrθx])(?:\s*~\s*([A-Zrθx]))?\s*$/u.exec(source);
+  if (!match) return null;
+  const index = name => ALPHA_REGISTERS.indexOf(name === "x" ? "X" : name);
+  const first = index(match[1]), last = index(match[2] ?? match[1]);
+  if (last < first) return null;
+  return { expression: source.slice(0, match.index).trim(), names: ALPHA_REGISTERS.slice(first, last + 1), end: match.index };
 }
 
 // A decimal measurement stays decimal when read through Ans or a variable.
@@ -61,7 +69,7 @@ export function worksheetDecimalInput(row) {
   if (row.special) return names.includes("Ans");
   if (!row.exact) return false;
   const source = worksheetStore(row.source)?.expression ?? row.source;
-  const tokens = source.matchAll(/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*/g);
+  const tokens = source.matchAll(/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|θ/gu);
   for (const [token] of tokens) {
     if (token.includes(".") || names.includes(token === "x" ? "X" : token)) return true;
   }
@@ -75,7 +83,7 @@ export function worksheetDecimalInput(row) {
 // Unknown boundaries permit normal replay, but never propagate a new store.
 export function worksheetOverrides(rows, saved) {
   if (!Array.isArray(saved) || saved.length !== rows.length) return rows.map(() => null);
-  return saved.map(names => typeof names === "string" && /^[A-Z]{0,26}$/.test(names) ? names : null);
+  return saved.map(names => typeof names === "string" && /^[A-Zrθ]{0,28}$/u.test(names) ? names : null);
 }
 
 export function worksheetReplay() {
@@ -89,14 +97,21 @@ export function worksheetReplay() {
   // Calculate privately until every dependent row succeeds. An absent prior
   // value is a deletion when an assignment is removed or retargeted.
   function advance(row, original, writes, following) {
-    const now = worksheetStore(row.source)?.name;
-    const old = original && worksheetStore(original.source)?.name;
-    if (old && old !== now) record(old, row.bindings[old], exactClaims(row.exacts)[old], decimalNames(row.decimalInputs).includes(old));
-    if (now) record(now, row.value, row.exact, worksheetDecimalInput(row));
+    const now = worksheetStore(row.source)?.names ?? "";
+    const old = original ? worksheetStore(original.source)?.names ?? "" : "";
+    if (old && old !== now) {
+      const prior = exactClaims(row.exacts), decimals = decimalNames(row.decimalInputs);
+      for (const name of old) if (!now.includes(name))
+        record(name, row.bindings[name], prior[name], decimals.includes(name));
+    }
+    if (now) {
+      const decimal = worksheetDecimalInput(row);
+      for (const name of now) record(name, row.value, row.exact, decimal);
+    }
     if (!original || !changes.size) return;
     if (writes === null) throw Error(t("sci.replayConflict"));
     for (const name of changes.keys()) {
-      const previous = name === old ? original.value : original.bindings[name];
+      const previous = old.includes(name) ? original.value : original.bindings[name];
       if (writes.includes(name) || following[name] !== previous) changes.delete(name);
     }
   }

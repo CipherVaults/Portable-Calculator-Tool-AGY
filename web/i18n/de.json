@@ -847,7 +847,7 @@
   "sci.sideLength": "Jede Seite ist {{n}} m lang. Multipliziert man die Seitenlänge mit sich selbst, erhält man 81 m².",
   "sci.combinations": "Jeder Schalter verdoppelt die Anzahl der Möglichkeiten. Das ergibt {{n}} Kombinationen.",
   "sci.editRow": "Zeile {{row}} ändern",
-  "sci.assignHint": "Gib einen Wert ein. Drücke SHIFT + x (→), dann ALPHA und eine Buchstabentaste (A–Z), zuletzt EXE.",
+  "sci.assignHint": "Wert eingeben, SHIFT + x (→) drücken, A–Z, r, θ oder einen Bereich wie A~F wählen und EXE drücken.",
   "sci.replayConflict": "Nach dieser Änderung ist keine zuverlässige Neuberechnung möglich. Die bisherigen Werte bleiben erhalten. Starte eine neue Berechnung.",
   "sci.storeVariable": "In einer Variablen speichern",
   "sci.quadratic": "Quadratisch",

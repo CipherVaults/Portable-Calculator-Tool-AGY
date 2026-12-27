@@ -847,7 +847,7 @@
   "sci.sideLength": "Chaque côté mesure {{n}} m. Sa longueur multipliée par elle-même donne 81 m².",
   "sci.combinations": "Chaque interrupteur double le nombre de possibilités. On obtient {{n}} combinaisons.",
   "sci.editRow": "Modifier la ligne {{row}}",
-  "sci.assignHint": "Saisissez une valeur. Appuyez sur SHIFT + x (→), puis sur ALPHA, sur une seule lettre (A–Z) et enfin sur EXE.",
+  "sci.assignHint": "Saisissez la valeur, appuyez sur SHIFT + x (→), choisissez A–Z, r, θ ou une plage comme A~F, puis appuyez sur EXE.",
   "sci.replayConflict": "Impossible de recalculer les lignes de façon fiable après cette modification. Les valeurs précédentes sont conservées. Lancez un nouveau calcul.",
   "sci.storeVariable": "Enregistrer dans une variable",
   "sci.quadratic": "Second degré",

@@ -847,7 +847,7 @@
   "sci.sideLength": "Her bir kenar {{n}} m uzunluğundadır. Kenar uzunluğunu kendisiyle çarparsak 81 m² elde ederiz.",
   "sci.combinations": "Her anahtar olasılık sayısını ikiye katlar. Böylece {{n}} kombinasyon oluşur.",
   "sci.editRow": "{{row}}. satırı düzenle",
-  "sci.assignHint": "Bir değer girin. Sırasıyla SHIFT + x (→), ALPHA, tek bir harf tuşu (A–Z) ve EXE tuşuna basın.",
+  "sci.assignHint": "Değeri girin, SHIFT + x (→) tuşlarına basın, A–Z, r, θ veya A~F gibi bir aralık seçin ve EXE tuşuna basın.",
   "sci.replayConflict": "Bu değişiklikten sonra hesaplama güvenle tekrarlanamıyor. Önceki değerler korundu. Yeni bir hesaplama başlatın.",
   "sci.storeVariable": "Değişkene kaydet",
   "sci.quadratic": "İkinci derece",

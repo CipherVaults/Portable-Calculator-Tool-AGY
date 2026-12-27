@@ -33,7 +33,7 @@ export function mathDocument(source) {
       const operand = read(25, depth + 1);
       node = token === "+" ? operand : { kind: "unary", op: token, operand };
     } else if (/^(?:\d|\.\d)/.test(token)) node = { kind: "number", value: token };
-    else if (/^(?:[A-Za-z_]|π)/.test(token)) {
+    else if (/^(?:[A-Za-z_]|π|θ)/u.test(token)) {
       if (parts[index] === "(" && !worksheetSymbol(token)) {
         index++;
         const args = [read(0, depth + 1)];
@@ -56,7 +56,7 @@ export function mathDocument(source) {
         implicit = false;
       if (op === ")" || op === ",") break;
       if (!Object.hasOwn(precedence, op)) {
-        if (!/^(?:\d|\.|\(|[a-zA-Zπ])/.test(op)) throw new Error();
+        if (!/^(?:\d|\.|\(|[a-zA-Zπθ])/u.test(op)) throw new Error();
         implicit = true;
         op = "*";
       }

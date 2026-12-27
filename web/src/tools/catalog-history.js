@@ -29,7 +29,7 @@ export const SCIENTIFIC_CATALOG = [
   ],
 ];
 
-export const CATALOG_SYMBOLS = ["{", "}", "[", "]", ";", "x"];
+export const CATALOG_SYMBOLS = ["{", "}", "[", "]", ";", "x", "~"];
 const catalogTemplates = new Set([
   ...SCIENTIFIC_CATALOG.flatMap(([, tokens]) => tokens), ...CATALOG_SYMBOLS,
   ...DISTRIBUTION_NAMES.flatMap(name => [name, name + "[□]"]),

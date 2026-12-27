@@ -28,7 +28,7 @@ export function isDistributionValue(value) {
 }
 
 export function worksheetSymbol(token) {
-  return /^[A-Z]$/.test(token) || scalarNames.has(token);
+  return /^[A-Zrθ]$/u.test(token) || scalarNames.has(token);
 }
 
 // Keep the decimal string intact. Decimal34 extends well below the

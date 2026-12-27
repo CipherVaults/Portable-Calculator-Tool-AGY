@@ -44,7 +44,7 @@ async function catalogValue(op, args, details) {
 export function substituteScientificBindings(source, bindings) {
   // Treat a whole decimal literal as one token so a variable E cannot change
   // its exponent. An immediately preceding digit still permits 2A.
-  return source.replace(/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*/g,
+  return source.replace(/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|θ/gu,
     token => typeof bindings[token] === "string" ? "(" + bindings[token] + ")" : token);
 }
 

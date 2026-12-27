@@ -843,7 +843,7 @@
   "sci.sideLength": "每条边长 {{n}} 米。边长乘以边长，得到的面积就是 81 平方米。",
   "sci.combinations": "每多一个开关，组合数就翻一倍。总共有 {{n}} 种组合。",
   "sci.editRow": "正在编辑第 {{row}} 行",
-  "sci.assignHint": "输入数值，按 SHIFT + x 输入箭头 →，再按 ALPHA 和一个字母键（A–Z），最后按 EXE。",
+  "sci.assignHint": "输入数值，按 SHIFT + x (→)，选择 A–Z、r、θ 或 A~F 这样的范围，然后按 EXE。",
   "sci.replayConflict": "无法根据这次修改安全地重新计算。已保留原来的值。请开始新的计算。",
   "sci.storeVariable": "存入变量",
   "sci.quadratic": "二次方程",
