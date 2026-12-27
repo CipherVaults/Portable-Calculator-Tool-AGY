@@ -650,7 +650,7 @@ fn dispatch(op: Op, req: &str) -> String {
         Op::CalcStats => statistics::stats(req),
         Op::StatsLists => scientific::apply(req, stat_lists::transform),
         Op::StatsRegression => scientific::apply(req, graph_core::numerical::models::fit),
-        Op::StatsChart => scientific::apply(req, graph_core::numerical::charts::chart),
+        Op::StatsChart => statistics::chart(req),
         Op::StatsInference => statistics::inference(req),
         Op::DatabaseLookup => scientific::apply(req, database::lookup),
         Op::CalcSheet => scientific::apply(req, calc_core::sheet::recalculate),

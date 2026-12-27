@@ -2,7 +2,10 @@
 //! offset. Numeric requests retain the established binary64 contract.
 use crate::{parse_strict_json, scientific::apply, serialize_ok, ApiError};
 use calc_num::Dec;
-use graph_core::numerical::{self, inference};
+use graph_core::numerical::{
+    self, charts, inference,
+    typed_decimal::{TypedDecimal, TypedValues},
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -184,6 +187,11 @@ struct Series {
     values: Vec<f64>,
     offsets: Vec<f64>,
     origin: Dec,
+    typed: TypedValues,
+}
+
+fn typed_decimal(x: Dec) -> Result<TypedDecimal, ApiError> {
+    TypedDecimal::parse(&x.to_canonical_string()).ok_or_else(resolution_error)
 }
 
 fn series(
@@ -223,6 +231,7 @@ fn series(
         values: Vec::with_capacity(decimals.len()),
         offsets: Vec::with_capacity(decimals.len()),
         origin,
+        typed: TypedValues::default(),
     };
     // Never silently merge distinct values in the binary64 domain. One-way
     // ANOVA only displays differences. Summary modes and two-way interaction
@@ -254,6 +263,9 @@ fn series(
             series.offsets.push(0.0);
         }
     }
+    for (bits, x) in projected {
+        series.typed.insert(f64::from_bits(bits), typed_decimal(x)?);
+    }
     Ok(series)
 }
 
@@ -276,7 +288,62 @@ fn summary(request: SummaryRequest) -> Result<Centered<numerical::Summary>, ApiE
         |offset| restore(data.origin, offset),
         frequency.as_deref(),
         quartile_mode,
+        &data.typed,
     )?))
+}
+
+/// A box plot of typed decimals. Its quartiles, whiskers and outliers follow
+/// the digits as written. Other charts keep their numeric request.
+#[derive(Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+enum BoxRequest {
+    Box {
+        decimal_values: Vec<String>,
+        #[serde(default, alias = "freq")]
+        frequency: Option<Vec<u64>>,
+        #[serde(default)]
+        outliers: Option<bool>,
+        #[serde(default, alias = "q1q3")]
+        quartile_mode: numerical::QuartileMode,
+    },
+}
+
+fn box_plot(request: BoxRequest) -> Result<charts::Chart, ApiError> {
+    let BoxRequest::Box {
+        decimal_values,
+        frequency,
+        outliers,
+        quartile_mode,
+    } = request;
+    let mut values = Vec::with_capacity(decimal_values.len());
+    let mut typed = Vec::with_capacity(decimal_values.len());
+    for (i, token) in decimal_values.iter().enumerate() {
+        let x = parse_observation(token)?;
+        // A row that is left out needs no place on the axis.
+        let left_out = frequency.as_ref().is_some_and(|f| f.get(i) == Some(&0));
+        let x = if left_out { Dec::ZERO } else { x };
+        values.push(project(x)?);
+        typed.push(typed_decimal(x)?);
+    }
+    Ok(charts::chart_typed(
+        charts::Request {
+            kind: charts::Kind::Box,
+            values,
+            frequency,
+            outliers,
+            quartile_mode,
+            start: None,
+            width: None,
+            overlay: false,
+            series: Vec::new(),
+        },
+        Some(&typed),
+    )?)
 }
 
 fn anova(request: AnovaRequest) -> Result<Centered<inference::Output>, ApiError> {
@@ -328,6 +395,20 @@ pub(crate) fn stats(req: &str) -> String {
             },
             Err(_) => apply(req, summary),
         },
+    }
+}
+
+pub(crate) fn chart(req: &str) -> String {
+    let result = match parse_strict_json::<charts::Request>(req) {
+        Ok(input) => charts::chart(input).map_err(ApiError::from),
+        Err(error) => match parse_strict_json(req) {
+            Ok(input) => box_plot(input),
+            Err(_) => Err(error),
+        },
+    };
+    match result {
+        Ok(result) => serialize_ok(&result),
+        Err(error) => error.to_json(),
     }
 }
 
