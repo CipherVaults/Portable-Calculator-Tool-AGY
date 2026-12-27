@@ -128,7 +128,7 @@ async function openStatistics(browser, server, { lang = "en", phone = false } = 
     }, saveKey),
     async close() {
       assert.deepEqual(errors, []);
-      await page.close();
+      if (!page.isClosed()) await page.close();
     },
   };
   await load();
@@ -139,6 +139,61 @@ async function openStatistics(browser, server, { lang = "en", phone = false } = 
 const Standard = "Quartiles (Q₁, Q₃): Standard", OnData = "Quartiles (Q₁, Q₃): OnData";
 
 export const quartileCases = {
+  async listChoice(open) {
+    // Drive the List Editor and read both views. A settings refresh must not
+    // turn an existing answer into a second, unsolicited History entry.
+    for (const [lang, phone] of [["en", false], ["ar", true]]) {
+      const s = await open({ lang, phone });
+      const lcd = s.lcd.locator(".stat-lcd");
+      const field = name => lcd.locator('[data-stat-field="' + name + '"]');
+      const panels = phone ? [lcd] : [lcd, s.page.locator("#sciWbSolverPane")];
+      const verify = async expected => {
+        for (const root of panels) {
+          for (const [key, value] of Object.entries(expected)) {
+            const item = root.locator('.stat-summary [data-stat-result="' + key + '"]');
+            await item.waitFor({ timeout: 7000 });
+            const text = (await item.innerText()).replace(/^≈\s*/, "")
+              .replace(/[٠-٩]/g, n => String(n.charCodeAt(0) - 1632)).replace(/[٫,]/, ".");
+            assert.equal(Number(text), value, lang + " " + key + " = " + text);
+          }
+        }
+      };
+      const entries = () => s.page.evaluate(() => new Promise((resolve, reject) => {
+        const db = indexedDB.open("portable-calculator-tool-v1");
+        db.onerror = () => reject(db.error);
+        db.onsuccess = () => {
+          const tx = db.result.transaction("history_entries", "readonly");
+          const rows = tx.objectStore("history_entries").getAll();
+          tx.oncomplete = () => { db.result.close(); resolve(rows.result); };
+          tx.onerror = () => { db.result.close(); reject(tx.error); };
+        };
+      }));
+      await s.press("1 exe 2 exe 3 exe 4 exe right 2 exe 4 exe 6 exe 8 exe right 0 exe 1 exe 1 exe 2 exe");
+      await s.press("next 1 exe");
+      await verify({ q1:1.5, median:2.5, q3:3.5 });
+      const first = await entries();
+      assert.equal(first.length, 1);
+      await s.choose("OnData");
+      await verify({ q1:1, median:2.5, q3:3 });
+      assert.deepEqual(await entries(), first);
+      await s.press("prev");
+      assert.equal(await field("summaryQuartiles").inputValue(), "onData");
+      await field("summaryKind").selectOption("paired");
+      await field("pairedFreq").selectOption("3");
+      await field("summaryQuartiles").selectOption("standard");
+      if (!phone) assert.match(await s.setting(), /Standard/);
+      await s.press("next");
+      // Positive frequencies expand X to 2,3,4,4 and Y to 4,6,8,8.
+      await verify({ n:4, q1:2.5, q3:4, "y.q1":5, "y.q3":8 });
+      const paired = await entries();
+      assert.equal(paired.length, 2);
+      await s.choose("OnData");
+      await verify({ n:4, q1:2, q3:4, "y.q1":4, "y.q3":8, mean:3.25 });
+      assert.deepEqual(await entries(), paired);
+      assert.equal((await s.saved()).options.quartiles, "onData");
+      await s.close();
+    }
+  },
   async summary(open) {
     const s = await open();
     assert.match(await s.setting(), /Quartiles \(Q₁, Q₃\)[\s\S]*Standard/);
@@ -357,6 +412,9 @@ export const quartileCases = {
       }
       await s.press("back back");
       await s.goTo("parameters");
+      // A fresh profile now opens an empty List 1. Use explicit data and
+      // semicolons so decimal-comma locales see the same four observations.
+      await s.page.locator("#sci-stat-values").fill("2; 4; 4; 6");
       await s.press("exe");
       await s.lcd.locator(".book-stats").waitFor();
       assert.equal((await s.reading())[3], words["lab.quartiles"] + ": Standard", lang);
@@ -365,6 +423,7 @@ export const quartileCases = {
         return [n, document.querySelector("#sciLcdViewport")].map(n => { const r = n.getBoundingClientRect(); return [r.left, r.right]; });
       });
       assert.ok(line[0] >= screen[0] && line[1] <= screen[1] + 1, lang + " " + line + " in " + screen);
+      await s.close();
       last = s;
     }
     return last;

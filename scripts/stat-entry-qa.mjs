@@ -232,6 +232,9 @@ async function regressionNotes(ui) {
   };
   await statTab(ui, "models");
   for (const model of ["linearAxB", "quadratic", "power"]) {
+    // After a fit the model selector is inside the closed Parameters section.
+    if (!(await field("model").isVisible()))
+      await activate(lcd.locator("details.stat-tools").filter({ has:page.locator('[data-stat-field="model"]') }).locator("summary"));
     await field("model").selectOption(model);
     await activate(action("run"));
     const result = lcd.locator(".stat-result");
