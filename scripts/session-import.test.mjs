@@ -241,3 +241,52 @@ test("a newer list in a later slot blocks the whole list or Mini replacement bef
     }
   }
 });
+
+test("direct list import rolls back earlier slots without undoing another window's work", () => {
+  for (const fault of ["quota", "second changed", "first changed", "remove"]) {
+    const { data, store, open } = storage(9);
+    const active = open(), put = store.setItem, remove = store.removeItem;
+    const other = JSON.stringify(list("peer"));
+    const expected = new Map(data);
+    const incoming = { 1: list("first"), 2: fault === "remove" ? null : list("second") };
+    store.setItem = (k, value) => {
+      if (k === file(2)) {
+        if (fault === "first changed") data.set(file(1), other);
+        throw Error("quota");
+      }
+      put(k, value);
+      if (k === file(1) && fault === "second changed") data.set(file(2), other);
+    };
+    store.removeItem = k => {
+      if (k === file(2)) throw Error("refused");
+      remove(k);
+    };
+    assert.equal(active.importAllListFiles(incoming), false);
+    if (fault === "first changed") expected.set(file(1), other);
+    if (fault === "second changed") expected.set(file(2), other);
+    assert.deepEqual(data, expected, fault);
+    store.setItem = put;
+    store.removeItem = remove;
+    assert.equal(active.importAllListFiles(incoming), true);
+    assert.equal(store.getItem(file(2)), incoming[2] === null ? null : JSON.stringify(incoming[2]));
+  }
+});
+
+test("a failed project session write restores changed, created and removed list slots, then permits retry", () => {
+  const { data, store, open } = storage(9);
+  data.set(file(3), JSON.stringify(list("keep")));
+  const active = open(), put = store.setItem, before = new Map(data);
+  const next = project(documentFor(2));
+  next.statListFiles[2] = list("replaced");
+  next.statListFiles[3] = null;
+  store.setItem = (k, value) => {
+    if (k === key) throw Error("quota");
+    put(k, value);
+  };
+  assert.equal(active.importProject(next), false);
+  assert.deepEqual(data, before);
+  store.setItem = put;
+  assert.equal(active.importProject(next), true);
+  assert.equal(open().initial.worksheet.length, 2);
+  assert.equal(store.getItem(file(3)), null);
+});

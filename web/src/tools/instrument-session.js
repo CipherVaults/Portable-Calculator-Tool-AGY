@@ -545,46 +545,36 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
     },
     importAllListFiles(listFiles) {
       if (!listFiles || typeof listFiles !== "object" || !Object.keys(listFiles).length) return true;
+      return api.importProject({ statListFiles: listFiles });
+    },
+    importProject({ scientificSession, statListFiles } = {}) {
+      if (scientificSession == null && !Object.keys(statListFiles ?? {}).length) return true;
+      if (scientificSession != null && !planInstrumentSession(scientificSession, revision + 1).ok) return false;
       if (!api.canImport()) return false;
+      const put = (name, value) => value === null ? storage.removeItem(name) : storage.setItem(name, value);
+      const written = [];
       try {
-        for (const { name, before, after } of listChanges(listFiles)) {
-          if (storage.getItem(name) !== before) return false;
-          if (after === null) storage.removeItem(name);
-          else storage.setItem(name, after);
+        // Read every affected value before writing. Refuse a late change to
+        // any slot and keep a record only of the writes that completed.
+        for (const change of listChanges(statListFiles)) {
+          const { name, before, after } = change;
+          if (storage.getItem(name) !== before) throw Error();
+          put(name, after);
+          written.push(change);
         }
+        if (scientificSession == null ? !api.canImport() : !api.replaceDocument(scientificSession)) throw Error();
         return true;
       } catch {
+        for (const { name, before, after } of written.reverse()) {
+          try {
+            if (storage.getItem(name) === after) put(name, before);
+          } catch { /* Keep restoring other slots. The outer import also has its recovery record. */ }
+        }
         return false;
       }
     },
     importForReload(parts) {
-      if (!storage || readOnly || !planInstrumentSession(parts?.scientificSession, revision + 1).ok) return false;
-      // Read every affected value before writing. An unreadable key is
-      // different from a missing one and must never be removed on rollback.
-      let changes;
-      try {
-        if (storage.getItem(key) !== raw) return false;
-        changes = listChanges(parts.statListFiles);
-      } catch {
-        return false;
-      }
-      const put = (name, value) => value === null ? storage.removeItem(name) : storage.setItem(name, value);
-      let written = 0;
-      try {
-        for (const { name, before, after } of changes) {
-          if (storage.getItem(name) !== before) throw Error();
-          put(name, after);
-          written++;
-        }
-        if (storage.getItem(key) !== raw || !api.replaceDocument(parts.scientificSession)) throw Error();
-      } catch {
-        for (const { name, before, after } of changes.slice(0, written).reverse()) {
-          try {
-            if (storage.getItem(name) === after) put(name, before);
-          } catch { /* Continue restoring other keys. The Mini backup remains available. */ }
-        }
-        return false;
-      }
+      if (readOnly || !parts?.scientificSession || !api.importProject(parts)) return false;
       // The replacement owns this generation. Keep pagehide and pending
       // debounce callbacks from writing the departing instrument over it.
       clearTimeout(timer);

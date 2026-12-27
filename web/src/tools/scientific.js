@@ -11,7 +11,7 @@ import { mountInstrumentHardware, instrumentGlyph } from "./instrument-hardware.
 import { createInstrumentGraph } from "./instrument-graph.js";
 import { createMathEditor, mathDocument, fractionTemplate } from "./math-document.js";
 import { instrumentSettingItems, createSettingPanel, applyInstrumentDisplay } from "./instrument-settings.js";
-import { openInstrumentSession, planInstrumentSession, validNumberedSeries } from "./instrument-session.js";
+import { openInstrumentSession, validNumberedSeries } from "./instrument-session.js";
 import { createDatabaseApp } from "./database.js";
 import { createFinancialApp } from "./financial.js";
 import { createProbSimApp } from "./prob-sim.js";
@@ -3965,12 +3965,8 @@ export function initScientificTool({
     }),
     sessionRestored: (snap) => session.envelopeRestored(snap?.rawEnvelope ?? null),
     applyImportedProject: ({ scientificSession, statListFiles } = {}) => {
-      if (scientificSession && !planInstrumentSession(scientificSession, session.getState().nextRevision).ok) return false;
-      if (statListFiles && typeof statListFiles === "object") {
-        if (!session.importAllListFiles(statListFiles)) return false;
-      }
+      if (!session.importProject({ scientificSession, statListFiles })) return false;
       if (scientificSession) {
-        if (!session.replaceDocument(scientificSession)) return false;
         started = true;
         applySessionDocument(scientificSession);
       }
