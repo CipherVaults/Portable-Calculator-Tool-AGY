@@ -3,6 +3,7 @@
  * explicitly, so a blank field can never be silently submitted as zero. */
 import { distributionCount, distributionProbability, extendedProbability, probabilityText } from "./distribution-data.js";
 import { mountMatrixEntry, matrixAnswer, matrixAnswerBank } from "./matrix-entry.js";
+import { acceptsRectangle, forgetHiddenCells, mountMatrixShape, startShape } from "./matrix-shape.js";
 import { SCI_OPERATIONS } from "./instrument-directory.js";
 import { engineCall } from "../engine.js";
 import { el, updateDraftText, trackDraftComposition } from "../dom.js";
@@ -523,7 +524,7 @@ export function mountScienceForm(
     size.append(el("option",{value:dimension,text:dimension}));
   const sizeWrap = el("label", { className: "sci-field" }, [scienceLabel("sci.dimensions"), size]);
   const fields = el("div", { className: "sci-fields" });
-  const error = el("div", { className: "field-error", attrs: { role: "alert" } });
+  const error = el("div", { className: "field-error", attrs: { role: "alert", dir: "auto" } });
   const go = el("button", {
     type: "submit",
     className: "calc-btn",
@@ -556,6 +557,8 @@ export function mountScienceForm(
   let curve = null;
   let bank = {};
   let rectangle = null;
+  let shape = null;
+  let square = size.value;
 
   function clearMessage() {
     error.replaceChildren();
@@ -688,7 +691,7 @@ export function mountScienceForm(
   function matrixOperand(name) {
     const n = Number(size.value);
     const vector = name === "u" || name === "v";
-    const [rows, cols] = rectangle ? rectangle.size() : [vector ? 1 : n, n];
+    const [rows, cols] = shape ? shape.filled(name) : rectangle ? rectangle.size() : [vector ? 1 : n, n];
     // Parse both parts of a complex cell with its own input locale, once.
     return valuesGrid(name, rows, cols, readField("matrixMode") === "complex"
       ? key => scienceComplexPair(readField(key), language(key)) : decimalText);
@@ -771,7 +774,7 @@ export function mountScienceForm(
         const asText = cell => Array.isArray(cell)
           ? scienceComplex({ re: cell[0], im: cell[1] }).replaceAll("−", "-").replaceAll(" ", "")
           : String(cell);
-        const rectangular = !vector && (rows.length !== rows[0].length || action.value === "rref");
+        const rectangular = !vector && !shape && (rows.length !== rows[0].length || action.value === "rref");
         const needed = vector ? value.length : rows.length;
         // Check the destination before a rebuild can discard a user's draft.
         if (rectangular && current !== "A") throw Error(t("sci.registerRectangle"));
@@ -780,7 +783,8 @@ export function mountScienceForm(
         if (vector && !inputs.has("matrixMode") && value.some(cell => Array.isArray(cell) && cell[1] !== "0"))
           throw Error(t("sci.complexVector"));
         if (rectangular) action.value = "rref";
-        if (rectangular ? !rectangle : needed !== dimension) {
+        if (shape) shape.place(current, prefix + name, rows.length, rows[0].length);
+        else if (rectangular ? !rectangle : needed !== dimension) {
           size.value = String(needed);
           rebuild();
         }
@@ -853,9 +857,10 @@ export function mountScienceForm(
       inputs.get("matrixMode").value = saved.fields.matrixMode === "complex" ? "complex" : "real";
       rectangle.restore(saved.fields);
     }
+    if (shape && saved?.fields) shape.restore(saved);
     for (const [k, input] of inputs) {
       if (typeof saved?.fields?.[k] !== "string") continue;
-      if (rectangle && ["rows", "cols", "rowText", "rowSyntax"].includes(k)) continue;
+      if ((rectangle || shape) && ["rows", "cols", "colsB", "example", "rowText", "rowSyntax"].includes(k)) continue;
       input.value = saved.fields[k];
       if (tracksNumber(k, input))
         locales.set(input, normalizeLocale(saved.numberLocales?.[k]) ?? getCurrentLocale());
@@ -867,6 +872,12 @@ export function mountScienceForm(
     drafts.set(currentKey, snapshot());
     const op = action.value;
     const vector = kind === "matrix" && SCI_VECTOR_OPS.includes(op);
+    // The other operations keep the last square chosen, not a rectangle's size.
+    if (!shape) square = size.value;
+    const carried = shape?.size("A") ?? [Number(square), Number(square)];
+    shape?.remove();
+    shape = null;
+    size.value = square;
     const allowSize1 = kind === "matrix" && !vector;
     const allowLarge = (kind === "equation" && op === "linear") || (kind === "matrix" && !vector);
     for (const option of size.options) {
@@ -877,7 +888,8 @@ export function mountScienceForm(
     }
     if (size.selectedOptions[0]?.disabled) size.value = vector ? "3" : "2";
     const n = Number(size.value);
-    currentKey = op === "rref" ? op : op + ":" + n;
+    const shaped = kind === "matrix" && acceptsRectangle(op);
+    currentKey = op === "rref" || shaped ? op : op + ":" + n;
     rectangle = null;
     go.hidden = false;
     inputs = new Map();
@@ -946,10 +958,9 @@ export function mountScienceForm(
           validate: raw => readField("matrixMode") === "complex"
             ? scienceComplexPair(raw, "en") : scienceDecimalInput(raw, "en"),
         });
-      } else {
-        grid("A", n, n);
-        if (["add", "sub", "mul", "augment"].includes(op)) grid("B", n, n);
-      }
+      } else if (shaped) {
+        shape = mountMatrixShape({ op, start: startShape(op, carried), size, fields, inputs, locales, grid, cellKey, changed, refreshLocale });
+      } else grid("A", n, n);
       if (!vector || Object.hasOwn(VECTOR_ARITHMETIC, op))
         choice(fields, "matrixMode", "sci.complexMode", [["real", "ℝ"], ["complex", "a + bi"]]);
       if (["vScale","scale","rowScale","rowAdd"].includes(op)) field(fields,"scalar","s","2");
@@ -1060,7 +1071,7 @@ export function mountScienceForm(
     }
     if (op === "summary") return "x = [" + readField("values") + "]";
     const label = actions.find(([id]) => op === id)?.[1] || "";
-    return /^(sci|lcd)\./.test(label) ? t(label) : label;
+    return (/^(sci|lcd)\./.test(label) ? t(label) : label) + (shape?.caption() ?? "");
   }
   function request() {
     const op = action.value,
@@ -1407,7 +1418,11 @@ export function mountScienceForm(
     changed();
   });
   action.addEventListener("change", rebuild);
-  size.addEventListener("change", rebuild);
+  size.addEventListener("change", () => {
+    if (!shape) return rebuild();
+    square = size.value;
+    shape.square(Number(square));
+  });
   rebuild();
   return {
     capture: () => ({ op: action.value, size: size.value, ...snapshot(), ...(kind === "matrix" ? {bank:structuredClone(bank)} : {}) }),
@@ -1418,6 +1433,7 @@ export function mountScienceForm(
     show,
     clear: () => {
       drafts.clear();
+      forgetHiddenCells(size);
       rectangle?.close();
       for (const field of inputs.values()) {
         if (kind === "matrix" && field.tagName === "SELECT") continue;
@@ -1429,9 +1445,13 @@ export function mountScienceForm(
     restore: async (data, commit = true, restoring = false) => {
       if (!actions.some(([id]) => id === data.op)) return;
       action.value = data.op;
-      size.value = /^(?:[1-9]|1[0-6])$/.test(data.size) ? data.size : "2";
+      // A rectangle has no square of its own. Keep the last one chosen.
+      if (/^(?:[1-9]|1[0-6])$/.test(data.size)) square = data.size;
+      else if (kind !== "matrix" || data.size !== "") square = "2";
+      size.value = square;
       if (kind === "matrix" && data.bank) bank = structuredClone(data.bank);
       rebuild();
+      forgetHiddenCells(size);
       setValues(data);
       changed();
       if (commit) await calculate(false, restoring);
