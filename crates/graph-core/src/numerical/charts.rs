@@ -1,6 +1,6 @@
 //! Numerical geometry for the one-variable Statistics charts.
 use super::distribution::{evaluate, Family, Probability, Query};
-use super::{domain, finite, models::frequencies, summary_weighted, Result, Summary};
+use super::{domain, finite, models::frequencies, summary_weighted, QuartileMode, Result, Summary};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
@@ -23,6 +23,9 @@ pub struct Request {
     #[serde(default, alias = "freq")]
     pub frequency: Option<Vec<u64>>,
     pub outliers: Option<bool>,
+    /// How a box plot finds Q1 and Q3. The outlier fence follows from them.
+    #[serde(default, alias = "q1q3")]
+    pub quartile_mode: QuartileMode,
     pub start: Option<f64>,
     pub width: Option<f64>,
     #[serde(default)]
@@ -37,6 +40,8 @@ pub struct Chart {
     points: Vec<[f64; 2]>,
     bins: Vec<[f64; 3]>,
     box_plot: Option<[f64; 5]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    quartile_mode: Option<QuartileMode>,
     outliers: Vec<f64>,
     outlier_frequencies: Vec<usize>,
     excluded_rows: Vec<usize>,
@@ -201,7 +206,7 @@ pub fn chart(req: Request) -> Result<Chart> {
             }
         }
         _ => {
-            let (s, _) = summary_weighted(&data, Some(&weights), super::QuartileMode::Standard)?;
+            let (s, _) = summary_weighted(&data, Some(&weights), req.quartile_mode)?;
             match req.kind {
                 Box => {
                     let mut whiskers = [s.min, s.q1, s.median, s.q3, s.max];
@@ -237,6 +242,7 @@ pub fn chart(req: Request) -> Result<Chart> {
                         }
                     }
                     out.box_plot = Some(whiskers);
+                    out.quartile_mode = Some(s.quartile_mode);
                 }
                 Density => out.points = density(&s, 1.)?,
                 Histogram | BrokenLine => {
@@ -266,6 +272,7 @@ mod tests {
             values,
             frequency: None,
             outliers: None,
+            quartile_mode: QuartileMode::Standard,
             start: None,
             width: None,
             overlay: false,

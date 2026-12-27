@@ -6,6 +6,7 @@ import { boundedDecimalInteger, parseLocalizedFiniteNumber, parseLocalizedNumber
 import { extendedProbability, probabilityText } from "./distribution-data.js";
 import { drawGuide, drawSignature, normalOrderTag, savedWorksheetSource } from "./worksheet.js";
 import { interactionKey, statPlot } from "./stat-plot.js";
+import { quartileCaption, quartilesOutdated, withQuartileMethod } from "./quartile-method.js";
 import { statMessages, statNote } from "./scientific-errors.js";
 
 const statModels = {
@@ -131,13 +132,13 @@ function statBatch(raw, locale) {
   return values;
 }
 
-export function createStatLab({ listBook, changed, changeTab, saveFunction, publishVariable, angle, recordStatResult, refreshBar, formatSummary = String }) {
+export function createStatLab({ listBook, changed, changeTab, saveFunction, publishVariable, angle, recordStatResult,
+    refreshBar, formatSummary = String, quartiles = () => "standard", setQuartiles }) {
   const defaults = {
     setupStage: "menu",
     summaryKind: "summary",
     summaryX: "1",
     summaryFreq: "0",
-    summaryQuartiles: "standard",
     pairedX: "1",
     pairedY: "2",
     pairedFreq: "0",
@@ -820,7 +821,8 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       field(freq, statCaption("frequency"), s[freq], { options:[["0", statNo(1)], ...series] }),
       listButton("run", t("action.calculate"), calculate),
     );
-    if (!y) settings.push(field("summaryQuartiles", "Q₁ / Q₃", s.summaryQuartiles, {
+    settings.push(field("summaryQuartiles", "Q₁ / Q₃", quartiles(), {
+      edit: setQuartiles,
       options:[["standard", statCaption("quartileStandard")], ["onData", statCaption("quartileOnData")]],
     }));
     return [el("div", {className:"stat-setup"}, settings)];
@@ -853,12 +855,12 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       if (response.ok !== "true") throw Error(t("sci.invalid") + " · " + (response.error?.code ?? ""));
       return response.result;
     };
-    const one = id => run({action:"summary", decimalValues:data.read(id), frequency,
-      quartileMode: y ? "standard" : s.summaryQuartiles});
+    const quartileMode = quartiles();
+    const one = id => run({action:"summary", decimalValues:data.read(id), frequency, quartileMode});
     if (!y) return one(x);
     // The paired endpoint accepts doubles. Apply the same decimal range
     // checks first so close observations cannot silently merge on conversion.
-    const request = {action:"paired", x:numeric(x), y:numeric(y), frequency};
+    const request = {action:"paired", x:numeric(x), y:numeric(y), frequency, quartileMode};
     await one(x);
     await one(y);
     return run(request);
@@ -870,7 +872,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       statCaption("file") + " " + statNo(currentFile()), "X · " + list(x),
       ...(y ? ["Y · " + list(y)] : []),
       statCaption("frequency") + " · " + (s[freq] === "0" ? statNo(1) : list(freq)),
-      ...(y ? [] : ["Q₁ / Q₃ · " + statCaption(s.summaryQuartiles === "standard" ? "quartileStandard" : "quartileOnData")]),
+      "Q₁ / Q₃ · " + statCaption(quartiles() === "standard" ? "quartileStandard" : "quartileOnData"),
     ].join(" / ");
   }
   function summaryRows(outcome) {
@@ -890,7 +892,9 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       rows.push(["sumXY", "Σxy", outcome.sumXY], ["min", "minX", x.min], ["max", "maxX", x.max],
         ["y.min", "minY", y.min], ["y.max", "maxY", y.max],
         ["correlation", "r", outcome.correlation], ["covariance", "Cov(x,y)", outcome.covariance],
-        ["sampleCovariance", "s(x,y)", outcome.sampleCovariance]);
+        ["sampleCovariance", "s(x,y)", outcome.sampleCovariance],
+        ["q1", "Q₁x", x.q1], ["median", "MedX", x.median], ["q3", "Q₃x", x.q3],
+        ["y.q1", "Q₁y", y.q1], ["y.median", "MedY", y.median], ["y.q3", "Q₃y", y.q3]);
     } else {
       for (const [key, label] of [
         ["min", "minX"], ["q1", "Q₁"], ["median", "Med"], ["q3", "Q₃"], ["max", "maxX"],
@@ -1222,12 +1226,12 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
     if (c.kind === "bar") req.series = [s.extraBar, s.extraBar2].filter((id) => Number(id)).map(vals);
     return {
       kind: c.kind,
-      ...(await callStats("chart", req)),
+      ...(await callStats("chart", withQuartileMethod(req, quartiles()))),
       channel: index,
       caption: statCaption(statKinds[c.kind]),
     };
   }
-  async function calculate() {
+  async function calculate(record = true) {
     const task = ++generation;
     message = "";
     error = false;
@@ -1285,7 +1289,9 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
         refresh();
         return;
       }
-      if (next.summary) publishVariable("Xbar", (next.summary.x ?? next.summary).mean);
+      // Check the method before publishing to a register or saving to History.
+      if (quartilesOutdated(next.summary ? [next.summary] : next.layers ?? [], quartiles())) return calculate(record);
+      if (record && next.summary) publishVariable("Xbar", (next.summary.x ?? next.summary).mean);
       if (next.model?.rSquared != null) publishVariable("R2", next.model.rSquared);
       selectedSeries = null;
       result = { ...next, current: data.current };
@@ -1294,10 +1300,10 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       zoom = 1;
       refresh();
       if (lcd?.querySelector(".stat-result")) lcd.scrollTop = 0;
-      if (next.summary && recordStatResult) {
+      if (record && next.summary && recordStatResult) {
         const numbers = summaryRows(next.summary).map(([, label, n]) => label + " = " + summaryNumber(n, true));
         await recordStatResult(summaryTitle(), numbers, [summarySource(), t("sci.varianceDivisor")],
-          {workbench:"stat", statTab:tab, fields:{...s}, ...normalOrderTag(s.formula), numberLocales:savedLocales(), listFile:currentFile()}, next.summary);
+          {workbench:"stat", statTab:tab, fields:{...s, summaryQuartiles:quartiles()}, ...normalOrderTag(s.formula), numberLocales:savedLocales(), listFile:currentFile()}, next.summary);
       }
       if ((next.inference || next.model) && recordStatResult) {
         const outcome = next.inference || next.model;
@@ -1704,6 +1710,9 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
         );
       addNotes(shown, inference, title);
     }
+    // Every box plot on one screen uses the same method, so one line is enough.
+    const method = quartileCaption(layers?.find((l) => l.boxPlot), t);
+    if (method) shown.append(el("p", { text: method, dataset: { statNote: "quartiles" }, attrs: { dir: "auto" } }));
     if (tab === "chart")
       for (const l of layers) {
         const readings = [];
@@ -1811,6 +1820,16 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       message="";error=false;refresh();
     },
     refreshLocale,
+    // Keep the shortcuts on both setup screens in sync. A settings change
+    // can refresh a result but must not add History or republish a register.
+    quartilesChanged() {
+      const shown = result?.summary ? [result.summary] : result?.layers ?? [];
+      if (quartilesOutdated(shown, quartiles())) {
+        discard();
+        refresh();
+        calculate(false);
+      } else if (tab === "setup") refresh();
+    },
     render(host, next, languageChange = false) {
       if (next !== tab) {
         discard();
@@ -1962,7 +1981,6 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       for (const key of numericFields)
         locales.set(key, normalizeLocale(saved.numberLocales?.[key]) ?? getCurrentLocale());
       refreshLocale();
-      if (!["standard", "onData"].includes(s.summaryQuartiles)) s.summaryQuartiles = defaults.summaryQuartiles;
       if (!["menu", "summary"].includes(s.setupStage)) s.setupStage = defaults.setupStage;
       if (!["summary", "paired"].includes(s.summaryKind)) s.summaryKind = defaults.summaryKind;
       if (!Object.hasOwn(statModels, s.model)) s.model = defaults.model;
