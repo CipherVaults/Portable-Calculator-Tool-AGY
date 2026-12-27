@@ -2274,7 +2274,7 @@ async function boot() {
       notes: b.notes,
       history: b.historyEntries,
       local: projectLocalValues(b.project, prevProjectSnap?.key),
-    }, async (history) => {
+    }, async (history, expectedLocal) => {
       if (nextSettings && !await saveDoc("settings", nextSettings, { replace: true })) {
         throw new ImportRefusal(t("action.settings"));
       }
@@ -2292,17 +2292,17 @@ async function boot() {
         );
       }
       if (b.project) {
-        if (b.project.geometryFigures && !importGeometryFigures(b.project.geometryFigures)) {
+        if (b.project.geometryFigures && !importGeometryFigures(b.project.geometryFigures, expectedLocal)) {
           throw new ImportRefusal(t("geo.app"));
         }
-        if (b.project.memoryBank && !saveMemoryBank(b.project.memoryBank)) {
+        if (b.project.memoryBank && !saveMemoryBank(b.project.memoryBank, expectedLocal)) {
           throw new ImportRefusal(t("rail.memoryStatus"));
         }
         if (b.project.scientificSession || b.project.statListFiles) {
           const okProj = scientificTool?.applyImportedProject?.({
             scientificSession: b.project.scientificSession,
             statListFiles: b.project.statListFiles,
-          });
+          }, expectedLocal);
           if (okProj === false) throw new ImportRefusal(t("tool.scientific"));
         }
       }

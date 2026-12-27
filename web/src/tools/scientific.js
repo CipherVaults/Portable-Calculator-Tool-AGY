@@ -4260,8 +4260,8 @@ export function initScientificTool({
       rawLists: session.snapshotRawListFiles(),
     }),
     sessionRestored: (snap) => session.envelopeRestored(snap?.rawEnvelope ?? null),
-    applyImportedProject: ({ scientificSession, statListFiles } = {}) => {
-      if (!session.importProject({ scientificSession, statListFiles })) return false;
+    applyImportedProject: ({ scientificSession, statListFiles } = {}, expectedLocal) => {
+      if (!session.importProject({ scientificSession, statListFiles }, expectedLocal)) return false;
       if (scientificSession) {
         started = true;
         applySessionDocument(scientificSession);

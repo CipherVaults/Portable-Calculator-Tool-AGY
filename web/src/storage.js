@@ -2335,8 +2335,11 @@ function restoreLocal(items) {
   const growth = ([key, old]) => (old?.length ?? 0) - (now.get(key)?.length ?? 0);
   let ok = true;
   for (const [key, old, imported] of [...items].sort((a, b) => growth(a) - growth(b))) {
-    if (now.get(key) === old || !mustRestore(localValue(now.get(key)), localValue(old), imported)) continue;
     try {
+      // A previous write can give another window time to edit this key.
+      // The first read only estimates space. Check again before restoring it.
+      const current = window.localStorage.getItem(key);
+      if (current === old || !mustRestore(localValue(current), localValue(old), imported)) continue;
       if (old === null) window.localStorage.removeItem(key);
       else window.localStorage.setItem(key, old);
     } catch {
@@ -2619,7 +2622,9 @@ export async function runImport(plan, commit) {
     }
     return withStorageWorker(db && { id, before }, async () => {
       try {
-        await commit(history);
+        // Notes and History can take time. Keep the exact local values the
+        // undo record describes, so a later project write refuses newer work.
+        await commit(history, new Map(before.local));
         if (!await finish(true)) throw new Error();
       } catch (error) {
         const undone = !operation?.unknown && await undoImport(before);
@@ -2700,10 +2705,15 @@ export function loadMemoryBank() {
   }
 }
 
-export function saveMemoryBank(bank) {
+function canWriteLocal(key, expected) {
+  const current = window.localStorage.getItem(key);
+  return newerLocalVersion(current) === null && (!expected || expected.get(key) === current);
+}
+
+export function saveMemoryBank(bank, expected = null) {
   const clean = sanitizeMemoryBank(bank);
   try {
-    if (newerLocalVersion(window.localStorage.getItem(LS_MEMORY_BANK_KEY)) !== null) return false;
+    if (!canWriteLocal(LS_MEMORY_BANK_KEY, expected)) return false;
     window.localStorage.setItem(LS_MEMORY_BANK_KEY, JSON.stringify({ version: 1, bank: clean }));
     return true;
   } catch {
@@ -2754,12 +2764,12 @@ export function projectLocalValues(project, sessionKey) {
   return items;
 }
 
-export function importGeometryFigures(figures) {
+export function importGeometryFigures(figures, expected = null) {
   if (!figures || typeof figures !== "object") return true;
   try {
     for (const [name, doc] of Object.entries(figures)) {
       if (!name || !doc || typeof doc !== "object") continue;
-      if (newerLocalVersion(window.localStorage.getItem(GEO_FIGURE_PREFIX + name)) !== null) return false;
+      if (!canWriteLocal(GEO_FIGURE_PREFIX + name, expected)) return false;
       window.localStorage.setItem(GEO_FIGURE_PREFIX + name, JSON.stringify(doc));
     }
     return true;

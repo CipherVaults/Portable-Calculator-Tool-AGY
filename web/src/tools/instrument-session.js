@@ -439,14 +439,14 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
     }
   }
 
-  function listChanges(files) {
+  function listChanges(files, expected) {
     const changes = [];
     for (let i = 1; i <= 6; i++) {
       const file = files?.[i];
       if (file === undefined) continue;
       const name = key + ":lists:" + i;
       const before = storage.getItem(name);
-      if (newerLocalVersion(before) !== null) throw Error();
+      if (newerLocalVersion(before) !== null || (expected && expected.get(name) !== before)) throw Error();
       const after = file === null ? null : JSON.stringify(file);
       if (after !== before) changes.push({ name, before, after });
     }
@@ -571,16 +571,18 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
       if (!listFiles || typeof listFiles !== "object" || !Object.keys(listFiles).length) return true;
       return api.importProject({ statListFiles: listFiles });
     },
-    importProject({ scientificSession, statListFiles } = {}) {
+    importProject({ scientificSession, statListFiles } = {}, expected = null) {
       if (scientificSession == null && !Object.keys(statListFiles ?? {}).length) return true;
       if (scientificSession != null && !planInstrumentSession(scientificSession, revision + 1).ok) return false;
       if (!api.canImport()) return false;
+      // This very window may have saved since the outer import took its snapshot.
+      if (scientificSession != null && expected && expected.get(key) !== raw) return false;
       const put = (name, value) => value === null ? storage.removeItem(name) : storage.setItem(name, value);
       const written = [];
       try {
         // Read every affected value before writing. Refuse a late change to
         // any slot and keep a record only of the writes that completed.
-        for (const change of listChanges(statListFiles)) {
+        for (const change of listChanges(statListFiles, expected)) {
           const { name, before, after } = change;
           if (storage.getItem(name) !== before) throw Error();
           put(name, after);
