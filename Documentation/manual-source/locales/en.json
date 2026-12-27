@@ -434,7 +434,8 @@
     "cells": "The grid runs from A1 to Z999 with room for 2,048 occupied cells. In a copied formula, {cell} moves with the formula. {fixedCell} keeps both coordinates fixed. The table uses 2, 4 and 6 in cells A1 to A3.",
     "copying": "On the grid, open {tools} and choose {copy}. Mark the cells with the arrow keys or a tap and press {exe}. Go to the first cell of the new place and press {exe} again. {back} ends the copying. {fill} copies the selected cell into all the cells you mark.",
     "replacing": "Before filled cells are replaced, the screen lists them and waits for another {exe}. To put back the cells of the last paste, fill or clearing, open {tools} and choose {undo}. Cells you have typed into since then stay as they are. After a reload, {undo} is no longer available. Then open an earlier entry in {history}.",
-    "clearing": "The {paste} and {fill} buttons under {formula} ask in the same way. To empty the cells you mark, open {tools} and choose {clear}. It asks first if they hold anything and keeps their colors."
+    "clearing": "The {paste} and {fill} buttons under {formula} ask in the same way. To empty the cells you mark, open {tools} and choose {clear}. It asks first if they hold anything and keeps their colors.",
+    "exchanging": "Opening or starting a workbook and importing a CSV file replace the whole sheet. Deleting a row or column removes its cells. If anything would be lost, the screen lists it first and waits for {exe}. Inserting and sorting lose nothing and don't ask. {undo} in {tools} takes back any of these steps until you type into a cell. After that, open the earlier sheet in {history}."
   },
   "financial": {
     "title": "Finance",
