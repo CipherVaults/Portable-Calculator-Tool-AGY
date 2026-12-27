@@ -27,14 +27,14 @@ import { createStatLists } from "./stat-lists.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
 import { functionOptions, graphInputs, graphSourceLabel, hasFunctionVariable, recallPoints, savedFunctionGraph } from "./function-recall.js";
-import { createLcdWorksheet } from "./lcd-worksheet.js";
+import { createLcdWorksheet, exactOperand, operandInsertion } from "./lcd-worksheet.js";
 import { renderWorksheet } from "./worksheet-view.js";
 import { mixedTemplate, textbookResult, textbookDecimal, textbookMixed } from "./textbook.js";
 import {
   catalogConversionExample, isCatalogConversion, catalogConversionInput, catalogUnitMenu,
 } from "./catalog-units.js";
 import {
-  SCIENTIFIC_CATALOG, CATALOG_SYMBOLS, rememberCatalogInput, orderedCatalogHistory,
+  SCIENTIFIC_CATALOG, CATALOG_SYMBOLS, LIST_REDUCTIONS, LIST_REGISTERS, rememberCatalogInput, orderedCatalogHistory,
 } from "./catalog-history.js";
 import {
   reduceCatalogExpression,
@@ -204,6 +204,7 @@ export function initScientificTool({
     onTraceChange: () => session.schedule(),
     isToolActive,
     confirmWindow: () => confirmGraphWindow,
+    tableWithGraph: () => tableWithGraph,
     plotStyle: () => plotStyle,
     onEditFunction: (target, field, fromCompanion) => {
       if (app !== target || tab !== "functions" || lcdScreenStack.length) setApp(target, "functions");
@@ -247,7 +248,8 @@ export function initScientificTool({
     engineeringSymbols = false,
     showOptionNumbers = true,
     holdDelete = true,
-    confirmGraphWindow = true;
+    confirmGraphWindow = true,
+    tableWithGraph = false;
   let ans = "0",
     canonical = "0",
     exact = null,
@@ -425,6 +427,7 @@ export function initScientificTool({
         lcdSize: screenStyle.size,
         lcdLight: screenStyle.light,
         confirmGraphWindow,
+        tableWithGraph,
         plot: { ...plotStyle },
         formatKey,
         exponentKey,
@@ -921,7 +924,27 @@ export function initScientificTool({
     session.schedule();
     focusWithoutSoftKeyboard(expression);
   }
-  function deleteChoices() {
+  async function insertEarlierResult(line) {
+    const { position, row } = line;
+    const source = expression.value, ticket = exprRevision, focus = document.activeElement;
+    const start = expression.selectionStart, end = expression.selectionEnd, replace = followsAnswer();
+    const current = () => isToolActive() && canAssign() && activeField() === expression &&
+      lcdRows.selected() === line && worksheetRows[position - worksheetStart] === row &&
+      document.activeElement === focus && exprRevision === ticket && !waitingForAnswer() && followsAnswer() === replace &&
+      expression.value === source && expression.selectionStart === start && expression.selectionEnd === end;
+    if (!current()) return;
+    const literal = await exactOperand(row, engineCall).catch(() => null);
+    // A reply cannot replace an edit, follow a deleted row or steal focus
+    // from another application after the operator has moved on.
+    if (!current()) return;
+    lcdRows.release();
+    focusWithoutSoftKeyboard(expression);
+    if (!literal) return refuseEntry("sci.insertUnverified");
+    const token = replace ? literal : operandInsertion(source, start, end, literal);
+    if (!token) return refuseEntry("sci.insertPosition");
+    if (!mathEditor.insert(token, { replace })) refuseEntry();
+  }
+  function worksheetChoices() {
     if (!canAssign() || !worksheetRows.length) return [];
     const selected = lcdRows.selected();
     const choices = [];
@@ -931,6 +954,8 @@ export function initScientificTool({
       { label: t("action.cancel"), back: true },
       { label: t("sci.clearRows"), run: () => discardRows(true) },
     ] });
+    if (selected?.answer && selected.row.exact && !selected.row.special)
+      choices.push({ label: t("sci.insertExactResult"), run: () => insertEarlierResult(selected) });
     return choices;
   }
   function recallWorksheetRow(position, row, inPlace = false) {
@@ -1235,8 +1260,9 @@ export function initScientificTool({
   }, true);
   // A text input may remove line endings or truncate at maxLength before
   // emitting input. Never let a pasted column become one different number.
-  function refuseEntry() {
-    entryNotice.textContent = t("sci.singleFormula", { max: localizeDigits(String(expression.maxLength)) });
+  function refuseEntry(reason = "sci.singleFormula") {
+    entryNotice.dataset.reason = reason;
+    entryNotice.textContent = t(reason, { max: localizeDigits(String(expression.maxLength)) });
     entryNotice.hidden = false;
     revealWorksheetLine(entryNotice);
   }
@@ -1905,7 +1931,7 @@ export function initScientificTool({
     if (answer?.details) content.append(answer.details);
   }
   function render(refreshPlot = true, languageChange = false) {
-    if (languageChange && !entryNotice.hidden) refuseEntry();
+    if (languageChange && !entryNotice.hidden) refuseEntry(entryNotice.dataset.reason);
     if (languageChange && resultNotes && !error.classList.contains("hidden")) showResultNotes(resultNotes);
     if (!graphApp()) graph.unmount();
     if (app === "calculate") {
@@ -2258,6 +2284,23 @@ export function initScientificTool({
   function catalogChoice(token) {
     return { label: token, token, run: () => insertFromCatalog(token) };
   }
+  function catalogLists() {
+    return {
+      label: t("bundle.list"),
+      rows: () => LIST_REDUCTIONS.map(op => ({
+        label: op,
+        rows: () => {
+          // Read the active file once and only when choosing a register.
+          const lists = listBook.registers();
+          return LIST_REGISTERS.map(id => ({
+            ...catalogChoice(op + "(List " + id + ")"),
+            label: t("bundle.list") + " " + localizeDigits(String(id)),
+            count: lists[id].length,
+          }));
+        },
+      })),
+    };
+  }
   function historyChoices() {
     return catalogHistory.length
       ? orderedCatalogHistory(catalogHistory).map(item => catalogChoice(item.token))
@@ -2395,6 +2438,11 @@ export function initScientificTool({
           el("bdi", { text: item.unitCode, attrs: { dir: "ltr" } }), item.label.slice(item.unitCode.length),
         ]));
       }
+      if (item.count !== undefined) {
+        const count = "n = " + localizeDigits(String(item.count));
+        b.append(el("bdi", { className: "lcd-setting-value", text: count, attrs: { dir: "ltr" } }));
+        b.setAttribute("aria-label", item.label + ", " + count);
+      }
       if (item.copyText && item.value) {
         b.replaceChildren(
           el("span", { text: t("action.copy") }),
@@ -2497,7 +2545,10 @@ export function initScientificTool({
     if (delta !== undefined) {
       const row = Math.floor(f.index / 4) * 4;
       const inRow = f.kind === "home" && (key === "left" || key === "right");
-      const cycle = settingsIndex() >= 0 && f.items.length && (key === "up" || key === "down");
+      // Use the same single-step wrap as Settings for the catalog hierarchy.
+      // Do not cycle in History, a worksheet, a grid or on a page jump.
+      const catalog = f.kind === "catalog" || (f.kind === "menu" && lcdScreenStack.some(s => s.kind === "catalog"));
+      const cycle = (settingsIndex() >= 0 || catalog) && f.items.length && (key === "up" || key === "down");
       f.index = cycle ? (f.index + delta + f.items.length) % f.items.length : Math.min(
         inRow ? Math.min(row + 3, f.items.length - 1) : f.items.length - 1,
         Math.max(inRow ? row : 0, f.index + delta),
@@ -2763,7 +2814,7 @@ export function initScientificTool({
       complex: { complex: "rect", "a+bi": "rect" }[complexMode] || complexMode,
       enlarged: hw.enlarged(),
       exponent: exponentKey, format: formatKey,
-      graph: app === "graph", confirm: confirmGraphWindow,
+      graph: app === "graph", confirm: confirmGraphWindow, tableWithGraph,
       plot: graphApp() ? plotStyle : null,
     };
   }
@@ -2886,6 +2937,10 @@ export function initScientificTool({
       case "exponent": exponentKey = value; break;
       case "format": formatKey = value; break;
       case "window": confirmGraphWindow = value; break;
+      case "tableWithGraph":
+        tableWithGraph = value;
+        graph.resetTableWindow();
+        break;
       case "axes": case "grid": case "labels": case "coordinates": case "equations":
         plotStyle[key] = value;
         graph.restyle();
@@ -2963,7 +3018,8 @@ export function initScientificTool({
           base,
           // Existing catalog shortcuts stay in place after copying.
           ...(snapshot ? [{ label: t("lcd.capture"), section: "capture", items: [] }] : []),
-          ...(app === "calculate" && tab === "worksheet" ? [catalogUnitMenu(t, insertFromCatalog)] : []),
+          ...(app === "calculate" && tab === "worksheet"
+            ? [catalogUnitMenu(t, insertFromCatalog), catalogLists()] : []),
         ],
       ],
       tools: [
@@ -3003,7 +3059,7 @@ export function initScientificTool({
                   ]
                 : []),
               ...(app === "sheet" ? aux.get(app)?.tools() ?? [] : []),
-              ...deleteChoices(),
+              ...worksheetChoices(),
             ],
       ],
     };
@@ -4065,6 +4121,7 @@ export function initScientificTool({
       light: o.lcdLight ?? displayDefaults.light,
     };
     confirmGraphWindow = o.confirmGraphWindow ?? true;
+    tableWithGraph = o.tableWithGraph ?? false;
     plotStyle = { ...(o.plot ?? plotDefaults) };
     formatKey = o.formatKey ?? "toggle";
     exponentKey = o.exponentKey ?? "engineering";

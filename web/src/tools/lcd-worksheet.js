@@ -1,6 +1,8 @@
 // The LCD and the companion share the same chronological worksheet. Keep
 // the actual editor mounted as we move it between earlier and later rows.
 // Browsing changes only a selection, never the draft, Ans or a saved row.
+import { normalizeExpressionNumbers } from "../locale-number.js";
+import { mathDocument } from "./math-document.js";
 import { el } from "../dom.js";
 import { getCurrentLocale, getDigitsMode, localizeDigits, t } from "../i18n.js";
 import { textbookExpression, textbookResult } from "./textbook.js";
@@ -148,4 +150,54 @@ export function createLcdWorksheet({ sheet, content, expression, natural, displa
   resize.observe(content);
   return { paint, move, release, selected: () => selected,
     revealCurrent: () => reveal(selected?.node || (cursor.hidden ? expression : cursor)) };
+}
+
+// Use the stored answer, never its original formula, a mutable register or a
+// rounded label. Saved exact text is a claim. Ask the engine to verify it as
+// data before parsing the canonical result as a self-contained operand.
+export async function exactOperand(row, call) {
+  const { value, exact, special } = row;
+  if (special || worksheetApproximate(row.capsule, row.functionGraph) || row.capsule?.solverConverged != null ||
+      typeof exact !== "string" || !exact || exact.length > 256 || !/^(?:sqrt|pi|[0-9()+*/^-])+$/.test(exact) ||
+      typeof value !== "string" || value.length > 96 ||
+      !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+)?$/.test(value)) return null;
+  const matches = async request => {
+    const reply = await call("calc.scientific.document", {
+      version: 1, angleUnit: "rad", requestedRepresentation: "decimal", ...request,
+    });
+    return reply?.ok === "true" && reply.result?.exact === exact && reply.result.value === value;
+  };
+  if (!await matches({ root: { kind: "expression", source: "Ans" }, bindings: { Ans: value }, exact: { Ans: exact } }))
+    return null;
+  // Group signs, denominators and powers. Re-entering long integers or
+  // combinations of radicals can otherwise lose a digit of precision.
+  const literal = "(" + exact + ")";
+  return await matches({ root: mathDocument(literal), bindings: {} }) ? literal : null;
+}
+
+// This action inserts one operand. SHIFT + decimal remains literal paste.
+// Never split a token, turn two digits into one number or complete part of
+// an identifier. Incomplete expressions on either side can still be edited.
+export function operandInsertion(source, start, end, literal) {
+  const text = normalizeExpressionNumbers(source);
+  if (start < 0 || end < start || end > text.length) return null;
+  let left = "", right = "";
+  const tokens = /(?:List\s+(?:\d+|Ans)|(?:Mat|Vct)\s+(?:[A-Z]|Ans))\b|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|\S/giu;
+  for (const token of text.matchAll(tokens)) {
+    const from = token.index, to = from + token[0].length;
+    if ((from < start && start < to) || (from < end && end < to)) return null;
+    if (to <= start) left = token[0];
+    if (from >= end) {
+      right = token[0];
+      break;
+    }
+  }
+  if (/\d\.?[eE][+-]?$/.test(text.slice(0, start).trimEnd())) return null;
+  const atom = /^(?:Ans|pi|[A-Zrexπθ]|(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+)?)$/;
+  const after = atom.test(left) || /^[)!%°]$/.test(left);
+  const call = /^(?:sin|cos|tan|asin|acos|atan|sqrt|abs|ln|log|exp|root|f\d+)\s*\(/i.test(text.slice(end).trimStart());
+  const before = atom.test(right) || right === "(" || call;
+  if (left && !after && !/^[+*/×÷^(,{-]$/.test(left)) return null;
+  if (right && !before && !/^[+*/×÷^),}!%°→-]$/.test(right)) return null;
+  return (after ? "*" : "") + literal + (before ? "*" : "");
 }

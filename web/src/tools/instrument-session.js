@@ -212,6 +212,7 @@ export function isInstrumentSessionDocument(s) {
     ![o.angleUnit, o.graphAngle].every((v) => ["deg", "rad", "grad"].includes(v)) ||
     (o.plot !== undefined && !validPlotOptions(o.plot)) ||
     (o.confirmGraphWindow !== undefined && typeof o.confirmGraphWindow !== "boolean") ||
+    (o.tableWithGraph !== undefined && typeof o.tableWithGraph !== "boolean") ||
     (o.showOptionNumbers !== undefined && typeof o.showOptionNumbers !== "boolean") ||
     (o.fractionResult !== undefined && !["improper", "mixed"].includes(o.fractionResult)) ||
     (o.rootPi !== undefined && typeof o.rootPi !== "boolean") ||

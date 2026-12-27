@@ -83,6 +83,7 @@ export function instrumentSettingItems(s, apply) {
       entry("resetPlot", t("lcd.resetPlot"), null, true),
     ],
   });
+  if (s.graph) items.push(toggle("tableWithGraph", t("lcd.tableWithGraph"), s.tableWithGraph));
   // Last in every app, so that no earlier setting changes its shortcut.
   items.push(toggle("holdDelete", t("lcd.holdDelete"), s.holdDelete));
   return items;
