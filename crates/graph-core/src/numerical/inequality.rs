@@ -520,7 +520,7 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
                 // the sample -1.5977, 9e-9 at -1.5979, 3.2e-8 at -1.6016). Values
                 // within 2^-24 of the walk's length from the root are left out:
                 // there they can be rounding noise.
-                let trusted = reach * f64::powi(2.0, -24);
+                let trusted = reach / f64::from(1_u32 << 24);
                 let m = |i: usize| points[i].1.abs();
                 for k in first + 1..points.len().saturating_sub(1) {
                     // Both ends keep the walk's sign, and the low value too
@@ -796,7 +796,7 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
                     // at a point that has the dip's sign, so its values are
                     // all real and a dip in |f| on the way shows too.
                     for end in [first, last] {
-                        let near = end + (x - end) * f64::powi(2.0, -20);
+                        let near = end + (x - end) / f64::from(1_u32 << 20);
                         let near_value = raw(near)?;
                         if near_value.is_sign_negative() != low.is_sign_negative()
                             || near_value == 0.0
