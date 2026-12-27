@@ -5,7 +5,7 @@ import {
   chapterOrder, groups, homeGuide, examples, hardwareRows, shortcuts, afterResultExamples, functionExamples,
 } from "../Documentation/manual-source/examples.mjs";
 import { LCD_APPS, LCD_NAMES, LCD_TABS, LCD_TAB_NAMES, LCD_OPTION_KEYS, conicTemplates } from "../web/src/tools/instrument-directory.js";
-import { SCIENTIFIC_CATALOG, CATALOG_SYMBOLS } from "../web/src/tools/catalog-history.js";
+import { SCIENTIFIC_CATALOG, CATALOG_SYMBOLS, LIST_REDUCTIONS } from "../web/src/tools/catalog-history.js";
 import { DISTRIBUTION_NAMES } from "../web/src/tools/distribution-data.js";
 import { standards, thresholds, strd, checks, books } from "./manual-reference.mjs";
 import { operationTable, errorRows, sheetExamples, conicExamples, financeRows } from "./manual-operations.mjs";
@@ -346,6 +346,14 @@ export function renderBook(ctx) {
                 '<div class="reader-draw-example">' + p(c.normalOrder) + p(c.normalRecall) + '</div>'
               : "")
           ).join("") +
+          h("list-functions", app("bundle.list")) + p(c.listChoice) +
+          '<p>' + [app("sci.catalog"), app("bundle.list"), "Mean", app("bundle.list") + " 3"].map(key).join(" › ") + '</p>' +
+          table(app("bundle.list") + " 3", [u.input, u.output], [
+            [math("{2,4,6}→List 3"), math("{2,4,6}")],
+            [math("Mean(List 3)"), math("4")],
+            [math("Dim(List 3)"), math("3")],
+          ]) +
+          '<p>' + LIST_REDUCTIONS.map(key).join(" ") + '</p>' +
           h("symbols", app("lcd.symbols")) + '<p>' + CATALOG_SYMBOLS.map(key).join(" ") + '</p>' +
           h("stored", app("sci.distribution")) + p(source.distribution.batch) +
           table(app("lcd.variableData"), [app("lcd.result"), app("lab.lists")],

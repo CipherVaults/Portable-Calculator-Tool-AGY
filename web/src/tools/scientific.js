@@ -33,7 +33,7 @@ import {
   catalogConversionExample, isCatalogConversion, catalogConversionInput, catalogUnitMenu,
 } from "./catalog-units.js";
 import {
-  SCIENTIFIC_CATALOG, CATALOG_SYMBOLS, rememberCatalogInput, orderedCatalogHistory,
+  SCIENTIFIC_CATALOG, CATALOG_SYMBOLS, LIST_REDUCTIONS, LIST_REGISTERS, rememberCatalogInput, orderedCatalogHistory,
 } from "./catalog-history.js";
 import {
   reduceCatalogExpression,
@@ -2200,6 +2200,23 @@ export function initScientificTool({
   function catalogChoice(token) {
     return { label: token, token, run: () => insertFromCatalog(token) };
   }
+  function catalogLists() {
+    return {
+      label: t("bundle.list"),
+      rows: () => LIST_REDUCTIONS.map(op => ({
+        label: op,
+        rows: () => {
+          // Read the active file once and only when choosing a register.
+          const lists = listBook.registers();
+          return LIST_REGISTERS.map(id => ({
+            ...catalogChoice(op + "(List " + id + ")"),
+            label: t("bundle.list") + " " + localizeDigits(String(id)),
+            count: lists[id].length,
+          }));
+        },
+      })),
+    };
+  }
   function historyChoices() {
     return catalogHistory.length
       ? orderedCatalogHistory(catalogHistory).map(item => catalogChoice(item.token))
@@ -2337,6 +2354,11 @@ export function initScientificTool({
           el("bdi", { text: item.unitCode, attrs: { dir: "ltr" } }), item.label.slice(item.unitCode.length),
         ]));
       }
+      if (item.count !== undefined) {
+        const count = "n = " + localizeDigits(String(item.count));
+        b.append(el("bdi", { className: "lcd-setting-value", text: count, attrs: { dir: "ltr" } }));
+        b.setAttribute("aria-label", item.label + ", " + count);
+      }
       if (item.copyText && item.value) {
         b.replaceChildren(
           el("span", { text: t("action.copy") }),
@@ -2439,7 +2461,10 @@ export function initScientificTool({
     if (delta !== undefined) {
       const row = Math.floor(f.index / 4) * 4;
       const inRow = f.kind === "home" && (key === "left" || key === "right");
-      const cycle = settingsIndex() >= 0 && f.items.length && (key === "up" || key === "down");
+      // Use the same single-step wrap as Settings for the catalog hierarchy.
+      // Do not cycle in History, a worksheet, a grid or on a page jump.
+      const catalog = f.kind === "catalog" || (f.kind === "menu" && lcdScreenStack.some(s => s.kind === "catalog"));
+      const cycle = (settingsIndex() >= 0 || catalog) && f.items.length && (key === "up" || key === "down");
       f.index = cycle ? (f.index + delta + f.items.length) % f.items.length : Math.min(
         inRow ? Math.min(row + 3, f.items.length - 1) : f.items.length - 1,
         Math.max(inRow ? row : 0, f.index + delta),
@@ -2900,7 +2925,8 @@ export function initScientificTool({
           base,
           // Existing catalog shortcuts stay in place after copying.
           ...(snapshot ? [{ label: t("lcd.capture"), section: "capture", items: [] }] : []),
-          ...(app === "calculate" && tab === "worksheet" ? [catalogUnitMenu(t, insertFromCatalog)] : []),
+          ...(app === "calculate" && tab === "worksheet"
+            ? [catalogUnitMenu(t, insertFromCatalog), catalogLists()] : []),
         ],
       ],
       tools: [
