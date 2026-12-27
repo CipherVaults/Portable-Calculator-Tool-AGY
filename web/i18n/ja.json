@@ -1840,6 +1840,8 @@
   "sci.registerLength": "リストの要素数は 1～16 個です。既存の行列では行数と一致させてください。",
   "sci.realList": "リストに保存できるのは実数のみです。",
   "sci.registerRectangle": "A を選ぶと、RREF(A) でこの長方行列を呼び出せます。",
+  "sci.registerShape": "{{register}} は {{size}} ですが、入力済みの数値に合わせるには、ここでは {{grid}} を {{needed}} にする必要があります。何も変更していません。",
+  "sci.registerWide": "{{register}} はここに収まりません。[A | B] は合計 16 列までです。何も変更していません。",
   "sci.crossLength": "u × v には 2 次元または 3 次元のベクトルを使ってください。",
   "sci.complexVector": "複素数の成分には u + v、u − v、su のいずれかを選んでください。",
   "sci.register": "レジスタ",
