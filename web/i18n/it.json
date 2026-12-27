@@ -836,6 +836,7 @@
   "sci.invalid": "Verifica i valori per questa operazione.",
   "sci.previousRows": "Calcoli precedenti",
   "sci.newLine": "Inizia un nuovo calcolo",
+  "sci.singleFormula": "Inserisci un calcolo alla volta, fino a {{max}} caratteri. La formula è rimasta invariata.",
   "sci.noScalar": "Non puoi incollare questo risultato in una formula.",
   "sci.valueCopied": "Risultato copiato. Per incollarlo premi SHIFT e poi il tasto decimale.",
   "sci.deleteRow": "Elimina riga {{row}}",

@@ -832,6 +832,7 @@
   "sci.invalid": "请检查此运算的输入值。",
   "sci.previousRows": "之前的计算",
   "sci.newLine": "开始新计算",
+  "sci.singleFormula": "请每次输入一个算式，最多 {{max}} 个字符。原算式未更改。",
   "sci.noScalar": "此结果无法粘贴到算式中。",
   "sci.valueCopied": "已复制结果。依次按 SHIFT 键和小数点键即可粘贴。",
   "sci.deleteRow": "删除第 {{row}} 行",

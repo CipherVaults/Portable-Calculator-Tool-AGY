@@ -832,6 +832,7 @@
   "sci.invalid": "演算に使用する値を確認してください。",
   "sci.previousRows": "これまでの計算",
   "sci.newLine": "新しい計算を始める",
+  "sci.singleFormula": "計算式は 1 つずつ、{{max}} 文字以内で入力してください。元の式はそのままです。",
   "sci.noScalar": "この結果は計算式に貼り付けられません。",
   "sci.valueCopied": "結果をコピーしました。SHIFT キー、次に小数点キーを押すと貼り付けられます。",
   "sci.deleteRow": "{{row}} 行目を削除",
