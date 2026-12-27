@@ -128,6 +128,18 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       /^[A-Z]$/.test(name) && typeof val === "string" && !val.endsWith("i")));
     return Object.keys(vars).length ? { bindings: vars } : {};
   }
+  // Sorting loses no cell, so it asks nothing. Undo and History know the old order.
+  async function sortSheet(sort) {
+    if (!keepDraft()) return;
+    const before = { cells: new Map(sources), tags, activeBook };
+    const known = !sources.size || untouchedSample() || sheetText() === recorded;
+    const current = [capture(), sheetSummary(selected)];
+    if (!await commitSheet(sources, tags, { sort })) return;
+    if (!changedCells(before.cells).length) return;
+    if (!known) record?.("sheet", ...current);
+    fresh = false;
+    keepUndo(t(sort.ascending ? "lab.sortUp" : "lab.sortDown"), before, true);
+  }
   async function commitSheet(next, nextTags = tags, options = {}) {
     if (next.size > 2048 || nextTags.size > 2048) throw Error(t("sci.invalid"));
     const ticket = ++generation;
@@ -177,7 +189,8 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     }
     return { next, nextTags };
   }
-  async function shiftSheet(axis, delta) {
+  function shiftSheet(axis, delta) {
+    if (!keepDraft()) return;
     const pivot = worksheetBounds(value("address"))[axis];
     function move(c, r) {
       const coordinate = axis === "col" ? c : r;
@@ -185,16 +198,27 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       if (coordinate < pivot) return [c, r];
       return axis === "col" ? [c + delta, r] : [c, r + delta];
     }
-    const next = new Map(), nextTags = new Map();
+    const next = new Map(), nextTags = new Map(), gone = [], broken = [];
+    const count = text => text.split("#REF!").length;
     for (const address of new Set([...sources.keys(), ...tags.keys()])) {
       const {col, row} = worksheetBounds(address);
-      const position = move(col, row);
-      if (!position) continue;
+      const position = move(col, row), source = sources.get(address);
+      if (!position) {
+        gone.push({ address, source: source ?? "" });
+        continue;
+      }
       const destination = worksheetAddress(...position);
-      if (sources.has(address)) next.set(destination, worksheetRewrite(sources.get(address), move));
       if (tags.has(address)) nextTags.set(destination, tags.get(address));
+      if (source === undefined) continue;
+      const moved = worksheetRewrite(source, move);
+      next.set(destination, moved);
+      if (count(moved) > count(source)) broken.push({ address, source });
     }
-    await commitSheet(next, nextTags);
+    const rect = axis === "col" ? { col: pivot, row: 1, width: 1, height: 999 } : { col: 0, row: pivot, width: 26, height: 1 };
+    const title = delta < 0 ? "sci.delete" : "lcd.insert";
+    // Moved cells lose nothing. Deleted ones do, and so do formulas that read them.
+    startSheet({ title, rect, next, nextTags, losing: untouchedSample() ? [] : [...gone, ...broken],
+      whole: t(title) + " " + rectText(rect), always: true });
   }
   let sequenceRun = 0, fillDialog = null, fillRange = null;
   async function sequenceFill() {
@@ -547,7 +571,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   let fresh = true, plainStart = false;
   let unanswered = [], accepted = null;
   // The sheet to go back to if the engine refuses what comes next.
-  const sheetState = () => ({ cells: [...sources], tags, fresh, undo: undo && { ...undo, cells: new Map(undo.cells) } });
+  const sheetState = () => ({ cells: [...sources], tags, fresh, activeBook, unit: angle(), undo: undo && { ...undo, cells: new Map(undo.cells) } });
   function untouchedSample() {
     return fresh && !tags.size && !books.length && sources.size === sampleSheet.length &&
       sampleSheet.every(([address, source]) => sources.get(address) === source);
@@ -628,7 +652,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     entryError.textContent = error.textContent = "";
     accepted ??= sheetState();
     unanswered.push({ address, source });
-    undo?.cells.delete(address);
+    keepTyped(address);
     if (replace) sources.clear();
     if (source) sources.set(address, source); else sources.delete(address);
     fresh = plainStart = false;
@@ -685,9 +709,11 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     tags = before.tags;
     undo = before.undo;
     fresh = before.fresh;
+    if (activeBook !== before.activeBook) nameBook(before.activeBook);
+    if (before.whole && angle() !== before.unit) setSheetAngle?.(before.unit);
     aim = null;
     const reason = result.error?.message || t("sci.invalid");
-    if (entries.length === 1 && !entering && !edited) {
+    if (entries.length === 1 && !before.whole && !entering && !edited) {
       sheetSelect(entries[0].address);
       fields.get("source").value = entries[0].source;
       edited = true;
@@ -696,12 +722,18 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       entryError.textContent = error.textContent = reason;
     } else {
       // The reader is already typing elsewhere. Keep the text on the screen until they move.
-      refusedNote.textContent = cellTexts(entries) + " · " + reason;
+      refusedNote.textContent = [before.whole, cellTexts(entries.slice(before.count ?? 0)), reason].filter(Boolean).join(" · ");
       desk.after(refusedNote);
+      if (!output.isConnected) error.textContent = refusedNote.textContent;
     }
     drawSheet();
     syncCompanion();
     changed();
+    if (before.waiting?.length) {
+      unanswered = before.waiting;
+      accepted = before.base;
+      recalculateEntries();
+    }
   }
   // Copy, paste and fill from TOOLS. The arrows or a tap choose the cells, EXE
   // goes on and BACK gives up. Filled cells are named and need one more EXE.
@@ -714,6 +746,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       (entries.length > 4 ? " · … (" + entries.length + ")" : "");
   }
   function aimRect() {
+    if (aim.kind === "sheet") return aim.rect ?? worksheetBounds(selected);
     if (aim.kind !== "paste") return worksheetBounds(aim.from + ":" + aim.head);
     return { ...worksheetBounds(selected), width: clip.rect.width, height: clip.rect.height };
   }
@@ -726,6 +759,8 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     if (aim?.kind === "paste" && !clip) aim = null;
     if (!aim) return aimNote.remove();
     const rect = aimRect();
+    const names = (aim.names ?? []).flatMap((name, i) => [i ? " → " : "", el("bdi", {
+      text: [...name].length > 24 ? [...name].slice(0, 23).join("") + "…" : name, attrs: { dir: "auto" } })]);
     const source = aim.kind === "paste" ? rectText(clip.rect) + " → " : aim.kind === "fill" && !aim.filled ? selected + " → " : "";
     const button = (key, run) => {
       const node = el("button", { type: "button", text: t(key), attrs: { "data-i18n": key } });
@@ -733,8 +768,8 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       return node;
     };
     aimNote.replaceChildren(
-      t(aim.lost && aim.kind !== "clear" ? "sci.confirmRange" : { copy: "sci.keyCopy", paste: "sci.keyPaste", fill: "lcd.fill", clear: "action.clear" }[aim.kind]), " ",
-      el("bdi", { text: source + rectText(rect), attrs: { dir: "ltr" } }),
+      aim.title ? t(aim.title) : t(aim.lost && aim.kind !== "clear" ? "sci.confirmRange" : { copy: "sci.keyCopy", paste: "sci.keyPaste", fill: "lcd.fill", clear: "action.clear" }[aim.kind]), " ",
+      el("bdi", { attrs: { dir: "ltr" } }, names.length ? names : [source + rectText(rect)]),
       ...(aim.lost ? [el("div", { className: "sheet-lost", text: cellTexts(aim.lost), attrs: { dir: "ltr" } })] : []),
       el("div", {}, [button("sci.keyConfirm", confirmAim), button("action.cancel", leaveAim)]),
       el("div", { text: aim.why || "", attrs: { role: "alert" } }),
@@ -774,9 +809,35 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     aim = { kind, from, head, filled, button: true };
     confirmAim();
   }
+  // Workbooks, files and other actions that exchange the sheet itself.
+  function startSheet(options) {
+    aim?.cancel?.();
+    aim = { kind: "sheet", button: true, ...options };
+    confirmAim();
+  }
+  // A formula that was typed but not stored yet belongs to the sheet too.
+  const keepDraft = () => !(entering || edited) || !value("source") || storeEntry();
+  function nameBook(name) {
+    activeBook = name;
+    if (name) fields.get("bookName").value = name;
+  }
+  // What the next contents would take away from the sheet, or from a workbook
+  // that is replaced: everything that no other saved workbook holds.
+  function unsavedCells(next, nextTags, replaced) {
+    const content = ({ cells, tags }) => JSON.stringify([[...cells].sort(), [...tags].sort()]);
+    const read = book => ({ name: book.name, cells: new Map(book.cells.map(c => [c.address, c.source])), tags: new Map(Object.entries(book.tags)) });
+    const old = replaced ? read(replaced) : { cells: sources, tags };
+    const kept = books.filter(book => book !== replaced).map(read);
+    if ((!replaced && untouchedSample()) || kept.some(book => content(book) === content(old))) return [];
+    const saved = !replaced && kept.find(book => book.name === activeBook) || { cells: new Map(), tags: new Map() };
+    return [...new Set([old.cells, saved.cells, old.tags, saved.tags].flatMap(map => [...map.keys()]))].filter(address =>
+      [[old.cells, saved.cells, next], [old.tags, saved.tags, nextTags]].some(([map, base, later]) =>
+        map.get(address) !== base.get(address) && map.get(address) !== later.get(address)))
+      .map(address => ({ address, source: old.cells.get(address) ?? "" }));
+  }
   function aimAt(address) {
     // A sequence was made for its own cells. Moving away gives it up.
-    if (aim.filled) return endAim();
+    if (aim.filled || aim.kind === "sheet") return endAim();
     if (aim.kind === "paste") sheetSelect(address);
     else {
       // The engine takes 2,048 cells. Stop the range there.
@@ -792,13 +853,14 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   }
   function endAim() {
     if (!aim) return false;
+    aim.cancel?.();
     aim = null;
     drawSheet();
     return true;
   }
   // BACK steps out of the question first, then out of the operation.
   function leaveAim() {
-    if (!aim?.lost || aim.filled) return endAim();
+    if (!aim?.lost || aim.filled || aim.kind === "sheet") return endAim();
     aim.lost = null;
     showAim();
     return true;
@@ -810,10 +872,14 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         changedCells(next).some(address => new TextEncoder().encode(next.get(address)).length > 1024)) throw Error(t("sci.invalid"));
   }
   // Like a typed entry, the cells change at once and their answers come later.
-  function putCells(next, nextTags) {
+  function putCells(next, nextTags, whole) {
     const changes = changedCells(next);
     if (changes.length) {
-      accepted ??= sheetState();
+      // If the engine refuses a whole sheet, entries made just before it stand.
+      if (whole) {
+        accepted = { ...sheetState(), whole, count: changes.length, waiting: unanswered, base: accepted };
+        unanswered = [];
+      } else accepted ??= sheetState();
       unanswered.push(...changes.map(address => ({ address, source: next.get(address) ?? "" })));
       sources.clear();
       for (const [address, source] of next) sources.set(address, source);
@@ -830,19 +896,34 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   // Undo for the last paste or fill, kept until the page closes. Each cell goes
   // back on its own, and only while it still holds what the paste or fill put there.
   let undo = null;
-  function keepUndo(range, before) {
+  // A whole sheet goes back only if nothing was typed since. Otherwise its
+  // addresses no longer mean the same cells, and History is the way back.
+  function keepUndo(range, before, whole) {
     const cells = new Map();
     for (const address of new Set([...before.cells.keys(), ...sources.keys(), ...before.tags.keys(), ...tags.keys()])) {
       const cell = { source: before.cells.get(address), tag: before.tags.get(address), nowSource: sources.get(address), nowTag: tags.get(address) };
       if (cell.source !== cell.nowSource || cell.tag !== cell.nowTag) cells.set(address, cell);
     }
-    if (cells.size) undo = { range, cells };
+    if (cells.size) undo = { range, cells, ...(whole ? { whole: before } : null) };
+  }
+  function keepTyped(address) {
+    if (undo?.whole) undo = null;
+    else undo?.cells.delete(address);
   }
   const undoCells = () => [...undo?.cells ?? []].filter(([address, cell]) =>
     cell.source !== cell.nowSource ? sources.get(address) === cell.nowSource : tags.get(address) === cell.nowTag);
   function undoLast() {
     const next = new Map(sources), nextTags = new Map(tags), cells = undoCells();
+    const { whole, book } = undo;
     changeTab("cells");
+    if (book) {
+      // Another workbook was replaced. Put its earlier contents back.
+      books[books.indexOf(book.now)] = book.before;
+      undo = null;
+      nameBook(book.open);
+      changed();
+      return;
+    }
     try {
       for (const [address, { source, tag, nowTag }] of cells) {
         if (source === undefined) next.delete(address); else next.set(address, source);
@@ -850,8 +931,10 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         if (tag === undefined) nextTags.delete(address); else nextTags.set(address, tag);
       }
       checkCells(next, nextTags);
-      putCells(next, nextTags);
+      putCells(next, nextTags, whole && t("geo.undo"));
       undo = null;
+      if (whole) nameBook(whole.activeBook);
+      if (whole && whole.unit !== whole.newUnit && angle() === whole.newUnit) setSheetAngle?.(whole.unit);
       if (aim?.kind !== "paste") aim = null;
       else aim.lost = aim.why = null;
       if (!entering) sheetSelect(cells[0][0]);
@@ -862,7 +945,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     }
   }
   function confirmAim() {
-    const { kind, lost, button } = aim;
+    const now = aim, { kind, lost, button } = now;
     try {
       const rect = aimRect();
       if (kind === "copy") {
@@ -875,6 +958,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       }
       let plan;
       if (kind === "paste") plan = pastePlan();
+      else if (kind === "sheet") plan = now;
       else if (kind === "clear") {
         // The contents only. Colors have their own button on the Formula tab.
         plan = { next: new Map(sources), nextTags: tags };
@@ -890,8 +974,9 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       const { next, nextTags } = plan;
       const changes = changedCells(next);
       const leaving = new Set(kind === "paste" && clip.cut ? clip.cells.map(cell => cell.address) : []);
-      const covered = changes.filter(address => sources.has(address) && !leaving.has(address))
-        .map(address => ({ address, source: sources.get(address) }));
+      // Nobody misses the sample while it is untouched.
+      const covered = now.losing ?? (untouchedSample() ? [] : changes.filter(address => sources.has(address) && !leaving.has(address))
+        .map(address => ({ address, source: sources.get(address) })));
       checkCells(next, nextTags);
       if (covered.length && !lost) {
         const asked = aim;
@@ -902,12 +987,15 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         return;
       }
       // Put the sheet as it was in History first, unless its last step is there already.
-      if (covered.length && sheetText() !== recorded) record?.("sheet", capture(), sheetSummary(selected));
-      const before = { cells: new Map(sources), tags };
-      putCells(next, nextTags);
-      keepUndo(rectText(rect), before);
+      if ((covered.length || now.always && changes.length && !untouchedSample()) && !now.elsewhere && sheetText() !== recorded)
+        record?.("sheet", capture(), sheetSummary(selected));
+      const before = { cells: new Map(sources), tags, activeBook, unit: angle() };
+      putCells(next, nextTags, now.whole);
+      keepUndo(now.whole ?? rectText(rect), before, now.whole);
       if (button) sheetSelect(selected);
       if (button && kind === "fill" && !aim.filled) changeTab("cells");
+      now.finish?.();
+      before.newUnit = angle();
       if (kind !== "paste" || clip.cut || button) aim = null;
       else aim.lost = aim.why = null;
       if (kind === "paste") {
@@ -930,7 +1018,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       { label: t("sci.keyCopy"), run: () => startAim("copy") },
       { label: t("lcd.fill"), run: () => startAim("fill") },
       ...(clip ? [{ label: t("sci.keyPaste"), run: () => startAim("paste") }] : []),
-      ...(undoCells().length ? [{ label: t("geo.undo") + " " + undo.range, run: undoLast }] : []),
+      ...(undoCells().length || books.includes(undo?.book?.now) ? [{ label: t("geo.undo") + " " + undo.range, run: undoLast }] : []),
       { label: t("action.clear"), run: () => startAim("clear") },
     ];
   }
@@ -1145,6 +1233,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         if (color.value === "0") next.delete(address);else next.set(address,Number(color.value));
       });
       if (next.size>2048) throw Error(t("sci.invalid"));
+      if (undo?.whole) undo=null;
       tags=next;drawSheet();changed();
     });
     for (const [axis,caption] of [["row",translated("lab.row")],["col",translated("sci.column")]]) {
@@ -1152,8 +1241,8 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       sheetButton(editGroup,[translated("sci.delete"), caption],()=>shiftSheet(axis,-1));
     }
     const sortColumn = lcdField(editGroup,translated("sci.column"),"A");
-    for (const ascending of [true,false]) sheetButton(editGroup,translated(ascending?"lab.sortUp":"lab.sortDown"),()=>commitSheet(
-      sources, tags, {sort:{range:value("range"),column:sortColumn.value.trim().toUpperCase(),ascending}}));
+    for (const ascending of [true,false]) sheetButton(editGroup,translated(ascending?"lab.sortUp":"lab.sortDown"),()=>sortSheet(
+      {range:value("range"),column:sortColumn.value.trim().toUpperCase(),ascending}));
     fillDialog=el("dialog",{className:"lcd-output",attrs:{"aria-label":t("sci.sequenceFill"),"data-i18n-aria-label":"sci.sequenceFill"}});
     const dialogError=el("output",{attrs:{role:"alert"}});
     editGroup.append(fillDialog);
@@ -1184,46 +1273,69 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       const index=books.findIndex(b=>b.name===name);
       if ((index>=0)!==replace || (index<0 && books.length>=32)) throw Error(t("sci.invalid"));
       const book={name,cells:serializeCells(sources),tags:Object.fromEntries(tags)};
-      if(index>=0) books[index]=book;else books.push(book);
-      activeBook=name;
-      bookMenu();saved.value=name;changed();error.textContent=t("pct.saved");
+      const earlier=books[index];
+      const finish=()=>{
+        if(index>=0) books[index]=book;else books.push(book);
+        activeBook=name;
+        bookMenu();saved.value=name;changed();error.textContent=t("pct.saved");
+      };
+      // Saving the open workbook again is the usual step. Another one's contents would be lost.
+      const losing=replace && name!==activeBook ? unsavedCells(sources,tags,earlier) : [];
+      if(!losing.length)return finish();
+      startSheet({elsewhere:true,title:"sci.replaceWorkbook",names:[name],next:new Map(sources),nextTags:tags,
+        losing,finish(){
+          undo={range:t("sci.replaceWorkbook"),cells:new Map(),book:{before:earlier,now:book,open:activeBook}};
+          finish();
+        }});
+    }
+    const sheetName=()=>activeBook||t("lcd.sheet");
+    function openSheet(whole,name,next,nextTags,finish) {
+      startSheet({whole,names:[sheetName(),name],next,nextTags,losing:unsavedCells(next,nextTags),finish});
     }
     sheetButton(library,translated("db.save"),()=>saveBook(false));
-    sheetButton(library,translated("sci.newWorkbook"),async()=>{
+    sheetButton(library,translated("sci.newWorkbook"),()=>{
       const name = fields.get("bookName").value.trim();
       if (!name || name.length>64 || books.length>=32 || books.some(book=>book.name===name)) throw Error(t("sci.invalid"));
-      if (await commitSheet(new Map(),new Map())) {
+      if (!keepDraft()) return;
+      openSheet(t("sci.newWorkbook"),name,new Map(),new Map(),()=>{
         books.push({name,cells:[],tags:{}});
-        activeBook=name;
+        nameBook(name);
         bookMenu();saved.value=name;changed();
-      }
+      });
     });
     sheetButton(library,translated("sci.replaceWorkbook"),()=>saveBook(true));
-    sheetButton(library,translated("sci.open"),async()=>{
+    sheetButton(library,translated("sci.open"),()=>{
       const book=books.find(b=>b.name===saved.value);
       if(!book)throw Error(t("sci.invalid"));
-      if(await commitSheet(new Map(book.cells.map(c=>[c.address,c.source])),new Map(Object.entries(book.tags)))) {
-        activeBook=book.name;fields.get("bookName").value=book.name;changed();
-      }
+      if (!keepDraft()) return;
+      openSheet(t("sci.open"),book.name,new Map(book.cells.map(c=>[c.address,c.source])),new Map(Object.entries(book.tags)),()=>nameBook(book.name));
     });
     library.addEventListener("toggle",()=>{if(library.open)bookMenu();});
     const grab = el("button",{type:"button",...translated("bundle.grab")});
     grab.addEventListener("click",()=>{grabbing=true;changeTab("cells");});
     inputs.append(grab);
+    let reading=0;
     const csvFile=el("input",{type:"file",attrs:{accept:".csv,text/csv","aria-label":t("bundle.importCsv"),"data-i18n-aria-label":"bundle.importCsv"}});
     csvFile.addEventListener("change",async()=>{
       const file=csvFile.files[0]; if(!file)return;
-      const token=++generation;
+      const token=++reading;
       try{
+        error.textContent="";
         if(file.size>1024*1024)throw Error(t("sci.invalid"));
-        const csv = worksheetReadCsv(await file.text(), angle());
-        const response=await engineCall("calc.sheet.recalculate",{version:1,revision:revision+1,...csv,...sheetBindings()});
-        if(token!==generation)return;
-        if(response.ok!=="true")throw Error(response.error?.message||t("sci.invalid"));
-        setSheetAngle?.(csv.angleUnit);
-        undo=null;sources.clear();tags.clear();revision++;selected="A1";setSheetStale(false);drawResult(response.result);sheetSelect("A1");error.textContent="";changed();
-        changeTab("cells");
-      }catch(e){if(token===generation)error.textContent=e.message;}finally{csvFile.value="";}
+        const text=await file.text();
+        if(token!==reading)return;
+        // Nothing in it, or not a text file. That is no sheet to put in place of this one.
+        if(!text.trim() || text.includes("\0"))throw Error(t("sci.invalid"));
+        if(!keepDraft())return;
+        const csv=worksheetReadCsv(text, angle());
+        openSheet(t("bundle.importCsv"),file.name,new Map(csv.cells.map(c=>[c.address,c.source])),new Map(),()=>{
+          setSheetAngle?.(csv.angleUnit);
+          // The imported cells are not the workbook that was open.
+          activeBook="";
+          sheetSelect("A1");
+          changeTab("cells");
+        });
+      }catch(e){if(token===reading)error.textContent=e.message;}finally{csvFile.value="";}
     });
     const csvExport=el("button",{type:"button",...translated("action.exportCsv")});
     const csvMode=add("csvMode",translated("lab.csvFormat"),"value",[["value",translated("lab.value")],["formula",translated("lcd.formula")]]);
@@ -1469,7 +1581,10 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
           next.set(String.fromCharCode(column + c) + (row + r), numeric ? String(v) : "'" + v);
         });
       }
-      if (next.size > 2048) return false;
+      if (next.size > 2048 || !keepDraft()) return false;
+      // The other app has already asked. Keep a way back.
+      const before = { cells: new Map(sources), tags }, data = capture(), summary = sheetSummary(selected);
+      const lost = !untouchedSample() && sheetText() !== recorded && changedCells(next).some(key => sources.has(key));
       const ticket = ++generation;
       const result = await engineCall("calc.sheet.recalculate", {
         version: 1, revision: revision + 1, angleUnit: angle(), ...sheetBindings(),
@@ -1477,19 +1592,29 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       });
       if (ticket !== generation || result.ok !== "true") return false;
       revision++;
+      if (lost) record?.("sheet", data, summary);
       undo = null;
+      fresh = false;
       selected = address;
       setSheetStale(false);
       drawResult(result.result);
+      keepUndo(address + ":" + String.fromCharCode(column + rows[0].length - 1) + (row + rows.length - 1), before);
       sheetSelect(address);
       syncCompanion();
       return true;
     },
     async storeCell(address,valueToStore) {
       if(id!=="sheet" || !sheetAddress.test(address)) return false;
+      if (!keepDraft()) return false;
       sheetSelect(address);
-      undo?.cells.delete(address);
-      fields.get("source").value=String(valueToStore);
+      const text = String(valueToStore);
+      if (sources.has(address) && sources.get(address) !== text && !untouchedSample()) {
+        // The other app waits for the answer. A cancel leaves its message empty.
+        return new Promise((stored, cancelled) => startSheet({ kind: "fill", from: address, head: address, filled: new Map([[address, text]]),
+          finish: () => stored(true), cancel: () => cancelled(Error("")) }));
+      }
+      keepTyped(address);
+      fields.get("source").value=text;
       return calculate(false,false);
     },
     move(key) {
@@ -1519,6 +1644,12 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     },
     capture,
     restore(data, commit = true) {
+      // An earlier sheet from History takes the place of this one.
+      const recalled = id === "sheet" && Array.isArray(data.cells) && data.workbench === "sheet" && !untouchedSample();
+      const before = recalled && { cells: new Map(sources), tags, activeBook };
+      const known = recalled && !entering && !edited && sheetText() === recorded;
+      const current = recalled && [capture(), sheetSummary(selected)];
+      const present = recalled ? books : [];
       if (id === "sheet" && Array.isArray(data.cells)) {
         returnAddress = lastEntry = "";
         entering = edited = false;
@@ -1532,8 +1663,12 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
           if (cell && typeof cell.address === "string" && typeof cell.source === "string")
             sources.set(cell.address, cell.source);
         tags = new Map(Object.entries(data.tags || {}));
-        books = structuredClone(data.books || []);
+        // Workbooks saved since then stay as they are.
+        books = [...present, ...structuredClone(data.books || []).filter(book => !present.some(({ name }) => name === book.name))].slice(0, 32);
         activeBook = books.some(book=>book.name===data.activeBook) ? data.activeBook : "";
+        // A workbook that was saved again since is not the one this sheet came from.
+        const saved = present.find(book => book.name === activeBook);
+        if (saved && JSON.stringify(saved) !== JSON.stringify(data.books.find(book => book.name === activeBook))) activeBook = "";
       }
       for (const [key, v] of Object.entries(data.fields || {}))
         if (fields.has(key) && typeof v === "string") fields.get(key).value = v;
@@ -1542,6 +1677,11 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       if (id === "sheet" && sheetAddress.test(value("address").toUpperCase())) {
         selected = value("address").toUpperCase();
         edited = value("source") !== (sources.get(selected) || "");
+      }
+      if (recalled) {
+        keepUndo(t("label.history"), before, true);
+        if (undo && !known && before.cells.size) record?.("sheet", ...current);
+        recorded = sheetText();
       }
       if (id === "sheet" && data.stale === true && value("recalc") === "manual") {
         generation++;
