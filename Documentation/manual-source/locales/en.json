@@ -193,6 +193,7 @@
     "signs": "In `1e−3` and `1e-3` the sign belongs to the exponent. Both give `0.001`. For Euler’s number minus three, type `e − 3`.",
     "implicitTitle": "Multiplication next to parentheses",
     "implicit": "In {calculate}, {sheet} and {recursion}, `6/2(1+2)` gives `1`. The calculator groups `2(1+2)` first. Write `6/2*(1+2)` to divide first and get `9`.",
+    "nestedCursor": "Try {nestedRoot}. The arrow leaves the exponent, so `+16` stays under the radical and the result is `5`. Enter `1 + 7/6` with the fraction key. With the cursor just after the `6` in the denominator, press {wrapFraction} to put only the fraction under a square root. In an empty integral limit, {deleteKey} keeps the other entries intact.",
     "mixedEntry": "Press {shift}, then {fractionName}. Enter the whole number, press {nextPart} for the top number and {below} for the bottom number. Press {nextPart} again to leave the fraction.",
     "grouping": "`2¼` means `2 + 1/4`. The parentheses in the text line keep both parts together. When typing a division, `6/(2/3)` gives `9`. Without those parentheses, `6/2/3` gives `1`.",
     "clipSelection": "Place the cursor at one end of the text first. Use {editKeys} to extend the selection. Press {ok} and choose {copyAction} or {cutAction}. Press {back} to cancel.",

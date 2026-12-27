@@ -308,7 +308,7 @@ export function renderBook(ctx) {
         const fractionKey = '<kbd dir="ltr"><svg class="reader-fraction-key" role="img" aria-label="' +
           esc(fractionName) + '" viewBox="0 0 24 24"><path fill="currentColor" d="' + esc(fractionKeyPath) + '"/></svg></kbd>';
         const sequence = (a, b) => '<bdi dir="ltr">' + key(a) + ' ' + fractionKey + ' ' + key(b) + '</bdi>';
-        body = p(c.first) + p(c.editing) +
+        body = p(c.first) + p(c.editing) + p(c.nestedCursor) +
           h("decimal-input", app("access.decimal")) + p(c.groupedInput) +
           h("fractions", app("sci.formatMixed")) +
           withPicture(p(c.mixedEntry, { fractionName }) + p(c.grouping), shoot("mixed-number", "3 × 2¼ = 27/4")) +

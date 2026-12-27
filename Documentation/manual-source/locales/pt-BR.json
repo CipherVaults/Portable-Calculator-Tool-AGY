@@ -193,6 +193,7 @@
     "signs": "Em `1e−3` e `1e-3`, o sinal faz parte do expoente. As duas entradas dão `0.001`. Para subtrair três do número de Euler, digite `e − 3`.",
     "implicitTitle": "Multiplicação antes dos parênteses",
     "implicit": "Em {calculate}, {sheet} e {recursion}, `6/2(1+2)` dá `1` porque a calculadora agrupa `2(1+2)` primeiro. Digite `6/2*(1+2)` para dividir primeiro e obter `9`.",
+    "nestedCursor": "Experimente {nestedRoot}. A seta tira o cursor do expoente. Assim, `+16` fica sob o radical e o resultado é `5`. Digite `1 + 7/6` com a tecla de fração. Com o cursor logo após o `6` do denominador, pressione {wrapFraction} para colocar apenas a fração sob a raiz quadrada. Se você pressionar {deleteKey} em um limite de integração vazio, os outros dados serão mantidos.",
     "mixedEntry": "Pressione {shift} e depois {fractionName}. Digite a parte inteira. Pressione {nextPart} para ir ao numerador e {below} para ir ao denominador. Pressione {nextPart} de novo para sair da fração.",
     "grouping": "`2¼` significa `2 + 1/4`. Os parênteses mantêm as duas partes juntas na linha de entrada. Ao digitar `6/(2/3)`, você obtém `9`. Sem esses parênteses, `6/2/3` resulta em `1`.",
     "clipSelection": "Primeiro, posicione o cursor em uma das extremidades do texto. Amplie a seleção com {editKeys}. Pressione {ok} e escolha {copyAction} ou {cutAction}. Para cancelar, pressione {back}.",

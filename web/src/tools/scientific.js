@@ -681,9 +681,11 @@ export function initScientificTool({
           (replace || startsCalculation(text)))
         text = chainAnswer() + text.replace(/^×/, "*").replace(/^÷/, "/").replace(/^−/, "-");
       if (wrapNext && !erase) {
-        mathEditor.wrapFollowing();
         wrapNext = false;
-        return mathEditor.insert(conversion ? catalogConversionInput(text, field) : text, { entry });
+        // Only a function or template can take the following operand.
+        // A digit or an operator must not replace an entire fraction.
+        const beforeWrap = conversion || text.includes("□") || text === "^2" ? mathEditor.wrapFollowing() : undefined;
+        return mathEditor.insert(conversion ? catalogConversionInput(text, field) : text, { entry, beforeWrap });
       }
       if (conversion) {
         const answer = replace ? chainAnswer() : "";

@@ -193,6 +193,7 @@
     "signs": "Dans `1e−3` et `1e-3`, le signe fait partie de l’exposant. Les deux saisies donnent `0.001`. Pour soustraire trois au nombre d’Euler, tapez `e − 3`.",
     "implicitTitle": "Multiplication devant une parenthèse",
     "implicit": "Dans {calculate}, {sheet} et {recursion}, `6/2(1+2)` donne `1` car la calculatrice regroupe d’abord `2(1+2)`. Tapez `6/2*(1+2)` pour effectuer la division en premier et obtenir `9`.",
+    "nestedCursor": "Essayez {nestedRoot}. La flèche fait sortir le curseur de l’exposant. Ainsi, `+16` reste sous le radical et le résultat est `5`. Saisissez `1 + 7/6` avec la touche de fraction. Quand le curseur est juste après le `6` du dénominateur, appuyez sur {wrapFraction} pour placer uniquement la fraction sous la racine carrée. Dans une borne d’intégration vide, {deleteKey} préserve les autres saisies.",
     "mixedEntry": "Appuyez sur {shift}, puis sur {fractionName}. Saisissez la partie entière, puis appuyez sur {nextPart} pour le numérateur et sur {below} pour le dénominateur. Appuyez de nouveau sur {nextPart} pour sortir de la fraction.",
     "grouping": "`2¼` signifie `2 + 1/4`. Les parenthèses regroupent les deux parties dans la ligne de saisie. Si vous tapez `6/(2/3)`, vous obtenez `9`. Sans ces parenthèses, `6/2/3` donne `1`.",
     "clipSelection": "Placez d’abord le curseur à une extrémité du texte. Étendez la sélection avec {editKeys}. Appuyez sur {ok} et choisissez {copyAction} ou {cutAction}. Pour annuler, appuyez sur {back}.",
