@@ -1859,7 +1859,7 @@ export function initScientificTool({
       // Start a list of settings at the top. Only a group of alternatives
       // should open on the current value, never on an unrelated toggle.
       const chosen = settingsIndex() >= 0 && item.items.every(it => typeof it.pressed === "boolean")
-        ? item.items.findIndex(it => it.pressed) : -1;
+        ? item.items.findIndex(it => it.pressed) : item.items.findIndex(it => it.present);
       frame(item.section ?? "menu", item.label, item.items, true, Math.max(0, chosen));
       return;
     }
@@ -2347,13 +2347,15 @@ export function initScientificTool({
     }
   }
   function openChoices(control) {
+    const options = [...control.options].filter((o) => !o.disabled);
+    const present = control.selectedOptions[0];
     frame(
       "menu",
       control.closest("label")?.querySelector("span")?.textContent || t("sci.operation"),
-      [...control.options]
-        .filter((o) => !o.disabled)
+      options
         .map((o) => ({
           label: o.textContent,
+          present: o === present,
           run: () => {
             control.value = o.value;
             control.dispatchEvent(new Event("change", { bubbles: true }));
@@ -2361,6 +2363,9 @@ export function initScientificTool({
             focusWithoutSoftKeyboard(control);
           },
         })),
+      true,
+      // Open on the present choice, so that a second OK keeps it. Long lists end in "…".
+      Math.max(0, options.length > LCD_OPTION_KEYS.length ? Math.min(20, options.indexOf(present)) : options.indexOf(present)),
     );
   }
   content.addEventListener("mousedown", (ev) => {

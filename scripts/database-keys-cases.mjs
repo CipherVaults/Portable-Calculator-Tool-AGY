@@ -173,6 +173,19 @@ export function databaseKeyCases(page) {
       const { where, chosen, text } = await look();
       return verdict([where, chosen, text, await stored()], ["page", "Variable", "A", nothing]);
     }],
+    "letter-twice": ["OK pressed twice on Variable keeps the letter", async () => {
+      await gold();
+      await go("Variable");
+      await keys("ok 5 ok ok");
+      return verdict([(await look()).text, await stored()], ["E", nothing]);
+    }],
+    "letter-late": ["OK keeps a letter from the end of the list, such as X", async () => {
+      await gold();
+      await go("Variable");
+      // The 21st line of the list opens U to Z. X is the fourth of them.
+      await keys("ok" + " down".repeat(20) + " ok 4 ok ok ok");
+      return verdict([(await look()).text, await stored()], ["X", nothing]);
+    }],
     "letter-tap": ["A tap stores once, and OK after it goes back to the table", async () => {
       await gold();
       await button("Store to variable");
