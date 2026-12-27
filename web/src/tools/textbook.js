@@ -159,6 +159,9 @@ export function textbookExpression(source, editable = false) {
     }
     left = ranged(left, begin, pos, 100);
     if (editable && grouped) left.dataset.mathGroupBody = "true";
+    // A suffix outside the exponent box applies to the whole mantissa.
+    // Parenthesized subexpressions still use the ordinary precedence.
+    if (minPower === 33) return left;
     while (pos < tokens.length) {
       const op = tokens[pos];
       if (op === "°") {
@@ -175,7 +178,7 @@ export function textbookExpression(source, editable = false) {
         left = ranged(bookRow(...parts), begin, pos, 31);
         continue;
       }
-      if (op === "!" || op === "%") {
+      if (op === "!" || op === "%" || op === "²" || op === "³") {
         pos++;
         left = ranged(bookRow(left, op), begin, pos, 60);
         continue;

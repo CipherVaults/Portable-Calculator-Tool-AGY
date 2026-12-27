@@ -29,6 +29,10 @@ pub const MAX_TOKENS: usize = 1024;
 /// Maximum recursion / nesting depth (parentheses, unary/power chains, function calls).
 pub const MAX_PAREN_DEPTH: usize = 64;
 
+// The exponent of a mantissa is one signed operand. It may contain
+// an expression in parentheses, but a following operator acts on aᴇn.
+const DECIMAL_EXPONENT_PRIORITY: u8 = 13;
+
 /// Ans or a stored letter. `exact` is present only when the value is proven,
 /// never because its rounded digits look like a fraction.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -849,7 +853,12 @@ impl<'a> Parser<'a> {
                 let op = token.kind.clone();
                 let start = token.span.start;
                 self.pos += 1;
-                let (value, rhs) = self.expression(9, depth + 1)?;
+                let operand_minimum = if minimum > DECIMAL_EXPONENT_PRIORITY {
+                    minimum
+                } else {
+                    9
+                };
+                let (value, rhs) = self.expression(operand_minimum, depth + 1)?;
                 let span = CalcSpan {
                     start,
                     end: rhs.end,
@@ -875,8 +884,12 @@ impl<'a> Parser<'a> {
                 };
                 (result, span)
             }
-            _ => self.parse_postfix(depth)?,
+            _ => self.parse_primary(depth)?,
         };
+        if minimum > DECIMAL_EXPONENT_PRIORITY {
+            return Ok((left, span));
+        }
+        (left, span) = self.apply_postfix(left, span)?;
         while let Some(next) = self.peek() {
             if let TokenKind::Conversion(from, to) = &next.kind {
                 if minimum > 6 {
@@ -895,7 +908,7 @@ impl<'a> Parser<'a> {
                 TokenKind::Star => (5, "×", false),
                 TokenKind::Slash => (5, "÷", false),
                 TokenKind::Caret => (12, "^", false),
-                TokenKind::DecimalExponent => (13, "ᴇ", false),
+                TokenKind::DecimalExponent => (DECIMAL_EXPONENT_PRIORITY, "ᴇ", false),
                 TokenKind::FractionBar => (11, "÷", false),
                 TokenKind::Relation(op) => (3, op.as_str(), false),
                 TokenKind::Ident(name) if is_infix_ident(name) => {
@@ -1061,12 +1074,18 @@ impl<'a> Parser<'a> {
                 ),
             );
             left = result;
+            if op == "ᴇ" {
+                (left, span) = self.apply_postfix(left, span)?;
+            }
         }
         Ok((left, span))
     }
 
-    fn parse_postfix(&mut self, depth: usize) -> Result<(EvalVal, CalcSpan), CalcError> {
-        let (mut val, mut span) = self.parse_primary(depth)?;
+    fn apply_postfix(
+        &mut self,
+        mut val: EvalVal,
+        mut span: CalcSpan,
+    ) -> Result<(EvalVal, CalcSpan), CalcError> {
         while let Some(tok) = self.peek() {
             match tok.kind {
                 TokenKind::Bang => {
