@@ -75,6 +75,8 @@ export function instrumentSettingItems(s, apply) {
       entry("resetPlot", t("lcd.resetPlot"), null, true),
     ],
   });
+  // Last in every app, so that no earlier setting changes its shortcut.
+  items.push(toggle("holdDelete", t("lcd.holdDelete"), s.holdDelete));
   return items;
 }
 

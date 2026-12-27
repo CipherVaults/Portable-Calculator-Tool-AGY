@@ -133,7 +133,7 @@ export function initScientificTool({
   surface = "main",
 }) {
   const card = byId("card-scientific");
-  const hw = mountInstrumentHardware(card, dispatch);
+  const hw = mountInstrumentHardware(card, dispatch, eraseTarget);
   const { lcd, viewport, status, softbar } = hw;
   let lastDeckInputWasTouch = false;
   function isTouchHandheld() {
@@ -240,6 +240,7 @@ export function initScientificTool({
     complexMode = "real",
     resultFormat = "exact",
     showOptionNumbers = true,
+    holdDelete = true,
     confirmGraphWindow = true;
   let ans = "0",
     canonical = "0",
@@ -410,6 +411,7 @@ export function initScientificTool({
         complexMode,
         resultFormat,
         showOptionNumbers,
+        holdDelete,
         lcdFont: screenStyle.font,
         lcdSize: screenStyle.size,
         lcdLight: screenStyle.light,
@@ -2584,7 +2586,7 @@ export function initScientificTool({
   function screenOptions() {
     return {
       ...screenStyle,
-      numbers: showOptionNumbers,
+      numbers: showOptionNumbers, holdDelete,
       start: getStartScreen(), startError,
       angle: activeAngle(),
       number: numberFormat, policy: policyLabel(),
@@ -2697,6 +2699,7 @@ export function initScientificTool({
         });
         return;
       case "numbers": showOptionNumbers = value; break;
+      case "holdDelete": holdDelete = value; break;
       case "exponent": exponentKey = value; break;
       case "format": formatKey = value; break;
       case "window": confirmGraphWindow = value; break;
@@ -2912,6 +2915,21 @@ export function initScientificTool({
   // A single AC on a restored blank draft must never erase the worksheet.
   // Only a second consecutive AC can clear it. TOOLS also offers confirmation.
   let clearArmedUntil = 0;
+
+  // Ordinary editing only. SHIFT+DEL is INS, ALPHA has its own keys, and menus, dialogs,
+  // result lists, a list cell or a pending EXE get one action per press.
+  function eraseTarget() {
+    if (modifier || clipAnchor !== null || lcdScreenStack.length || !isToolActive() ||
+        waitingForAnswer() || document.activeElement?.dataset.statCell ||
+        document.querySelector(".modal-backdrop:not(.hidden)")) return null;
+    if (app === "calculate" && tab !== "worksheet") return null;
+    const field = activeField();
+    if (!field || !["text", "search", "textarea"].includes(field.type) || field.disabled || field.readOnly ||
+        (field !== expression && !field.getClientRects().length)) return null;
+    // A tap still belongs to this field when repeat is off or the caret starts at zero.
+    return { field, repeat: holdDelete && field.value.length > 0 && field.selectionEnd > 0 };
+  }
+
   function dispatch(key, meta = null) {
     const repeatClear = key === "ac" && performance.now() < clearArmedUntil;
     clearArmedUntil = 0;
@@ -3844,6 +3862,7 @@ export function initScientificTool({
     resultFormat = o.resultFormat;
     approximateDisplay = c.approximate === true;
     showOptionNumbers = o.showOptionNumbers ?? true;
+    holdDelete = o.holdDelete !== false;
     screenStyle = {
       font: o.lcdFont ?? displayDefaults.font,
       size: o.lcdSize ?? displayDefaults.size,

@@ -196,6 +196,7 @@ export function renderBook(ctx) {
           p(c.check) + screen("percent", "80 → 100 · +25%", app("percent.change.title")) +
           h("which", c.choose) + p(c.body) + p(c.tip) + p(c.negative) +
           h("rate", app("percent.change.digits")) +
+          p(c.short, { part: app("nav.percent"), digits: app("percent.change.digits"), copy: app("action.copy") }) +
           p(c.precision, { digits: app("percent.change.digits") }) +
           screen("percent-small", "1000000 → 1000001 · +" + formatLocaleScalarInput("0.0001", lang) +
             (lang === "ar" ? "٪" : "%"), app("percent.change.title")) +
@@ -250,7 +251,7 @@ export function renderBook(ctx) {
             [key("5"), esc(app("lcd.optionNumbers")), onOff],
             [key("6"), math("×10ˣ"), math("×10^(□) · a ᴇ n · (a × 10ⁿ)")],
             [key("7"), key("FORMAT"), appList(["sci.exactToggle", "sci.format"])],
-          ]) + p(c.options) + h("angle", mapped.angle) + p(c.test) +
+          ]) + p(c.options) + p(c.hold, { hold: app("lcd.holdDelete") }) + h("angle", mapped.angle) + p(c.test) +
           '<div class="reader-pair">' + shoot("start", app("lcd.startScreen"), "0") +
             shoot("deg", mapped.angle, "2") + '</div>' +
           table(u.defaults, [u.control, u.validRange, "sin(30)"], [
