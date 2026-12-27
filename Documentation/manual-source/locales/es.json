@@ -108,6 +108,7 @@
     "body": "Introduce primero el valor inicial. La tasa es `(nuevo − inicial) ÷ inicial × 100`. La flecha indica la diferencia en unidades. Cada segmento de la barra equivale a diez puntos porcentuales, hasta un máximo del 100 %. Los botones de porcentaje aplican la tasa al valor inicial y rellenan el nuevo. Si dejas vacío el valor original, estos botones usan `100`.",
     "negative": "Al pasar de `−100` a `−80`, el valor aumenta en `20`. Al dividir por el valor inicial negativo se obtiene `−20%`. La calculadora muestra el signo de la tasa y explica por qué los signos son opuestos.",
     "precision": "Al pasar de `1000000` a `1000001`, la variación es del `+0,0001%`. Con dos decimales parecería cero. Abre {digits} para ver la tasa calculada con hasta 34 cifras significativas. Si el valor inicial es positivo, la sección se abre sola cuando el redondeo ocultaría la variación.",
+    "short": "En {part}, `500` de `7000` aparece como `≈ 7,14%`. El signo ≈ indica un valor redondeado. Los valores muy largos usan una potencia de diez, como `1e+22%`. Abre {digits} para ver el valor completo. {history} y {copy} conservan todas las cifras.",
     "record": "Usa {copy} para copiar la tasa con su signo. En {history}, abre `≡` junto a un cálculo de porcentajes y elige {steps} para copiar los pasos guardados. Las entradas anteriores conservan su resultado. Elige `↺` para volver a calcular con los datos guardados.",
     "tip": "Los ejemplos siguen el orden de entrada del formulario. Con un valor inicial cero la variación porcentual es indefinida. Para el recargo divide el beneficio por el coste. Para el margen divídelo por el precio de venta.",
     "check": "Una entrada pasa de 80 a 100. La subida es 20 sobre 80, un 25 %. Intercambia los precios. La bajada es 20 sobre 100, un 20 %.",
@@ -164,6 +165,7 @@
     "test": "Abre {angle} y elige DEG. Calcula el seno de 30. Debe dar {decimal}. En RAD, el mismo número representa 30 radianes. Restablece tu unidad anterior tras la prueba.",
     "wake": "Pulsa {shift} y después {ac} para apagar la pantalla. Aparece brevemente el logotipo de PCT con los colores de la calculadora. Las teclas aún se mueven y pueden sonar, pero solo ON ejecuta una orden. Pulsa ON en cualquier momento para abrir la pantalla de inicio elegida. Cambiar de espacio de trabajo conserva tu trabajo.",
     "check": "Prueba FIX 2 con {third}. Verás dos decimales. Con SCI 2 verás dos cifras significativas. ENG usa exponentes de diez en pasos de tres. Vuelve a NORM 1 al terminar.",
+    "hold": "Mantén pulsado DEL (`⌫`) para seguir borrando. Tras una breve pausa quita un elemento cada vez, hasta que sueltes la tecla o llegues al inicio del texto. Desactiva {hold} al final de los ajustes si prefieres un solo borrado por pulsación. {shift} y después DEL sigue siendo INS.",
     "options": "Activa los números de opción para aprender los atajos. Elige si {format} cambia directamente o abre un menú. Con una gráfica activa se muestran opciones para ajustar ejes, cuadrícula y etiquetas."
   },
   "worksheet-lists": {

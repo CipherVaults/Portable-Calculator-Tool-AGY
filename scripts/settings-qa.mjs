@@ -34,6 +34,7 @@ import { verifyGraphLines } from "./graph-lines-qa.mjs";
 import { verifyGraphRows } from "./graph-rows-qa.mjs";
 import { verifyGraphCorrection } from "./graph-correction-qa.mjs";
 import { verifyLcdSettings } from "./lcd-settings-qa.mjs";
+import { verifyHoldDelete } from "./hold-delete-qa.mjs";
 import { verifyCompanionModes } from "./companion-mode-qa.mjs";
 import { verifyCompanionNavigation } from "./companion-navigation-qa.mjs";
 import { verifyComposition } from "./composition-qa.mjs";
@@ -340,6 +341,7 @@ async function checkBrowserContexts() {
   await runBrowserGroups("Settings", [
     checkSharedProfile,
     () => verifyLcdSettings(browser, server),
+    () => verifyHoldDelete(browser, server),
     () => verifyFunctionRecall(browser, server),
     () => verifySurfaces(browser, server.url),
     () => verifyStartupRecovery(browser, server),
