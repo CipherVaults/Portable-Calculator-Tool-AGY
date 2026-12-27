@@ -3201,6 +3201,18 @@ export function initScientificTool({
   }
   // The typeset expression, editable source and spoken version describe
   // one line. Copy it once in the syntax accepted by the calculator.
+  function answerText(screen) {
+    // A typeset fraction may occupy two lines. Its single-line label
+    // carries the division sign and the row boundaries of a matrix.
+    // Read only the visible answer, without replacing nodes on the LCD.
+    const text = screen.innerText;
+    const exact = screen.querySelector(".vector-exact[aria-label], .matrix-scroll > .book-matrix[aria-label]");
+    if (!exact?.getClientRects().length) return text;
+    const layout = exact.innerText.trim();
+    const label = exact.getAttribute("aria-label");
+    if (!layout || !label || !text.startsWith(layout)) return text;
+    return label + text.slice(layout.length);
+  }
   async function copyScreenText() {
     const worksheet = !overlay && sheet.parentElement === content && !sheet.hidden;
     let text;
@@ -3218,7 +3230,7 @@ export function initScientificTool({
       ].filter(Boolean).join("\n");
     } else {
       // A menu covers the previous worksheet. Never copy through it.
-      text = byId("sciScreenText")?.value ?? (overlay || content).innerText;
+      text = byId("sciScreenText")?.value ?? answerText(overlay || content);
     }
     snapshot = text.length <= 4096 ? text : text.slice(0, 4095).replace(/[\uD800-\uDBFF]$/, "") + "…";
     // Pasting the screen's consecutive lines into one field could join

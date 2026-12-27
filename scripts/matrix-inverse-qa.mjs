@@ -22,6 +22,8 @@ async function check(browser, server, run, lang = "en", phone = false) {
   try {
     await page.addInitScript(() => {
       window.inverseCalls = [];
+      Object.defineProperty(navigator, "clipboard", { configurable: true,
+        value: { writeText: async text => { window.copiedInverse = text; } } });
       const send = Worker.prototype.postMessage;
       Worker.prototype.postMessage = function (message, ...rest) {
         if (message.op === "calc.matrix") window.inverseCalls.push(JSON.parse(message.req));
@@ -80,12 +82,18 @@ async function check(browser, server, run, lang = "en", phone = false) {
 
 export async function verifyInverseKeys(browser, server) {
   for (const [lang, phone] of [["en", false], ["de", true], ["ar", true], ["ja", true]]) {
-    await check(browser, server, async ({ key, open, field, cells, answer, primary, calls, bank, language }) => {
+    await check(browser, server, async ({ page, key, open, field, cells, answer, primary, calls, bank, language }) => {
       await open();
       assert.equal(await field("size").inputValue(), "2");
       assert.equal(await field("matrixMode").inputValue(), "real");
       await key("2", "exe", "1", "exe", "1", "exe", "2", "exe");
       await answer.waitFor();
+      assert.deepEqual(await cells(), fractions, lang);
+      const drawn = await primary.locator("[role=math]").first().getAttribute("aria-label");
+      await key("shift", "exp10");
+      await page.waitForFunction(() => window.copiedInverse);
+      const copy = await page.evaluate(() => window.copiedInverse);
+      assert.equal(copy.split("\n")[0], drawn, lang + " keeps every matrix fraction in one line");
       assert.deepEqual(await cells(), fractions, lang);
       assert.deepEqual(await calls(), [{ action: "inverse", a: original }]);
       assert.ok(await primary.evaluate(n => n.scrollWidth <= n.clientWidth + 1), "Fractions should fit");
