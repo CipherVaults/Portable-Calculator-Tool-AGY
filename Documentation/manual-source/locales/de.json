@@ -450,6 +450,7 @@
     "title": "Elemente und Konstanten",
     "body": "Öffnen Sie die Datenbank über HOME. Ein Element zeigt Atomgewicht, Elektronenkonfiguration und Stoffgruppe. Suchen Sie nach Symbol, Name oder Ordnungszahl. Die Gewichtssuche beginnt beim eingegebenen Mindestwert. Mit + vergrößern Sie die Tabelle.",
     "tip": "Eine Konstante zeigt Wert, Einheit und Unsicherheit. Der Stern speichert den Eintrag im persönlichen Fach. Eigene Werte lassen sich speichern und zurücksetzen. Wählen Sie vor dem Übertragen A–Z oder eine Zelladresse. Einfügen übernimmt den Wert ins Rechenfenster.",
+    "keys": "Auf der Seite eines Elements oder einer Konstante wählt {chooseKeys} eine Schaltfläche, {ok} oder {exe} drückt sie. Im Zellenfeld führt {ok} nur zu {cellStore} weiter. Beim Bearbeiten eines Werts speichert {ok}, {back} bricht ab. Ist nichts gewählt, führt {ok} oder {back} zurück zur Tabelle oder Liste.",
     "details": "Übertrage alle 118 Elemente in einem Schritt ins Tabellenblatt. Jede Zeile enthält Ordnungszahl, Symbol, Elektronenkonfiguration und Atomgewicht. Prüfe vorher das Ziel.",
     "test": "Suche nach {gold}. Gold hat die Ordnungszahl 79. Die Suche nach 79 sollte zum selben Element führen. Die Atommasse ist eine andere Eigenschaft.",
     "check": "Vergleiche vor dem Einfügen einer Konstanten ihre Einheit mit denen deines Terms. Hast du einen Wert angepasst, prüfe ihn vor der Wiederverwendung in deiner Sammlung. Zurücksetzen ersetzt deinen Wert."

@@ -450,6 +450,7 @@
     "title": "Elementos e constantes",
     "body": "Abra o banco de dados em HOME. Selecione um elemento para ver peso atômico, configuração eletrônica e série química. Pesquise por nome, símbolo ou número atômico. A busca por peso começa no mínimo informado. Amplie a tabela com +.",
     "tip": "A constante mostra valor, unidade e incerteza. A estrela guarda a ficha na gaveta pessoal. Salve um valor próprio ou restaure o publicado. Escolha A–Z ou digite o endereço da célula antes da transferência. Inserir envia o valor para Calcular.",
+    "keys": "Na página de um elemento ou de uma constante, {chooseKeys} seleciona um botão e {ok} ou {exe} o pressiona. No campo da célula, {ok} apenas passa para {cellStore}. Ao editar um valor, {ok} salva e {back} cancela. Se nada estiver selecionado, {ok} ou {back} volta à tabela ou à lista.",
     "details": "Transfira os 118 elementos para a planilha de uma só vez. Cada linha traz número atômico, símbolo, configuração eletrônica e peso atômico. Confira o destino antes de transferir.",
     "test": "Pesquise {gold}. O número atômico do ouro é 79. Pesquisar 79 deve levar ao mesmo elemento. Massa atômica é outra propriedade.",
     "check": "Antes de inserir uma constante, compare a unidade dela com as da expressão. Se alterou um valor salvo, consulte a gaveta antes de usá-lo de novo. A redefinição substitui o seu valor."

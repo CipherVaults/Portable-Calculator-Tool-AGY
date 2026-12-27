@@ -450,6 +450,7 @@
     "title": "Elements and constants",
     "body": "Open Database from HOME. Select an element to see its atomic weight, electron configuration and chemical series. Search by symbol, name or atomic number, or select weight to find values at or above your entry. Use + to enlarge the grid.",
     "tip": "Select a constant to read its value, unit and uncertainty. A star saves the record in My Drawer. Save a personal value or reset it to its published value. Select A–Z or enter a cell address before transferring the number. Insert sends it to Calculate.",
+    "keys": "On the page of an element or constant, {chooseKeys} selects a button, and {ok} or {exe} presses it. In the cell box, {ok} only moves on to {cellStore}. While you edit a value, {ok} saves and {back} cancels. With nothing selected, {ok} or {back} returns to the table or list.",
     "details": "Transfer all 118 elements to the sheet in one action. The 118 rows each contain the atomic number, symbol, electron configuration and atomic weight. Check the destination before transfer.",
     "test": "Search for {gold}. Gold has atomic number 79. A search for 79 should bring you to the same element. Atomic weight is a different property.",
     "check": "Before inserting a constant, compare its unit with the units in your expression. If you changed a saved value, check your drawer before reusing it. A reset replaces your value."
