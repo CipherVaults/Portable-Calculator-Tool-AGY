@@ -677,6 +677,58 @@ async function replaceInline({ page, tap, expr, sheet, committed, expectSelected
   await checkSheet(sheet, [1, 2, 3]);
 }
 
+
+async function factorKeys({ tap, expr, committed, submit, page, state }) {
+  const a = ["alpha", "var-x"], b = ["alpha", "fraction"], e = ["alpha", "square"];
+  const sign = ["shift", "minus"], arrow = ["shift", "var-x"], pi = ["shift", "7"];
+  let count = 0;
+  const line = async (source, expected, ...keys) => {
+    await tap("ac", ...keys);
+    assert.equal(await expr.inputValue(), source);
+    await tap("exe");
+    const saved = await committed(++count, source);
+    assert.equal(saved.worksheet.at(-1).source, source);
+    const value = saved.calculator.ans;
+    if (typeof expected === "string") assert.equal(value, expected, source);
+    else assert(Math.abs(Number(value) - expected) <= 4e-14, source + " gave " + value);
+  };
+  await line("-2^2", "-4", ...sign, "2", "square");
+  await line("(-2)^2", "4", "open", ...sign, "2", "close", "square");
+  await line("-3^(4)", "-81", ...sign, "3", "power", "4");
+  await line("10+-3^2", "1", "1", "0", "plus", ...sign, "3", "square");
+  await line("5→A", "5", "5", ...arrow, ...a);
+  await line("πA^2", 25 * Math.PI, ...pi, ...a, "square");
+  await line("-A^2", "-25", ...sign, ...a, "square");
+  await line("2π^2", 2 * Math.PI ** 2, "2", ...pi, "square");
+  await line("3→A", "3", "3", ...arrow, ...a);
+  await line("((4)/(3))πA^(3)", 36 * Math.PI, "fraction", "4", "down", "3", "right", ...pi, ...a, "power", "3");
+  await line("4→E", "4", "4", ...arrow, ...e);
+  await line("2 E+3", "11", "2", ...e, "plus", "3");
+  await line("2 E-1", "7", "2", ...e, "minus", "1");
+  await line("1/2 E", "0.125", "1", "divide", "2", ...e);
+  assert.equal((await submit("2E+3", ++count)).calculator.ans, "2000");
+  await line("6→B", "6", "6", ...arrow, ...b);
+  await line("A B", "18", ...a, ...b);
+  await line("2→x", "2", "2", ...arrow, "var-x");
+  await line("A x^2", "12", ...a, "var-x", "square");
+  // Selecting a signed literal deliberately squares the entire selection.
+  await expr.fill("-7");
+  await expr.selectText();
+  await tap("square");
+  assert.equal(await expr.inputValue(), "(-7)^2");
+  await tap("exe");
+  const before = await committed(++count, "(-7)^2");
+  assert.equal(before.calculator.ans, "49");
+  await page.reload();
+  await page.waitForSelector("html[data-engine-ready=true]");
+  assert.deepEqual((await state()).worksheet, before.worksheet);
+}
+
+export async function verifyFactorKeys(browser, server) {
+  await runCase(browser, server, factorKeys);
+  await runCase(browser, server, factorKeys, { phone:true, lang:"ar", theme:"retro" });
+}
+
 export async function verifyInlineReplacement(browser, server) {
   await runCase(browser, server, replaceInline);
   await runCase(browser, server, replaceInline, { phone: true, edit: true, lang: "ar", theme: "retro" });
@@ -693,6 +745,7 @@ export async function verifyLcdWorksheet(browser, server) {
       () => runCase(browser, server, task, { phone: true, edit: true }),
     ]),
     () => verifyAlphaRegisterKeys(browser, server),
+    () => verifyFactorKeys(browser, server),
     () => verifyInlineReplacement(browser, server),
     () => runCase(browser, server, ansAndEngineering, { phone: true }),
     () => runCase(browser, server, formatAndPrecision),

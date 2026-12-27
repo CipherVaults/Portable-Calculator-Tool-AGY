@@ -2651,7 +2651,7 @@ export function initScientificTool({
       ...scalar.map((id) => ({
         label: id + "   " + (symbols.get(id) ?? "—"),
         items: [
-          { label: t("lcd.insert"), run: () => insert(id) },
+          { label: t("lcd.insert"), run: () => insert(id, false, "register") },
           {
             label: id + " ← Ans",
             run: () => {
@@ -2700,7 +2700,7 @@ export function initScientificTool({
         label: "List 1–26", section: "list-slots",
         items: scalar.map((_, i) => ({ label: "List " + (i + 1), run: () => insert("List " + (i + 1)) })),
       },
-      { label: "Ans   " + ans, run: () => insert("Ans") },
+      { label: "Ans   " + ans, run: () => insert("Ans", false, "register") },
       ...(getMemoryBank()?.slots || []).map((s, i) => ({
         label: "M" + (i + 1) + "   " + s.value,
         run: () => insert(s.value),
@@ -3410,7 +3410,7 @@ export function initScientificTool({
       const i = LCD_ALPHA_KEYS.indexOf(key),
         token = i >= 0 ? String.fromCharCode(65 + i) : { decimal: " ", exp10: '"', format: "Ans" }[key];
       if (token !== undefined) {
-        insert(token);
+        insert(token, false, "register");
         if (modifier === "alpha") modifier = "";
         drawChrome();
         return;
@@ -3442,7 +3442,7 @@ export function initScientificTool({
       } else if (key === "exe") {
         evaluate(true, null, true);
       } else if (LCD_SECOND[key]) {
-        const entry = { radical: "index", power: "base", minus: "negative", sin: "trig", cos: "trig", tan: "trig" }[key];
+        const entry = { radical: "index", power: "base", minus: "negative", "1": "register", sin: "trig", cos: "trig", tan: "trig" }[key];
         // Other workspaces take ordinary expressions, without worksheet syntax.
         const token = key === "plus" && activeField() === expression ? "°" : LCD_SECOND[key];
         insert(token, false, entry);
@@ -3582,7 +3582,10 @@ export function initScientificTool({
     }
     const decimal = key === "decimal" ? decimalKeyText(activeField()) : null;
     const token = variable ?? decimal ?? LCD_PRIMARY[key] ?? (/^\d$/.test(key) ? key : null);
-    if (token !== null) insert(token, false, ["sin", "cos", "tan"].includes(key) ? "trig" : null);
+    if (token !== null) {
+      const entry = key === "var-x" ? "register" : ["sin", "cos", "tan"].includes(key) ? "trig" : null;
+      insert(token, false, entry);
+    }
   }
   document.addEventListener("keydown", (ev) => {
     if (

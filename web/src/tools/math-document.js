@@ -9,6 +9,18 @@ import { normalizeExpressionNumbers } from "../locale-number.js";
 // the scope of a leading minus, division, or a following power.
 export const fractionTemplate = "((□)/(□))";
 
+// A letter chosen from the keypad is a complete token. Use a space only
+// where the lexer could combine it with an adjacent identifier or parse
+// a typed E as an exponent. An explicit × would change 1 ÷ 2E to (1÷2)×E.
+// Text pasted or typed directly keeps its own tokens (e.g. 2E+3).
+export function registerEntry(source, start, end, token) {
+  if (!/^(?:[A-Zxr]|Ans)$/.test(token)) return token;
+  const before = source[start - 1] ?? "", after = source[end] ?? "";
+  const separate = /[A-Za-z_]/.test(before) ||
+    (token === "E" && /[\p{Nd}.٫,]/u.test(before));
+  return (separate ? " " : "") + token + (/[A-Za-z_\p{Nd}]/u.test(after) ? " " : "");
+}
+
 // Slot offsets refer to the editable UTF-16 source. The same source can be pasted,
 // copied, restored from history, or assembled by inserting templates on the deck.
 export function mathDocument(source) {
@@ -253,13 +265,13 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
     if (s.result) restoreResult?.(s.result);
     return true;
   }
-  function preceding(at) {
+  function preceding(at, minimum = 25) {
     const nodes = Array.from(view.querySelectorAll("[data-math-rank]"))
-      .filter((n) => Number(n.dataset.mathEnd) === at && Number(n.dataset.mathRank) >= 25)
+      .filter((n) => Number(n.dataset.mathEnd) === at && Number(n.dataset.mathRank) >= minimum)
       .sort((a, b) => Number(a.dataset.mathStart) - Number(b.dataset.mathStart));
     if (nodes.length) return Number(nodes[0].dataset.mathStart);
     const prefix = normalizeExpressionNumbers(field.value.slice(0, at));
-    const match = /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$|[A-Za-z_][A-Za-z_0-9]*$/u.exec(prefix);
+    const match = /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$|[A-Za-z_][A-Za-z_0-9]*$|[πθ]$/u.exec(prefix);
     return match?.index ?? at;
   }
   // While the whole-number box is empty, its minus belongs to the
@@ -368,7 +380,9 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
     }
     const fraction = template === fractionTemplate,
       power = template === "^(□)" || template === "^2";
-    if (!erase && !replace && a === b && (fraction || power)) a = preceding(a);
+    // A bare power attaches to the last factor, not its sign or an
+    // implied coefficient. An explicit selection still wraps as a unit.
+    if (!erase && !replace && a === b && (fraction || power)) a = preceding(a, power ? 30 : 25);
     if (!erase && !replace && a === b && template === mixedTemplate) {
       const before = preceding(a);
       const part = normalizeExpressionNumbers(field.value.slice(before, a));
@@ -380,13 +394,15 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
         /^[+-][0-9]+$/.test(normalizeExpressionNumbers(field.value.slice(a, b)))) a++;
     let chosen = replace ? "" : field.value.slice(a, b);
     if (chosen === "□") chosen = "";
+    if (entry === "register" && !replace)
+      template = registerEntry(field.value, a, b, template);
     // Close trig explicitly unless wrapping a selected operand.
     let text = entry === "trig" && !chosen ? template.replace("□)", "") : template;
     if (power) {
       // Group multi-term bases and signed literals to keep power precedence exact.
       const group = chosen.startsWith("(") && chosen.endsWith(")") &&
         view.querySelector('[data-math-rank="100"][data-math-start="' + a + '"][data-math-end="' + b + '"]');
-      const base = group || (chosen && /^(?:[\w.]+|\([^()]*\))$/u.test(chosen))
+      const base = group || (chosen && /^(?:[\w.]+|π|θ|\([^()]*\))$/u.test(chosen))
         ? chosen : "(" + (chosen || "□") + ")";
       text = base + template;
     } else if (!erase && chosen && text.includes("□")) {
