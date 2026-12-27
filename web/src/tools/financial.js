@@ -2,6 +2,7 @@ import { FINANCE_MODES, financeFieldLabel } from "./instrument-directory.js";
 import { bindDecimalInput, el, focusableWithin, updateDraftText, trackDraftComposition } from "../dom.js";
 import { SVG_NS } from "../icons.js";
 import { engineCall } from "../engine.js";
+import { parseCoefficient, resolveCoefficient, translateCoefficient } from "./scientific-coefficients.js";
 import { t, normalizeAsciiDigits, localizeDigits, calcErrorMessage, getCurrentLocale, normalizeLocale, isRtlLocale } from "../i18n.js";
 import { formatLocaleScalarInput, parseLocalizedNumber, splitLocalizedList, translateNumberDraft } from "../locale-number.js";
 
@@ -123,6 +124,12 @@ function financeValue({ state, locales }, key) {
   const text = String(state[key] ?? "").trim();
   if (!financialNumericField(key)) return normalizeAsciiDigits(text);
   const { ok, empty, canonical } = parseLocalizedNumber(text, locales.get(key));
+  // A loan can be carried into another mode or reopened in another locale.
+  // Keep compound entries in one grammar, without the invalid-draft marker.
+  if (!ok && key !== "flows") {
+    const source = translateCoefficient(text, locales.get(key), "en", 4096);
+    if (source?.locale === "en") return source.raw;
+  }
   if (!ok || empty) return "?" + text;
   return (/^[^e]*\.[^e]*$/i.test(canonical) ? canonical.replace(/\.?0+$/, "") : canonical).replace(/^(-?)0+(?=\d)/, "$1");
 }
@@ -183,6 +190,7 @@ const emptyReason = (emptied, mode, key) => mode === "amortization" && emptied.h
 
 function financialRequest(state, readList, locales, emptied) {
   const request = { mode: state.mode };
+  const coefficients = [];
   if (state.solve) request.solve = state.solve;
   for (const key of financeFields(state)) {
     const text = normalizeAsciiDigits(String(state[key]).trim());
@@ -212,14 +220,14 @@ function financialRequest(state, readList, locales, emptied) {
       }
       request[key] = date.iso;
     } else {
-      const parsed = parseLocalizedNumber(state[key], locales.get(key));
-      if (parsed.empty && emptied?.has(state.mode + "." + key))
+      if (!text && emptied?.has(state.mode + "." + key))
         throw fieldProblem(key, emptyReason(emptied, state.mode, key));
-      if (!parsed.ok || parsed.empty) throw Error(t(parsed.messageKey || "error.invalidNumber"));
-      request[key] = parsed.canonical;
+      const root = parseCoefficient(state[key], locales.get(key));
+      if (root.kind === "number") request[key] = root.value;
+      else coefficients.push([key, root]);
     }
   }
-  return request;
+  return { request, coefficients };
 }
 
 function financeSchedule(schedule) {
@@ -440,7 +448,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     result = null;
     for (const key of LOAN_FIELDS) {
       const value = computed.values[key];
-      state[key] = locales.has(key) ? formatLocaleScalarInput(value) : value;
+      state[key] = locales.has(key) ? loanInput(value) : value;
       if (locales.has(key)) locales.set(key, getCurrentLocale());
       emptied.delete("amortization." + key);
       origins.delete("amortization." + key);
@@ -472,9 +480,12 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
       el("p", { id }), el("bdi", { id: id + "-values", attrs: { dir: "ltr" } }), button,
     ]);
   }
+  function loanInput(value) {
+    return translateCoefficient(value, "en", getCurrentLocale(), 4096)?.raw ?? formatLocaleScalarInput(value);
+  }
   function loanValue(value) {
     const rounded = roundedAnswer(value);
-    return rounded ? "≈ " + formatLocaleScalarInput(rounded) : formatLocaleScalarInput(value);
+    return rounded ? "≈ " + formatLocaleScalarInput(rounded) : loanInput(value);
   }
   function drawOffer(form) {
     const block = form.querySelector(".financial-offer");
@@ -593,7 +604,8 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
       // A whole date moves to year-month-day, which reads the same everywhere.
       // Keep the order of an unfinished one until the user edits it.
       const next = FINANCE_DATES.has(key) ? translateDate(raw, previous, current)
-        : translateNumberDraft(raw, previous, current, key === "flows");
+        : key === "flows" ? translateNumberDraft(raw, previous, current, true)
+        : translateCoefficient(raw, previous, current, 4096) ?? translateNumberDraft(raw, previous, current);
       state[key] = next.raw;
       locales.set(key, next.locale);
       for (const form of forms.values()) {
@@ -920,7 +932,13 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
   async function calculate(save = true, show = save) {
     const current = ++ticket;
     try {
-      const request = financialRequest(state, readList, locales, emptied);
+      const { request, coefficients } = financialRequest(state, readList, locales, emptied);
+      // Resolve only after taking a complete input snapshot. Editing a field
+      // while a coefficient is pending cancels the entire old submission.
+      for (const [key, root] of coefficients) {
+        request[key] = await resolveCoefficient(root);
+        if (ticket !== current) return;
+      }
       const response = await engineCall("financial.calculate", request);
       if (ticket !== current) return;
       if (response.ok !== "true") {
