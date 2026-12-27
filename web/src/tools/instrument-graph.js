@@ -13,6 +13,7 @@ import { graphCorrection, graphErrorText, graphIssue, markGraphField } from "./g
 import { escapeCsvRow } from "../storage-core.js";
 import { normalizeAsciiDigits, localizeDigits, getCurrentLocale, getLocaleMeta, normalizeLocale } from "../i18n.js";
 import { normalizeExpressionNumbers, parseLocalizedFiniteNumber, formatLocaleScalarInput, translateNumberDraft } from "../locale-number.js";
+import { parseCoefficient, resolveCoefficient, translateCoefficient } from "./scientific-coefficients.js";
 import { placeSketch, bindSketch, sketchGeometry, sketchModes } from "./graph-sketch.js";
 import { bindPlotGesture, createRegionZoom, paintRegionZoom, zoomCoordinates, zoomEqualUnits, validZoomView } from "./graph-zoom.js";
 import { paintTraceLabels, paintCurveLabels, paintPlotTicks } from "./trace-labels.js";
@@ -522,7 +523,7 @@ function igPaint(canvas, doc, compact, allocation, picking = null, options = plo
 // original grammar until the user edits it, even after a session restore.
 function igTranslateDraft(key, raw, from, to) {
   if (!from || from === to || !raw.trim()) return { raw, locale: to };
-  const scalar = text => translateNumberDraft(text, from, to, false, 512);
+  const scalar = text => translateCoefficient(text, from, to, 512) ?? translateNumberDraft(text, from, to, false, 512);
   const fixed = key === "fixed";
   if (!fixed && key !== "xs" && key !== "params") return scalar(raw);
   const separator = fixed ? /([;；؛])/u : raw.includes(";") ? /(;)/ : /(\s+)/;
@@ -2022,13 +2023,22 @@ export function createInstrumentGraph({
     };
     const scalar = (value, key) => {
       const parsed = parseLocalizedFiniteNumber(value, locales.get(key) || getCurrentLocale());
-      if (kind === "window" && parsed.number === 0 && /[1-9]/.test(parsed.canonical.split(/[eE]/)[0])) return NaN;
+      if (parsed.number === 0 && vanishes(parsed.canonical, parsed.number)) return NaN;
       return parsed.ok && !parsed.empty ? parsed.number : NaN;
     };
-    const num = k => scalar(inputs.get(k)?.value || "", k);
-    const numbers = k => {
-      const source=val(k);
-      return source ? source.split(source.includes(";") ? ";" : /\s+/).map(value => scalar(value, k)) : [];
+    const beginValidation = () => {
+      const attempt = ++validation, angle = d.angleUnit, locale = getCurrentLocale();
+      return () => validation === attempt && lcd?.contains(form) && form.isConnected && isToolActive() &&
+        d === getDoc() && angle === d.angleUnit && locale === getCurrentLocale();
+    };
+    const coefficient = async (raw, key) => {
+      const locale = locales.get(key) || getCurrentLocale();
+      if (kind === "window") return windowExpression(raw, locale, d.angleUnit);
+      try {
+        const text = await resolveCoefficient(parseCoefficient(raw, locale));
+        const n = Number(text);
+        return !text.trim() || vanishes(text, n) ? NaN : n;
+      } catch { return NaN; }
     };
     const booleanOptions = [["yes", t("palette.stateOn")], ["no", t("palette.stateOff")]];
     const addButton = (text, handler) => {
@@ -2198,12 +2208,19 @@ export function createInstrumentGraph({
         }
         const insert = igElement("button", "ig-submit", t("lcd.insert"));
         insert.type = "button";
-        insert.addEventListener("click", () => {
+        insert.addEventListener("click", async () => {
+          const current = beginValidation();
           const values = [];
           for (const key of coefficients) {
             const raw = inputs.get(key).value;
             const result = parseLocalizedFiniteNumber(raw, locales.get(key) || getCurrentLocale());
-            if (!result.ok || result.empty) return rangeIssue(key, result.messageKey || "error.invalidNumber");
+            if (!result.ok || result.empty) {
+              const value = await coefficient(raw, key);
+              if (!current()) return;
+              if (!Number.isFinite(value)) return rangeIssue(key, result.messageKey || "error.invalidNumber");
+              values.push(value);
+              continue;
+            }
             // A nonzero b rounded to zero would silently turn the line vertical.
             if (result.number === 0 && /[1-9]/.test(result.canonical.split(/[eE]/)[0]))
               return rangeIssue(key, "graph.coefficientSmall");
@@ -2465,11 +2482,12 @@ export function createInstrumentGraph({
       marked?.removeAttribute("aria-invalid");
       marked?.removeAttribute("aria-errormessage");
     };
-    if (["window", "dynamic", "functions"].includes(kind)) form.addEventListener("input", e => {
+    form.addEventListener("input", e => {
       const key = e.target.dataset.graphField || "";
       const issue = form.querySelector(".ig-window-error");
       if (!issue) return;
-      if (kind === "dynamic" || e.target.getAttribute("aria-errormessage") === "ig-window-error" ||
+      if (kind === "dynamic" || (kind === "conic" && key === "model") ||
+          e.target.getAttribute("aria-errormessage") === "ig-window-error" ||
           (issue.closest(".ig-linear") && (key.startsWith("linear") || /^y\d+$/.test(key)))) clearIssue();
     });
     const rangeIssue = (key, message) => {
@@ -2505,43 +2523,72 @@ export function createInstrumentGraph({
       }
       let next = "graph";
       const resolved = new Map();
-      const windowAttempt = kind === "window" ? ++validation : 0;
+      const num = key => resolved.get(key);
+      const current = beginValidation();
+      const numbers = async (key, limit) => {
+        const source = val(key).replace(/[；؛、،]/g, ";");
+        if (!source) return [];
+        let terms = source.split(source.includes(";") ? ";" : /\s+/);
+        const locale = locales.get(key) || getCurrentLocale();
+        if (terms.length === 1 && source.includes(",") && getLocaleMeta(locale).decimal !== ",") {
+          // Keep a valid grouped scalar intact. Decimal-comma locales need
+          // explicit separators to distinguish 1,2,3,4 from 1,2;3,4.
+          try { parseCoefficient(source, locale); }
+          catch { terms = source.split(","); }
+        }
+        if (terms.length > limit || terms.some(term => !term.trim())) return null;
+        const values = [];
+        for (const term of terms) {
+          let value = scalar(term, key);
+          if (!Number.isFinite(value)) {
+            value = await coefficient(term, key);
+            if (!current() || !Number.isFinite(value)) return null;
+          }
+          values.push(value);
+        }
+        return values;
+      };
       for (const [key, input] of inputs) {
         if (input.tagName === "SELECT" || kind === "functions" || kind === "sketchText") continue;
         if (["params","fixed","xs"].includes(key)) continue;
         if (["xScale","yScale","parameterPitch"].includes(key) && val(key) === "") continue;
-        if (kind === "dynamic" && input.closest(".ig-field").hidden) continue;
-        let value = num(key);
-        if (kind === "window" && !Number.isFinite(value) && val(key)) {
-          const raw = input.value, angle = d.angleUnit, locale = getCurrentLocale();
-          value = await windowExpression(raw, locales.get(key) || locale, angle);
-          if (validation !== windowAttempt || !lcd?.contains(form) || !form.isConnected || !isToolActive() ||
-              d !== getDoc() || angle !== d.angleUnit || locale !== getCurrentLocale() || input.value !== raw) return;
+        if ((kind === "dynamic" || kind === "conic") && input.closest(".ig-field").hidden) continue;
+        const raw = input.value;
+        let value = scalar(raw, key);
+        if (!Number.isFinite(value) && val(key) && key !== "count") {
+          value = await coefficient(raw, key);
+          if (!current() || input.value !== raw) return;
         }
         if (!Number.isFinite(value)) {
-          if (kind === "dynamic") return rangeIssue(key, "error.invalidNumber");
           if (kind === "window") return rangeIssue(key, Object.hasOwn(d.window, key)
             ? "graph.errorInvalidBounds" : "graph.windowStep");
-          input.setCustomValidity(t("graph.errorInvalidBounds"));
-          input.reportValidity();
-          input.setCustomValidity("");
-          return;
+          return rangeIssue(key, "error.invalidNumber");
         }
-        if (kind === "window") resolved.set(key, value);
+        resolved.set(key, value);
       }
       if (kind === "functions") {
         const isSharedBank = app === "graph" || app === "dynamic";
         const functions = [];
         for (let i = 0; i < INSTRUMENT_MAX_FUNCTIONS; i++) {
           if (!inputs.has("y" + i)) continue;
-          if (!val("y" + i)) continue;
+          if (!val("y" + i)) {
+            const extra = graphRanges.some(key => draft.has(key + i) && val(key + i));
+            const parametric = val(app === "projected" ? "plotType" : "type"+i) === "parametric";
+            if (extra || (parametric && draft.has("x"+i) && val("x"+i)))
+              return rangeIssue("y" + i, "graph.emptyRow");
+            continue;
+          }
           while (isSharedBank && functions.length < i)
             functions.push({ id: "f" + (functions.length + 1), expression: "", enabled: false });
           const ranges = {};
           for (const key of graphRanges) {
             const index=key+i;
             if (!val(index)) continue;
-            ranges[key]=num(index);
+            ranges[key] = scalar(val(index), index);
+            if (!Number.isFinite(ranges[key])) {
+              ranges[key] = await coefficient(val(index), index);
+              if (!current()) return;
+            }
             if (!Number.isFinite(ranges[key])) return rangeIssue(index, "error.invalidNumber");
             if (key === "parameterPitch" && ranges[key] <= 0) return rangeIssue(index, "graph.windowStep");
           }
@@ -2597,9 +2644,18 @@ export function createInstrumentGraph({
       } else if (kind === "sketchText") {
         d.sketchText=val("text").slice(0,80);d.sketchMode="text";
       } else if (kind === "conic") {
-        const params = numbers("params");
-        if (!params.every(Number.isFinite)) return;
-        d.conicModel = val("model"); d.conicParams = params; d.coefficients = Array.from("ABCDEF", num);
+        const model = val("model");
+        if (model === "general") {
+          d.coefficients = Array.from("ABCDEF", num);
+          d.conicParams = [];
+        } else {
+          const params = await numbers("params", conicTemplates[model].defaults.length);
+          if (!current()) return;
+          if (!params || params.length !== conicTemplates[model].defaults.length)
+            return rangeIssue("params", "graph.listSeparators");
+          d.conicParams = params;
+        }
+        d.conicModel = model;
       } else if (kind === "dynamic") {
         const id = val("paramId"), row = val("sweepRow");
         if (row && !d.functions.some(f => f.id === row && f.expression.trim()))
@@ -2660,10 +2716,9 @@ export function createInstrumentGraph({
         d.modify = false;
         d.sketchMode = "";
       } else if (kind === "table") {
-        const xs = numbers("xs");
-        if (xs.length > 200 || !xs.every(Number.isFinite)) {
-          inputs.get("xs").setCustomValidity(t("sci.tableRange")); inputs.get("xs").reportValidity(); inputs.get("xs").setCustomValidity(""); return;
-        }
+        const xs = await numbers("xs", 200);
+        if (!current()) return;
+        if (!xs) return rangeIssue("xs", "graph.listSeparators");
         const range = [num("start"), num("step"), num("count")];
         const newRange = [d.tableStart, d.tableStep, d.count].some((old, i) => old !== range[i]);
         const newList = xs.length !== d.xs.length || xs.some((x, i) => x !== d.xs[i]);
@@ -2696,6 +2751,8 @@ export function createInstrumentGraph({
         d.row = 0;
         next = "table";
       } else if (kind === "projected") {
+        if (!(num("min") < num("max"))) return rangeIssue("max", "graph.windowOrder");
+        if (!Number.isFinite(num("max") - num("min"))) return rangeIssue("max", "graph.errorInvalidBounds");
         d.parameterMin = num("min");
         d.parameterMax = num("max");
       } else {
@@ -3183,6 +3240,11 @@ export function createInstrumentGraph({
       ]});
     }
     if (recordHistory) entries.push(action(t("graph.saveHistory"), saveHistory));
+    if (id === "projected" && (tab !== "parameters" || currentForm && currentForm !== "projected")) {
+      entries.push(action(t("lcd.parameters"), () => {
+        if (tab !== "functions" || !commitDraft("parameters")) edit("projected");
+      }));
+    }
     return entries;
   }
   function exportPlot(kind) {

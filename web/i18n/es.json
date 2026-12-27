@@ -669,6 +669,7 @@
   "graph.pinLimit": "Quita una marca antes de marcar otro punto.",
   "graph.traceIdle": "Pasa el cursor, haz clic o pulsa ← / → para trazar f(x) y dy/dx",
   "graph.featuresNone": "No hay raíces ni intersecciones visibles en la vista actual.",
+  "graph.listSeparators": "Comprueba cada valor. Separa las entradas con punto y coma (;).",
   "graph.tableTitle": "Tabla de Valores",
   "graph.tableSubtitle": "Evaluación determinista en x = start + k·step (hasta 200 filas) con copia CSV segura.",
   "graph.tableStart": "x inicial",

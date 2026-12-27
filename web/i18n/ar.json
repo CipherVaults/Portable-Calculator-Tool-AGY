@@ -669,6 +669,7 @@
   "graph.pinLimit": "أزل علامة قبل وضع علامة على نقطة أخرى.",
   "graph.traceIdle": "مرّر أو انقر على الرسم أو اضغط ← / → لتتبع f(x) و dy/dx",
   "graph.featuresNone": "لا توجد جذور أو تقاطعات مرئية في النطاق الحالي.",
+  "graph.listSeparators": "تحقق من كل قيمة. افصل بين القيم بفاصلة منقوطة (؛).",
   "graph.tableTitle": "جدول القيم",
   "graph.tableSubtitle": "تقييم حتمي عبر x = start + k·step (حتى 200 صف) مع نسخ CSV آمن من حقن الصيغ.",
   "graph.tableStart": "بداية x",

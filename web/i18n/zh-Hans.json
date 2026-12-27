@@ -669,6 +669,7 @@
   "graph.pinLimit": "请先移除一个标记，再标记其他点。",
   "graph.traceIdle": "悬停、点击图像或按 ← / → 追踪 f(x) 与 dy/dx",
   "graph.featuresNone": "当前视口内没有可见的零点或交点。",
+  "graph.listSeparators": "请检查每个数值，并用分号 (;) 分隔。",
   "graph.tableTitle": "数值表",
   "graph.tableSubtitle": "按 x = start + k·step 确定性求值 (最多 200 行)，支持安全 CSV 复制。",
   "graph.tableStart": "起始 x",

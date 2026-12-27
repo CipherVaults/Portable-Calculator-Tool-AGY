@@ -63,6 +63,20 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   const locales = new Map();
   const composing = new Map();
   const lists = new Set(["coefficients", "seeds", "seedsB", "seedsC"]);
+  function seedParts(raw, locale) {
+    const text = raw.replace(/[\n\r\t،]/g, ";");
+    return /[÷/π√(]|pi|[*×]10\^/i.test(text) ? coefficientListParts(text, locale) : null;
+  }
+  function translatedSeeds(field, from, to) {
+    if (from === to) return null;
+    const parts = seedParts(field.value, from);
+    if (!parts || parts.length > 2) return null;
+    const moved = parts.map(part => translateCoefficient(part, from, to, field.maxLength) ??
+      translateNumberDraft(part, from, to));
+    const raw = moved.map(term => term.raw).join("; ");
+    return raw.length <= field.maxLength && moved.every(term => term.locale === to)
+      ? { raw, locale: to } : { raw: field.value, locale: from };
+  }
   function refreshLocale() {
     const current = getCurrentLocale();
     for (const [key, previous] of locales) {
@@ -70,7 +84,8 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       const field = fields.get(key);
       const ratio = id === "inequality" && gridNames.includes(key) ?
         translateCoefficient(field.value, previous, current, field.maxLength) : null;
-      const next = ratio ?? translateNumberDraft(field.value, previous, current, lists.has(key), field.maxLength);
+      const seeds = id === "recursion" && lists.has(key) ? translatedSeeds(field, previous, current) : null;
+      const next = seeds ?? ratio ?? translateNumberDraft(field.value, previous, current, lists.has(key), field.maxLength);
       updateDraftText(field, next.raw);
       locales.set(key, next.locale);
     }
@@ -315,6 +330,18 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     const result = splitLocalizedList(value(key), locales.get(key));
     if (!result.ok) throw Error(t(result.messageKey || "error.invalidNumber"));
     return result.values;
+  }
+  function seedNodes(key) {
+    const source = value(key), locale = locales.get(key);
+    if (!source) return []; // An explicit sequence such as a(n) = n has order zero.
+    const parts = seedParts(source, locale);
+    const nodes = parts ? parts.map(part => parseCoefficient(part, locale)) :
+      list(key).map(value => ({ kind: "number", value }));
+    // Dropping a missing seed could turn a second-order rule into a first-order rule.
+    if (!nodes.length || nodes.length > 2 ||
+        /(?:^|[;؛；、،])\s*(?:[;؛；、،]|$)|[,，]\s*[,，]/.test(source))
+      throw Error(t("error.invalidNumber"));
+    return nodes;
   }
   // The first three choices keep coefficients indexed by exponent. A fresh
   // quadratic opens directly in its leading cell. The original list editor
@@ -1094,16 +1121,14 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       ];
     }
     if (id === "recursion") {
-      const seeds = list("seeds");
+      const rules = ["", "B", "C"].filter(k => !k || value("rhs" + k)).map(k => {
+        const seeds = seedNodes("seeds" + k);
+        return { id: k.toLowerCase() || "a", order: seeds.length, rhs: value("rhs" + k), seeds };
+      });
       return [
         "calc.recurrence.table",
         {
-          rules: [
-            { id: "a", order: seeds.length, rhs: value("rhs"), seeds },
-            ...["B", "C"].filter(k => fields.has("rhs"+k) && value("rhs"+k)).map(k => ({
-              id:k.toLowerCase(), order:list("seeds"+k).length, rhs:value("rhs"+k), seeds:list("seeds"+k),
-            })),
-          ],
+          rules,
           initialIndex: number("initial"),
           start: number("start"),
           count: number("count"),
@@ -1128,6 +1153,12 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     const ticket = ++generation;
     try {
       const [op, req] = request(fill, readSheet);
+      if (id === "recursion") {
+        for (const rule of req.rules) {
+          rule.seeds = await Promise.all(rule.seeds.map(resolveCoefficient));
+          if (ticket !== generation) return false;
+        }
+      }
       if (id === "inequality" && value("model") !== "expression") {
         req.coefficients = await polynomialTerms(ticket);
         if (ticket !== generation) return false;
@@ -1468,6 +1499,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     refreshLocale,
     unmount() {
       if (id === "base") { generation++; baseAnswer = null; }
+      if (id === "recursion") generation++;
     },
     baseCatalog() {
       const hex = value("radix") === "hex";
@@ -1518,7 +1550,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
             if (!points.every(p=>p.every(Number.isFinite))) throw Error(t("bundle.twoRules"));
             plot(container,[points],x+", "+y);return;
           }
-          if (list("seeds").length!==1 || number("step")!==1) throw Error(t("bundle.webRule"));
+          if (seedNodes("seeds").length!==1 || number("step")!==1) throw Error(t("bundle.webRule"));
           const sequence=sequenceRows.map(r=>Number(r.values.a));
           if (sequence.length<2 || !sequence.every(Number.isFinite)) throw Error(t("sci.invalid"));
           const staircase=[[sequence[0],0]];

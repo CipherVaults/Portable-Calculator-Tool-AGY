@@ -669,6 +669,7 @@
   "graph.pinLimit": "다른 점을 표시하려면 먼저 표시 하나를 지우세요.",
   "graph.traceIdle": "마우스 이동, 클릭 또는 ← / → 키로 f(x) 및 dy/dx 추적",
   "graph.featuresNone": "현재 보기 영역에 표시할 근이나 교점이 없습니다.",
+  "graph.listSeparators": "각 값을 확인하고 세미콜론(;)으로 구분하세요.",
   "graph.tableTitle": "값 표",
   "graph.tableSubtitle": "x = start + k·step 결정론적 계산(최대 200행) 및 수식 안전 CSV 복사.",
   "graph.tableStart": "x 시작",
