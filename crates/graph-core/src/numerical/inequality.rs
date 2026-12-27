@@ -78,6 +78,74 @@ fn numbers_between(a: f64, b: f64) -> u64 {
     key(a).abs_diff(key(b))
 }
 
+/// A dip search can converge to one zero of a product and miss its neighbour
+/// when both only touch the axis. In a product of explicit (x - c) factors,
+/// the bytecode already carries the candidate cuts. Follow only operations
+/// that preserve these zeros. In particular a sum of products, or a divisor
+/// that might itself vanish, invalidates this shortcut for the whole input.
+fn factor_zeros(ops: &[crate::OpCode]) -> Option<Vec<f64>> {
+    use crate::OpCode::*;
+    enum Term {
+        Scalar(f64),
+        Variable(f64),
+        Product,
+    }
+    use Term::*;
+    let mut terms = Vec::new();
+    let mut zeros = Vec::new();
+    fn record(zeros: &mut Vec<f64>, term: Term) -> Option<()> {
+        match term {
+            Variable(_) => zeros.push(0.0),
+            Scalar(0.0) => return None,
+            _ => {}
+        }
+        Some(())
+    }
+    for &op in ops {
+        let value = match op {
+            PushConst(c) if c.is_finite() => Scalar(c),
+            PushX => Variable(1.0),
+            Neg => match terms.pop()? {
+                Scalar(c) => Scalar(-c),
+                Variable(sign) => Variable(-sign),
+                Product => Product,
+            },
+            Add | Sub => {
+                let right = terms.pop()?;
+                let left = terms.pop()?;
+                let root = match (left, right) {
+                    (Variable(sign), Scalar(c)) | (Scalar(c), Variable(sign)) => {
+                        if op == Add {
+                            -sign * c
+                        } else {
+                            sign * c
+                        }
+                    }
+                    _ => return None,
+                };
+                zeros.push(root);
+                Product
+            }
+            Mul => {
+                record(&mut zeros, terms.pop()?)?;
+                record(&mut zeros, terms.pop()?)?;
+                Product
+            }
+            Sq | Cube | Abs | Pow => {
+                if op == Pow && !matches!(terms.pop()?, Scalar(n) if n >= 1.0 && n.fract() == 0.0) {
+                    return None;
+                }
+                record(&mut zeros, terms.pop()?)?;
+                Product
+            }
+            _ => return None,
+        };
+        terms.push(value);
+    }
+    record(&mut zeros, terms.pop()?)?;
+    terms.is_empty().then_some(zeros)
+}
+
 /// `solve` with the dip search limited to `dip_work` evaluations.
 fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
     const COUNT: u32 = 1024;
@@ -758,6 +826,13 @@ fn solve_within(req: Request, dip_work: u32) -> Result<Solution> {
                     cuts.push(x);
                 }
                 _ => {}
+            }
+        }
+    }
+    if let Some(roots) = factor_zeros(p.ops()) {
+        for x in roots {
+            if req.x_min < x && x < req.x_max && eval(x)? == 0.0 {
+                cuts.push(x);
             }
         }
     }

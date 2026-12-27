@@ -964,3 +964,44 @@ fn a_stretch_that_may_come_from_rounding_is_listed_and_kept() {
         assert_eq!(edges("sin(100*x)^2-1e-24", -2.0, 1.0, r), 0);
     }
 }
+
+#[test]
+fn both_touching_factors_inside_a_single_sample_step_are_preserved() {
+    for f in [
+        "(x-1.75)*(x-1.75)*(x-1.7501)*(x-1.7501)",
+        "(x-1.75)^2*(1.7501-x)^2",
+        "(x+(-1.75))^2*(1.7501+(-x))^2",
+    ] {
+        assert_eq!(
+            set(&solve(f, 0.0, 5.0, "le")),
+            (vec![], vec![1.75, 1.7501]),
+            "{f}"
+        );
+        assert_eq!(
+            set(&solve(f, 0.0, 5.0, "gt")),
+            (
+                vec![
+                    (0.0, 1.75, true, false),
+                    (1.75, 1.7501, false, false),
+                    (1.7501, 5.0, false, true)
+                ],
+                vec![]
+            ),
+            "{f}"
+        );
+        assert_eq!(
+            set(&solve(f, 0.0, 5.0, "ge")),
+            (vec![(0.0, 5.0, true, true)], vec![]),
+            "{f}"
+        );
+        assert_eq!(set(&solve(f, 0.0, 5.0, "lt")), (vec![], vec![]), "{f}");
+    }
+    let mixed = "-1*(x+1.48)^2*(x+1.4799)";
+    assert_eq!(
+        set(&solve(mixed, -2.0, 2.0, "le")),
+        (vec![(-1.4799, 2.0, true, true)], vec![-1.48])
+    );
+    // Roots of factors that only appear below an addition need not solve the full expression.
+    let shifted = "(x-1.75)^2*(1.7501-x)^2 + 1e-10";
+    assert_eq!(set(&solve(shifted, 0.0, 5.0, "le")), (vec![], vec![]));
+}
