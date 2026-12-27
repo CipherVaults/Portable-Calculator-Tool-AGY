@@ -551,7 +551,8 @@ export function mountScienceForm(
   const drafts = new Map();
   let currentKey = "";
   let revision = 0;
-  let restoringTicket = null;
+  let restoringTicket = null,
+    runningTicket = null;
   let result = null;
   let polarResult = null;
   let curve = null;
@@ -1277,6 +1278,7 @@ export function mountScienceForm(
       sizeKey = size.value,
       submittedAngle = angleUnit();
     clearMessage();
+    runningTicket = ticket;
     try {
       const [name, args] = request();
       const response = await engineCall(name, args);
@@ -1305,6 +1307,8 @@ export function mountScienceForm(
       if (response.ok !== "true") throw new Error(t("sci.invalid") + " " + (response.error?.message || ""));
       // The choice changed while this answer was on its way.
       if (quartilesOutdated([response.result], quartiles())) return calculate(save, restoring);
+      // From here a new choice starts its own calculation, also while the History row is being written.
+      if (runningTicket === ticket) runningTicket = null;
       result = response.result;
       if (kind === "matrix" && args.aComplex && Array.isArray(result.value)) {
         if (Array.isArray(result.value[0]?.[0]) || (opKey === "det" && !Array.isArray(result.value[0])))
@@ -1401,6 +1405,7 @@ export function mountScienceForm(
       preview(kind, expr);
     } finally {
       if (restoringTicket === ticket) restoringTicket = null;
+      if (runningTicket === ticket) runningTicket = null;
     }
   }
   form.addEventListener("submit", (ev) => {
@@ -1421,7 +1426,10 @@ export function mountScienceForm(
     hasResult: () => Boolean(result),
     restoring: () => restoringTicket === revision,
     recalculate: (record = false) => calculate(record),
-    quartilesChanged: () => { if (result && quartilesOutdated([result], quartiles())) calculate(false, true); },
+    // A calculation on its way checks the choice itself, and keeps its History row.
+    quartilesChanged: () => {
+      if (result && runningTicket === null && quartilesOutdated([result], quartiles())) calculate(false, true);
+    },
     show,
     clear: () => {
       drafts.clear();

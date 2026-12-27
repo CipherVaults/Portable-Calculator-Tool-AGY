@@ -894,7 +894,8 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
         caption: statModels[c.kind] ?? "(x, y)",
       };
     }
-    const req = { kind: c.kind, values: x };
+    // A box plot ranks and compares the digits as typed.
+    const req = c.kind === "box" ? { kind: c.kind, decimalValues: entry(c.x).values } : { kind: c.kind, values: x };
     if (!["pie", "bar", "qq"].includes(c.kind)) req.frequency = frequency;
     if (c.kind === "box") req.outliers = s.outliers === "1";
     if (["histogram", "brokenLine"].includes(c.kind)) {
