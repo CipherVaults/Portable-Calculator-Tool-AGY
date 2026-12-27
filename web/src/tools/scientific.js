@@ -19,7 +19,7 @@ import { createGraph3dApp } from "./graph3d.js";
 import { createGeometryApp } from "./geometry.js";
 import { createStatLab } from "./stat-lab.js";
 import { ALPHA_REGISTERS, drawGuide, drawSignature, normalOrderTag, normalSignature, savedWorksheetSource, worksheetDecimalInput } from "./worksheet.js";
-import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay, worksheetListItems, worksheetHistoryRow, worksheetPreview, worksheetRelation } from "./worksheet.js";
+import { fractionTerms, sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay, worksheetListItems, worksheetHistoryRow, worksheetPreview, worksheetRelation } from "./worksheet.js";
 import { worksheetArrayAnswer, worksheetArrayReplay } from "./worksheet-arrays.js";
 import { answerExact, decimalNames, exactAnswers, exactClaims } from "./exact-answers.js";
 import { COMPLEX_CONVERSIONS, answerForm, hasComplexInput, isComplexAnswer, polarText, polarViews, rectangularText, takeConversion, usedBindings } from "./complex-answer.js";
@@ -1533,7 +1533,8 @@ export function initScientificTool({
       }
     }
     if (r.ok !== "true") {
-      const failure = Error(scientificErrorMessage(r.error));
+      const failure = Error(r.error?.message === "Unexpected character ':'." ?
+        t("sci.separateCalculations") : scientificErrorMessage(r.error));
       if (root.kind === "expression" && root.source === source) {
         failure.source = source;
         failure.span = r.error?.span;
@@ -3006,6 +3007,18 @@ export function initScientificTool({
     drawChrome();
     session.schedule();
   }
+  function simplifyFraction() {
+    if (!canAssign() || waitingForAnswer()) return;
+    // A previous step may have reduced the visible fraction, while its
+    // formula still contains the original terms. Preserve the new terms.
+    const fraction = evaluated && worksheetText ? worksheetText : expression.value;
+    if (!fractionTerms(normalizeExpressionNumbers(fraction))) return refuseEntry("sci.simplifyFraction");
+    // Wait for EXE. A divisor can follow the command and Undo should
+    // restore both the original source and its cursor.
+    if (!mathEditor.insert(fraction + "▶Simp", { replace: true })) return refuseEntry();
+    focusWithoutSoftKeyboard(expression);
+  }
+
   async function factorResult(line) {
     // Read the selected result directly. Recalling it would also replace the
     // current formula, angle and editing target. Ans must stay unchanged.
@@ -3111,13 +3124,7 @@ export function initScientificTool({
                     },
                     {
                       label: "▶Simp",
-                      run: () => {
-                        const fraction = /^-?\d+\/-?\d+$/.test(worksheetText)
-                          ? worksheetText
-                          : expression.value;
-                        expression.value = fraction + "▶Simp";
-                        evaluate();
-                      },
+                      run: simplifyFraction,
                     },
                   ]
                 : []),

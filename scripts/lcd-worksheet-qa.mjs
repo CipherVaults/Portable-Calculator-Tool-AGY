@@ -678,6 +678,50 @@ async function replaceInline({ page, tap, expr, sheet, committed, expectSelected
 }
 
 
+async function simplifySteps({ expr, tap, committed, page, state }) {
+  const type = async () => {
+    await tap("ac", "1", "5", "fraction", "6", "0", "right");
+    assert.equal(await expr.inputValue(), "((15)/(60))");
+    await tap("tools", "5");
+    assert.equal(await expr.inputValue(), "((15)/(60))▶Simp");
+  };
+  const result = async (count, expected) => {
+    const source = await expr.inputValue();
+    await tap("exe");
+    const doc = await committed(count, source);
+    assert.equal(doc.worksheet.at(-1).special, expected);
+    assert.equal(doc.calculator.special, expected);
+  };
+  await type();
+  await result(1, "5/20");
+  await tap("tools", "5");
+  assert.equal(await expr.inputValue(), "5/20▶Simp");
+  await result(2, "1/4");
+  await type();
+  await tap("5");
+  assert.equal(await expr.inputValue(), "((15)/(60))▶Simp5");
+  await result(3, "3/12");
+  await type();
+  await tap("7", "exe");
+  await page.locator('#sciExprInput[aria-invalid="true"]').waitFor({ state: "attached" });
+  assert.equal((await state()).worksheet.length, 3);
+  assert.equal(await expr.inputValue(), "((15)/(60))▶Simp7");
+  await tap("back", "ac", "2", "plus", "3", "tools", "5");
+  assert.equal(await expr.inputValue(), "2+3");
+  assert.equal((await state()).worksheet.length, 3);
+  await tap("ac", "5", "shift", "comma", "6", "exe");
+  await page.locator('#sciExprInput[aria-invalid="true"]').waitFor({ state: "attached" });
+  const guidance = await page.locator("#sciError").innerText();
+  assert(guidance.includes("EXE") && guidance.includes("÷"), guidance);
+  assert.equal(await expr.inputValue(), "5:6");
+  assert.equal((await state()).worksheet.length, 3);
+}
+
+export async function verifySimplifySteps(browser, server) {
+  await runCase(browser, server, simplifySteps);
+  await runCase(browser, server, simplifySteps, { phone: true, lang: "ar", theme: "retro" });
+}
+
 async function factorHistory({ page, tap, state, committed, submit, expectSelected, digits }) {
   const paint = text => digits === "latin" ? text : text.replace(/\d/g, n => "٠١٢٣٤٥٦٧٨٩"[Number(n)]);
   const answer = page.locator("#sciLcdMenu button");
@@ -786,6 +830,7 @@ export async function verifyLcdWorksheet(browser, server) {
     () => verifyAlphaRegisterKeys(browser, server),
     () => verifyFactorKeys(browser, server),
     () => verifyFactorHistory(browser, server),
+    () => verifySimplifySteps(browser, server),
     () => verifyInlineReplacement(browser, server),
     () => runCase(browser, server, ansAndEngineering, { phone: true }),
     () => runCase(browser, server, formatAndPrecision),
