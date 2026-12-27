@@ -158,7 +158,9 @@ export function textbookExpression(source, editable = false) {
     } else {
       throw new RangeError();
     }
-    left = ranged(left, begin, pos, 100);
+    // A sign binds less tightly than a power. Keep this distinct from
+    // explicitly entered parentheses, which are a single base.
+    left = ranged(left, begin, pos, first === "-" || first === "+" ? 25 : 100);
     if (editable && grouped) left.dataset.mathGroupBody = "true";
     // A suffix outside the exponent box applies to the whole mantissa.
     // Parenthesized subexpressions still use the ordinary precedence.

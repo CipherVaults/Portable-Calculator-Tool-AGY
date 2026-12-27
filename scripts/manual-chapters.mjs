@@ -290,7 +290,7 @@ export function renderBook(ctx) {
         body = withPicture(p(c.first) + p(c.body), shoot("answer", "1/3 + 1/6 = 1/2")) + p(c.tip) +
           h("next", app("modal.settings.afterResult")) + p(c.nextKeys, { settings: mapped.settingsApp }) +
           worked(afterResultExamples, steps => steps.map(math).join(" <br>")) + p(c.correction) +
-          h("edit", u.continueWork) + p(c.replaceLine) + p(c.edit) + p(c.ansChain) + p(c.resources) +
+          h("edit", u.continueWork) + p(c.replaceLine) + p(c.edit) + p(c.variableFactors) + p(c.ansChain) + p(c.resources) +
           h("reuse-answer", app("sci.copyAnswer")) +
           p(c.reuseValue, { historyTab: app("label.history") }) +
           p(c.insertValue, { insertResult: app("sci.insertExactResult") }) +
@@ -308,7 +308,7 @@ export function renderBook(ctx) {
         const fractionKey = '<kbd dir="ltr"><svg class="reader-fraction-key" role="img" aria-label="' +
           esc(fractionName) + '" viewBox="0 0 24 24"><path fill="currentColor" d="' + esc(fractionKeyPath) + '"/></svg></kbd>';
         const sequence = (a, b) => '<bdi dir="ltr">' + key(a) + ' ' + fractionKey + ' ' + key(b) + '</bdi>';
-        body = p(c.first) + p(c.editing) +
+        body = p(c.first) + p(c.editing) + p(c.nestedCursor) +
           h("decimal-input", app("access.decimal")) + p(c.groupedInput) +
           h("fractions", app("sci.formatMixed")) +
           withPicture(p(c.mixedEntry, { fractionName }) + p(c.grouping), shoot("mixed-number", "3 × 2¼ = 27/4")) +
