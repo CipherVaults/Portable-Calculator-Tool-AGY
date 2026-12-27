@@ -5,7 +5,11 @@ use super::{
     domain, finite, models::frequencies, summary_typed, summary_weighted, QuartileMode, Result,
     Summary,
 };
+use bars::{Bars, LIMIT};
+use core::cmp::Ordering;
 use serde::{Deserialize, Serialize};
+
+mod bars;
 
 #[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -70,63 +74,65 @@ fn density(s: &Summary, multiplier: f64) -> Result<Vec<[f64; 2]>> {
         .collect()
 }
 
+/// Counts each observation in its bar and returns the width as drawn. The
+/// bars run from the first one to the one that holds the largest value.
 fn bin_data(
-    data: &[f64],
+    out: &mut Chart,
+    data: &[TypedDecimal],
     weights: &[f64],
-    start: Option<f64>,
-    width: Option<f64>,
+    start: Option<TypedDecimal>,
+    width: Option<TypedDecimal>,
     s: &Summary,
-) -> Result<(Vec<[f64; 3]>, f64)> {
-    let start = finite(start.unwrap_or(s.min))?;
-    let default_width = if s.max == s.min {
-        1.
-    } else {
-        (s.max - s.min) / libm::ceil(libm::sqrt(s.n)).min(510.)
+) -> Result<f64> {
+    let extreme = |side: Ordering| {
+        let mut all = data.iter().copied();
+        all.next().map(|first| {
+            all.fold(
+                first,
+                |best, x| {
+                    if x.cmp_exact(best) == side {
+                        x
+                    } else {
+                        best
+                    }
+                },
+            )
+        })
     };
-    let width = finite(width.unwrap_or(default_width))?;
-    if width <= 0. || start > s.max {
+    let (Some(min), Some(max)) = (extreme(Ordering::Less), extreme(Ordering::Greater)) else {
+        return Err(domain("Supply at least one observation."));
+    };
+    let start = start.unwrap_or(min);
+    let bars = match width {
+        Some(width) => Bars::of_width(start, width),
+        None if s.max == s.min => Bars::of_width(start, TypedDecimal::ONE),
+        None => {
+            let parts = libm::ceil(libm::sqrt(s.n)).min(510.);
+            Bars::dividing(start, min, max, parts as u16)
+        }
+    };
+    let width = finite(bars.width())?;
+    let last = bars.find(max);
+    let (true, Some(last)) = (width > 0., last) else {
         return Err(domain(
             "Use a positive bin width and a start no greater than the maximum.",
         ));
-    }
-    let last = libm::floor((s.max - start) / width);
-    if !(0.0..512.0).contains(&last) {
+    };
+    if last >= LIMIT {
         return Err(domain("Specify a width giving at most 512 bins."));
     }
-    let mut bins = (0..=last as usize)
-        .map(|i| {
-            let l = finite(start + i as f64 * width)?;
-            let r = finite(start + (i + 1) as f64 * width)?;
-            if l >= r {
-                return Err(domain("Adjacent bin edges coincide at this precision."));
-            }
-            Ok([l, r, 0.])
-        })
-        .collect::<Result<Vec<_>>>()?;
-    for (&v, &w) in data.iter().zip(weights).filter(|(v, _)| **v >= start) {
-        // Compare against the represented edges, including any rounded
-        // boundary that disagrees with floor((v-start)/width).
-        let i = bins.partition_point(|bin| bin[0] <= v).saturating_sub(1);
-        bins[i][2] += w;
-    }
-    if bins.last().is_some_and(|bin| s.max >= bin[1]) {
-        let left = start + (last + 1.) * width;
-        let right = finite(start + (last + 2.) * width)?;
-        if bins.len() >= 512 || right <= left {
-            return Err(domain("The last bin is outside the supported range."));
+    let mut counts = vec![0.; last + 1];
+    for (&x, &w) in data.iter().zip(weights) {
+        if let Some(bar) = bars.find(x) {
+            counts[bar] += w;
         }
-        let count = data
-            .iter()
-            .zip(weights)
-            .filter(|(v, _)| **v >= left)
-            .map(|(_, w)| *w)
-            .sum::<f64>();
-        if let Some(bin) = bins.last_mut() {
-            bin[2] -= count;
-        }
-        bins.push([left, right, count]);
     }
-    Ok((bins, width))
+    for (bar, &n) in counts.iter().enumerate() {
+        let [left, right] = bars.edges(bar)?;
+        out.bins.push([left, right, n]);
+        out.points.push([bars.middle(bar)?, n]);
+    }
+    Ok(width)
 }
 
 /// Finds the five numbers and the outliers on the exact places of the
@@ -174,12 +180,21 @@ fn box_plot(
 }
 
 pub fn chart(req: Request) -> Result<Chart> {
-    chart_typed(req, None)
+    chart_typed(req, &Digits::default())
 }
 
-/// The same chart when the typed digits of each observation are known. A box
-/// plot uses them. Without them, a number stands for its shortest decimal.
-pub fn chart_typed(req: Request, typed: Option<&[TypedDecimal]>) -> Result<Chart> {
+/// The digits behind the numbers of a request, where a person typed them.
+#[derive(Default)]
+pub struct Digits {
+    pub values: Vec<TypedDecimal>,
+    pub start: Option<TypedDecimal>,
+    pub width: Option<TypedDecimal>,
+}
+
+/// The same chart when the typed digits are known. A box plot, a histogram and
+/// a frequency polygon use them. Without them, a number stands for its
+/// shortest decimal.
+pub fn chart_typed(req: Request, typed: &Digits) -> Result<Chart> {
     use Kind::*;
     if req.frequency.is_some() && matches!(req.kind, Pie | Bar | Qq) {
         return Err(domain("Supply individual chart data for this chart type."));
@@ -199,8 +214,8 @@ pub fn chart_typed(req: Request, typed: Option<&[TypedDecimal]>) -> Result<Chart
         } else {
             data.push(finite(v)?);
             weights.push(w);
-            if req.kind == Box {
-                let digits = typed.and_then(|t| t.get(i)).copied();
+            if matches!(req.kind, Box | Histogram | BrokenLine) {
+                let digits = typed.values.get(i).copied();
                 decimals.push(digits.unwrap_or_else(|| TypedDecimal::shortest(v)));
             }
         }
@@ -276,15 +291,12 @@ pub fn chart_typed(req: Request, typed: Option<&[TypedDecimal]>) -> Result<Chart
             match req.kind {
                 Density => out.points = density(&s, 1.)?,
                 Histogram | BrokenLine => {
-                    let (bins, width) = bin_data(&data, &weights, req.start, req.width, &s)?;
+                    let start = typed.start.or(req.start.map(TypedDecimal::shortest));
+                    let width = typed.width.or(req.width.map(TypedDecimal::shortest));
+                    let width = bin_data(&mut out, &decimals, &weights, start, width, &s)?;
                     if req.overlay {
                         out.overlay = density(&s, width * s.n)?;
                     }
-                    out.points = bins
-                        .iter()
-                        .map(|&[l, r, n]| [l * 0.5 + r * 0.5, n])
-                        .collect();
-                    out.bins = bins;
                 }
                 _ => {}
             }

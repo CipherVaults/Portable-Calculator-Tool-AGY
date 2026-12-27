@@ -454,10 +454,10 @@ fn typed_box_plots_refuse_what_they_cannot_show() {
     );
     assert_eq!(chart["boxPlot"], json!([1.0, 1.0, 1.5, 2.0, 2.0]));
     assert_eq!(chart["excludedRows"], json!([1]));
-    // Other charts keep plain numbers.
+    // Charts without quartiles or bars keep plain numbers.
     let other = call(
         "stats.chart",
-        json!({"kind": "histogram", "decimalValues": ["1", "2"]}),
+        json!({"kind": "density", "decimalValues": ["1", "2"]}),
     );
     assert_eq!(other["ok"], "false");
 }

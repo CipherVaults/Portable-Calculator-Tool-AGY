@@ -20,9 +20,14 @@ pub struct TypedDecimal {
 }
 
 impl TypedDecimal {
-    const ZERO: Self = Self {
+    pub(crate) const ZERO: Self = Self {
         negative: false,
         coefficient: 0,
+        exponent: 0,
+    };
+    pub(crate) const ONE: Self = Self {
+        negative: false,
+        coefficient: 1,
         exponent: 0,
     };
 
@@ -91,7 +96,7 @@ impl TypedDecimal {
         Self::parse(&text).unwrap_or(Self::ZERO)
     }
 
-    fn cmp_exact(self, other: Self) -> Ordering {
+    pub(crate) fn cmp_exact(self, other: Self) -> Ordering {
         let difference = Total::new(&[(1, self), (-1, other)]);
         if difference.negative {
             Ordering::Less
@@ -103,8 +108,8 @@ impl TypedDecimal {
     }
 }
 
-/// `sum(factor * decimal)`, exact. Factors stay in single digits.
-struct Total {
+/// `sum(factor * decimal)`, exact. Factors stay below 10,000.
+pub(crate) struct Total {
     negative: bool,
     /// Magnitude in base 10^9, lowest column first.
     columns: Vec<i128>,
@@ -112,7 +117,7 @@ struct Total {
 }
 
 impl Total {
-    fn new(terms: &[(i128, TypedDecimal)]) -> Self {
+    pub(crate) fn new(terms: &[(i128, TypedDecimal)]) -> Self {
         let used = || terms.iter().filter(|(_, x)| x.coefficient != 0);
         let low = used().map(|(_, x)| x.exponent).min().unwrap_or(0);
         let high = used().map(|(_, x)| x.exponent).max().unwrap_or(0);
@@ -147,8 +152,27 @@ impl Total {
         }
     }
 
-    fn is_positive(&self) -> bool {
+    pub(crate) fn is_positive(&self) -> bool {
         !self.negative && self.columns.iter().any(|&c| c != 0)
+    }
+
+    /// The total divided by `parts`, rounded once. The quotient keeps at least
+    /// 40 digits. A remainder leaves a last 1, so that the parser never takes
+    /// a cut quotient for an exact one.
+    pub(crate) fn nearest_part(mut self, parts: u16) -> f64 {
+        if parts > 1 {
+            let more = 5;
+            self.columns.splice(0..0, vec![0; more + 1]);
+            self.exponent -= STEP * (more as i32 + 1);
+            let mut rest = 0;
+            for column in self.columns.iter_mut().skip(1).rev() {
+                let v = rest * BASE + *column;
+                *column = v / i128::from(parts);
+                rest = v % i128::from(parts);
+            }
+            self.columns[0] = i128::from(rest != 0);
+        }
+        self.nearest()
     }
 
     /// Correctly rounded, because the parser reads every digit.

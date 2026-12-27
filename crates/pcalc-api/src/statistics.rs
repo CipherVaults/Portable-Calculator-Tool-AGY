@@ -292,8 +292,8 @@ fn summary(request: SummaryRequest) -> Result<Centered<numerical::Summary>, ApiE
     )?))
 }
 
-/// A box plot of typed decimals. Its quartiles, whiskers and outliers follow
-/// the digits as written. Other charts keep their numeric request.
+/// A chart that ranks or counts observations. Its quartiles, outliers and bar
+/// edges follow the digits as written. Other charts keep their numeric request.
 #[derive(Deserialize)]
 #[serde(
     tag = "kind",
@@ -301,7 +301,7 @@ fn summary(request: SummaryRequest) -> Result<Centered<numerical::Summary>, ApiE
     rename_all_fields = "camelCase",
     deny_unknown_fields
 )]
-enum BoxRequest {
+enum TypedChart {
     Box {
         decimal_values: Vec<String>,
         #[serde(default, alias = "freq")]
@@ -311,39 +311,82 @@ enum BoxRequest {
         #[serde(default, alias = "q1q3")]
         quartile_mode: numerical::QuartileMode,
     },
+    Histogram(TypedBars),
+    BrokenLine(TypedBars),
 }
 
-fn box_plot(request: BoxRequest) -> Result<charts::Chart, ApiError> {
-    let BoxRequest::Box {
-        decimal_values,
-        frequency,
-        outliers,
-        quartile_mode,
-    } = request;
-    let mut values = Vec::with_capacity(decimal_values.len());
-    let mut typed = Vec::with_capacity(decimal_values.len());
-    for (i, token) in decimal_values.iter().enumerate() {
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct TypedBars {
+    decimal_values: Vec<String>,
+    #[serde(default, alias = "freq")]
+    frequency: Option<Vec<u64>>,
+    #[serde(default)]
+    decimal_start: Option<String>,
+    #[serde(default)]
+    decimal_width: Option<String>,
+    #[serde(default)]
+    overlay: bool,
+}
+
+/// A typed setting such as the first edge. One that binary64 can't show is
+/// refused.
+fn setting(field: &'static str, token: Option<String>) -> Result<Option<TypedDecimal>, ApiError> {
+    let read = |token: String| {
+        let x = parse_observation(&token)?;
+        project(x)?;
+        typed_decimal(x)
+    };
+    token.map(read).transpose().map_err(|mut error| {
+        error.field = Some(field.into());
+        error
+    })
+}
+
+fn typed_chart(request: TypedChart) -> Result<charts::Chart, ApiError> {
+    let mut chart = charts::Request {
+        kind: charts::Kind::Box,
+        values: Vec::new(),
+        frequency: None,
+        outliers: None,
+        quartile_mode: numerical::QuartileMode::default(),
+        start: None,
+        width: None,
+        overlay: false,
+        series: Vec::new(),
+    };
+    let mut digits = charts::Digits::default();
+    let mut bars = |kind, request: TypedBars| -> Result<_, ApiError> {
+        chart.kind = kind;
+        chart.overlay = request.overlay;
+        digits.start = setting("decimalStart", request.decimal_start)?;
+        digits.width = setting("decimalWidth", request.decimal_width)?;
+        Ok((request.decimal_values, request.frequency))
+    };
+    let (tokens, frequency) = match request {
+        TypedChart::Histogram(request) => bars(charts::Kind::Histogram, request)?,
+        TypedChart::BrokenLine(request) => bars(charts::Kind::BrokenLine, request)?,
+        TypedChart::Box {
+            decimal_values,
+            frequency,
+            outliers,
+            quartile_mode,
+        } => {
+            chart.outliers = outliers;
+            chart.quartile_mode = quartile_mode;
+            (decimal_values, frequency)
+        }
+    };
+    for (i, token) in tokens.iter().enumerate() {
         let x = parse_observation(token)?;
         // A row that is left out needs no place on the axis.
         let left_out = frequency.as_ref().is_some_and(|f| f.get(i) == Some(&0));
         let x = if left_out { Dec::ZERO } else { x };
-        values.push(project(x)?);
-        typed.push(typed_decimal(x)?);
+        chart.values.push(project(x)?);
+        digits.values.push(typed_decimal(x)?);
     }
-    Ok(charts::chart_typed(
-        charts::Request {
-            kind: charts::Kind::Box,
-            values,
-            frequency,
-            outliers,
-            quartile_mode,
-            start: None,
-            width: None,
-            overlay: false,
-            series: Vec::new(),
-        },
-        Some(&typed),
-    )?)
+    chart.frequency = frequency;
+    Ok(charts::chart_typed(chart, &digits)?)
 }
 
 fn anova(request: AnovaRequest) -> Result<Centered<inference::Output>, ApiError> {
@@ -402,7 +445,7 @@ pub(crate) fn chart(req: &str) -> String {
     let result = match parse_strict_json::<charts::Request>(req) {
         Ok(input) => charts::chart(input).map_err(ApiError::from),
         Err(error) => match parse_strict_json(req) {
-            Ok(input) => box_plot(input),
+            Ok(input) => typed_chart(input),
             Err(_) => Err(error),
         },
     };
