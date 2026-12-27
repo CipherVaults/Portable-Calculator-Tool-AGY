@@ -291,7 +291,12 @@ export async function verifyAnswerRegisters(browser, server, locales = ["en", "f
       await choose("size", 2);
       await fill({ u00: "1", u01: "2", v00: "3", v01: "4" });
       await compute();
+      // Only a square-only operation sends a rectangle to RREF.
       await action("transpose");
+      await recall("A");
+      assert.equal(await id("action").inputValue(), "transpose");
+      assert.equal(await id("cols").inputValue(), "3");
+      await action("det");
       await recall("A");
       assert.equal(await id("action").inputValue(), "rref");
       assert.equal(await id("cols").inputValue(), "3");
@@ -322,7 +327,12 @@ export async function verifyAnswerRegisters(browser, server, locales = ["en", "f
       assert.equal(await id("size").inputValue(), "2");
       assert.equal(await id("u00").inputValue(), "19");
       await action("add");
-      await run("recall", "Ans", "B", "sci.registerRectangle");
+      await group.locator("summary").click();
+      await choose("register", "Ans");
+      await choose("operand", "B");
+      await group.locator('[data-matrix-bank="recall"]').click();
+      await alert.filter({ hasText: "Mat Ans" }).waitFor();
+      assert((await alert.textContent()).includes("1 × 4"));
       assert.equal(await id("action").inputValue(), "add");
       assert.equal(await id("B00").inputValue(), "17");
       await action("vScale");

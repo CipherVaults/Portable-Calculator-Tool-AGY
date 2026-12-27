@@ -1844,6 +1844,8 @@
   "sci.registerLength": "Use uma lista com 1 a 16 valores. O tamanho deve coincidir com o número de linhas da matriz existente.",
   "sci.realList": "As listas aceitam apenas valores reais.",
   "sci.registerRectangle": "Escolha A para recuperar a matriz retangular em RREF(A).",
+  "sci.registerShape": "{{register}} tem tamanho {{size}}, mas aqui {{grid}} precisa ter {{needed}} para combinar com os números já digitados. Nada foi alterado.",
+  "sci.registerWide": "{{register}} não cabe aqui. [A | B] pode ter no máximo 16 colunas no total. Nada foi alterado.",
   "sci.crossLength": "Para u × v, use dois ou três componentes.",
   "sci.complexVector": "Para componentes complexos, escolha u + v, u − v ou su.",
   "sci.register": "Registrador",

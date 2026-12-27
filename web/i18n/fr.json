@@ -1844,6 +1844,8 @@
   "sci.registerLength": "Utilisez une liste de 1 à 16 valeurs. Sa longueur doit correspondre au nombre de lignes de la matrice existante.",
   "sci.realList": "Les listes acceptent uniquement les valeurs réelles.",
   "sci.registerRectangle": "Choisissez A pour rappeler cette matrice rectangulaire dans RREF(A).",
+  "sci.registerShape": "{{register}} est de taille {{size}}, mais {{grid}} doit être ici de taille {{needed}} pour s’accorder aux nombres déjà saisis. Rien n’a été modifié.",
+  "sci.registerWide": "{{register}} ne tient pas ici. [A | B] accepte 16 colonnes au total au maximum. Rien n’a été modifié.",
   "sci.crossLength": "Pour u × v, utilisez deux ou trois composantes.",
   "sci.complexVector": "Pour des composantes complexes, choisissez u + v, u − v ou su.",
   "sci.register": "Registre",
