@@ -5,6 +5,7 @@ mod poly;
 pub mod positive;
 mod quartic;
 pub mod solver;
+mod wide;
 
 use crate::assurance::Assurance;
 use crate::fraction::Fraction;
@@ -75,9 +76,14 @@ impl Complex {
                 Dec::HALF
             });
         }
+        // Next to a quarter or half turn, an angle below the decimal range adds nothing.
+        let slope = |a: Dec, b: Dec| match a.div(b) {
+            Err(NumError::Underflow) => Ok(Dec::ZERO),
+            slope => slope,
+        };
         if self.im.abs() > self.re.abs() {
             let quarter = half_turn.mul(Dec::HALF)?;
-            let offset = self.re.div(self.im)?.atan(unit)?;
+            let offset = slope(self.re, self.im)?.atan(unit)?;
             return (if self.im.is_negative() {
                 quarter.neg()
             } else {
@@ -85,15 +91,15 @@ impl Complex {
             })
             .sub(offset);
         }
-        let angle = self.im.div(self.re)?.atan(unit)?;
         if self.re.is_negative() {
+            let angle = slope(self.im, self.re)?.atan(unit)?;
             angle.add(if self.im.is_negative() {
                 half_turn.neg()
             } else {
                 half_turn
             })
         } else {
-            Ok(angle)
+            self.im.div(self.re)?.atan(unit)
         }
     }
 

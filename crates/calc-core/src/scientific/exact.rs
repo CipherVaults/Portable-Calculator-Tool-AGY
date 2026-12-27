@@ -209,6 +209,15 @@ impl ExactVal {
         }))
     }
 
+    /// How far a decimal from [`Self::settle`] may be off, beyond its own rounding.
+    pub(super) fn doubt(&self) -> Dec {
+        if self.is_zero() || matches!(self.to_dec_exact_single(), Ok(Some(_))) {
+            return Dec::ZERO;
+        }
+        let bound = || self.projection()?.1.mul(Dec::from_parts(false, 2, -30)?);
+        bound().unwrap_or(Dec::ONE)
+    }
+
     /// Use the exact form's own decimal where cancellation inside the
     /// expression has left the running decimal short of digits.
     pub(super) fn settle(&self, dec: Dec) -> Dec {

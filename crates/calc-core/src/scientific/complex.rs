@@ -79,6 +79,10 @@ impl ExactComplex {
             (dec, whole)
         })
     }
+    /// How far those decimals may be off, beyond their own rounding.
+    pub(crate) fn doubt(&self) -> [Dec; 2] {
+        [self.re.doubt(), self.im.doubt()]
+    }
     pub(crate) fn agrees_with(&self, re: Dec, im: Dec) -> bool {
         self.re.agrees_with(re) && self.im.agrees_with(im)
     }

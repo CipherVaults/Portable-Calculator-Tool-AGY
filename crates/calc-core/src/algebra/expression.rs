@@ -3,14 +3,23 @@
 //! Every value carries an exact form where one is proven, and a bound on the rounding
 //! error of each part. A part no larger than its own error cannot be told from zero, so
 //! it is zero. Without that, 2∠π would lie just below the negative real axis.
+//!
+//! Where such a part decides a side of the cut, or would leave the answer without a part
+//! that belongs to it, 34 digits are not enough. The line is then worked out again with
+//! about 95, 1,240 and 11,000 digits, until the part shows its sign or counts as 0 by the
+//! rule of [`Wide::is_nothing`]. If none of them settles it, the line is refused.
+//!
+//! Every other rounded answer is worked out once more with 95 digits as well. An answer goes
+//! on as Ans or as a letter, and an error in its last digits could pick the side there.
 use std::collections::BTreeMap;
 
+use super::wide::{Ball, Mix, Point, Span, Wide, PRECISIONS};
 use super::{domain, norm, Complex, Result};
 use crate::assurance::Assurance;
 use crate::formula::{invalid, number_end, parse_polar, Expr};
 use crate::scientific::complex::ExactComplex;
 use crate::scientific::ExactClaim;
-use calc_num::{AngleUnit, Dec};
+use calc_num::{AngleUnit, Dec, NumError};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]
@@ -54,23 +63,87 @@ struct Polar {
 
 /// The relative error of one rounded operation or kernel, with a margin.
 const ROUNDING: &str = "2e-33";
+/// The same for a sum of products, which is worked out with 63 digits.
+const WORKING: &str = "1e-60";
+/// A part has to be this many times its error bound before its sign counts as known.
+const CLEAR: i64 = 1000;
+/// A typed decimal this close to an exact form cancels it, as in real mode.
+const SAME: &str = "1e-28";
 /// Digits kept in a polar decimal. It is worked out from rounded parts, so the
 /// last few digits of r and θ are not certain.
 const POLAR_DIGITS: u32 = 30;
 const MAX_BINDINGS: usize = 64;
 
+/// The refusal when no precision tells on which side of the cut a value lies.
+const UNDECIDED: &str =
+    "This line can't be decided. A part of the number is too close to zero to tell its sign.";
+fn undecided() -> NumError {
+    domain(UNDECIDED)
+}
+
 fn rounding() -> Dec {
     Dec::parse(ROUNDING).unwrap_or(Dec::ZERO)
 }
-/// Error terms never fail a calculation. One below the decimal range is nothing.
+fn working() -> Dec {
+    Dec::parse(WORKING).unwrap_or(Dec::ZERO)
+}
+fn least() -> Dec {
+    bounded(Err(NumError::Underflow))
+}
+/// Error terms never fail a calculation. One outside the decimal range takes its nearest
+/// end, so an error is 0 only where the decimal is the value itself.
+fn bounded(term: Result<Dec>) -> Dec {
+    let end = |exp| Dec::from_parts(false, 1, exp).unwrap_or(Dec::ONE);
+    match term {
+        Ok(value) => value,
+        Err(NumError::Underflow) => end(-9999),
+        Err(_) => end(9999),
+    }
+}
 fn times(a: Dec, b: Dec) -> Dec {
-    a.abs().mul(b.abs()).unwrap_or(Dec::ZERO)
+    bounded(a.abs().mul(b.abs()))
 }
 fn over(a: Dec, b: Dec) -> Dec {
-    a.abs().div(b.abs()).unwrap_or(Dec::ZERO)
+    match a.is_zero() {
+        true => Dec::ZERO,
+        false => bounded(a.abs().div(b.abs())),
+    }
 }
 fn plus(a: Dec, b: Dec) -> Dec {
-    a.add(b).unwrap_or(a)
+    bounded(a.add(b))
+}
+fn both(a: [Dec; 2], b: [Dec; 2]) -> [Dec; 2] {
+    [plus(a[0], b[0]), plus(a[1], b[1])]
+}
+/// Bounds on the parts of a product, from bounds on the parts of its factors.
+fn product(a: [Dec; 2], b: [Dec; 2]) -> [Dec; 2] {
+    [
+        plus(times(a[0], b[0]), times(a[1], b[1])),
+        plus(times(a[0], b[1]), times(a[1], b[0])),
+    ]
+}
+fn parts(z: Complex) -> [Dec; 2] {
+    [z.re, z.im]
+}
+/// Error of a product of factors with these errors.
+fn carry(a: Complex, a_err: [Dec; 2], b: Complex, b_err: [Dec; 2]) -> [Dec; 2] {
+    both(
+        both(product(parts(a), b_err), product(parts(b), a_err)),
+        product(a_err, b_err),
+    )
+}
+/// Error of an analytic function with these first two derivatives. `reach` compares the
+/// size of the error with the distance over which the function changes. Later terms
+/// repeat the pattern of the first two, so a part that stays exactly 0 has error 0.
+fn spread(err: [Dec; 2], first: Complex, second: Complex, reach: Dec) -> [Dec; 2] {
+    both(
+        product(parts(first), err),
+        product(parts(second), product(err, err)),
+    )
+    .map(|term| match reach < Dec::HALF {
+        true => plus(term, times(term, reach.add(reach).unwrap_or(Dec::ONE))),
+        false => times(term, bounded(Err(NumError::Overflow))),
+    })
 }
 
 #[derive(Clone)]
@@ -79,6 +152,17 @@ struct Val {
     /// Bounds on the absolute error of the real and the imaginary part.
     err: [Dec; 2],
     exact: Option<ExactComplex>,
+    /// The same value with many digits, on a run that has them, and the sizes of the
+    /// terms that its parts are the sums of.
+    wide: Option<Point>,
+    spans: [Span; 2],
+    /// Made from terms whose exact sum is not 0 but whose decimals cancel, as in
+    /// π − 3.141592653589793238462643383279503. In real mode that is 0 as well.
+    cancelled: bool,
+    /// A number that isn't 0 was dropped on the way to a part that counts as 0.
+    dropped: bool,
+    /// Made from a letter that is only known to 34 digits.
+    inexact: bool,
 }
 
 impl Val {
@@ -88,10 +172,16 @@ impl Val {
             z,
             err: [Dec::ZERO; 2],
             exact,
+            wide: None,
+            spans: [Span::NONE; 2],
+            cancelled: false,
+            dropped: false,
+            inexact: false,
         }
     }
     /// The result of an operation. `carried` is the error that its operands bring in.
     fn result(z: Complex, carried: [Dec; 2], exact: Option<ExactComplex>) -> Self {
+        let proven = exact.is_some();
         let known = exact.map(|exact| (exact.decimals(z.re, z.im), exact));
         // Terms that cancel down to the last digit leave a decimal 0 for a value that is
         // not zero. That proof can't stand beside its decimal, so go on without it.
@@ -103,24 +193,25 @@ impl Val {
                 false => times(part, rounding()),
             };
             return Self {
-                z: Complex { re: re.0, im: im.0 },
-                err: [error(re), error(im)],
-                exact: Some(exact),
+                err: both([error(re), error(im)], exact.doubt()),
+                ..Self::given(Complex { re: re.0, im: im.0 }, Some(exact))
             };
         }
-        let (mut parts, mut err) = ([z.re, z.im], carried);
+        let (mut parts, mut err, mut dropped) = ([z.re, z.im], carried, false);
         for (part, err) in parts.iter_mut().zip(&mut err) {
             *err = plus(*err, times(*part, rounding()));
             if part.cmp_abs(*err).is_le() {
+                dropped |= !part.is_zero();
                 *err = plus(*err, part.abs());
                 *part = Dec::ZERO;
             }
         }
         let [re, im] = parts;
         Self {
-            z: Complex { re, im },
             err,
-            exact: None,
+            cancelled: proven,
+            dropped,
+            ..Self::given(Complex { re, im }, None)
         }
     }
     fn real(value: Dec, carried: Dec, exact: Option<ExactComplex>) -> Self {
@@ -139,14 +230,39 @@ impl Val {
     ) -> Option<ExactComplex> {
         run(self.exact.as_ref()?, other.exact.as_ref()?)
     }
-    /// Error after a function with this derivative.
-    fn through(&self, derivative: Complex) -> [Dec; 2] {
-        let [a, b] = self.err;
-        let Complex { re, im } = derivative;
-        [
-            plus(times(re, a), times(im, b)),
-            plus(times(re, b), times(im, a)),
-        ]
+    /// Is the sign of this part known, 0 included?
+    fn clear(&self, part: usize) -> bool {
+        let value = if part == 0 { self.z.re } else { self.z.im };
+        let err = self.err.get(part).copied().unwrap_or(Dec::ZERO);
+        err.is_zero() || value.cmp_abs(times(err, Dec::from_i64(CLEAR))).is_gt()
+    }
+    /// Did a run with many digits lose too many of them to give 34 good ones?
+    fn vague(&self, run: &Wide) -> bool {
+        let vague = |ball: &Ball, span| run.is_vague(ball, span, self.inexact);
+        let [re, im] = self.spans;
+        let wide = self.wide.as_ref().filter(|_| self.exact.is_none());
+        wide.is_some_and(|z| vague(&z.re, re) || vague(&z.im, im))
+    }
+    /// Is the decimal the value itself, and not a rounded one?
+    fn is_whole(&self) -> bool {
+        self.err == [Dec::ZERO; 2]
+    }
+    /// The error bounds of the parts that a run with many digits left short of digits.
+    fn blur(&self) -> [Dec; 2] {
+        let error = |ball: &Ball| match ball.settled() && !ball.sharp() {
+            true => ball.error(),
+            false => Dec::ZERO,
+        };
+        let errors = |z: &Point| [error(&z.re), error(&z.im)];
+        self.wide.as_ref().map_or([Dec::ZERO; 2], errors)
+    }
+    fn is_zero(&self) -> bool {
+        self.z == Complex::real(Dec::ZERO)
+    }
+    /// How large the error is beside the value.
+    fn doubt(&self) -> Result<Dec> {
+        let length = norm(&[self.z.re, self.z.im])?;
+        Ok(over(plus(self.err[0], self.err[1]), length))
     }
 
     fn neg(self) -> Self {
@@ -156,6 +272,7 @@ impl Val {
                 im: self.z.im.neg(),
             },
             exact: self.exact(ExactComplex::neg),
+            wide: self.wide.map(Point::neg),
             ..self
         }
     }
@@ -166,6 +283,7 @@ impl Val {
                 im: self.z.im.neg(),
             },
             exact: self.exact(ExactComplex::conj),
+            wide: self.wide.map(Point::conj),
             ..self
         }
     }
@@ -174,22 +292,27 @@ impl Val {
             re: self.z.re.add(b.z.re)?,
             im: self.z.im.add(b.z.im)?,
         };
-        let carried = [plus(self.err[0], b.err[0]), plus(self.err[1], b.err[1])];
         Ok(Self::result(
             z,
-            carried,
+            both(self.err, b.err),
             self.exact_with(b, |a, b| a.add(b, 1)),
         ))
     }
     fn mul(&self, b: &Self) -> Result<Self> {
-        let ([ar, ai], [br, bi]) = (self.through(b.z), b.through(self.z));
+        // Each part is a sum of two products. They are added up with 63 digits, so what is
+        // left where they cancel is known to that many digits of their size.
+        let own = product(parts(self.z), parts(b.z)).map(|size| times(size, working()));
         Ok(Self::result(
             self.z.mul(b.z)?,
-            [plus(ar, br), plus(ai, bi)],
+            both(carry(self.z, self.err, b.z, b.err), own),
             self.exact_with(b, ExactComplex::mul),
         ))
     }
     fn div(&self, b: &Self) -> Result<Self> {
+        if b.is_zero() && !b.is_whole() {
+            // A divisor that rounding hid is not 0.
+            return Err(undecided());
+        }
         let z = self.z.div(b.z)?;
         let length = norm(&[b.z.re, b.z.im])?;
         // Each part is a sum of two products over |b|², so it can cancel.
@@ -199,60 +322,90 @@ impl Val {
             plus(share(n.re, d.re), share(n.im, d.im)),
             plus(share(n.im, d.re), share(n.re, d.im)),
         ];
-        // d(a/b) = da/b − (a/b)·db/b.
-        let none = Complex::real(Dec::ZERO);
-        let inverse = Complex::real(Dec::ONE).div(b.z).unwrap_or(none);
-        let ([ar, ai], [br, bi]) = (
-            self.through(inverse),
-            b.through(z.mul(inverse).unwrap_or(none)),
-        );
-        let carried = [
-            plus(plus(ar, br), times(own[0], rounding())),
-            plus(plus(ai, bi), times(own[1], rounding())),
-        ];
+        // The error of 1/b, and then that of a product. Only sizes count here, so a part
+        // of 1/b outside the decimal range takes its nearest end.
+        let least = |x: Dec| over(over(x, length), length);
+        let inverse = Complex {
+            re: least(d.re),
+            im: least(d.im),
+        };
+        let size = |a: Complex, b: Complex| {
+            let [re, im] = product(parts(a), parts(b));
+            Complex { re, im }
+        };
+        let square = size(inverse, inverse);
+        let turned = spread(b.err, square, size(square, inverse), b.doubt()?);
         Ok(Self::result(
             z,
-            carried,
+            both(
+                carry(self.z, self.err, inverse, turned),
+                own.map(|part| times(part, rounding())),
+            ),
             self.exact_with(b, ExactComplex::div),
         ))
     }
     fn abs(&self) -> Result<Self> {
         let length = norm(&[self.z.re, self.z.im])?;
-        let carried = plus(
-            times(over(self.z.re, length), self.err[0]),
-            times(over(self.z.im, length), self.err[1]),
-        );
+        let (moved, doubt) = (plus(self.err[0], self.err[1]), self.doubt()?);
+        let carried = if doubt < Dec::HALF {
+            plus(
+                plus(
+                    times(over(self.z.re, length), self.err[0]),
+                    times(over(self.z.im, length), self.err[1]),
+                ),
+                times(moved, doubt),
+            )
+        } else {
+            moved
+        };
         Ok(Self::real(length, carried, self.exact(ExactComplex::abs)))
     }
+    /// The angle of a value whose side of the cut is known.
     fn arg(&self, unit: AngleUnit) -> Result<Self> {
         let angle = self.z.arg(unit)?;
         let length = norm(&[self.z.re, self.z.im])?;
-        let turned = plus(
-            times(over(self.z.im, length), over(self.err[0], length)),
-            times(over(self.z.re, length), over(self.err[1], length)),
-        );
+        // The angle is the imaginary part of ln z, so its error is that of d/z − (d/z)²/2 …
+        let one = Complex::real(Dec::ONE);
+        let share = [over(self.z.re, length), over(self.z.im, length)];
+        let share = product(share, self.err.map(|err| over(err, length)));
+        let [_, turned] = spread(share, one, one, self.doubt()?);
         let carried = over(turned, per_radian(unit)?);
         Ok(Self::real(angle, carried, self.exact(|z| z.arg(unit))))
     }
+    /// The root of a value whose side of the cut is known.
     fn sqrt(&self) -> Result<Self> {
         let z = self.z.sqrt()?;
         let length = norm(&[z.re, z.im])?;
         let carried = if length.is_zero() {
             [plus(self.err[0], self.err[1]).sqrt()?; 2]
         } else {
-            // The derivative 1/(2√z), as its conjugate over 2|√z|².
-            let half = |x: Dec| over(over(x, length), length.mul(Dec::TWO).unwrap_or(length));
-            self.through(Complex {
-                re: half(z.re),
-                im: half(z.im),
-            })
+            // 1/√z has the parts of √z over |√z|², in size.
+            let least = |x: Dec| over(over(x, length), length);
+            let [re, im] = [least(z.re), least(z.im)];
+            let square = product([re, im], [re, im]);
+            let cube = product(square, [re, im]);
+            spread(
+                self.err,
+                Complex { re, im },
+                Complex {
+                    re: cube[0],
+                    im: cube[1],
+                },
+                self.doubt()?,
+            )
         };
         Ok(Self::result(z, carried, self.exact(ExactComplex::sqrt)))
     }
     fn ln(&self) -> Result<Self> {
         let (length, angle) = (self.abs()?, self.arg(AngleUnit::Rad)?);
+        if length.is_zero() && !self.is_zero() {
+            // The error of one part is larger than the other part.
+            return Err(undecided());
+        }
         // Near |z| = 1 the logarithm is as small as the rounding of |z|.
-        let carried = over(length.err[0], length.z.re);
+        let one = Complex::real(Dec::ONE);
+        let doubt = over(length.err[0], length.z.re);
+        let [carried, _] = spread([doubt, Dec::ZERO], one, one, doubt);
         Ok(Self::result(
             Complex {
                 re: length.z.re.ln()?,
@@ -264,7 +417,8 @@ impl Val {
     }
     fn exp(&self) -> Result<Self> {
         let z = Complex::polar(self.z.re.exp()?, self.z.im, AngleUnit::Rad)?;
-        Ok(Self::result(z, self.through(z), None))
+        let reach = plus(self.err[0], self.err[1]);
+        Ok(Self::result(z, spread(self.err, z, z, reach), None))
     }
     fn pow_int(&self, n: i64) -> Result<Self> {
         let one = Self::given(Complex::real(Dec::ONE), ExactComplex::literal("1"));
@@ -281,30 +435,43 @@ impl Val {
         }
         Ok(out)
     }
+    /// The power as a whole number of halves, if this is a real exponent of that kind.
+    fn halves(&self) -> Option<i64> {
+        let twice = self.z.re.mul(Dec::TWO).ok()?.to_i64_exact()?;
+        let fits = self.z.re.to_i64_exact().is_some() || twice.unsigned_abs() <= 1024;
+        (self.z.im.is_zero() && fits).then_some(twice)
+    }
     fn pow(&self, exponent: &Self) -> Result<Self> {
-        if self.z == Complex::real(Dec::E) {
-            return exponent.exp();
+        if self.is_zero() && !exponent.is_whole() && !exponent.clear(0) {
+            // 0 to a power that only rounds to 0 is 0, and not 1.
+            return Err(undecided());
         }
         let exact = self.exact_with(exponent, ExactComplex::pow);
-        let power = exponent.z.re;
-        let real = exponent.z.im.is_zero();
-        let out = if let Some(n) = power.to_i64_exact().filter(|_| real) {
-            self.pow_int(n)?
-        } else if let Some(twice) = power
-            .mul(Dec::TWO)
-            .ok()
-            .and_then(Dec::to_i64_exact)
-            .filter(|n| real && n.unsigned_abs() <= 1024)
-        {
-            self.sqrt()?.pow_int(twice)?
-        } else if self.z == Complex::real(Dec::ZERO) && real && power.is_positive() {
-            return Ok(Self::given(
-                Complex::real(Dec::ZERO),
-                ExactComplex::literal("0"),
-            ));
-        } else {
-            self.ln()?.mul(exponent)?.exp()?
+        let mut out = match exponent.halves() {
+            Some(twice) if twice % 2 == 0 => self.pow_int(twice / 2)?,
+            Some(twice) => self.sqrt()?.pow_int(twice)?,
+            None if self.is_zero() && exponent.z.im.is_zero() && exponent.z.re.is_positive() => {
+                let zero = Self::given(Complex::real(Dec::ZERO), ExactComplex::literal("0"));
+                if self.is_whole() {
+                    return Ok(zero);
+                }
+                // A base that rounding hid, or one below the decimal range.
+                let end = bounded(Err(NumError::Overflow));
+                return Ok(Self::result(zero.z, [end; 2], None));
+            }
+            None => self.ln()?.mul(exponent)?.exp()?,
         };
+        let unsure = plus(exponent.err[0], exponent.err[1]);
+        if exponent.halves().is_some() && !unsure.is_zero() && !self.is_zero() {
+            // The exponent only rounds to that number: z^(n + d) = z^n · (1 + d · ln z …).
+            let size = norm(&[self.z.re, self.z.im])?.ln()?;
+            let turn = times(plus(size.abs(), Dec::from_i64(4)), unsure);
+            let moved = match turn < Dec::HALF {
+                true => times(plus(out.z.re.abs(), out.z.im.abs()), plus(turn, turn)),
+                false => bounded(Err(NumError::Overflow)),
+            };
+            out.err = both(out.err, [moved; 2]);
+        }
         Ok(Self::result(out.z, out.err, exact))
     }
     /// r∠θ. A negative r points the other way, so −2∠30 has one meaning.
@@ -313,17 +480,19 @@ impl Val {
             return Err(domain("The angle form needs a real number on each side."));
         }
         let (r, theta) = (self.z.re, angle.z.re);
-        let (c, s) = (theta.cos(unit)?, theta.sin(unit)?);
-        let turned = times(times(angle.err[0], per_radian(unit)?), r);
+        let turn = Complex {
+            re: theta.cos(unit)?,
+            im: theta.sin(unit)?,
+        };
+        // An angle only moves a point along the circle, so its error is imaginary.
+        let moved = times(angle.err[0], per_radian(unit)?);
+        let moved = spread([Dec::ZERO, moved], turn, turn, moved);
         Ok(Self::result(
             Complex {
-                re: r.mul(c)?,
-                im: r.mul(s)?,
+                re: r.mul(turn.re)?,
+                im: r.mul(turn.im)?,
             },
-            [
-                plus(times(c, self.err[0]), times(s, turned)),
-                plus(times(s, self.err[0]), times(c, turned)),
-            ],
+            carry(self.z, self.err, turn, moved),
             self.exact_with(angle, |r, theta| ExactComplex::polar(r, theta, unit)),
         ))
     }
@@ -337,52 +506,35 @@ impl Val {
         };
         let scale = per_radian(unit)?;
         let (re, imag) = (self.z.re, self.z.im.mul(scale)?);
-        if name == "TAN" && imag.is_zero() {
-            let t = re.tan(unit)?;
-            let slope = times(plus(Dec::ONE, times(t, t)), scale);
-            return Ok(Self::real(t, times(slope, self.err[0]), exact));
+        let err = [
+            times(self.err[0], scale),
+            plus(times(self.err[1], scale), times(imag, rounding())),
+        ];
+        let reach = plus(err[0], err[1]);
+        if name == "TAN" {
+            let (z, carried) = if imag.is_zero() && err[1].is_zero() {
+                tangent(re.tan(unit)?, err[0])
+            } else {
+                complex_tangent([re.sin(unit)?, re.cos(unit)?], imag, err)?
+            };
+            return Ok(Self::result(z, carried, exact));
         }
         let (s, c) = (re.sin(unit)?, re.cos(unit)?);
-        let (z, slope) = if name == "TAN" {
-            // Divide both sine and cosine by cosh(imag) before dividing them.
-            let t = imag.tanh()?;
-            let z = Complex {
-                re: s,
-                im: c.mul(t)?,
-            }
-            .div(Complex {
-                re: c,
-                im: s.mul(t)?.neg(),
-            })?;
-            let square = z.mul(z)?;
-            (
-                z,
-                Complex {
-                    re: square.re.add(Dec::ONE)?,
-                    im: square.im,
-                },
-            )
+        let (sh, ch) = (imag.sinh()?, imag.cosh()?);
+        let sine = Complex {
+            re: s.mul(ch)?,
+            im: c.mul(sh)?,
+        };
+        let cosine = Complex {
+            re: c.mul(ch)?,
+            im: s.mul(sh)?.neg(),
+        };
+        let (z, slope) = if name == "SIN" {
+            (sine, cosine)
         } else {
-            let (sh, ch) = (imag.sinh()?, imag.cosh()?);
-            let sine = Complex {
-                re: s.mul(ch)?,
-                im: c.mul(sh)?,
-            };
-            let cosine = Complex {
-                re: c.mul(ch)?,
-                im: s.mul(sh)?.neg(),
-            };
-            if name == "SIN" {
-                (sine, cosine)
-            } else {
-                (cosine, sine)
-            }
+            (cosine, sine)
         };
-        let slope = Complex {
-            re: times(slope.re, scale),
-            im: times(slope.im, scale),
-        };
-        Ok(Self::result(z, self.through(slope), exact))
+        Ok(Self::result(z, spread(err, slope, z, reach), exact))
     }
 
     fn polar_form(&self, unit: AngleUnit) -> Result<Option<Polar>> {
@@ -416,6 +568,53 @@ impl Val {
     }
 }
 
+/// The tangent `t` of a real angle that has this error.
+fn tangent(t: Dec, err: Dec) -> (Complex, [Dec; 2]) {
+    let slope = plus(Dec::ONE, times(t, t));
+    let bend = times(plus(t.abs(), t.abs()), slope);
+    let reach = times(err, plus(Dec::ONE, t.abs()));
+    let err = [err, Dec::ZERO];
+    let carried = spread(err, Complex::real(slope), Complex::real(bend), reach);
+    (Complex::real(t), carried)
+}
+/// tan(x + iy), from the sine and cosine of x and from y in radians, and its error.
+fn complex_tangent([s, c]: [Dec; 2], y: Dec, err: [Dec; 2]) -> Result<(Complex, [Dec; 2])> {
+    // (sin x·cos x/cosh²y + i·tanh y) / (cos²x + sin²x·tanh²y) adds no terms that cancel,
+    // even where tanh y is 1 to all its digits.
+    let t = y.tanh()?;
+    let flat = s.mul(t)?;
+    let size = Dec::dot_product(&[c, flat], &[c, flat])?;
+    let narrow = over(Dec::ONE, bounded(y.cosh()));
+    let turn = s.mul(c)?;
+    let part = turn.mul(narrow).and_then(|v| v.mul(narrow));
+    let z = Complex {
+        re: part.clone().unwrap_or(Dec::ZERO).div(size)?,
+        im: t.div(size)?,
+    };
+    let lost = if part == Err(NumError::Underflow) {
+        least()
+    } else {
+        Dec::ZERO
+    };
+    if y.abs() > Dec::from_i64(100_000) && plus(err[1], err[1]) < y.abs() {
+        // Here it is ±i to within 1e-40000, for any x.
+        let known = turn.is_zero() && err[0].is_zero();
+        return Ok((z, [if known { Dec::ZERO } else { least() }, least()]));
+    }
+    // The derivative has the size 1/(cos²x + sinh²y), and is real if z is on an axis.
+    let slope = over(times(narrow, narrow), size);
+    let on_axis = z.re.is_zero() || z.im.is_zero();
+    let slope = Complex {
+        re: slope,
+        im: if on_axis { Dec::ZERO } else { slope },
+    };
+    let [re, im] = product(parts(slope), parts(z)).map(|part| plus(part, part));
+    let near = plus(Dec::ONE, plus(z.re.abs(), z.im.abs()));
+    let reach = times(plus(err[0], err[1]), near);
+    let carried = spread(err, slope, Complex { re, im }, reach);
+    Ok((z, both(carried, [lost, Dec::ZERO])))
+}
+
 fn per_radian(unit: AngleUnit) -> Result<Dec> {
     match unit {
         AngleUnit::Rad => Ok(Dec::ONE),
@@ -428,24 +627,170 @@ struct Env<'a> {
     ans: Val,
     operands: &'a [Val],
     unit: AngleUnit,
+    /// Set on a run with many digits.
+    wide: Option<&'a Wide>,
+}
+
+/// Work out the same step `from` its operands with many digits, and let it correct the
+/// decimals.
+fn refine(
+    wide: Option<&Wide>,
+    mut out: Val,
+    how: Mix,
+    from: &[&Val],
+    run: impl FnOnce(&Wide) -> Option<Point>,
+) -> Result<Val> {
+    out.cancelled |= from.iter().any(|v| v.cancelled);
+    out.dropped |= from.iter().any(|v| v.dropped);
+    out.inexact |= from.iter().any(|v| v.inexact);
+    match wide {
+        Some(wide) => correct(wide, out, how, from, run(wide)),
+        None => Ok(out),
+    }
+}
+fn correct(
+    wide: &Wide,
+    mut out: Val,
+    how: Mix,
+    from: &[&Val],
+    point: Option<Point>,
+) -> Result<Val> {
+    let mut point = point.filter(|_| wide.may_go_on()).ok_or_else(undecided)?;
+    let terms = from
+        .iter()
+        .filter_map(|v| Some((v.spans, v.wide.as_ref()?)));
+    out.spans = Span::mix(how, &point, &terms.collect::<Vec<_>>());
+    let [re_err, im_err] = &mut out.err;
+    let [re_span, im_span] = &mut out.spans;
+    for (part, err, ball, span) in [
+        (&mut out.z.re, re_err, &mut point.re, re_span),
+        (&mut out.z.im, im_err, &mut point.im, im_span),
+    ] {
+        // An error of 0 says that the decimal is the value itself.
+        let whole = err.is_zero();
+        let nothing = !ball.settled() && wide.is_nothing(ball, *span, out.inexact);
+        if (whole && part.is_zero()) || (nothing && out.exact.is_none()) {
+            // Proven by an exact form, or by operands that have no such part, or 0 to as
+            // many digits as it takes.
+            *ball = Ball::zero();
+        }
+        // 0 brings no terms to a later sum.
+        *span = match ball.is_zero() {
+            true => Span::NONE,
+            false => span.with(ball),
+        };
+        if whole || (out.exact.is_some() && !ball.settled()) {
+            continue;
+        }
+        *part = match ball.settled().then(|| ball.to_dec()) {
+            None | Some(Err(NumError::Underflow)) => Dec::ZERO,
+            Some(value) => value?,
+        };
+        *err = match wide.is_exactly(ball, *part) {
+            true => Dec::ZERO,
+            false => plus(ball.error(), times(*part, rounding())).max(least()),
+        };
+    }
+    out.wide = Some(point);
+    Ok(out)
+}
+impl Env<'_> {
+    /// Stop unless it is known whether this part is zero, and what its sign is.
+    fn decide(&self, v: &Val, part: usize) -> Result<()> {
+        let known = match v.wide.as_ref().zip(self.wide) {
+            Some((point, wide)) => {
+                let ball = if part == 0 { &point.re } else { &point.im };
+                let known = wide.is_known(ball, v.inexact);
+                if !known && wide.is_lost(ball, v.spans[part], v.inexact) {
+                    wide.give_up();
+                }
+                known
+            }
+            None => v.clear(part),
+        };
+        match known {
+            true => Ok(()),
+            false => Err(undecided()),
+        }
+    }
+    /// Make sure of the side of the cut, the negative real axis, before a function that
+    /// jumps there.
+    fn placed(&self, v: Val) -> Result<Val> {
+        if v.clear(0) && v.z.re.is_positive() {
+            return Ok(v);
+        }
+        self.directed(v)
+    }
+    /// The same for an angle, whose own sign counts on the positive side too.
+    fn directed(&self, v: Val) -> Result<Val> {
+        self.decide(&v, 1)?;
+        if v.z.im.is_zero() {
+            self.decide(&v, 0)?;
+        }
+        Ok(v)
+    }
+    fn pow(&self, a: Val, b: &Val, base_is_e: bool) -> Result<Val> {
+        if base_is_e {
+            return refine(self.wide, b.exp()?, Mix::Exp, &[b], |w| {
+                w.power_of_e(b.wide.as_ref()?)
+            });
+        }
+        // An exponent that only rounds to a whole number of halves is not one.
+        let known = b.is_whole();
+        let halves = b.halves();
+        let whole = halves.filter(|n| n % 2 == 0).map(|n| n / 2);
+        let a = match whole.filter(|_| known || self.wide.is_none()) {
+            Some(_) => a,
+            None => self.placed(a)?,
+        };
+        let how = match (whole, halves) {
+            (Some(n), _) if known => Mix::WholePower(n),
+            (_, Some(n)) if known => Mix::Root(n.saturating_abs()),
+            _ => Mix::Power,
+        };
+        refine(self.wide, a.pow(b)?, how, &[&a, b], |w| {
+            let (z, exponent) = (a.wide.as_ref()?, b.wide.as_ref()?);
+            match (whole, halves) {
+                (Some(n), _) if known => w.whole_power(z, n),
+                // A power of 0 that has a value is 0.
+                _ if z.is_zero() => Some(Point::real(Ball::zero())),
+                (_, Some(n)) if known => w.whole_power(&w.root(z)?, n),
+                _ => w.power_of_e(&w.times(&w.log(z)?, exponent)),
+            }
+        })
+    }
+    fn mul(&self, a: &Val, b: &Val) -> Result<Val> {
+        refine(self.wide, a.mul(b)?, Mix::Product, &[a, b], |w| {
+            Some(w.times(a.wide.as_ref()?, b.wide.as_ref()?))
+        })
+    }
+    /// A constant, or a value that an exact form or its own digits give in full.
+    fn leaf(&self, v: Val, ball: impl FnOnce(&Wide) -> Option<Ball>) -> Result<Val> {
+        refine(self.wide, v, Mix::Leaf, &[], |w| ball(w).map(Point::real))
+    }
 }
 
 fn eval(expr: &Expr, env: &Env) -> Result<Val> {
+    let wide = env.wide;
     match expr {
-        Expr::Literal(n) => Ok(Val::given(
-            Complex::real(*n),
-            ExactComplex::literal(&n.to_canonical_string()),
-        )),
+        Expr::Literal(n) => {
+            let text = n.to_canonical_string();
+            let value = Val::given(Complex::real(*n), ExactComplex::literal(&text));
+            env.leaf(value, |w| w.decimal(&text))
+        }
         Expr::Name(n) => match n.as_str() {
-            "I" => Ok(Val::given(
-                Complex {
-                    re: Dec::ZERO,
-                    im: Dec::ONE,
-                },
-                Some(ExactComplex::i()),
-            )),
-            "PI" => Ok(Val::real(Dec::PI, Dec::ZERO, Some(ExactComplex::pi()))),
-            "E" => Ok(Val::real(Dec::E, Dec::ZERO, None)),
+            "I" => {
+                let (re, im) = (Dec::ZERO, Dec::ONE);
+                let i = Val::given(Complex { re, im }, Some(ExactComplex::i()));
+                refine(wide, i, Mix::Leaf, &[], |_| {
+                    Some(Point {
+                        re: Ball::zero(),
+                        im: Ball::one(),
+                    })
+                })
+            }
+            "PI" => env.leaf(pi(), |w| Some(w.pi())),
+            "E" => env.leaf(Val::real(Dec::E, Dec::ZERO, None), |w| w.exp(&Ball::one())),
             "ANS" => Ok(env.ans.clone()),
             _ => n
                 .strip_prefix('_')
@@ -454,18 +799,39 @@ fn eval(expr: &Expr, env: &Env) -> Result<Val> {
                 .ok_or_else(|| domain("Unknown complex expression symbol.")),
         },
         Expr::Unary(a) => Ok(eval(a, env)?.neg()),
-        Expr::Binary(op, a, b) => {
-            let (a, b) = (eval(a, env)?, eval(b, env)?);
+        Expr::Binary(op, lhs, rhs) => {
+            let (a, b) = (eval(lhs, env)?, eval(rhs, env)?);
+            let add = |a: &Val, b: &Val| {
+                refine(wide, a.add(b)?, Mix::Sum, &[a, b], |w| {
+                    Some(w.plus(a.wide.as_ref()?, b.wide.as_ref()?))
+                })
+            };
             match op {
-                b'+' => a.add(&b),
-                b'-' => a.add(&b.neg()),
-                b'*' => a.mul(&b),
-                b'/' => a.div(&b),
-                b'^' => a.pow(&b),
-                b'@' => a.polar(&b, env.unit),
+                b'+' => add(&a, &b),
+                b'-' => add(&a, &b.neg()),
+                b'*' => env.mul(&a, &b),
+                b'/' => refine(wide, a.div(&b)?, Mix::Quotient, &[&a, &b], |w| {
+                    w.ratio(a.wide.as_ref()?, b.wide.as_ref()?)
+                }),
+                b'^' => {
+                    // Other numbers can round to the same digits as e.
+                    let base_is_e = matches!(lhs.as_ref(), Expr::Name(name) if name == "E");
+                    env.pow(a, &b, base_is_e)
+                }
+                b'@' => {
+                    // Both sides have to be real numbers.
+                    env.decide(&a, 1)?;
+                    env.decide(&b, 1)?;
+                    refine(wide, a.polar(&b, env.unit)?, Mix::Polar, &[&a, &b], |w| {
+                        let angle = w.radians(&b.wide.as_ref()?.re, env.unit)?;
+                        let (im, re) = w.sin_cos(&angle)?;
+                        Some(w.times(a.wide.as_ref()?, &Point { re, im }))
+                    })
+                }
                 b'~' if b.z.im.is_zero() && b.z.re.is_integer() => {
                     let ten = Val::given(Complex::real(Dec::TEN), ExactComplex::literal("10"));
-                    a.mul(&ten.pow(&b)?)
+                    let ten = env.leaf(ten, |w| w.decimal("10"))?;
+                    env.mul(&a, &env.pow(ten, &b, false)?)
                 }
                 b'~' => Err(domain("Scientific notation requires an integer exponent.")),
                 _ => Err(domain("Unsupported complex operator.")),
@@ -473,13 +839,31 @@ fn eval(expr: &Expr, env: &Env) -> Result<Val> {
         }
         Expr::Call(name, args) if args.len() == 1 => {
             let v = eval(&args[0], env)?;
+            let unit = env.unit;
             match name.as_str() {
-                "SQRT" => v.sqrt(),
-                "EXP" => v.exp(),
-                "ABS" => v.abs(),
-                "ARG" => v.arg(env.unit),
+                "SQRT" => {
+                    let v = env.placed(v)?;
+                    refine(wide, v.sqrt()?, Mix::Root(2), &[&v], |w| {
+                        w.root(v.wide.as_ref()?)
+                    })
+                }
+                "EXP" => refine(wide, v.exp()?, Mix::Exp, &[&v], |w| {
+                    w.power_of_e(v.wide.as_ref()?)
+                }),
+                "ABS" => refine(wide, v.abs()?, Mix::Root(2), &[&v], |w| {
+                    w.size(v.wide.as_ref()?).map(Point::real)
+                }),
+                "ARG" => {
+                    let v = env.directed(v)?;
+                    let angle = refine(wide, v.arg(unit)?, Mix::Log, &[&v], |w| {
+                        w.direction(v.wide.as_ref()?, unit).map(Point::real)
+                    })?;
+                    env.decide(&angle, 0)?;
+                    Ok(angle)
+                }
                 "REP" | "IMP" => {
-                    let (part, err, exact) = if name == "REP" {
+                    let real = name == "REP";
+                    let (part, err, exact) = if real {
                         (v.z.re, v.err[0], v.exact.as_ref().map(ExactComplex::re))
                     } else {
                         (v.z.im, v.err[1], v.exact.as_ref().map(ExactComplex::im))
@@ -488,10 +872,29 @@ fn eval(expr: &Expr, env: &Env) -> Result<Val> {
                         z: Complex::real(part),
                         err: [err, Dec::ZERO],
                         exact,
+                        spans: [v.spans[usize::from(!real)], Span::NONE],
+                        cancelled: v.cancelled,
+                        dropped: v.dropped,
+                        inexact: v.inexact,
+                        wide: v.wide.map(|z| Point::real(if real { z.re } else { z.im })),
                     })
                 }
-                "SIN" | "COS" | "TAN" => v.trig(name, env.unit),
-                "LN" => v.ln(),
+                "SIN" | "COS" | "TAN" => {
+                    let how = if name == "TAN" {
+                        Mix::Tangent
+                    } else {
+                        Mix::Wave
+                    };
+                    refine(wide, v.trig(name, unit)?, how, &[&v], |w| {
+                        let z = v.wide.as_ref()?;
+                        let (re, im) = (w.radians(&z.re, unit)?, w.radians(&z.im, unit)?);
+                        w.wave(name, &Point { re, im })
+                    })
+                }
+                "LN" => {
+                    let v = env.directed(v)?;
+                    refine(wide, v.ln()?, Mix::Log, &[&v], |w| w.log(v.wide.as_ref()?))
+                }
                 "CONJ" | "CONJG" => Ok(v.conj()),
                 _ => Err(domain("Unsupported complex function.")),
             }
@@ -499,11 +902,18 @@ fn eval(expr: &Expr, env: &Env) -> Result<Val> {
         _ => Err(domain("Invalid complex expression.")),
     }
 }
+fn pi() -> Val {
+    Val::real(Dec::PI, Dec::ZERO, Some(ExactComplex::pi()))
+}
 
 /// Rewrite a source in the characters of the grammar. π, bound letters, and numbers with
 /// more digits than a decimal holds, become `(_0)`, `(_1)` and so on. Their values never
 /// return to the text, so they cannot change its structure.
-fn prepare(source: &str, bindings: &BTreeMap<String, Val>) -> Result<(String, Vec<Val>)> {
+fn prepare(
+    source: &str,
+    bindings: &BTreeMap<String, Val>,
+    wide: Option<&Wide>,
+) -> Result<(String, Vec<Val>)> {
     let source = source
         .replace('√', "sqrt")
         .replace('−', "-")
@@ -524,11 +934,11 @@ fn prepare(source: &str, bindings: &BTreeMap<String, Val>) -> Result<(String, Ve
             let mantissa = raw.split(['e', 'E']).next().unwrap_or(raw);
             let digits = mantissa.bytes().filter(u8::is_ascii_digit);
             if digits.skip_while(|d| *d == b'0').count() > 34 {
-                let value = Dec::parse(raw)?;
-                hold(
-                    &mut text,
-                    Val::real(value, Dec::ZERO, ExactComplex::literal(raw)),
-                );
+                let value = Val::real(Dec::parse(raw)?, Dec::ZERO, ExactComplex::literal(raw));
+                let value = refine(wide, value, Mix::Leaf, &[], |w| {
+                    w.decimal(raw).map(Point::real)
+                })?;
+                hold(&mut text, value);
             } else {
                 text.push_str(raw);
             }
@@ -547,8 +957,8 @@ fn prepare(source: &str, bindings: &BTreeMap<String, Val>) -> Result<(String, Ve
             at += ch.len_utf8();
             match ch {
                 'π' => {
-                    let pi = Some(ExactComplex::pi());
-                    hold(&mut text, Val::real(Dec::PI, Dec::ZERO, pi));
+                    let pi = refine(wide, pi(), Mix::Leaf, &[], |w| Some(Point::real(w.pi())))?;
+                    hold(&mut text, pi);
                 }
                 '∠' => text.push('@'),
                 'ᴇ' => text.push('~'),
@@ -560,15 +970,48 @@ fn prepare(source: &str, bindings: &BTreeMap<String, Val>) -> Result<(String, Ve
     Ok((text, operands))
 }
 
-fn parse(source: &str, bindings: &BTreeMap<String, Val>, ans: Val, unit: AngleUnit) -> Result<Val> {
-    let (text, operands) = prepare(source, bindings)?;
-    let expr = parse_polar(&text, &|name| matches!(name, "I" | "PI" | "E" | "ANS"))?;
-    let env = Env {
-        ans,
-        operands: &operands,
-        unit,
-    };
-    eval(&expr, &env)
+/// What a run of a line starts from: the values of its letters, and its precision.
+struct Run<'a> {
+    bindings: BTreeMap<String, Val>,
+    ans: Val,
+    unit: AngleUnit,
+    wide: Option<&'a Wide>,
+}
+impl<'a> Run<'a> {
+    fn plain(wide: Option<&'a Wide>) -> Self {
+        let zero = Val::given(Complex::real(Dec::ZERO), ExactComplex::literal("0"));
+        let point = || Point::real(Ball::zero());
+        Self {
+            bindings: BTreeMap::new(),
+            ans: Val {
+                wide: wide.map(|_| point()),
+                ..zero
+            },
+            unit: AngleUnit::Rad,
+            wide,
+        }
+    }
+    fn value(&self, source: &str) -> Result<Val> {
+        let (text, operands) = prepare(source, &self.bindings, self.wide)?;
+        let expr = parse_polar(&text, &|name| matches!(name, "I" | "PI" | "E" | "ANS"))?;
+        let env = Env {
+            ans: self.ans.clone(),
+            operands: &operands,
+            unit: self.unit,
+            wide: self.wide,
+        };
+        let out = eval(&expr, &env)?;
+        // A part that rounding hid still belongs to the answer, and to what is made from
+        // it later. One below the decimal range can't be shown.
+        let same = self.wide.is_none() && out.is_zero() && out.cancelled && !out.dropped;
+        let small = if same { Dec::parse(SAME)? } else { least() };
+        for (part, err) in out.err.iter().enumerate() {
+            if *err > small {
+                env.decide(&out, part)?;
+            }
+        }
+        Ok(out)
+    }
 }
 
 /// Read back an exact complex text that [`ExactComplex::text`] wrote, next to its value.
@@ -578,46 +1021,89 @@ fn reuse(text: &str, z: Complex) -> Option<ExactComplex> {
     if text.len() > 256 || !text.bytes().all(plain) {
         return None;
     }
-    let zero = Val::given(Complex::real(Dec::ZERO), None);
-    let value = parse(text, &BTreeMap::new(), zero, AngleUnit::Rad).ok()?;
+    let value = Run::plain(None).value(text).ok()?;
     value
         .exact
         .filter(|e| e.text() == text && e.agrees_with(z.re, z.im))
 }
 
 /// Ans or a letter, with the same meaning of `exact` as in `calc.scientific.document`.
-fn answer(value: &str, claim: &ExactClaim) -> Result<Val> {
-    let zero = Val::given(Complex::real(Dec::ZERO), None);
-    let typed = parse(value, &BTreeMap::new(), zero, AngleUnit::Rad)?;
+fn answer(value: &str, claim: &ExactClaim, wide: Option<&Wide>) -> Result<Val> {
+    let typed = Run::plain(wide).value(value)?;
     let exact = match claim {
         ExactClaim::Unstated => return Ok(typed),
         ExactClaim::Text(text) if typed.z.im.is_zero() => ExactComplex::answer(text, typed.z.re),
         ExactClaim::Text(text) => reuse(text, typed.z),
         ExactClaim::Unproven(_) => None,
     };
-    Ok(Val::result(typed.z, [Dec::ZERO; 2], exact))
+    let full = exact.as_ref().map(ExactComplex::text);
+    let mut out = Val::result(typed.z, [Dec::ZERO; 2], exact);
+    out.inexact = full.is_none();
+    refine(wide, out, Mix::Sum, &[&typed], |w| match full {
+        Some(text) => Run::plain(Some(w)).value(&text).ok()?.wide,
+        // More digits than these were lost when the answer was stored.
+        None => typed.wide.clone().map(Point::rounded),
+    })
 }
 
-pub fn evaluate(req: Request) -> Result<Output> {
-    if req.bindings.len() > MAX_BINDINGS {
-        return Err(invalid("Invalid document version or bindings."));
-    }
+/// Work out a request with 34 digits, or with the digits of `wide` beside them.
+fn attempt(req: &Request, wide: Option<&Wide>) -> Result<Val> {
     let claim = |name: &str| match &req.exact {
         None => &ExactClaim::Unstated,
         Some(claims) => claims
             .get(name)
             .unwrap_or(&ExactClaim::Unproven(serde::de::IgnoredAny)),
     };
-    let mut bindings = BTreeMap::new();
-    for (name, value) in &req.bindings {
-        bindings.insert(name.clone(), answer(value, claim(name))?);
-    }
-    let ans = match (&req.ans, bindings.get("Ans")) {
-        (_, Some(value)) => value.clone(),
-        (Some(value), None) => answer(value, claim("Ans"))?,
-        (None, None) => Val::given(Complex::real(Dec::ZERO), ExactComplex::literal("0")),
+    let mut run = Run {
+        unit: req.angle_unit,
+        ..Run::plain(wide)
     };
-    let result = parse(&req.expression, &bindings, ans, req.angle_unit)?;
+    let mut bindings = BTreeMap::new();
+    // The first run has checked every letter. More digits only matter for those in the line.
+    let line = req.expression.to_ascii_uppercase();
+    let used = |name: &str| wide.is_none() || line.contains(&name.to_ascii_uppercase());
+    for (name, value) in req.bindings.iter().filter(|(name, _)| used(name)) {
+        bindings.insert(name.clone(), answer(value, claim(name), wide)?);
+    }
+    if let Some(value) = bindings.get("Ans") {
+        run.ans = value.clone();
+    } else if let Some(value) = &req.ans {
+        run.ans = answer(value, claim("Ans"), wide)?;
+    }
+    run.bindings = bindings;
+    run.value(&req.expression)
+}
+
+/// The line with more and more digits, until its parts show their signs and enough digits.
+fn decided(req: &Request) -> Result<Val> {
+    for limbs in PRECISIONS {
+        let wide = Wide::new(limbs);
+        match attempt(req, Some(&wide)) {
+            Ok(v) if v.vague(&wide) => {}
+            Err(error) if error == undecided() && !wide.is_hopeless() => {}
+            result => return result,
+        }
+    }
+    Err(undecided())
+}
+
+pub fn evaluate(req: Request) -> Result<Output> {
+    if req.bindings.len() > MAX_BINDINGS {
+        return Err(invalid("Invalid document version or bindings."));
+    }
+    let first = attempt(&req, None);
+    let result = match &first {
+        Err(error) if *error == undecided() => decided(&req),
+        // From here on every digit of the answer counts as right, in Ans or in a letter. The
+        // first run only promises the first few of them.
+        Ok(v) if !v.is_zero() && !v.is_whole() => {
+            let surer = |w: &Val| w.blur().into_iter().zip(v.err).all(|(now, was)| now <= was);
+            let more = attempt(&req, Some(&Wide::new(PRECISIONS[0])));
+            more.ok().filter(surer).map_or(first.clone(), Ok)
+        }
+        _ => first,
+    };
+    let result = result?;
     let z = result.z;
     let value = if z.im.is_zero() {
         z.re.to_canonical_string()
@@ -679,8 +1165,11 @@ mod tests {
             assert_eq!(out.value, expected, "{expr}");
         }
         let parse = |source: &str, unit| {
-            let zero = Val::given(Complex::real(Dec::ZERO), None);
-            super::parse(source, &BTreeMap::new(), zero, unit).map(|v| v.z)
+            let run = Run {
+                unit,
+                ..Run::plain(None)
+            };
+            run.value(source).map(|v| v.z)
         };
         for (expr, expected) in [
             ("sin(i)", Dec::ONE.sinh().unwrap()),
