@@ -1,5 +1,6 @@
 import { byId, el } from "../dom.js";
 import { t, localizeDigits } from "../i18n.js";
+import { QUARTILE_METHODS } from "./quartile-method.js";
 
 // The LCD and the large workbench are two views of the same menu. Each
 // position is an instrument shortcut, including the context-sensitive ones.
@@ -84,8 +85,11 @@ export function instrumentSettingItems(s, apply) {
     ],
   });
   if (s.graph) items.push(toggle("tableWithGraph", t("lcd.tableWithGraph"), s.tableWithGraph));
-  // Last in every app, so that no earlier setting changes its shortcut.
+  // Keep the existing repeat-key shortcut when an app adds its own settings.
   items.push(toggle("holdDelete", t("lcd.holdDelete"), s.holdDelete));
+  // Statistics only, and after everything else, so no other setting changes its shortcut.
+  if (s.quartiles) items.push(pick("quartiles", t("lab.quartiles"),
+    QUARTILE_METHODS.map(([id, name, hint]) => [id, name, t(hint)]), s.quartiles));
   return items;
 }
 

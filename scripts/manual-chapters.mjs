@@ -625,6 +625,9 @@ export function renderBook(ctx) {
           math("ax+b · a+bx · Med–Med · ax²+bx+c · ax³+bx²+cx+d · ax⁴+bx³+cx²+dx+e · a+b ln(x) · aeᵇˣ · abˣ · axᵇ · a sin(bx+c)+d · c/(1+a exp(−bx))") +
           '</p>' + h("plots", app("lab.graph")) + p(c.charts) + '<p>' +
           appList(["box","histogram","broken","pie","bar","qq","density"].map(k => "lab." + k)) + '</p>' +
+          h("quartiles", app("lab.quartiles")) + p(c.quartiles, {
+            settings: app("platform.instrumentSettings"), quartiles: app("lab.quartiles"),
+          }) + p(c.quartileExample) +
           h("inference", app("lab.tests") + " / " + app("lab.intervals")) + p(c.inference) +
           list(["Z, t (" + app("lab.oneSample") + " / " + app("lab.twoSample") + ")", app("lab.prop") + " Z",
             app("lab.models") + " t", "χ² (" + app("lab.gof") + " / " + app("lab.independence") + ")",

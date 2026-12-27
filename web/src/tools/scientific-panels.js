@@ -12,6 +12,7 @@ import { bindDecimalInput, el, updateDraftText, trackDraftComposition } from "..
 import { getCurrentLocale, localizeDigits, normalizeAsciiDigits, normalizeLocale, t } from "../i18n.js";
 import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList, translateNumberDraft, formatLocaleScalarInput } from "../locale-number.js";
 import { textbookExpression, textbookMatrix } from "./textbook.js";
+import { quartileCaption, quartilesOutdated, usedQuartileMethod, withQuartileMethod } from "./quartile-method.js";
 
 const SCI_STATS = [
   ["n", "n"],
@@ -515,7 +516,8 @@ export function mountScienceForm(
   kind,
   host,
   { angleUnit, settings, complexMode, decimal, preview, publish, recordHistory, surface, bindings = () => ({}),
-    readList, listFile, storeList, registerWrite = () => {}, changed: schedule = () => {}, capsule },
+    readList, listFile, storeList, registerWrite = () => {}, changed: schedule = () => {}, capsule,
+    quartiles = () => "standard" },
 ) {
   const actions = SCI_OPERATIONS[kind];
   const action = el("select", { id: "sci-" + kind + "-action" });
@@ -1548,7 +1550,7 @@ export function mountScienceForm(
       return [
         "calc.stats",
         op === "paired"
-          ? { action: "paired", ...xy }
+          ? withQuartileMethod({ action: "paired", ...xy }, quartiles())
           : {
               action: "regression",
               model: op.slice(0, -3),
@@ -1562,7 +1564,7 @@ export function mountScienceForm(
       if (!split.ok || !split.values.length) throw new Error(t(split.messageKey || "error.invalidNumber"));
       if (split.values.some(x => !scienceDecimalPattern.test(x)))
         throw new Error(t("error.invalidNumber"));
-      return ["calc.stats", { action: op, decimalValues: split.values }];
+      return ["calc.stats", withQuartileMethod({ action: op, decimalValues: split.values }, quartiles())];
     }
     return [
       "calc.stats",
@@ -1596,6 +1598,8 @@ export function mountScienceForm(
       return vectorExactAnswer(matrixAnswer(answer, result,
         scienceDiagnosticRows(result).filter(([, value]) => value !== "—")), result, decimal);
     const diagnostics = scienceDiagnosticRows(result).map(([k, v]) => k + " = " + v);
+    const method = quartileCaption(result, t);
+    if (method) diagnostics.unshift(method);
     if (diagnostics.length) {
       answer.text += " · " + diagnostics.join(" · ");
       answer.node = el("div",{className:"book-results"},[answer.node, ...diagnostics.map(text => el("small",{text}))]);
@@ -1651,6 +1655,8 @@ export function mountScienceForm(
       if (response.error?.code === "precision_loss") throw new Error(t("sci.spreadLimit"));
       if (response.error?.code === "invalid_number") throw new Error(t("error.invalidNumber"));
       if (response.ok !== "true") throw new Error(t("sci.invalid") + " " + (response.error?.message || ""));
+      // The choice changed while this answer was on its way.
+      if (quartilesOutdated([response.result], quartiles())) return calculate(save, restoring);
       result = response.result;
       if (kind === "matrix" && args.aComplex && Array.isArray(result.value)) {
         if (Array.isArray(result.value[0]?.[0]) || (opKey === "det" && !Array.isArray(result.value[0])))
@@ -1715,6 +1721,7 @@ export function mountScienceForm(
         const saved = { workbench: kind, op: opKey, size: sizeKey, ...values, angleUnit: submittedAngle };
         // History replays a snapshot, even after editing or replacing the list.
         if (kind === "stat") saved.fields.source = "manual";
+        if (usedQuartileMethod(result)) saved.quartiles = usedQuartileMethod(result);
         if (capsule) saved.capsule = capsule({
           ...result, unit: submittedAngle, ...(args.bindings ? { bindings: args.bindings } : {}),
         });
@@ -1797,6 +1804,7 @@ export function mountScienceForm(
     hasResult: () => Boolean(result),
     restoring: () => restoringTicket === revision,
     recalculate: (record = false, restoring = false) => calculate(record, restoring),
+    quartilesChanged: () => { if (result && quartilesOutdated([result], quartiles())) calculate(false, true); },
     show,
     clear: () => {
       drafts.clear();
