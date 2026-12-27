@@ -1095,6 +1095,18 @@ export function financialEntryCases(page) {
   const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
   const standIn = (agent = CHROME, body = "window.calendars.push(this)") => evaluate(`(() => {
     window.calendars = [];
+    // Windows WebKit exposes showPicker but reflects type=date as text.
+    // In this isolated picker double only, let capability detection see
+    // date inputs. Never change how the visible text fields behave.
+    const probe = document.createElement("input");
+    probe.type = "date";
+    if (${Boolean(body)} && probe.type !== "date") {
+      const input = HTMLInputElement.prototype;
+      const type = Object.getOwnPropertyDescriptor(input, "type");
+      Object.defineProperty(input, "type", { ...type, get() {
+        return this.getAttribute("type") === "date" ? "date" : type.get.call(this);
+      } });
+    }
     Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => ${JSON.stringify(agent)} });
     HTMLInputElement.prototype.showPicker = ${body ? "function () { " + body + " }" : "undefined"};
   })()`);
@@ -1265,16 +1277,25 @@ export function financialEntryCases(page) {
       return { ok: said.includes("d₁") && box === "1/15/2024" && !invalid && seen && after === "",
         saw: [said, box, invalid, seen, after] };
     }],
-    "calendar-none": ["Without a calendar there is no dead button", "en", async () => {
-      const count = () => evaluate("document.querySelectorAll('[data-finance-calendar], .financial-form input[type=\"date\"]').length");
+    "calendar-none": ["A local grid replaces a missing date picker and the silent phone picker", "en", async () => {
+      const count = () => evaluate("document.querySelectorAll('#sciLcdViewport .financial-calendar-source').length");
+      const grid = async () => {
+        const before = await read(field("start"));
+        await click(calendar("start"));
+        const ready = await settle("!!document.querySelector('#sciLcdViewport .financial-picker .mini-cal-cell:focus')");
+        await press("Escape");
+        return [await count(), ready, await read(field("start")) === before,
+          await read(calendar("start"), 'getAttribute("aria-expanded")'), await opened()];
+      };
       await days(CHROME, "");
-      const missing = await count();
+      const missing = await grid();
       await standIn(IPHONE);
       await choose("mode", "bond");
-      const phone = await count();
+      const phone = await grid();
       await standIn();
       await choose("mode", "days");
-      return equal([missing, phone, await count() > 0], [0, 0, true]);
+      const supported = [0, true, true, "false", []];
+      return equal([missing, phone, await count()], [supported, supported, 2]);
     }],
     "calendar-form": ["An unfinished choice in the hidden box does not block Calculate", "en", async () => {
       await days();

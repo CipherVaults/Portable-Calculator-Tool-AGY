@@ -46,7 +46,7 @@ export const keys = {
   storeArrow: "SHIFT · x (→)", rKey: "SHIFT · 1", thetaKey: "SHIFT · 2", rangeMark: "~",
   settings: "SETTINGS", variable: "VARIABLE", settingsShortcut: "I", startShortcut: "0",
   dmsMark: "SHIFT +", dmsKeys: "1 SHIFT + 15 SHIFT + EXE",
-  enter: "Enter", workspaces: "Alt+1 … Alt+6", palette: "Ctrl+K", mini: "Ctrl+Shift+M",
+  enter: "Enter", escape: "Esc", workspaces: "Alt+1 … Alt+6", palette: "Ctrl+K", mini: "Ctrl+Shift+M",
   store: "MS", recall: "MR", home: "HOME", solve: "G-Solv", ok: "OK", exe: "EXE",
   back: "↶", shift: "SHIFT", alpha: "ALPHA", format: "FORMAT", catalog: "CATALOG",
   tools: "TOOLS", dock: "Ctrl+H",

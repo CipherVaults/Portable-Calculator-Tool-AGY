@@ -1,5 +1,7 @@
 import { FINANCE_MODES, financeFieldLabel } from "./instrument-directory.js";
 import { bindDecimalInput, el, focusableWithin, updateDraftText, trackDraftComposition } from "../dom.js";
+import { createMiniCalendar } from "../calendar-ui.js";
+import { getLocalTodayIso } from "./date.js";
 import { SVG_NS } from "../icons.js";
 import { engineCall } from "../engine.js";
 import { parseCoefficient, resolveCoefficient, translateCoefficient } from "./scientific-coefficients.js";
@@ -43,6 +45,7 @@ const DATE_ORDER = { en: "mdy", zh: "ymd", ja: "ymd", ko: "ymd" };
 // does not become March 1.
 export function readFinanceDate(raw, locale = getCurrentLocale()) {
   const text = normalizeAsciiDigits(raw ?? "")
+    .replace(/[\u06F0-\u06F9]/g, c => String(c.charCodeAt(0) - 0x06f0))
     .replace(/[０-９－．／]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
     .replace(/[\u2010-\u2013\u2212]/g, "-")
     .trim();
@@ -70,8 +73,8 @@ function spokenFinanceDate({ year, month, day }) {
 }
 
 // The browser's own calendar needs a date box that can be opened from a button.
-// Browsers on iPhone and iPad accept the request and open nothing. Leave the
-// button out there instead of offering one that does nothing.
+// A browser on iPhone or iPad can accept the request without showing a date.
+// Offer the app’s month grid there and wherever this control is missing.
 function hasNativeCalendar() {
   const box = el("input", { type: "date" });
   const { userAgent, maxTouchPoints } = navigator;
@@ -346,6 +349,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     failedLocale = "",
     // The open calendar's date box, what it held at first, and the text that a choice may replace.
     picking = null,
+    closePicker = null,
     // Whether the line that Solve for has hidden holds an answer to its present form.
     answered = false,
     // The loan that Loan amortization already received from Compound interest.
@@ -530,15 +534,112 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
       else control.removeAttribute("aria-invalid");
     }
   }
-  function calendarButton(key, control) {
-    const box = el("input", {
-      type: "date", className: "financial-calendar-source",
-      attrs: { tabindex: "-1", "aria-hidden": "true", min: "0001-01-01", max: "9999-12-31" },
+  function fallbackCalendar(key, control, button, typedDate) {
+    const id = control.getAttribute("aria-describedby") + "-calendar";
+    const panel = el("section", {
+      id, className: "financial-picker", attrs: { role: "dialog", "aria-modal": "false", tabindex: "-1" },
     });
+    button.setAttribute("aria-controls", id);
+    button.setAttribute("aria-expanded", "false");
+    // Use the browser’s non-modal popover for light dismissal where available.
+    // Keep the same tab order and month grid on browsers without that API.
+    const floating = typeof panel.showPopover === "function" && "popoverTargetElement" in button;
+    let dismiss;
+    function open() {
+      closePicker?.();
+      control.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      const original = state[key], selected = typedDate(), today = getLocalTodayIso();
+      const rtl = isRtlLocale(), opener = document.activeElement;
+      const action = (text, name = text) => el("button", {
+        type: "button", className: "mini-cal-nav", text, attrs: { "aria-label": name, title: name },
+      });
+      const prevBtn = action(rtl ? "›" : "‹", t("access.prevMonth"));
+      const nextBtn = action(rtl ? "‹" : "›", t("access.nextMonth"));
+      const todayBtn = action(t("cal.legendToday"));
+      const clear = action(t("action.clear")), cancel = action(t("action.cancel"));
+      const titleEl = el("span", { id: id + "-month" });
+      const heading = el("strong", { className: "mini-cal-title" }, [
+        el("bdi", { text: financeCaption(key) }), el("span", { text: " · " }), titleEl,
+      ]);
+      const weekdaysEl = el("div", { className: "mini-cal-weekdays", attrs: { "aria-hidden": "true" } });
+      const gridEl = el("div", {
+        className: "mini-cal-grid", attrs: { role: "group", "aria-labelledby": titleEl.id },
+      });
+      panel.dir = rtl ? "rtl" : "ltr";
+      panel.setAttribute("aria-label", button.title);
+      panel.replaceChildren(
+        el("div", { className: "mini-cal-head" }, [prevBtn, heading, nextBtn]),
+        weekdaysEl, gridEl,
+        el("div", { className: "financial-picker-actions" }, [todayBtn, clear, cancel]),
+      );
+      if (!floating) panel.hidden = false;
+      button.setAttribute("aria-expanded", "true");
+      function close(restore = false, closing = false) {
+        if (closePicker !== close) return;
+        closePicker = dismiss = null;
+        button.setAttribute("aria-expanded", "false");
+        if (!floating) panel.hidden = true;
+        else if (!closing && panel.matches(":popover-open")) panel.hidePopover();
+        panel.replaceChildren();
+        if (restore) button.focus();
+      }
+      closePicker = dismiss = close;
+      function choose(iso) {
+        if (closePicker !== close || !panel.isConnected || state[key] !== original) return;
+        close(true);
+        // A second press on the chosen date preserves the user's spelling.
+        if (!iso || iso !== selected) setState(key, iso);
+      }
+      clear.addEventListener("click", () => choose(""));
+      cancel.addEventListener("click", () => close(true));
+      const calendar = createMiniCalendar({
+        titleEl, weekdaysEl, gridEl, prevBtn, nextBtn, todayBtn,
+        // No saved countdowns, holiday lists or personal calendar settings.
+        getSettings: () => ({ dateCalendar: { preset: "none" } }),
+        getTodayIso: () => today, getSelection: () => ({ singleDate: selected }),
+        onPickDate: choose,
+      });
+      calendar.focusDate(selected || today).then(() => {
+        if (closePicker === close && panel.isConnected &&
+            (document.activeElement === button || document.activeElement === opener))
+          gridEl.querySelector('[tabindex="0"]')?.focus();
+      });
+    }
+    if (floating) {
+      panel.setAttribute("popover", "auto");
+      button.setAttribute("popovertarget", id);
+      panel.addEventListener("beforetoggle", event => {
+        if (event.newState === "open") open();
+        else dismiss?.(false, true);
+      });
+    } else {
+      panel.hidden = true;
+      button.addEventListener("click", () => dismiss ? dismiss(true) : open());
+    }
+    panel.addEventListener("keydown", event => {
+      // Arrows and Enter operate the grid. Tab must still leave it freely.
+      event.stopPropagation();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        dismiss?.(true);
+      }
+    });
+    panel.addEventListener("focusout", event => {
+      const to = event.relatedTarget;
+      if (to && !panel.contains(to) && !(to === button && button.matches(":active"))) dismiss?.();
+    });
+    return [button, panel];
+  }
+  function calendarButton(key, control) {
     const button = el("button", {
       type: "button", className: "financial-calendar", dataset: { financeCalendar: key }, attrs: { "aria-haspopup": "dialog" },
     }, [calendarIcon()]);
     const typedDate = () => readFinanceDate(state[key], locales.get(key)).iso ?? "";
+    if (!hasNativeCalendar()) return fallbackCalendar(key, control, button, typedDate);
+    const box = el("input", {
+      type: "date", className: "financial-calendar-source",
+      attrs: { tabindex: "-1", "aria-hidden": "true", min: "0001-01-01", max: "9999-12-31" },
+    });
     // The hidden box only carries the calendar. If a browser focuses it, the
     // calculator's keys must still type in the visible date.
     box.addEventListener("focusin", event => event.stopPropagation());
@@ -590,6 +691,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
       ? "" : t("finance.answerEarlier", caption);
   }
   function refreshLocale() {
+    closePicker?.();
     const current = getCurrentLocale();
     // The message about a box explains it in the language that has just been left.
     const outdated = failedField && failedLocale !== current;
@@ -648,6 +750,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     // Choosing the current calculation or target again changes nothing. Nor does
     // DEL at the start of a line.
     if (value === state[key]) return;
+    closePicker?.();
     ticket++;
     failure = failedField = "";
     result = null;
@@ -701,7 +804,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     const id = "finance-note-" + surface + "-" + key;
     control.setAttribute("aria-describedby", id);
     form.append(el("div", { className: "financial-field" }, [
-      line, ...(FINANCE_DATES.has(key) && hasNativeCalendar() ? calendarButton(key, control) : []),
+      line, ...(FINANCE_DATES.has(key) ? calendarButton(key, control) : []),
       el("p", { id, className: "financial-note", dataset: { financeNote: key } }),
     ]));
   }
