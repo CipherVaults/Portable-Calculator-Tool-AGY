@@ -4,6 +4,7 @@
 import { distributionCount, distributionProbability, extendedProbability, probabilityText } from "./distribution-data.js";
 import { mountMatrixEntry, matrixAnswer, matrixAnswerBank } from "./matrix-entry.js";
 import { acceptsRectangle, forgetHiddenCells, mountMatrixShape, startShape } from "./matrix-shape.js";
+import { mountKeptProblems } from "./matrix-kept.js";
 import { SCI_OPERATIONS } from "./instrument-directory.js";
 import { engineCall } from "../engine.js";
 import { el, updateDraftText, trackDraftComposition } from "../dom.js";
@@ -559,6 +560,28 @@ export function mountScienceForm(
   let rectangle = null;
   let shape = null;
   let square = size.value;
+  // Typed numbers that have no answer yet. Opening History must not lose them.
+  let unsolved = false;
+  const kept = kind !== "matrix" ? null : mountKeptProblems({
+    operations: actions.map(([id]) => id),
+    label: op => {
+      const text = actions.find(([id]) => id === op)[1];
+      return /^(sci|lcd)\./.test(text) ? t(text) : text;
+    },
+    open: entry => {
+      keepUnsolved(true);
+      load(entry, true);
+      unsolved = true;
+      changed();
+      schedule();
+      action.focus();
+    },
+  });
+  if (kept) form.querySelector(".sci-form-controls").prepend(kept.button);
+  const problem = () => ({ op: action.value, size: size.value, ...snapshot() });
+  function keepUnsolved(last = false) {
+    if (kept && unsolved) kept.keep(problem(), last);
+  }
 
   function clearMessage() {
     error.replaceChildren();
@@ -678,6 +701,7 @@ export function mountScienceForm(
   }
   function refreshLocale() {
     const current = getCurrentLocale();
+    kept?.draw();
     for (const [key, input] of inputs) {
       if (key === "query") input.setAttribute("aria-label", t("sci.operation"));
       if (!tracksNumber(key, input) || composing.has(input)) continue;
@@ -796,6 +820,7 @@ export function mountScienceForm(
           cell.value = asText(v);
           locales.set(cell, "en");
         }));
+        unsolved = true;
         refreshLocale();
         inputs.get("register").value = name;
         inputs.get("operand").value = current;
@@ -869,7 +894,7 @@ export function mountScienceForm(
     refreshLocale();
   }
   function rebuild() {
-    drafts.set(currentKey, snapshot());
+    drafts.set(currentKey, { ...snapshot(), unsolved });
     const op = action.value;
     const vector = kind === "matrix" && SCI_VECTOR_OPS.includes(op);
     // The other operations keep the last square chosen, not a rectangle's size.
@@ -1019,7 +1044,24 @@ export function mountScienceForm(
       }
     }
     setValues(drafts.get(currentKey));
+    unsolved = drafts.get(currentKey)?.unsolved ?? false;
+    if (kept?.take(problem())) unsolved = true;
     changed();
+  }
+  // Show a saved problem. A draft of the same operation gives way to it.
+  function load(data, last = false) {
+    action.value = data.op;
+    // A rectangle has no square of its own. Keep the last one chosen.
+    if (/^(?:[1-9]|1[0-6])$/.test(data.size)) square = data.size;
+    else if (kind !== "matrix" || data.size !== "") square = "2";
+    size.value = square;
+    if (kind === "matrix" && data.bank) bank = structuredClone(data.bank);
+    rebuild();
+    if (!data.bank) keepUnsolved(last);
+    forgetHiddenCells(size);
+    setValues(data);
+    unsolved = false;
+    kept?.take(problem());
   }
   function expression() {
     const op = action.value;
@@ -1335,6 +1377,8 @@ export function mountScienceForm(
         curve = plot;
       }
       const answer = kind === "distribution" ? distributionView(args, result, decimal, curve) : panelAnswer();
+      unsolved = false;
+      kept?.take({ op: opKey, size: sizeKey, ...values });
       if (kind === "matrix" && !restoring) {
         const next = matrixAnswerBank(bank, name, result.value);
         if (bank !== next) {
@@ -1414,6 +1458,7 @@ export function mountScienceForm(
   });
   trackDraftComposition(fields, composing, input => input, refreshLocale);
   fields.addEventListener("input", event => {
+    if (!event.target.closest(".matrix-register")) unsolved = true;
     if (locales.has(event.target) && !composing.has(event.target)) locales.set(event.target, getCurrentLocale());
     changed();
   });
@@ -1425,7 +1470,7 @@ export function mountScienceForm(
   });
   rebuild();
   return {
-    capture: () => ({ op: action.value, size: size.value, ...snapshot(), ...(kind === "matrix" ? {bank:structuredClone(bank)} : {}) }),
+    capture: () => ({ op: action.value, size: size.value, ...snapshot(), ...(kind === "matrix" ? {bank:structuredClone(bank), unsolved, kept: kept.capture()} : {}) }),
     refreshLocale,
     hasResult: () => Boolean(result),
     restoring: () => restoringTicket === revision,
@@ -1444,15 +1489,14 @@ export function mountScienceForm(
     },
     restore: async (data, commit = true, restoring = false) => {
       if (!actions.some(([id]) => id === data.op)) return;
-      action.value = data.op;
-      // A rectangle has no square of its own. Keep the last one chosen.
-      if (/^(?:[1-9]|1[0-6])$/.test(data.size)) square = data.size;
-      else if (kind !== "matrix" || data.size !== "") square = "2";
-      size.value = square;
-      if (kind === "matrix" && data.bank) bank = structuredClone(data.bank);
-      rebuild();
-      forgetHiddenCells(size);
-      setValues(data);
+      // A session brings its own registers and drafts. A History row has none.
+      const session = Boolean(data.bank);
+      if (!session) keepUnsolved();
+      load(data);
+      if (session) {
+        kept?.restore(data.kept);
+        unsolved = data.unsolved === true;
+      }
       changed();
       if (commit) await calculate(false, restoring);
     },
