@@ -1778,6 +1778,7 @@
   "geo.lockSlope": "Закрепить наклон",
   "geo.lockRadius": "Закрепить радиус",
   "geo.lockCircumference": "Закрепить длину окружности",
+  "number.groupedInput": "{{source}} означает {{integer}}. Для десятичной дроби введите {{decimal}}.",
   "error.malformedGrouping": "Неверная группировка цифр — проверьте разделители целой части и разрядов.",
   "export.errorTooLarge": "Резервная копия превышает лимит восстановления ({{maxMb}} МиБ). Сократите крупные заметки перед экспортом.",
   "graph.boundaryTag": "граница",

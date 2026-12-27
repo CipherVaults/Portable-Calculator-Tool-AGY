@@ -453,7 +453,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     }
     control.value = state[key] ?? "";
     control.dataset.financeField = key;
-    if (!choices && financialNumericField(key)) bindDecimalInput(control);
+    if (!choices && financialNumericField(key)) bindDecimalInput(control, true, { locale: () => locales.get(key), list: key === "flows" });
     if (locales.has(key)) trackDraftComposition(control, composing, () => key, refreshLocale);
     control.dataset.field = key;
     control.addEventListener(choices ? "change" : "input", () => setState(key, control.value));

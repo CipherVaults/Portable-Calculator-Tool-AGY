@@ -1766,6 +1766,7 @@
   "geo.lockSlope": "锁定斜率",
   "geo.lockRadius": "锁定半径",
   "geo.lockCircumference": "锁定圆周长",
+  "number.groupedInput": "{{source}} 会被读作 {{integer}}。如需输入小数，请输入 {{decimal}}。",
   "error.malformedGrouping": "数字分组格式无效 — 请检查小数点与千位分隔符。",
   "export.errorTooLarge": "备份超出 {{maxMb}} MiB 可恢复导入上限。请先精简过大的笔记后再导出。",
   "graph.boundaryTag": "边界",

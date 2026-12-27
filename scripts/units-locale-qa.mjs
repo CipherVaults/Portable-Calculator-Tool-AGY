@@ -11,6 +11,8 @@ import { verifyGraphWindow } from "./graph-window-qa.mjs";
 import { verifyStatisticsLocales } from "./statistics-locales-qa.mjs";
 import { verifyMatrixEntry } from "./matrix-entry-qa.mjs";
 import { verifyNumberDrafts } from "./number-drafts-qa.mjs";
+import { verifyDecimalDeck, verifyDecimalKeyboard, verifyDecimalHints, verifyDecimalGraph, verifyGroupedDraft }
+  from "./decimal-entry-qa.mjs";
 import { verifyDistributionData } from "./distribution-data-qa.mjs";
 import { verifyProbabilityLocales } from "./probability-locales-qa.mjs";
 import { verifySpatialNumbers } from "./spatial-locales-qa.mjs";
@@ -120,6 +122,11 @@ try {
     () => verifyStatisticsLocales(browser, server),
     () => verifyMatrixEntry(browser, server),
     () => verifyNumberDrafts(browser, server),
+    () => verifyDecimalDeck(browser, server),
+    () => verifyDecimalKeyboard(browser, server),
+    () => verifyDecimalHints(browser, server),
+    () => verifyDecimalGraph(browser, server),
+    () => verifyGroupedDraft(browser, server),
     () => verifyDistributionData(browser, server),
     () => verifyProbabilityLocales(browser, server),
     () => verifySpatialNumbers(browser, server),

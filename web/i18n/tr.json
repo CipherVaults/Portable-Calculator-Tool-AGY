@@ -1770,6 +1770,7 @@
   "geo.lockSlope": "Eğimi sabitle",
   "geo.lockRadius": "Yarıçapı sabitle",
   "geo.lockCircumference": "Çember uzunluğunu sabitle",
+  "number.groupedInput": "{{source}} değeri {{integer}} olarak okunur. Ondalık sayı için {{decimal}} girin.",
   "error.malformedGrouping": "Geçersiz basamak gruplaması — ondalık ve binlik ayırıcıları kontrol edin.",
   "export.errorTooLarge": "Yedek, {{maxMb}} MiB geri yüklenebilir içe aktarma sınırını aşıyor. Dışa aktarmadan önce büyük notları kısaltın.",
   "graph.boundaryTag": "sınır",

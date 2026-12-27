@@ -1770,6 +1770,7 @@
   "geo.lockSlope": "Lock slope",
   "geo.lockRadius": "Lock radius",
   "geo.lockCircumference": "Lock circumference",
+  "number.groupedInput": "{{source}} means {{integer}}. For a decimal, enter {{decimal}}.",
   "error.malformedGrouping": "Malformed number grouping — check decimal and thousands separators.",
   "export.errorTooLarge": "Backup exceeds the {{maxMb}} MiB restorable import limit. Trim oversized notes before exporting.",
   "graph.boundaryTag": "boundary",

@@ -1773,7 +1773,9 @@ export function createInstrumentGraph({
         input.maxLength = 512;
       }
       const number = !choices && kind !== "sketchText" && !/^[xy]\d+$/.test(key);
-      if (!choices && kind !== "sketchText") bindDecimalInput(input, number);
+      if (!choices && kind !== "sketchText") bindDecimalInput(input, number, {
+        locale: () => locales.get(key), list: key === "xs" || key === "params",
+      });
       if (number) {
         input.dir = "ltr";
         numeric.set(key, () => {

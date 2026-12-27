@@ -1786,6 +1786,7 @@
   "geo.lockSlope": "تثبيت الميل",
   "geo.lockRadius": "تثبيت نصف القطر",
   "geo.lockCircumference": "تثبيت محيط الدائرة",
+  "number.groupedInput": "تُقرأ {{source}} على أنها {{integer}}. لإدخال عدد عشري، اكتب {{decimal}}.",
   "error.malformedGrouping": "تنسيق تجميع الأرقام غير صالح — تحقق من الفاصلة العشرية وفواصل الآلاف.",
   "export.errorTooLarge": "تتجاوز النسخة الاحتياطية حد الاستيراد القابل للاستعادة ({{maxMb}} MiB). اختصر الملاحظات الكبيرة قبل التصدير.",
   "graph.boundaryTag": "حدودي",

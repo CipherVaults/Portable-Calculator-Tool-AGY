@@ -3,8 +3,8 @@
  * Zero innerHTML, outerHTML, insertAdjacentHTML, document.write, or .style writes.
  */
 
-import { localizeDigits } from "./i18n.js";
-import { formatLocaleScalarInput } from "./locale-number.js";
+import { getCurrentLocale, localizeDigits, onLocaleChange, t } from "./i18n.js";
+import { ambiguousGrouping, formatLocaleScalarInput } from "./locale-number.js";
 
 export function byId(id) {
   return document.getElementById(id);
@@ -467,8 +467,11 @@ export function isNumpadDecimal(event) {
   return event.code === "NumpadDecimal" && [".", ",", "٫"].includes(event.key);
 }
 
-export function bindDecimalInput(input, localized = true) {
-  if (localized) localizedDecimalFields.add(input);
+export function bindDecimalInput(input, localized = true, options) {
+  if (localized) {
+    localizedDecimalFields.add(input);
+    describeGroupedInput(input, options);
+  }
   input.addEventListener("keydown", insertNumpadDecimal);
 }
 
@@ -485,6 +488,94 @@ export function insertNumpadDecimal(event, beforeInsert) {
   input.setRangeText(decimal, start, end, "end");
   input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: decimal }));
 }
+
+// Keep a single description beside the number being edited. The input
+// text, selection, validation and stored locale stay under the form's control.
+const groupingFields = new WeakMap();
+let groupingHint = null;
+const groupingId = "decimal-reading";
+
+function describeGrouping(input, show) {
+  const ids = new Set((input.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean));
+  if (show) ids.add(groupingId);
+  else ids.delete(groupingId);
+  if (ids.size) input.setAttribute("aria-describedby", [...ids].join(" "));
+  else input.removeAttribute("aria-describedby");
+}
+
+function clearGroupingHint() {
+  if (!groupingHint) return;
+  groupingHint.input.ownerDocument.removeEventListener("click", checkGroupingAfterAction);
+  describeGrouping(groupingHint.input, false);
+  groupingHint.note.remove();
+  groupingHint = null;
+}
+
+// Buttons such as Units presets and Reset can set a field directly,
+// without an input event. Retire the old description after the action.
+function checkGroupingAfterAction() {
+  const input = groupingHint?.input;
+  if (input && (!input.isConnected || input.value !== groupingHint.value)) refreshGroupingHint(input);
+}
+
+function refreshGroupingHint(input) {
+  if (groupingHint && groupingHint.input !== input) clearGroupingHint();
+  const { locale = getCurrentLocale, list = false } = groupingFields.get(input);
+  if (!input.isConnected || input.disabled || input.readOnly) return clearGroupingHint();
+  const examples = ambiguousGrouping(input.value, locale(), list);
+  if (!examples.length) return clearGroupingHint();
+  const lines = examples.slice(0, 3).map(example =>
+    (list && (examples.length > 1 || example.index > 1) ? "[" + example.index + "] " : "") +
+      t("number.groupedInput", example));
+  if (examples.length > lines.length) lines.push("… (+" + (examples.length - lines.length) + ")");
+  const message = lines.join(" ");
+  if (!groupingHint?.note.isConnected) {
+    const anchor = input.closest("label, .sci-matrix-input-row, .pct-big-input-wrap") || input;
+    const note = el("small", { id: groupingId, className: "decimal-reading",
+      attrs: { role: "status", "aria-atomic": "true" } });
+    anchor.after(note);
+    groupingHint = { input, note };
+    input.ownerDocument.addEventListener("click", checkGroupingAfterAction);
+  }
+  groupingHint.value = input.value;
+  const { note } = groupingHint;
+  describeGrouping(input, true);
+  // Publish once, after the live region exists, and drop stale edits.
+  if (groupingHint.message === message) return;
+  groupingHint.message = message;
+  requestAnimationFrame(() => {
+    if (groupingHint?.note !== note || groupingHint.message !== message) return;
+    note.textContent = message;
+    // Reveal the reading inside the LCD without moving the keypad or
+    // scrolling the number itself off screen on a narrow phone.
+    const lcd = note.closest(".lcd-content");
+    if (!lcd || input !== document.activeElement) return;
+    const box = lcd.getBoundingClientRect();
+    const below = Math.ceil(note.getBoundingClientRect().bottom - box.bottom);
+    const room = Math.floor(input.getBoundingClientRect().top - box.top);
+    if (below > 0 && room > 0) lcd.scrollTop += Math.min(room, below + 2);
+  });
+}
+
+function scheduleGroupingHint(event) {
+  if (event.isComposing) return;
+  const input = event.currentTarget;
+  queueMicrotask(() => refreshGroupingHint(input));
+}
+
+export function describeGroupedInput(input, options = {}) {
+  groupingFields.set(input, options);
+  input.addEventListener("focus", scheduleGroupingHint);
+  input.addEventListener("input", scheduleGroupingHint);
+  input.addEventListener("change", scheduleGroupingHint);
+}
+
+onLocaleChange(() => {
+  const input = groupingHint?.input;
+  if (!input) return;
+  clearGroupingHint();
+  queueMicrotask(() => refreshGroupingHint(input));
+});
 
 // The document composition handler may still need to publish the final
 // native edit. Keep the field's original locale until that edit has run.

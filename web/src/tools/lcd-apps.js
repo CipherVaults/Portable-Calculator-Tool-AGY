@@ -1335,7 +1335,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   resetLocales();
   for (const key of locales.keys()) {
     const field = fields.get(key);
-    bindDecimalInput(field);
+    bindDecimalInput(field, true, { locale: () => locales.get(key), list: lists.has(key) });
     trackDraftComposition(field, composing, () => key, refreshLocale);
     field.addEventListener("input", () => {
       if (!composing.has(key)) locales.set(key, getCurrentLocale());

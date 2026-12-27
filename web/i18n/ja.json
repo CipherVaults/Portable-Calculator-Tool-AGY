@@ -1766,6 +1766,7 @@
   "geo.lockSlope": "傾きを固定",
   "geo.lockRadius": "半径を固定",
   "geo.lockCircumference": "円周を固定",
+  "number.groupedInput": "{{source}} は {{integer}} として扱われます。小数の場合は {{decimal}} と入力してください。",
   "error.malformedGrouping": "数値の桁区切りが不正です — 小数点と桁区切り記号を確認してください。",
   "export.errorTooLarge": "バックアップが復元可能なインポート上限（{{maxMb}} MiB）を超えています。大きなメモを整理してからエクスポートしてください。",
   "graph.boundaryTag": "境界",

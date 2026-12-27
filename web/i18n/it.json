@@ -1770,6 +1770,7 @@
   "geo.lockSlope": "Blocca pendenza",
   "geo.lockRadius": "Blocca raggio",
   "geo.lockCircumference": "Blocca circonferenza",
+  "number.groupedInput": "{{source}} viene letto come {{integer}}. Per un numero decimale, digita {{decimal}}.",
   "error.malformedGrouping": "Raggruppamento numerico non valido — controlla i separatori decimale e delle migliaia.",
   "export.errorTooLarge": "Il backup supera il limite ripristinabile di {{maxMb}} MiB. Riduci le note molto estese prima di esportare.",
   "graph.boundaryTag": "frontiera",

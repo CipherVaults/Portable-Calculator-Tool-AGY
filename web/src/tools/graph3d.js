@@ -430,8 +430,11 @@ export function createGraph3dApp({ changeTab, changed, angle }) {
       f.maxLength = 320;
       f.autocomplete = "off";
       f.spellcheck = false;
-      bindDecimalInput(f, mode !== "input" || dimensions(key) > 0);
       const id = mode === "input" ? draftKey(currentSlot, key) : f;
+      bindDecimalInput(f, mode !== "input" || dimensions(key) > 0, {
+        locale: () => mode === "input" ? inputLocales.get(id) : valueLocales.get(f),
+        list: mode === "input" ? dimensions(key) > 1 : key.endsWith("Range"),
+      });
       valueLocales.set(f, getCurrentLocale());
       trackDraftComposition(f, composing, () => id, refreshLocale);
       f.addEventListener("input", () => {

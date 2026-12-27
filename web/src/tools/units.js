@@ -48,7 +48,7 @@ export function initUnitsTool({
   const phoneCategory = byId("phoneUnitCategory");
   const catBadgeEl = byId("unitsActiveCategoryBadge");
   const valueInput = byId("unitsValueInput");
-  if (valueInput) bindDecimalInput(valueInput);
+  if (valueInput) bindDecimalInput(valueInput, true, { locale: () => fieldLocale });
   const signBtn = byId("unitsSignBtn");
   const valueErrorEl = byId("unitsValueInput-error");
   const fromSelect = byId("unitsFromSelect");

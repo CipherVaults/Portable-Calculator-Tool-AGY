@@ -1770,6 +1770,7 @@
   "geo.lockSlope": "Steigung fixieren",
   "geo.lockRadius": "Radius fixieren",
   "geo.lockCircumference": "Kreisumfang fixieren",
+  "number.groupedInput": "{{source}} bedeutet {{integer}}. Für eine Dezimalzahl bitte {{decimal}} eingeben.",
   "error.malformedGrouping": "Ungültige Zifferngruppierung — Dezimal- und Tausendertrennzeichen prüfen.",
   "export.errorTooLarge": "Die Sicherung überschreitet das wiederherstellbare Limit von {{maxMb}} MiB. Kürzen Sie übergroße Notizen vor dem Export.",
   "graph.boundaryTag": "Randkurve",

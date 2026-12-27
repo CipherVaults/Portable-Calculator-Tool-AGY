@@ -753,7 +753,9 @@ export function mountScienceForm(
     const current = getCurrentLocale();
     for (const [key, input] of inputs) {
       if (key === "query") input.setAttribute("aria-label", t("sci.operation"));
-      if (input.tagName === "INPUT") bindDecimalInput(input, tracksNumber(key, input));
+      if (input.tagName === "INPUT") bindDecimalInput(input, tracksNumber(key, input), {
+        locale: () => locales.get(input), list: ["values", "xs", "ys", "breakpoints", "x"].includes(key),
+      });
       if (!tracksNumber(key, input) || composing.has(input)) continue;
       const next = scientificDraft(input.value, locales.get(input), current, key, input.maxLength);
       updateDraftText(input, next.raw);

@@ -1770,6 +1770,7 @@
   "geo.lockSlope": "Fixar inclinação",
   "geo.lockRadius": "Fixar raio",
   "geo.lockCircumference": "Fixar circunferência",
+  "number.groupedInput": "{{source}} é interpretado como {{integer}}. Para um número decimal, digite {{decimal}}.",
   "error.malformedGrouping": "Agrupamento numérico inválido — verifique os separadores decimal e de milhar.",
   "export.errorTooLarge": "O backup excede o limite restaurável de {{maxMb}} MiB. Reduza notas muito grandes antes de exportar.",
   "graph.boundaryTag": "fronteira",

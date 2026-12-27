@@ -1770,6 +1770,7 @@
   "geo.lockSlope": "Fijar pendiente",
   "geo.lockRadius": "Fijar radio",
   "geo.lockCircumference": "Fijar circunferencia",
+  "number.groupedInput": "{{source}} se interpreta como {{integer}}. Para indicar un decimal, escribe {{decimal}}.",
   "error.malformedGrouping": "Agrupación numérica no válida: revise el separador decimal y de miles.",
   "export.errorTooLarge": "La copia de seguridad supera el límite restaurable de {{maxMb}} MiB. Reduzca las notas extensas antes de exportar.",
   "graph.boundaryTag": "frontera",

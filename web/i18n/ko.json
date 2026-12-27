@@ -1766,6 +1766,7 @@
   "geo.lockSlope": "기울기 고정",
   "geo.lockRadius": "반지름 고정",
   "geo.lockCircumference": "원주 고정",
+  "number.groupedInput": "{{source}}은(는) {{integer}}로 해석됩니다. 소수로 입력하려면 {{decimal}}을(를) 입력하세요.",
   "error.malformedGrouping": "숫자 자릿수 구분이 잘못되었습니다 — 소수점과 천 단위 구분 기호를 확인하세요.",
   "export.errorTooLarge": "백업이 복원 가능한 가져오기 한도({{maxMb}} MiB)를 초과합니다. 내보내기 전에 큰 메모를 줄이세요.",
   "graph.boundaryTag": "경계",

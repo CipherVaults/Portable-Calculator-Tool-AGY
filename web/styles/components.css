@@ -243,6 +243,19 @@
   margin-block-start: 0.2rem;
 }
 
+.decimal-reading {
+  display: block;
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+  padding-inline-start: .55em;
+  border-inline-start: 2px solid currentColor;
+  font-size: max(.85em, .75rem);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Swap Row */
 .swap-row {
   display: flex;

@@ -1,6 +1,7 @@
 // Exercise the built calculator through the keyboard and the on-screen deck.
 // Decimal34 requests carry strings. The 3D graph receives binary64 numbers.
 import assert from "node:assert/strict";
+import { preferLastApp } from "./instrument-start-qa.mjs";
 
 const decimalComma = new Set(["de", "it", "es", "pt-BR", "tr", "fr", "ru"]);
 const dotGroup = new Set(["de", "it", "es", "pt-BR", "tr"]);
@@ -192,4 +193,184 @@ export async function verifyDecimalKeyboard(browser, server) {
       await page.close();
     }
   }
+}
+
+export async function verifyDecimalHints(browser, server) {
+  for (const lang of languages) {
+    const { page, field, key, open, request, errors } = await decimalPage(browser, server, lang);
+    const hint = page.locator("#decimal-reading");
+    const receive = async (control, text, expected) => {
+      await control.fill("");
+      await pasteNumber(control, text);
+      assert.equal(await control.inputValue(), text);
+      if (expected) {
+        await hint.filter({ hasText: expected }).waitFor({ timeout: 3000 });
+        assert.equal(await hint.count(), 1);
+        assert.equal(await hint.getAttribute("role"), "status");
+        assert.equal(await hint.getAttribute("aria-atomic"), "true");
+        assert((await control.getAttribute("aria-describedby"))?.split(/\s+/).includes("decimal-reading"));
+        assert(await hint.evaluate(note => {
+          const lcd = note.closest(".lcd-content")?.getBoundingClientRect();
+          const rect = note.getBoundingClientRect();
+          return note.scrollWidth <= note.clientWidth + 1 &&
+            (!lcd || (rect.top >= lcd.top - 1 && rect.bottom <= lcd.bottom + 1));
+        }), lang + " clipped reading for " + text);
+      } else {
+        assert.equal(await hint.count(), 0, lang + " unexpected hint for " + text);
+      }
+    };
+    try {
+      await open("financial");
+      const pv = field('[data-finance-field="pv"]');
+      const grouped = dotGroup.has(lang);
+      await receive(pv, "4.125", grouped ? "4125" : null);
+      if (grouped) {
+        assert((await hint.innerText()).includes("4,125"));
+        for (const raw of ["4.125,5", "4.125.000", "4.1250", "4.125e0", "٤٫١٢٥", "1.2.3"])
+          await receive(pv, raw, null);
+        await receive(pv, "−４．１２５", "-4125");
+        await receive(pv, "٤.١٢٥", "4125");
+        await receive(pv, "4.125", "4125");
+      }
+      const finance = await request("financial.calculate", () => key("exe"));
+      assert.equal(finance.pv, grouped ? "4125" : "4.125", lang);
+      await page.locator('[data-lcd-app="financial"][data-lcd-tab="result"]').waitFor();
+      await key("prev");
+      await pv.focus();
+      if (grouped) {
+        await hint.filter({ hasText: "4125" }).waitFor({ timeout: 3000 });
+        await page.evaluate(() => {
+          const select = document.getElementById("settingsLangSelect");
+          select.value = "en";
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        await page.waitForFunction(() => document.documentElement.lang === "en");
+        assert.equal(await pv.inputValue(), "4125");
+        assert.equal(await hint.count(), 0);
+        await page.evaluate(lang => {
+          const select = document.getElementById("settingsLangSelect");
+          select.value = lang;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        }, lang);
+        await page.waitForFunction(lang => document.documentElement.lang === lang, lang);
+      }
+      await open("calculate");
+      await receive(field("#sciExprInput"), "4.125", null);
+      if (lang === "de") {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await open("equation");
+        const coeff = field("#sci-equation-a");
+        const before = await coeff.getAttribute("aria-describedby");
+        await receive(coeff, "4.125", "4125");
+        assert((await coeff.getAttribute("aria-describedby")).includes(before));
+        await receive(coeff, "4,125", null);
+        assert.equal(await coeff.getAttribute("aria-describedby"), before);
+        await open("matrix");
+        await receive(field("#sci-matrix-A00"), "4.125", "4125");
+        await open("recursion");
+        const seeds = field('[data-field="seeds"]');
+        await receive(seeds, "2; −4.125; 5.003", "[2]");
+        const note = await hint.innerText();
+        for (const expected of ["-4125", "-4,125", "[3]", "5003", "5,003"]) assert(note.includes(expected), note);
+        await receive(seeds, "2; −4,125", null);
+        await open("stat");
+        const data = field('[data-stat-field="value"]');
+        await receive(data, "4.125", "4125");
+        await data.fill("");
+        for (const button of ["4", "decimal", "1", "2", "5"]) await key(button);
+        assert.equal(await hint.count(), 0, "A point entered with the keypad is unambiguous");
+        await open("graph3d");
+        await field('[data-g3-field="kind"]').selectOption("sphere");
+        await receive(field('[data-g3-field="radius"]'), "4.125", "4125");
+        await page.goto(server.url + "/?view=units&lang=de");
+        await page.waitForSelector("html[data-engine-ready=true]");
+        const units = page.locator("#unitsValueInput");
+        await receive(units, "4.125", "4125");
+        await page.locator("#card-units [data-unit-quick]").first().evaluate(button => button.click());
+        assert.equal(await hint.count(), 0, "A preset replaced this number");
+        await receive(units, "4,125", null);
+        await page.goto(server.url + "/?view=percent&lang=de");
+        await page.waitForSelector("html[data-engine-ready=true]");
+        const percent = page.locator("#changeOrig");
+        await receive(percent, "4.125", "4125");
+        await receive(percent, "4,125", null);
+      }
+      console.log("grouped input", lang, JSON.stringify({ hint: grouped, pv: finance.pv }));
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+}
+
+export async function verifyDecimalGraph(browser, server) {
+  const { page, field, key, open, request, errors } = await decimalPage(browser, server, "de");
+  const menu = name => page.locator("#sciLcdMenu").getByRole("button", { name, exact: true }).click();
+  const plot = () => field(".ig-canvas:not([aria-busy])").waitFor();
+  const input = name => field('[data-graph-field="' + name + '"]');
+  const hint = page.locator("#decimal-reading");
+  try {
+    await open("graph");
+    await plot();
+    await key("prev");
+    await input("y0").fill("x");
+    await input("y1").fill("");
+    await key("exe");
+    await field(".ig-window[data-review]").waitFor();
+    await input("xMax").fill("4.125");
+    await hint.filter({ hasText: "4125" }).waitFor();
+    await input("xMax").fill("4");
+    await numericKey(page, input("xMax"), ".");
+    await input("xMax").pressSequentially("125");
+    assert.equal(await input("xMax").inputValue(), "4,125");
+    assert.equal(await hint.count(), 0);
+    await key("exe");
+    await plot();
+    for (const method of ["deck", "paste", "keyboard"]) {
+      await key("tools");
+      await menu("G-Solv");
+      await menu("Y-Cal");
+      const x = input("input");
+      await x.fill("");
+      if (method === "paste") await pasteNumber(x, "1.625");
+      else if (method === "keyboard") {
+        await x.press("1");
+        await numericKey(page, x, ".");
+        await x.pressSequentially("625");
+      } else {
+        for (const digit of ["1", "decimal", "6", "2", "5"]) await key(digit);
+      }
+      const ambiguous = method === "paste";
+      if (ambiguous) await hint.filter({ hasText: "1625" }).waitFor();
+      else assert.equal(await hint.count(), 0);
+      assert.equal(await x.inputValue(), ambiguous ? "1.625" : "1,625");
+      const solve = await request("graph.solve", () => key("exe"));
+      assert.equal(solve.action, "yCal");
+      assert.equal(solve.input, ambiguous ? 1625 : 1.625);
+      assert.equal(solve.window.xMax, 4.125);
+      await plot();
+      console.log("Y-Cal", method, JSON.stringify({ x: solve.input, xMax: solve.window.xMax }));
+    }
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+}
+
+export async function verifyGroupedDraft(browser, server) {
+  const { page, field, key, open, request, errors } = await decimalPage(browser, server, "de");
+  try {
+    await preferLastApp(page);
+    await open("financial");
+    const pv = field('[data-finance-field="pv"]');
+    await pv.fill("4.125");
+    await page.locator("#decimal-reading").filter({ hasText: "4125" }).waitFor();
+    await page.waitForFunction(() => {
+      const saved = JSON.parse(localStorage.getItem("pcalc:instrument:main"))?.document.forms?.financial;
+      return saved?.numberLocales?.pv === "de" && saved?.fields?.pv === "4.125";
+    });
+    await page.goto(server.url + "/?view=scientific&lang=en");
+    await page.waitForSelector("html[data-engine-ready=true]");
+    assert.equal(await pv.inputValue(), "4125");
+    assert.equal(await page.locator("#decimal-reading").count(), 0);
+    assert.equal((await request("financial.calculate", () => key("exe"))).pv, "4125");
+    assert.deepEqual(errors, []);
+    console.log("Saved German 4.125 reopened as English 4125 with equal request");
+  } finally { await page.close(); }
 }

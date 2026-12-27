@@ -283,6 +283,10 @@ export function normalizeExpressionNumbers(raw) {
  * for list delimiters in comma-decimal locales (de, fr, es, it, pt-BR, ru, tr).
  */
 export function splitLocalizedList(raw, locale = getCurrentLocale()) {
+  return readLocalizedList(raw, locale);
+}
+
+function readLocalizedList(raw, locale, observe) {
   const rawList = String(raw ?? "")
     .replace(/^\s*[{｛]|[}｝]\s*$/g, "")
     .trim();
@@ -331,8 +335,29 @@ export function splitLocalizedList(raw, locale = getCurrentLocale()) {
       return { ok: false, values: [], code: parsed.code || "invalid_number", messageKey: parsed.messageKey || "error.invalidNumber" };
     }
     values.push(parsed.canonical);
+    observe?.(token, parsed.canonical, values.length);
   }
   return { ok: true, values, code: null, messageKey: null };
+}
+
+// Explain a single dot that the existing parser treats as a thousands
+// separator. A comma, exponent or second group removes the ambiguity.
+// Reuse the list grammar so item numbers agree with the engine request.
+export function ambiguousGrouping(raw, locale = getCurrentLocale(), list = false) {
+  if (getLocaleMeta(locale).group !== "." || !/[.．]/.test(raw)) return [];
+  const examples = [];
+  const observe = (token, integer, index) => {
+    const source = localeNumNormalizeDigits(token).replace("−", "-");
+    if (!/^[+-]?[1-9]\d{0,2}\.\d{3}$/.test(source) || integer !== source.replace(".", "").replace("+", "")) return;
+    examples.push({ source, integer, decimal: source.replace(".", ","), index });
+  };
+  if (list) {
+    if (!readLocalizedList(raw, locale, observe).ok) return [];
+  } else {
+    const parsed = parseLocalizedNumber(raw, locale);
+    if (parsed.ok) observe(String(raw).trim(), parsed.canonical, 1);
+  }
+  return examples;
 }
 
 /**

@@ -187,7 +187,7 @@ export function initPercentTool({
   let fieldDigits = getDigitsMode();
   const numberFields = [...document.querySelectorAll("#tool-percent input[inputmode]")];
   for (const field of numberFields) {
-    bindDecimalInput(field);
+    bindDecimalInput(field, true, { locale: () => fieldLocale });
     field.addEventListener("input", () => blockedDrafts.delete(field));
   }
 

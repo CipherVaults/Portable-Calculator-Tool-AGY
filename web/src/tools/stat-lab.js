@@ -1,4 +1,4 @@
-import { bindDecimalInput, insertNumpadDecimal, el, downloadTextFile, relabelControls, trackDraftComposition, updateDraftText } from "../dom.js";
+import { bindDecimalInput, describeGroupedInput, insertNumpadDecimal, el, downloadTextFile, relabelControls, trackDraftComposition, updateDraftText } from "../dom.js";
 import { engineCall } from "../engine.js";
 import { t, localizeDigits, getCurrentLocale, getLocaleMeta, normalizeLocale } from "../i18n.js";
 import { boundedDecimalInteger, parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList,
@@ -447,8 +447,11 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       control.spellcheck = false;
       control.maxLength = multi ? 65535 : 4096;
       if (locales.has(key)) {
-        if (key === "value") control.addEventListener("keydown", event => insertNumpadDecimal(event, markCellDecimal));
-        else bindDecimalInput(control);
+        const options = { locale: () => locales.get(key), list: ["batch", "linked", "table"].includes(key) };
+        if (key === "value") {
+          describeGroupedInput(control, options);
+          control.addEventListener("keydown", event => insertNumpadDecimal(event, markCellDecimal));
+        } else bindDecimalInput(control, true, options);
         trackDraftComposition(control, composing, () => key, refreshLocale);
       }
     }
