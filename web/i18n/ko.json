@@ -768,6 +768,7 @@
   "sci.closeGroup": "괄호를 닫은 뒤 계산하세요.",
   "sci.checkOrder": "숫자, 연산자, 괄호의 순서를 확인하세요.",
   "sci.polarParts": "∠ 양쪽에 실수를 입력하세요.",
+  "sci.sideUnknown": "이 수의 한 부분이 0에 너무 가까워 양수인지 음수인지 판단할 수 없습니다.",
   "sci.unsupportedChar": "지원하지 않는 문자 ‘{{symbol}}’을 삭제하거나 바꾸세요.",
   "sci.emptyFunction": "{{fn}}( ) 안에 값을 하나 이상 입력하세요.",
   "sci.checkCall": "함수 이름 {{fn}} 및 필요한 인수 개수를 확인하세요. 입력한 인수는 {{n}}개입니다.",

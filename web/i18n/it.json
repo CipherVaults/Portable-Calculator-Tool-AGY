@@ -772,6 +772,7 @@
   "sci.closeGroup": "Chiudi le parentesi prima di eseguire il calcolo.",
   "sci.checkOrder": "Controlla l’ordine dei numeri, degli operatori e delle parentesi.",
   "sci.polarParts": "Usa un numero reale su ciascun lato di ∠.",
+  "sci.sideUnknown": "Una parte di questo numero è troppo vicina a 0 per capire se è positiva o negativa.",
   "sci.unsupportedChar": "Rimuovi o sostituisci il carattere non supportato «{{symbol}}».",
   "sci.emptyFunction": "Inserisci almeno un valore tra le parentesi di {{fn}}.",
   "sci.checkCall": "Controlla il nome {{fn}} e il numero di argomenti richiesti. Ne hai inseriti {{n}}.",

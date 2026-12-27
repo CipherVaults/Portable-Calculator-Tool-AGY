@@ -772,6 +772,7 @@
   "sci.closeGroup": "Schließe die Klammern vor der Berechnung.",
   "sci.checkOrder": "Prüfe die Reihenfolge von Zahlen, Rechenzeichen und Klammern.",
   "sci.polarParts": "Links und rechts von ∠ muss eine reelle Zahl stehen.",
+  "sci.sideUnknown": "Ein Teil dieser Zahl liegt zu nah an 0, um zu erkennen, ob er positiv oder negativ ist.",
   "sci.unsupportedChar": "Entferne oder ersetze das nicht unterstützte Zeichen „{{symbol}}“.",
   "sci.emptyFunction": "Gib mindestens einen Wert in {{fn}}( ) ein.",
   "sci.checkCall": "Prüfe den Namen {{fn}} und die benötigte Anzahl an Argumenten. Du hast {{n}} eingegeben.",

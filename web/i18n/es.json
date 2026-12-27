@@ -772,6 +772,7 @@
   "sci.closeGroup": "Cierra los paréntesis antes de calcular.",
   "sci.checkOrder": "Revisa el orden de los números, los operadores y los paréntesis.",
   "sci.polarParts": "Usa un número real a cada lado de ∠.",
+  "sci.sideUnknown": "Una parte de este número está demasiado cerca de 0 para saber si es positiva o negativa.",
   "sci.unsupportedChar": "Elimina o sustituye el carácter no admitido «{{symbol}}».",
   "sci.emptyFunction": "Escribe al menos un valor dentro de {{fn}}( ).",
   "sci.checkCall": "Revisa el nombre {{fn}} y cuántos argumentos requiere. Has introducido {{n}}.",

@@ -1,5 +1,6 @@
 /* The text helpers behind complex and polar answers. Expected texts are written by hand. */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { answerForm, hasComplexInput, polarText, rectangularText, takeConversion, usedBindings } from "../web/src/tools/complex-answer.js";
 import { textbookDecimal } from "../web/src/tools/textbook.js";
@@ -39,4 +40,13 @@ test("i and ∠ mark complex input, names with an i in them do not", () => {
 });
 test("only the values a formula names are sent", () => {
   assert.deepEqual(usedBindings("A*2+Ans", { A: "1", B: "2", Ans: "3" }), { A: "1", Ans: "3" });
+});
+test("the refusal of an undecided line has words in all 12 languages", () => {
+  const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+  const [, message] = /const UNDECIDED: &str =\s+"([^"]+)"/.exec(read("crates/calc-core/src/algebra/expression.rs"));
+  assert.ok(read("web/src/tools/scientific-errors.js").includes(`[${JSON.stringify(message)}, "sci.sideUnknown"]`));
+  const texts = ["ar", "de", "en", "es", "fr", "it", "ja", "ko", "pt-BR", "ru", "tr", "zh-Hans"]
+    .map(name => JSON.parse(read(`web/i18n/${name}.json`))["sci.sideUnknown"]);
+  assert.ok(texts.every(text => text?.includes("0")));
+  assert.equal(new Set(texts).size, 12);
 });

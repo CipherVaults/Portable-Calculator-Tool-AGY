@@ -768,6 +768,7 @@
   "sci.closeGroup": "请补全右括号后再计算。",
   "sci.checkOrder": "请检查数字、运算符和括号的顺序。",
   "sci.polarParts": "请在 ∠ 两侧各输入一个实数。",
+  "sci.sideUnknown": "此数的某一部分过于接近 0，无法判断它是正还是负。",
   "sci.unsupportedChar": "请删除或替换不支持的字符“{{symbol}}”。",
   "sci.emptyFunction": "请在 {{fn}}( ) 中至少输入一个值。",
   "sci.checkCall": "请检查函数名 {{fn}} 和所需的参数个数。当前输入了 {{n}} 个参数。",

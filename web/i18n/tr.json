@@ -772,6 +772,7 @@
   "sci.closeGroup": "Hesaplamadan önce parantezleri kapatın.",
   "sci.checkOrder": "Sayıların, işlem işaretlerinin ve parantezlerin sırasını kontrol edin.",
   "sci.polarParts": "∠ işaretinin her iki yanında gerçek bir sayı kullanın.",
+  "sci.sideUnknown": "Bu sayının bir bölümü 0 değerine çok yakın olduğu için pozitif mi negatif mi olduğu anlaşılamıyor.",
   "sci.unsupportedChar": "Desteklenmeyen “{{symbol}}” karakterini silin veya değiştirin.",
   "sci.emptyFunction": "{{fn}} işlevinin parantezleri içine en az bir değer girin.",
   "sci.checkCall": "{{fn}} adını ve gereken bağımsız değişken sayısını kontrol edin. Girdiğiniz sayı {{n}}.",
