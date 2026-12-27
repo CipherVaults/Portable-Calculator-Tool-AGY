@@ -1232,6 +1232,16 @@ export function mountScienceForm(
       { action: op, ...Object.fromEntries(Array.from(inputs.keys(), (k) => [k, numeric(k)])) },
     ];
   }
+  // The angle unit of the answer that is shown now, or null if it needs none.
+  let answerUnit = null;
+  // An answer that was shown, and that has no value in the unit set now.
+  let lostAnswer = false;
+  let latest = Promise.resolve();
+  function unitOf(op, unit) {
+    const uses = kind === "matrix" ? op === "angle" : kind === "equation" ? ["root", "solveN", "solver"].includes(op)
+      : kind === "calculus" || kind === "complex";
+    return uses && ["deg", "rad", "grad"].includes(unit) ? unit : null;
+  }
   function changed() {
     const status = fields.querySelector(".matrix-status");
     if (status) status.textContent = "";
@@ -1240,6 +1250,8 @@ export function mountScienceForm(
     clearMessage();
     result = null;
     polarResult = null;
+    answerUnit = null;
+    lostAnswer = false;
     curve = null;
     preview(kind, expression());
   }
@@ -1268,6 +1280,8 @@ export function mountScienceForm(
     // EXE inside the paste editor confirms the preview. The next EXE computes.
     if (save && rectangle?.applyRows()) return;
     const ticket = ++revision;
+    let settled;
+    latest = new Promise(done => { settled = done; });
     if (restoring) restoringTicket = ticket;
     const expr = expression(),
       submittedSettings = kind === "matrix" ? settings() : null,
@@ -1307,6 +1321,7 @@ export function mountScienceForm(
         if (Array.isArray(result.value[0]?.[0]) || (opKey === "det" && !Array.isArray(result.value[0])))
           result = {...result, valueComplex:result.value};
       }
+      answerUnit = unitOf(opKey, submittedAngle);
       if (name === "calc.vector") result = { ...result, vectorExact: vectorExact(args, result.value) };
       if (Object.hasOwn(result, "re")) {
         const a = [result.re, result.im];
@@ -1398,6 +1413,8 @@ export function mountScienceForm(
       preview(kind, expr);
     } finally {
       if (restoringTicket === ticket) restoringTicket = null;
+      if (ticket === revision) lostAnswer = restoring && !result && Boolean(unitOf(opKey, submittedAngle));
+      settled();
     }
   }
   form.addEventListener("submit", (ev) => {
@@ -1429,6 +1446,12 @@ export function mountScienceForm(
       }
       changed();
     },
+    answerUnit: () => answerUnit,
+    lostAnswer: () => lostAnswer,
+    latest: () => latest,
+    // The same inputs in the angle unit that is set now. This is not a new
+    // entry in History, and it doesn't store an answer anywhere.
+    refreshUnit: () => { if (unitOf(action.value, "deg")) calculate(false, true); },
     restore: async (data, commit = true, restoring = false) => {
       if (!actions.some(([id]) => id === data.op)) return;
       action.value = data.op;
@@ -1437,6 +1460,7 @@ export function mountScienceForm(
       rebuild();
       setValues(data);
       changed();
+      answerUnit = unitOf(data.op, data.angleUnit);
       if (commit) await calculate(false, restoring);
     },
   };

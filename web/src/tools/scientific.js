@@ -1246,6 +1246,41 @@ export function initScientificTool({
     else if (mode === "table") setApp("graph", "table");
     else setApp(mode, mode === "graph" ? "graph" : undefined);
   }
+  // The answer of a form, unless it was worked out in another angle unit than
+  // the one on the status line. Then its inputs are worked out again.
+  function currentAnswer(kind) {
+    const form = forms.get(kind), unit = form.answerUnit();
+    if (!results.has(kind) || !unit || unit === angleUnit) return results.get(kind);
+    results.delete(kind);
+    form.refreshUnit();
+    followAnswer(kind);
+    return null;
+  }
+  // Wait for the latest calculation of a form, whoever started it. Without an
+  // answer, the inputs open with the reason.
+  function followAnswer(kind) {
+    const form = forms.get(kind), latest = form.latest();
+    latest.then(() => {
+      if (form.latest() !== latest) return followAnswer(kind);
+      if (!results.has(kind) && app === kind && tab === "result") changeTab(LCD_TABS[kind][0]);
+      else if (!results.has(kind) && app !== kind && lastTabs.get(kind) === "result") lastTabs.set(kind, LCD_TABS[kind][0]);
+      if (companionTab === kind) drawCompanionList();
+    });
+  }
+  // Call this after every change of angleUnit in the settings.
+  function refreshAnswerUnits() {
+    const form = forms.get(app), lost = Boolean(form?.lostAnswer());
+    if (lost) lastTabs.set(app, tab = "result");
+    if (form && tab === "result") {
+      if (!results.has(app)) {
+        form.refreshUnit();
+        followAnswer(app);
+      }
+      if (lost) render();
+      else showForm(app);
+    }
+    if (forms.has(companionTab)) drawCompanionList();
+  }
   function showForm(kind) {
     if (!forms.has(kind)) {
       const host = el("div", { className: "lcd-form-host" });
@@ -1308,7 +1343,7 @@ export function initScientificTool({
       );
     }
     recoverForm(kind, forms.get(kind));
-    const answer = tab === "result" && results.get(kind);
+    const answer = tab === "result" && currentAnswer(kind);
     if (tab === "result" && !answer && forms.get(kind).restoring()) {
       content.replaceChildren(el("div", { text: t("lcd.result") + " …", attrs: { role: "status" } }));
       return;
@@ -2944,7 +2979,9 @@ export function initScientificTool({
     if (directory) return showHomeDirectory(host);
     if (companionTab === "calculate") return worksheetView(host);
     if (forms.has(companionTab) && companionTab !== "stat") {
-      const answer = results.get(companionTab);
+      const answer = currentAnswer(companionTab);
+      if (!answer && forms.get(companionTab).restoring())
+        return host.replaceChildren(el("p", { className: "companion-note", text: t("lcd.result") + " …" }));
       if (answer?.companion) {
         host.replaceChildren(answer.companion);
         return;
