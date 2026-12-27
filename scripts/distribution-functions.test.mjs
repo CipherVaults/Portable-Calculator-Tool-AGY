@@ -7,6 +7,8 @@ import { existsSync, readFileSync } from "node:fs";
 import {
   DISTRIBUTION_FUNCTIONS, DISTRIBUTION_TEMPLATES, distributionMenu, distributionOutside, distributionReplay, hasDistributionCall, reduceDistributionCalls,
 } from "../web/src/tools/distribution-functions.js";
+import { SCIENTIFIC_CATALOG } from "../web/src/tools/catalog-history.js";
+import { functionExamples } from "../Documentation/manual-source/examples.mjs";
 import { t } from "../web/src/i18n.js";
 
 const file = new URL("../target/engine/engine.wasm", import.meta.url);
@@ -290,6 +292,21 @@ test("points and the mean keep all 34 digits", { skip }, async () => {
   assert.ok(Math.abs(height / 0.2419707245191433498 - 1) < 1e-14);
   // An exponent inside an argument is a number and not the letter E.
   assert.equal(answers((await reduce("NormCD(-1.5E1,2E-1*0)")).expression)[0], "0.5");
+});
+
+test("the manual's examples show what the functions answer", { skip }, async () => {
+  const tokens = SCIENTIFIC_CATALOG.find(([name]) => name === "sci.distribution")[1];
+  assert.deepEqual(tokens.slice(4), DISTRIBUTION_TEMPLATES);
+  for (const token of DISTRIBUTION_TEMPLATES) {
+    const [line, shown] = functionExamples[token];
+    assert.equal(line.slice(0, line.indexOf("(")), token.slice(0, token.indexOf("(")));
+    const { expression, outputs } = await reduce(line);
+    const values = [...answers(expression), ...(shown.includes("x2InvN") ? [outputs.x2InvN] : [])];
+    const digits = shown.replace("x2InvN", "").match(/-?\d+(\.\d+)?/g);
+    assert.equal(values.length, digits.length, line);
+    for (const [i, text] of digits.entries())
+      assert.equal(Number(Number(values[i]).toPrecision(text.replace(/^-?0*\.?0*/, "").replace(".", "").length)), Number(text), line);
+  }
 });
 
 // A small sheet: each row is [what it writes, the names it reads]. "outside"

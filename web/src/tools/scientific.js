@@ -17,6 +17,7 @@ import { createFinancialApp } from "./financial.js";
 import { createProbSimApp } from "./prob-sim.js";
 import { createGraph3dApp } from "./graph3d.js";
 import { createGeometryApp } from "./geometry.js";
+import { distributionMenu, distributionOutside, distributionReplay } from "./distribution-functions.js";
 import { createStatLab } from "./stat-lab.js";
 import { drawGuide, drawSignature, normalOrderTag, normalSignature, savedWorksheetSource } from "./worksheet.js";
 import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay, worksheetListItems, worksheetHistoryRow, worksheetPreview, worksheetRelation } from "./worksheet.js";
@@ -932,6 +933,7 @@ export function initScientificTool({
       series: position,
       angleUnit: unit,
       bindings: { ...scalarBindings, Ans: previousAns.endsWith("i") ? "0" : previousAns },
+      complexAns: previousAns.endsWith("i"),
     });
     if (command)
       return {
@@ -948,7 +950,7 @@ export function initScientificTool({
         nextSeries: command.series,
         destination: command.destination,
         destinationValues: command.destinationValues,
-        values: command.values,
+        values: command.values, outputs: command.outputs,
         sampled: command.sampled, warnings: command.warnings ?? [], limitations: command.limitations ?? [],
         method: command.method ?? null, arithmeticTier: command.arithmeticTier ?? null, exactness: command.exactness ?? null,
       };
@@ -1033,10 +1035,11 @@ export function initScientificTool({
       const listEdit = listBook.beginWorksheet();
       const draftLists = listEdit.lists;
       const replay = worksheetReplay();
+      const answers = distributionReplay(worksheetRows, idx, variableData);
       const liveSymbols = Object.fromEntries(symbols);
       const bindings = {
-        ...referencedResults(source, variableData),
-        ...(edited ? edited.bindings : liveSymbols),
+        ...referencedResults(source, answers.values()),
+        ...(edited ? answers.kept(edited, source) : liveSymbols),
       };
       let row = await computeRow(source, unit, edited?.prior ?? previousAns, bindings, edited?.seed ?? seed, {
         ...draftLists,
@@ -1063,13 +1066,15 @@ export function initScientificTool({
       const advance = index => replay.advance(row, worksheetRows[index], writesAfter[index],
         worksheetRows[index + 1]?.bindings ?? liveSymbols);
       advance(edited ? idx : worksheetRows.length);
+      answers.advance(row, edited ? idx : worksheetRows.length);
       if (edited) {
         for (let i = idx + 1; i < worksheetRows.length; i++) {
-          const later = worksheetRows[i];
+          const later = answers.reading(worksheetRows[i], i);
           const atRow = { ...draftLists, ...later.readLists, ...changedLists };
           row = await computeRow(later.source, later.unit, row.value, replay.bindingsAt(later.bindings),
             row.nextSeed, atRow, null, later.functionGraph, row.nextSeries ?? null);
           advance(i);
+          answers.advance(row, i);
           row.capsule = makeCapsule(row);
           row.readLists = reads(later.source, atRow);
           replacements.push(row);
@@ -1081,6 +1086,7 @@ export function initScientificTool({
         if (request.revision !== manualRevision) throw Error(t("sci.replayConflict"));
         listEdit.apply(changedLists);
         replay.commit(symbols);
+        answers.commit(variableData);
         if (!edited) writesAfter = [...writesAfter, ""].slice(-30);
         const updated = (edited ? worksheetRows.slice(0, idx) : worksheetRows).concat(replacements.map(worksheetHistoryRow));
         worksheetStart += Math.max(0, updated.length - 30);
@@ -1274,6 +1280,8 @@ export function initScientificTool({
                   if (value === null) delete variableData[name];
                   else variableData[name] = value;
                 }
+                distributionOutside(worksheetRows, values);
+                noteManualWrite("");
                 session.schedule();
               }
               result.outputs = values;
@@ -2288,6 +2296,7 @@ export function initScientificTool({
             const items = tokens.map(catalogChoice);
             if (k === "lcd.variableData")
               return { label: t(k), section: "catalog", items: [distributionVariables(true), ...items] };
+            if (k === "sci.distribution") return { label: t(k), items: distributionMenu(tokens, catalogChoice) };
             return { label: t(k), items };
           }),
           {
@@ -3276,8 +3285,10 @@ export function initScientificTool({
         series = validNumberedSeries(data.capsule.series) ? data.capsule.series ?? null : null;
         readPolicy(data.capsule.displayPolicy);
         for (const [key, value] of Object.entries(data.capsule.bindingsSnapshot || {}))
-          if (!/^[A-Z]$/.test(key) && (!DISTRIBUTION_NAMES.includes(key) || isDistributionValue(value)))
+          if (!/^[A-Z]$/.test(key) && (!DISTRIBUTION_NAMES.includes(key) || isDistributionValue(value))) {
             variableData[key] = value;
+            distributionOutside(worksheetRows, { [key]: value });
+          }
         evaluated = true;
         paintValue();
         showResultNotes(data.capsule);
