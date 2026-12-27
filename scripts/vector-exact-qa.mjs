@@ -241,8 +241,13 @@ export const vectorExactCases = {
   async others(open) {
     const s = await open();
     await s.id("action").selectOption("det");
+    // New blank grids carry no sample values. Enter a complete 2 × 2 determinant.
+    for (const [cell, text] of Object.entries({ A00: "1", A01: "2", A10: "3", A11: "4" }))
+      await s.id(cell).fill(text);
     await s.press("exe");
-    assert.equal((await s.answer()).exact, null);
+    const determinant = await s.answer();
+    assert.equal(determinant.exact, null);
+    assert.match(determinant.decimal, /[−-]2\b/);
     await s.press("prev");
     await s.id("action").selectOption("vAdd");
     await s.id("size").selectOption("2");
