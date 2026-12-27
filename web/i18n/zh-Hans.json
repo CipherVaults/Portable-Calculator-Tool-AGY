@@ -757,6 +757,7 @@
   "sci.areaTolerance": "请输入正的容差或留空。",
   "sci.areaConvergence": "无法得到可靠结果。积分可能发散。",
   "sci.areaLimit": "已达到函数求值次数上限。请将区间分段并逐段检查。",
+  "sci.areaRounding": "舍入误差限制了此结果的精度。结果只在估计误差范围内可靠。增加分点没有帮助。",
   "sci.areaError": "估计误差",
   "sci.areaWork": "函数求值次数",
   "sci.areaDetails": "方法与精度",

@@ -761,6 +761,7 @@
   "sci.areaTolerance": "Eine positive Toleranz eingeben oder das Feld leer lassen.",
   "sci.areaConvergence": "Kein verlässliches Ergebnis. Das Integral könnte divergieren.",
   "sci.areaLimit": "Die maximale Zahl der Funktionsauswertungen ist erreicht. Teilen Sie das Intervall und prüfen Sie jeden Teil.",
+  "sci.areaRounding": "Rundungsfehler begrenzen dieses Ergebnis. Es ist nur bis auf etwa den geschätzten Fehler verlässlich. Weitere Trennstellen helfen nicht.",
   "sci.areaError": "Geschätzter Fehler",
   "sci.areaWork": "Funktionsauswertungen",
   "sci.areaDetails": "Verfahren und Genauigkeit",

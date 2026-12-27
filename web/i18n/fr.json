@@ -761,6 +761,7 @@
   "sci.areaTolerance": "Entrez une tolérance positive ou laissez le champ vide.",
   "sci.areaConvergence": "Aucun résultat fiable. L’intégrale peut diverger.",
   "sci.areaLimit": "Le nombre maximal d’évaluations est atteint. Divisez l’intervalle et vérifiez chaque partie.",
+  "sci.areaRounding": "Les arrondis limitent ce résultat. Il n’est fiable qu’à l’erreur estimée près. Ajouter des points de subdivision n’y change rien.",
   "sci.areaError": "Erreur estimée",
   "sci.areaWork": "Évaluations de la fonction",
   "sci.areaDetails": "Méthode et précision",

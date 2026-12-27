@@ -131,3 +131,155 @@ fn invalid_requests_return_errors_through_the_wire() {
     );
     assert!(over.contains("request_too_large"));
 }
+
+#[test]
+fn rate_conversion_and_long_schedules_keep_34_digits() {
+    use calc_num::Dec;
+    // Expected values: mpmath at 60 digits, rounded to 34 significant digits.
+    let close = |got: &Value, want: &str| {
+        let (g, w) = (
+            Dec::parse(got.as_str().unwrap()).unwrap(),
+            Dec::parse(want).unwrap(),
+        );
+        let rel = g.sub(w).unwrap().div(w).unwrap().abs();
+        assert!(rel <= Dec::parse("1e-33").unwrap(), "{got} vs {want}");
+    };
+    // FIN-01: (1 + 5%/365)^365 - 1 used to miss by 2e-30.
+    let out = call(json!({"mode":"conversion","solve":"eff","rate":"5","compounds":365}));
+    close(
+        &out["result"]["values"]["eff"],
+        "5.126749646746255045496814977379546",
+    );
+    // FIN-02: a payment count at a 1e-12 % rate used to come back as
+    // 360.000000000000000144 instead of 360.
+    let out = call(
+        json!({"mode":"tvm","solve":"n","rate":"1e-12","pv":"300000",
+        "pmt":"-833.3333333334586805555555618055074","fv":"0",
+        "payments":12,"compounds":12,"begin":false}),
+    );
+    close(&out["result"]["values"]["n"], "360");
+}
+
+#[test]
+fn payment_counts_are_exact_or_refused_when_the_payment_decides() {
+    use calc_num::Dec;
+    let solve = |rate: &str, pv: &str, pmt: &str, payments: u16, compounds: u16| {
+        call(
+            json!({"mode":"tvm","solve":"n","rate":rate,"pv":pv,"pmt":pmt,"fv":"0",
+            "payments":payments,"compounds":compounds,"begin":false}),
+        )
+    };
+    let close = |got: &Value, want: &str| {
+        let (g, w) = (
+            Dec::parse(got.as_str().unwrap()).unwrap(),
+            Dec::parse(want).unwrap(),
+        );
+        let rel = g.sub(w).unwrap().div(w).unwrap().abs();
+        assert!(rel <= Dec::parse("1e-33").unwrap(), "{got} vs {want}");
+    };
+    // mpmath at 120 digits.
+    let out = solve("12.5", "300000", "-3200", 12, 365);
+    close(
+        &out["result"]["values"]["n"],
+        "383.091323808281334314689756832222",
+    );
+    let out = solve("5", "1e6", "-4166.66666666666666666755828379", 12, 12);
+    close(
+        &out["result"]["values"]["n"],
+        "11999.9999992860587699870761580423",
+    );
+    // An interest-only payment never repays the balance.
+    let out = solve("12", "1000", "-10", 12, 12);
+    assert_eq!(
+        out["error"]["message"], "No positive payment count exists.",
+        "{out}"
+    );
+    // Payment + pv * i is about -2.5e-31 here, about 34 digits of cancellation:
+    // the 34th digit of the payment decides the answer (7538.05...). The
+    // refusal starts near 27 digits of cancellation; loans up to 40 years in
+    // fixFIN_payment_count.py cancel by at most 5.2 digits and none is refused.
+    let out = solve(
+        "12.5",
+        "300000",
+        "-3140.792121219618414315294558343816",
+        12,
+        365,
+    );
+    assert_eq!(out["error"]["field"], "n", "{out}");
+    assert_eq!(out["error"]["code"], "domain_error", "{out}");
+    assert!(out["result"].is_null(), "{out}");
+}
+
+#[test]
+fn payment_counts_do_not_depend_on_the_scale_of_the_amounts() {
+    // n depends only on the ratios of pv, pmt and fv. A zero amount has no
+    // size, so it must not make tiny amounts look sensitive. mpmath, 120 digits.
+    let solve = |rate: &str, pv: &str, pmt: &str, fv: &str, payments: u16, begin: bool| {
+        call(
+            json!({"mode":"tvm","solve":"n","rate":rate,"pv":pv,"pmt":pmt,"fv":fv,
+            "payments":payments,"compounds":payments,"begin":begin}),
+        )
+    };
+    for (rate, pv, pmt, fv, payments, n) in [
+        (
+            "12",
+            "1",
+            "0",
+            "-2",
+            12,
+            "69.66071689357488922414190002355847",
+        ),
+        (
+            "12",
+            "0",
+            "-1",
+            "2",
+            12,
+            "1.990147623068710371170072513508065",
+        ),
+        (
+            "1e-35",
+            "1",
+            "0",
+            "-2",
+            1,
+            "6.931471805599453094172321214581766e+36",
+        ),
+    ] {
+        for k in [-40, -29, 0, 29, 40] {
+            let scaled = |v: &str| {
+                if v == "0" {
+                    "0".to_owned()
+                } else {
+                    format!("{v}e{k}")
+                }
+            };
+            let out = solve(
+                rate,
+                &scaled(pv),
+                &scaled(pmt),
+                &scaled(fv),
+                payments,
+                false,
+            );
+            assert_eq!(
+                out["result"]["values"]["n"], n,
+                "{rate} {pv} {pmt} {fv} e{k}: {out}"
+            );
+        }
+    }
+    // Codex's begin-mode payment is still refused at every scale: its 34th
+    // digit decides the count (exact 7529.396...).
+    for k in [-40, 0, 40] {
+        let out = solve(
+            "12.5",
+            &format!("3e{}", k + 5),
+            &format!("-3092.783505154639175257731958762887e{k}"),
+            "0",
+            12,
+            true,
+        );
+        assert_eq!(out["error"]["field"], "n", "e{k}: {out}");
+        assert!(out["result"].is_null(), "{out}");
+    }
+}

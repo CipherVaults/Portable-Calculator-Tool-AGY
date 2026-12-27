@@ -281,3 +281,150 @@ fn ambiguous_or_unrepresentable_data_cannot_look_like_success() {
     let r: Value = serde_json::from_str(&pcalc_api::call("calc.stats", dup)).unwrap();
     assert_eq!(r["error"]["code"], "invalid_request");
 }
+
+#[test]
+fn cancelling_data_and_relative_frequencies_summarize_correctly() {
+    // Exact answers by hand: (1e16 + 1 - 1e16) / 3 = 1/3, (1e10 + 6 - 1e10) / 5 = 1.2.
+    for (xs, mean) in [
+        (json!(["1e16", "1", "-1e16"]), 1.0 / 3.0),
+        (json!(["1", "-1e16", "1e16"]), 1.0 / 3.0),
+        (json!(["1e10", "1", "2", "3", "-1e10"]), 1.2),
+    ] {
+        let s = result("calc.stats", json!({"action":"summary","decimalValues":xs}));
+        assert_eq!(s["mean"].as_f64().unwrap(), mean, "{s}");
+    }
+    let s = request(
+        "calc.stats",
+        json!({"action":"summary","values":[5e15, 3, -5e15, 4]}),
+    );
+    assert_eq!(s["result"]["mean"], 1.75, "{s}");
+    // Relative frequencies are weights, not counts: equal weights give the
+    // same quartiles as counts of one each (S-06).
+    for freq in [json!([0.25, 0.25, 0.25, 0.25]), json!([1, 1, 1, 1])] {
+        let s = result(
+            "calc.stats",
+            json!({"action":"summary","decimalValues":["1","2","3","4"],"frequency":freq}),
+        );
+        assert_eq!(
+            (&s["q1"], &s["median"], &s["q3"]),
+            (&json!(1.5), &json!(2.5), &json!(3.5)),
+            "{s}"
+        );
+    }
+    let s = result(
+        "calc.stats",
+        json!({"action":"summary","decimalValues":["1","2","3","4"],"frequency":[0.1,0.2,0.3,0.4]}),
+    );
+    assert_eq!(s["median"], 3.0, "{s}");
+}
+
+#[test]
+fn weighted_means_and_modes_are_exact_for_any_order_and_weight() {
+    // Exact fractions: (1e16 + 1 - 1e16) w / 3w = 1/3 for any weight w, and
+    // 3 x 0.2 / 0.8 = 0.75 when the 1e20 terms cancel (binary64 weights).
+    let rows = [1e16, 1.0, -1e16];
+    for w in [0.1, 0.2, 0.3, 0.125, 7.7, 1e-300] {
+        for order in [
+            [0, 1, 2],
+            [0, 2, 1],
+            [1, 0, 2],
+            [1, 2, 0],
+            [2, 0, 1],
+            [2, 1, 0],
+        ] {
+            let xs: Vec<f64> = order.iter().map(|&i| rows[i]).collect();
+            let s = request(
+                "calc.stats",
+                json!({"action":"summary","values":xs,"frequency":[w, w, w]}),
+            );
+            assert_eq!(s["result"]["mean"], 1.0 / 3.0, "{w} {xs:?}: {s}");
+        }
+    }
+    let s = request(
+        "calc.stats",
+        json!({"action":"summary","values":[1e20, -1e20, 3],"frequency":[0.3, 0.3, 0.2]}),
+    );
+    assert_eq!(s["result"]["mean"], 0.75, "{s}");
+    // Modes compare total frequencies exactly, read as typed (S-10).
+    let s = request(
+        "calc.stats",
+        json!({"action":"summary","values":[1, 2],"frequency":[1e12, 1e12 + 1.0]}),
+    );
+    assert_eq!(s["result"]["mode"], json!([2.0]), "{s}");
+    let s = request(
+        "calc.stats",
+        json!({"action":"summary","values":[1, 1, 2],"frequency":[0.1, 0.2, 0.3]}),
+    );
+    assert_eq!(s["result"]["mode"], json!([1.0, 2.0]), "{s}");
+    // The t test's sample mean uses the same exact sums.
+    for (xs, mean) in [
+        (json!([1e16, 1, -1e16]), 1.0 / 3.0),
+        (json!([5e15, 3, -5e15, 4]), 1.75),
+    ] {
+        let s = request(
+            "stats.inference",
+            json!({"kind":"t1","sample":{"values":xs},"null":0}),
+        );
+        assert_eq!(s["result"]["estimate"], mean, "{s}");
+    }
+}
+
+#[test]
+fn weighted_quartiles_compare_the_typed_frequencies_exactly() {
+    // Exact fractions with the frequencies as typed: 0.1 + 0.7 is exactly
+    // half of 1.6, so the median averages 2 and 3; 0.6 is exactly three
+    // quarters of 0.8, so q3 averages 1 and 2. Row order and a common decimal
+    // scale (including one with more than 18 decimal places) change nothing.
+    let cases: [(&[f64], &[f64], [f64; 3]); 2] = [
+        (&[1.0, 2.0, 3.0], &[0.1, 0.7, 0.8], [2.0, 2.5, 3.0]),
+        (&[1.0, 2.0, 3.0], &[0.6, 0.1, 0.1], [1.0, 1.0, 1.5]),
+    ];
+    for (values, weights, [q1, median, q3]) in cases {
+        for scale in [0, -3, -30] {
+            for reverse in [false, true] {
+                let mut xs = values.to_vec();
+                // Scale the typed decimal itself (0.7 -> 7e-31), not its
+                // binary product, which would type differently.
+                let mut ws: Vec<f64> = weights
+                    .iter()
+                    .map(|w| format!("{w}e{scale}").parse().unwrap())
+                    .collect();
+                if reverse {
+                    xs.reverse();
+                    ws.reverse();
+                }
+                let s = request(
+                    "calc.stats",
+                    json!({"action":"summary","values":xs,"frequency":ws}),
+                );
+                let r = &s["result"];
+                assert_eq!(
+                    [&r["q1"], &r["median"], &r["q3"]],
+                    [q1, median, q3].map(|v| json!(v)).each_ref(),
+                    "{xs:?} {ws:?}: {s}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn tiny_fractional_frequencies_invent_no_ties() {
+    // Exact fractions: 1, 1, 8 parts in any unit give one mode (3) and all
+    // three quartiles 3, in both quartile modes, however many decimal
+    // places the unit takes (Codex A note 04). Scaling cannot change this.
+    for unit in [1e-1, 1e-19, 1e-24, 1e-100, 1e-200, 1e-300] {
+        for mode in ["standard", "onData"] {
+            let s = request(
+                "calc.stats",
+                json!({"action":"summary","values":[1, 2, 3],
+                    "frequency":[unit, unit, 8.0 * unit],"quartileMode":mode}),
+            );
+            let r = &s["result"];
+            assert_eq!(r["mode"], json!([3.0]), "{unit} {mode}: {s}");
+            for q in ["q1", "median", "q3"] {
+                assert_eq!(r[q], 3.0, "{unit} {mode} {q}: {s}");
+            }
+        }
+    }
+}

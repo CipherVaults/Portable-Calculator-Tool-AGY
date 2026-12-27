@@ -1,15 +1,18 @@
 //! Bounded numerical analysis and distribution functions on the graph bytecode VM.
 pub mod charts;
+mod discrete_quantile;
 pub mod distribution;
 pub mod inequality;
 pub mod inference;
 pub mod models;
 mod normal_tail;
 mod quadrature;
+use quadrature::Miss;
 pub mod regression;
 mod scaled_probability;
 mod student_cutoff;
 mod student_tail;
+use crate::compiler::Landmarks;
 use crate::{compile, AngleUnit, CompiledProgram, GraphError};
 use serde::{Deserialize, Serialize};
 
@@ -156,7 +159,7 @@ pub fn calculus(req: CalculusRequest) -> Result<Number> {
         } => {
             let p = compile(&expression, angle_unit)?;
             let mut result =
-                quadrature::compiled(&p, a, b, tolerance, breakpoints.unwrap_or_default())?;
+                quadrature::compiled(&p, a, b, tolerance, breakpoints.unwrap_or_default())?.number;
             if matches!(p.ops(), [crate::OpCode::PushConst(v)] if *v == 0.0) {
                 result.assurance.exactness = "exact";
                 result.assurance.convergence = "not_applicable";
@@ -188,6 +191,53 @@ pub fn calculus(req: CalculusRequest) -> Result<Number> {
         ),
     };
     Ok(Number::binary64(value, method))
+}
+
+/// `a + b = s + e` exactly (Knuth's two-sum).
+fn two_sum(a: f64, b: f64) -> (f64, f64) {
+    let s = a + b;
+    let bb = s - a;
+    (s, (a - (s - bb)) + (b - bb))
+}
+
+/// Exact running sum as non-overlapping partials (Shewchuk; Python's
+/// math.fsum), read back as a double-double `(hi, lo)`.
+#[derive(Default)]
+struct ExactSum {
+    partials: Vec<f64>,
+}
+impl ExactSum {
+    fn add(&mut self, mut x: f64) {
+        let mut kept = 0;
+        for i in 0..self.partials.len() {
+            let y = self.partials[i];
+            let (hi, lo) = if x.abs() < y.abs() {
+                two_sum(y, x)
+            } else {
+                two_sum(x, y)
+            };
+            if lo != 0.0 {
+                self.partials[kept] = lo;
+                kept += 1;
+            }
+            x = hi;
+        }
+        self.partials.truncate(kept);
+        self.partials.push(x);
+    }
+    fn value(&self) -> (f64, f64) {
+        let mut parts = self.partials.iter().rev();
+        let Some(&first) = parts.next() else {
+            return (0.0, 0.0);
+        };
+        let (mut hi, mut lo) = (first, 0.0);
+        for &p in parts {
+            let (s, e) = two_sum(hi, p);
+            hi = s;
+            lo += e;
+        }
+        two_sum(hi, lo)
+    }
 }
 
 /// Compensated summation keeps small terms when positive and negative terms cancel.
@@ -459,21 +509,99 @@ const QUADRATURE: [(f64, f64, f64); 7] = [
     (0.207_784_955_007_898_48, 0.204_432_940_075_298_89, 0.0),
 ];
 
+/// The area that Graph shades, which has no room for a caution: a near miss
+/// of the goal is shown, such as x^3 from -100 to 100, anything else refused.
 pub fn integral(p: &CompiledProgram, a: f64, b: f64) -> Result<f64> {
-    checked_integral(quadrature::compiled(p, a, b, None, Vec::new())?, true)
+    let out = quadrature::compiled(p, a, b, None, Vec::new())?;
+    if out.miss == Miss::Near {
+        return Ok(out.number.value);
+    }
+    checked_integral(out.number, true)
 }
 
+/// A Graph area, or one part of it between two crossings.
+#[derive(Clone, Copy)]
+pub(crate) struct Area {
+    pub(crate) value: f64,
+    pub(crate) error: f64,
+    /// The error is above the goal, because of rounding or, for a sum of
+    /// parts, because they cancel.
+    pub(crate) limited: bool,
+    /// It is small all the same (see `Miss::Near`).
+    pub(crate) near: bool,
+}
+
+/// `eval` returns the integrand and a bound on its rounding error.
 pub(crate) fn integrate_at(
-    eval: &impl Fn(f64, f64) -> f64,
+    eval: &impl Fn(f64, f64) -> (f64, f64),
     a: f64,
     b: f64,
-    points: &[f64],
+    tolerance: Option<f64>,
+    landmarks: &Landmarks,
     check_flat_tail: bool,
-) -> Result<f64> {
-    checked_integral(
-        quadrature::adaptive(eval, a, b, None, Vec::new(), points, check_flat_tail)?,
-        check_flat_tail,
-    )
+) -> Result<Area> {
+    let (points, single) = landmarks.between(a, b);
+    let marks = (&points[..], single, &[][..]);
+    let out = quadrature::adaptive(eval, a, b, tolerance, Vec::new(), marks, check_flat_tail)?;
+    let error = out.number.assurance.error_estimate.unwrap_or_default();
+    let limited = out.miss != Miss::Other;
+    let near = out.miss == Miss::Near;
+    let value = if limited {
+        out.number.value
+    } else {
+        checked_integral(out.number, check_flat_tail)?
+    };
+    Ok(Area {
+        value,
+        error,
+        limited,
+        near,
+    })
+}
+
+/// The sum of the integrals between neighbouring `cuts`. Each part meets
+/// the goal for its own size first. Where large parts cancel, as for a
+/// narrow pulse on 2x from -20 to 20, that is not enough for the sum: the
+/// parts are then integrated again with a share of the goal for the sum.
+pub(crate) fn integrate_between(
+    eval: &impl Fn(f64, f64) -> (f64, f64),
+    cuts: &[f64],
+    landmarks: &Landmarks,
+    check_flat_tail: bool,
+) -> Result<Area> {
+    const GOAL: f64 = 1e-11;
+    let one = |w: &[f64], goal| integrate_at(eval, w[0], w[1], goal, landmarks, check_flat_tail);
+    let mut parts = cuts
+        .windows(2)
+        .map(|w| one(w, None))
+        .collect::<Result<Vec<_>>>()?;
+    let total = |parts: &[Area]| {
+        let (mut value, mut error) = (SumAccumulator::default(), SumAccumulator::default());
+        for part in parts {
+            value.add(part.value);
+            error.add(part.error);
+        }
+        Ok::<_, GraphError>((finite(value.value())?, finite(error.value())?))
+    };
+    let (mut value, mut error) = total(&parts)?;
+    if parts.len() > 1 && error > GOAL * (1.0 + value.abs()) {
+        let share = 0.5 * GOAL * (1.0 + value.abs()) / parts.len() as f64;
+        for (part, w) in parts.iter_mut().zip(cuts.windows(2)) {
+            if part.error > share && !part.limited {
+                // Out of samples, the first answer still stands.
+                if let Ok(better) = one(w, Some(share / (1.0 + part.value.abs()))) {
+                    *part = better;
+                }
+            }
+        }
+        (value, error) = total(&parts)?;
+    }
+    Ok(Area {
+        value,
+        error,
+        limited: parts.iter().any(|p| p.limited) || error > GOAL * (1.0 + value.abs()),
+        near: parts.iter().all(|p| p.near || !p.limited),
+    })
 }
 
 pub(crate) fn unresolved_area() -> GraphError {
@@ -489,6 +617,9 @@ fn checked_integral(result: Number, require_resolved: bool) -> Result<f64> {
     {
         return Err(unresolved_area());
     }
+    if result.status == Some("rounding_limited") {
+        return Err(unresolved_area());
+    }
     if result.status == Some("budget_exhausted") {
         Err(domain(
             "Integration did not converge within the evaluation budget.",
@@ -498,12 +629,59 @@ fn checked_integral(result: Number, require_resolved: bool) -> Result<f64> {
     }
 }
 
+/// A 0 that the function returns at `x` is a zero of the function unless it
+/// only exists because a product, quotient, exponential or power rounded to
+/// 0 (or a denominator overflowed) and the function does not change sign at
+/// any of the distances `steps` on either side of `x`: exp(x) at -750 is
+/// spurious; x - 40 + exp(-x^2) at 40 is a root up to rounding;
+/// (x - 30)*(1 + exp(-x^2)) at 30 is exactly a root.
+pub(crate) fn spurious_zero(
+    p: &crate::CompiledProgram,
+    x: f64,
+    steps: impl IntoIterator<Item = f64>,
+) -> bool {
+    if !p.zero_depends_on_underflow(x) {
+        return false;
+    }
+    !steps.into_iter().any(|step| {
+        let (left, right) = (p.eval(x - step), p.eval(x + step));
+        left.is_finite()
+            && right.is_finite()
+            && left != 0.0
+            && right != 0.0
+            && left.is_sign_negative() != right.is_sign_negative()
+    })
+}
+
+/// Four floating-point spacings of `scale`, the reach of rounding.
+pub(crate) fn rounding_steps(scale: f64) -> impl Iterator<Item = f64> {
+    let spacing = libm::nextafter(scale.abs(), f64::INFINITY) - scale.abs();
+    (1..=4).map(move |j| f64::from(j) * spacing)
+}
+
 pub fn root(expression: &str, x0: f64, unit: AngleUnit) -> Result<Number> {
     let p = compile(expression, unit)?;
+    let no_root = || domain("No convergent root near this starting value.");
+    // A stored 0 is a root unless it only comes from an underflowed
+    // exponential or power: exp(x) below about -745 is 0 but never zero.
+    let underflow = || {
+        domain("The function underflows to zero near this starting value, so a root cannot be determined.")
+    };
+    // Newton accepts a root within 1e-12(1 + |x|), so a sign change within
+    // that distance makes a stored 0 a root: 1e-300*x*exp(-x^2) reaches a 0
+    // near 1e-24 that only rounding made exact, with the true root at 0.
+    let true_zero = |x: f64| {
+        let reach = 1e-12 * (1.0 + x.abs());
+        let wider = (0..=12).map(|k| reach * libm::pow(10.0, -f64::from(k)));
+        !spurious_zero(&p, x, rounding_steps(x).chain(wider))
+    };
     let mut x = x0;
     for _ in 0..96 {
         let y = finite(p.eval(x))?;
         if y == 0.0 {
+            if !true_zero(x) {
+                return Err(underflow());
+            }
             return Ok(Number::binary64(x, "newton"));
         }
         let slope = p.classify_derivative(x).value.unwrap_or_else(|| {
@@ -516,12 +694,20 @@ pub fn root(expression: &str, x0: f64, unit: AngleUnit) -> Result<Number> {
         let delta = y / slope;
         let next = finite(x - delta)?;
         let residual = finite(p.eval(next))?;
-        if delta.abs() <= 1e-12 * (1.0 + next.abs()) && residual.abs() <= 1e-11 {
+        // The residual is judged against the slope, so multiplying the whole
+        // equation by a constant changes nothing: |f| <= |f'| * 4e-12(1 + |x|)
+        // puts a root within that distance. A stored 0 must be a true zero.
+        let near =
+            residual.abs() <= 1e-11 || residual.abs() <= 4e-12 * slope.abs() * (1.0 + next.abs());
+        if delta.abs() <= 1e-12 * (1.0 + next.abs()) && near {
+            if residual == 0.0 && !true_zero(next) {
+                return Err(underflow());
+            }
             return Ok(Number::binary64(next, "newton"));
         }
         x = next;
     }
-    Err(domain("No convergent root near this starting value."))
+    Err(no_root())
 }
 
 /// Quartile calculation convention (OS 2.20 Q1Q3 Type).
@@ -642,6 +828,8 @@ pub enum Stats {
 pub(crate) struct ShiftedMoments {
     pub origin: f64,
     pub mean_offset: f64,
+    /// The weighted mean, rounded once from exact sums.
+    pub mean: f64,
     pub total_weight: f64,
     pub m2: f64,
 }
@@ -649,7 +837,7 @@ pub(crate) struct ShiftedMoments {
 impl ShiftedMoments {
     pub(crate) fn compute(values: &[f64], weights: Option<&[f64]>) -> Result<Self> {
         let mut origin = None;
-        let mut total_weight = SumAccumulator::default();
+        let mut total_weight = ExactSum::default();
         for (i, &v) in values.iter().enumerate() {
             let w = weights.map_or(1.0, |ws| ws[i]);
             if !w.is_finite() || w < 0.0 {
@@ -666,20 +854,57 @@ impl ShiftedMoments {
             }
             total_weight.add(w);
         }
-        let w_total = finite(total_weight.value())?;
+        let (w_hi, w_lo) = total_weight.value();
+        let w_total = finite(w_hi)?;
         let Some(origin) = origin.filter(|_| w_total > 0.0) else {
             return Err(domain("The total frequency must be positive."));
         };
 
-        let mut offset_sum = SumAccumulator::default();
+        // Sum the exact offsets and products (two-sum and fma residuals), so
+        // data that cancel, such as [5e15, 3, -5e15, 4], keep their mean (S-09).
+        let mut offset_sum = ExactSum::default();
         for (i, &v) in values.iter().enumerate() {
             let w = weights.map_or(1.0, |ws| ws[i]);
             if w == 0.0 {
                 continue;
             }
-            offset_sum.add((v - origin) * w);
+            let (dh, dl) = two_sum(v, -origin);
+            for (a, b) in [(dh, w), (dl, w)] {
+                let p = a * b;
+                offset_sum.add(p);
+                offset_sum.add(libm::fma(a, b, -p));
+            }
         }
-        let mean_offset = finite(offset_sum.value() / w_total)?;
+        // Both sums are exact (to double-double); divide keeping the total
+        // weight's remainder: 0.1 + 0.1 + 0.1 is not 3 x 0.1, and that last
+        // digit, multiplied by a large offset, moved the mean by about 1.
+        let (s_hi, s_lo) = offset_sum.value();
+        let mean_offset = finite(s_hi / w_hi)?;
+        let remainder = libm::fma(-mean_offset, w_hi, s_hi) + s_lo - mean_offset * w_lo;
+        let mean_low = remainder / w_hi;
+        let mean_low = if mean_low.is_finite() { mean_low } else { 0.0 };
+        // The displayed mean divides the exact sum of v*w by the exact total
+        // weight, so no shift has to cancel: [1e20, -1e20, 3] with weights
+        // [0.3, 0.3, 0.2] gives 0.75. Fall back to the shifted form if a
+        // product overflows.
+        let mut weighted = ExactSum::default();
+        for (i, &v) in values.iter().enumerate() {
+            let w = weights.map_or(1.0, |ws| ws[i]);
+            if w != 0.0 {
+                let p = v * w;
+                weighted.add(p);
+                weighted.add(libm::fma(v, w, -p));
+            }
+        }
+        let (n_hi, n_lo) = weighted.value();
+        let q = n_hi / w_hi;
+        let q_low = (libm::fma(-q, w_hi, n_hi) + n_lo - q * w_lo) / w_hi;
+        let mean = if q.is_finite() && q_low.is_finite() && n_hi.is_finite() {
+            q + q_low
+        } else {
+            let (hi, lo) = two_sum(origin, mean_offset);
+            hi + (lo + mean_low)
+        };
 
         let mut m2 = SumAccumulator::default();
         for (i, &v) in values.iter().enumerate() {
@@ -687,19 +912,20 @@ impl ShiftedMoments {
             if w == 0.0 {
                 continue;
             }
-            let d = (v - origin) - mean_offset;
+            let d = ((v - origin) - mean_offset) - mean_low;
             m2.add(d * d * w);
         }
         Ok(Self {
             origin,
             mean_offset,
+            mean,
             total_weight: w_total,
             m2: finite(m2.value())?,
         })
     }
 
     pub(crate) fn display_mean(&self) -> Result<f64> {
-        finite(self.origin + self.mean_offset)
+        finite(self.mean)
     }
 
     /// Exact shifted deviation `(x - origin) - mean_offset` without collapsing `origin + mean_offset`.
@@ -736,16 +962,101 @@ fn median_of_integer_range(grouped: &[(f64, f64)], cumulative: &[f64], lo: u64, 
     }
 }
 
-fn weighted_quantile_continuous(grouped: &[(f64, f64)], cumulative: &[f64], target: f64) -> f64 {
-    let idx = cumulative.partition_point(|&c| c < target);
-    if idx >= grouped.len() {
-        return grouped[grouped.len() - 1].0;
+/// The weighted quantile at `quarter`/4 of the total weight: the first value
+/// whose running total reaches that point, or the mean of it and the next
+/// value when the running total lands exactly on it (`on_data` takes the
+/// first value either way). With the typed group totals the comparison is
+/// exact in integers (0.1 + 0.7 is exactly half of 1.6). Without them, a
+/// running total within 1e-12 of the point counts as landing on it, and the
+/// search allows for that before it picks the value.
+fn weighted_quantile(
+    grouped: &[(f64, f64)],
+    cumulative: &[f64],
+    totals: Option<&[discrete_quantile::Big]>,
+    quarter: u32,
+    on_data: bool,
+) -> f64 {
+    let last = grouped.len() - 1;
+    let pick = |idx: usize, landed: bool| {
+        if idx > last {
+            grouped[last].0
+        } else if landed && !on_data && idx < last {
+            grouped[idx].0 * 0.5 + grouped[idx + 1].0 * 0.5
+        } else {
+            grouped[idx].0
+        }
+    };
+    if let Some(totals) = totals {
+        use core::cmp::Ordering;
+        let mut running = discrete_quantile::Big::from_u64(0);
+        let mut scaled = Vec::with_capacity(totals.len());
+        for t in totals {
+            running = running.add(t);
+            let mut four = running.clone();
+            four.mul_u32(4);
+            scaled.push(four);
+        }
+        let mut goal = running;
+        goal.mul_u32(quarter);
+        let idx = scaled.partition_point(|c| c.cmp_big(&goal) == Ordering::Less);
+        return pick(
+            idx,
+            scaled
+                .get(idx)
+                .is_some_and(|c| c.cmp_big(&goal) == Ordering::Equal),
+        );
     }
-    if (cumulative[idx] - target).abs() <= 1e-12 * target.max(1.0) && idx + 1 < grouped.len() {
-        grouped[idx].0 * 0.5 + grouped[idx + 1].0 * 0.5
-    } else {
-        grouped[idx].0
+    // Relative to the total weight only: an absolute floor would tie every
+    // row of a table whose frequencies are all tiny.
+    let total = cumulative[last];
+    let target = total * (quarter as f64) / 4.0;
+    let tolerance = 1e-12 * total;
+    let idx = cumulative.partition_point(|&c| c < target - tolerance);
+    pick(
+        idx,
+        cumulative
+            .get(idx)
+            .is_some_and(|&c| (c - target).abs() <= tolerance),
+    )
+}
+
+/// Each distinct value's total frequency as an exact integer count of
+/// 10^-scale, reading every frequency as the decimal typed (its shortest
+/// round-trip form, with any number of decimal places). Multiplying every
+/// frequency by the same number scales every total alike, so comparisons
+/// between totals do not change. `None` only when a frequency has no such
+/// decimal (more than 400 places); the caller then compares with a
+/// tolerance relative to the total weight.
+fn typed_group_totals(
+    values: &[f64],
+    frequency: Option<&[f64]>,
+    grouped: &[(f64, f64)],
+) -> Option<Vec<discrete_quantile::Big>> {
+    use discrete_quantile::Big;
+    let typed = |w: f64| -> Option<(u64, u32)> {
+        if libm::floor(w) == w && w < 9_007_199_254_740_992.0 {
+            return Some((w as u64, 0));
+        }
+        discrete_quantile::decimal_of(w)
+    };
+    let mut rows = Vec::with_capacity(values.len());
+    let mut scale = 0;
+    for (i, &v) in values.iter().enumerate() {
+        let w = frequency.map_or(1.0, |f| f[i]);
+        if w == 0.0 {
+            continue;
+        }
+        let (d, s) = typed(w)?;
+        scale = scale.max(s);
+        rows.push((if v == 0.0 { 0.0 } else { v }, d, s));
     }
+    let mut totals = vec![Big::from_u64(0); grouped.len()];
+    for (v, d, s) in rows {
+        let at = grouped.binary_search_by(|g| g.0.total_cmp(&v)).ok()?;
+        let units = Big::from_u64(d).mul(&Big::pow10(scale - s));
+        totals[at] = totals[at].add(&units);
+    }
+    Some(totals)
 }
 
 pub(crate) fn summary_weighted(
@@ -763,7 +1074,7 @@ pub(crate) fn summary_weighted(
         }
     }
     let moments = ShiftedMoments::compute(values, frequency)?;
-    let mut sum = SumAccumulator::default();
+    let mut sum = ExactSum::default();
     let mut squares = SumAccumulator::default();
     let mut pairs: Vec<(f64, f64)> = Vec::with_capacity(raw_len);
     for (i, &v) in values.iter().enumerate() {
@@ -771,11 +1082,14 @@ pub(crate) fn summary_weighted(
         if w == 0.0 {
             continue;
         }
-        sum.add(v * w);
+        let p = v * w;
+        sum.add(p);
+        sum.add(libm::fma(v, w, -p));
         squares.add(v * v * w);
         pairs.push((if v == 0.0 { 0.0 } else { v }, w));
     }
-    let sum = finite(sum.value())?;
+    let (sum_hi, sum_lo) = sum.value();
+    let sum = finite(sum_hi + sum_lo)?;
     let sum_squares = finite(squares.value())?;
     let mean = moments.display_mean()?;
     let w_total = moments.total_weight;
@@ -800,19 +1114,44 @@ pub(crate) fn summary_weighted(
 
     // Mode, mode count (`Mod:n`), and mode frequency (`Mod:F`)
     let mode_frequency = grouped.iter().map(|&(_, w)| w).fold(0.0_f64, f64::max);
-    let mode_tol = 1e-12 * mode_frequency.max(1.0);
-    let mode: Vec<f64> = grouped
-        .iter()
-        .filter(|&&(_, w)| (mode_frequency - w).abs() <= mode_tol)
-        .map(|&(v, _)| v)
-        .collect();
+    let typed = typed_group_totals(values, frequency, &grouped);
+    let mode: Vec<f64> = match typed.as_deref() {
+        // Compare each value's total frequency exactly, reading every
+        // frequency as typed: 1e12 and 1e12 + 1 are not tied (S-10), while
+        // 0.1 + 0.2 and 0.3 are.
+        Some(totals) => {
+            let top = totals
+                .iter()
+                .max_by(|a, b| a.cmp_big(b))
+                .cloned()
+                .unwrap_or_else(|| discrete_quantile::Big::from_u64(0));
+            grouped
+                .iter()
+                .zip(totals)
+                .filter(|&(_, t)| t.cmp_big(&top) == core::cmp::Ordering::Equal)
+                .map(|(&(v, _), _)| v)
+                .collect()
+        }
+        None => {
+            let mode_tol = 1e-12 * mode_frequency;
+            grouped
+                .iter()
+                .filter(|&&(_, w)| (mode_frequency - w).abs() <= mode_tol)
+                .map(|&(v, _)| v)
+                .collect()
+        }
+    };
     let mode_count = mode.len();
 
     let min = grouped[0].0;
     let max = grouped[grouped.len() - 1].0;
 
-    let is_exact_int =
-        libm::floor(w_total) == w_total && (1.0..=9_007_199_254_740_992.0).contains(&w_total);
+    // Integer ranks need integer counts. Relative frequencies such as 0.25
+    // each can sum to a whole number without being counts (S-06).
+    let counts = frequency.is_none_or(|f| f.iter().all(|&w| libm::floor(w) == w));
+    let is_exact_int = counts
+        && libm::floor(w_total) == w_total
+        && (1.0..=9_007_199_254_740_992.0).contains(&w_total);
     let (q1, med, q3) = if is_exact_int {
         let n_int = w_total as u64;
         let med = median_of_integer_range(&grouped, &cumulative, 1, n_int);
@@ -841,23 +1180,13 @@ pub(crate) fn summary_weighted(
             }
         }
     } else {
-        let med = weighted_quantile_continuous(&grouped, &cumulative, 0.5 * w_total);
-        match quartile_mode {
-            QuartileMode::Standard => (
-                weighted_quantile_continuous(&grouped, &cumulative, 0.25 * w_total),
-                med,
-                weighted_quantile_continuous(&grouped, &cumulative, 0.75 * w_total),
-            ),
-            QuartileMode::OnData => {
-                let i1 = cumulative.partition_point(|&c| c < 0.25 * w_total);
-                let i3 = cumulative.partition_point(|&c| c < 0.75 * w_total);
-                (
-                    grouped[i1.min(grouped.len() - 1)].0,
-                    med,
-                    grouped[i3.min(grouped.len() - 1)].0,
-                )
-            }
-        }
+        // Decimal frequencies: compare running totals of the frequencies as
+        // typed, exactly, as the modes do.
+        let at = |quarter, on_data| {
+            weighted_quantile(&grouped, &cumulative, typed.as_deref(), quarter, on_data)
+        };
+        let on_data = quartile_mode == QuartileMode::OnData;
+        (at(1, on_data), at(2, false), at(3, on_data))
     };
 
     let summary = Summary {
@@ -1041,7 +1370,18 @@ fn probability(
     query: distribution::Query,
 ) -> Result<MeasuredProbability> {
     use distribution::Query::*;
-    let exact_counts = family.has_exact_binomial_counts();
+    // A dyadic binomial quantile uses the exact binary table only when both
+    // inputs are exact decimals (see distribution::evaluate_validated); any
+    // other quantile is decided on the typed decimals and labelled as such.
+    let exact_counts = family.has_exact_binomial_counts()
+        && match query {
+            Inverse { p: target } | InverseSurvival { p: target } => {
+                matches!(family, distribution::Family::Binomial { p, .. }
+                    if discrete_quantile::decimal_is_exact(p)
+                        && discrete_quantile::decimal_is_exact(target))
+            }
+            _ => true,
+        };
     let method = match &query {
         Inverse { .. } | InverseSurvival { .. } if exact_counts => "dyadicBinomialQuantile",
         _ if exact_counts => "dyadicBinomialCounts",

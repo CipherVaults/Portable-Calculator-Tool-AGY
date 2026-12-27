@@ -31,7 +31,7 @@ export async function verifyIntegrationLimits(browser, server, locales = ["en", 
       assert.equal(await answer.getAttribute("data-area-status"), status, lang + " " + text);
       assert(text.includes(label(kind)), lang + " " + text);
       if (note) assert(text.includes(label(note)), lang + " " + text);
-      assert.equal(await revise.count(), note && note !== "areaPole" ? 1 : 0);
+      assert.equal(await revise.count(), ["areaSplit", "areaLimit"].includes(note) ? 1 : 0);
       assert.equal(await answer.locator(".area-warning").count(), note ? 1 : 0);
       assert.equal(await answer.locator("bdi").count(), status === "unresolved_narrow_feature" ? 0 : 1);
       if (!mobile) {
@@ -73,6 +73,14 @@ export async function verifyIntegrationLimits(browser, server, locales = ["en", 
       await field("breakpoints").fill("");
       await field("tolerance").fill("1e-16");
       await check("budget_exhausted", "areaEstimate", "areaLimit");
+      // Rounding is no narrow peak: the value stays, and breakpoints are not offered.
+      await key("prev");
+      await field("expression").fill("x^3");
+      await field("a").fill("-100");
+      await field("b").fill("100");
+      await field("tolerance").fill("");
+      const rounded = await check("rounding_limited", "areaEstimate", "areaRounding");
+      assert(!rounded.includes(label("areaSplit")), rounded);
       // A rejected finite endpoint can be reviewed without retyping
       // values. Changing methods is explicit and never submits the form.
       await key("prev");

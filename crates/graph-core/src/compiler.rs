@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 mod exponent;
 mod integration;
+pub(crate) use integration::Landmarks;
 mod levels;
 mod offset;
 mod poles;
@@ -377,9 +378,33 @@ impl CompiledProgram {
         self.eval_observed(x, y, |_| {})
     }
 
+    /// Whether a 0 that the function returns at `x` depends on a product,
+    /// quotient, exponential or power that rounded a nonzero result to 0
+    /// there (exp(-1000), 2^-2000, 1e-300^2, -exp(-745)/(1+x^2), or a
+    /// nonzero divided by an overflowed denominator): evaluating
+    /// again with each such result replaced by the smallest number of the
+    /// same sign no longer gives 0. A product like
+    /// (x-30)*(1+exp(-x^2)) at 30 is a true zero; exp(x) at -750 is not.
+    pub(crate) fn zero_depends_on_underflow(&self, x: f64) -> bool {
+        self.eval_nudged(x) != 0.0
+    }
+
+    /// The value with every underflowed product, quotient, exponential or
+    /// power replaced by the smallest number of its sign: it carries the sign
+    /// that rounding to 0 hid (x^3*(x-1) just right of 0 is negative).
+    pub(crate) fn eval_nudged(&self, x: f64) -> f64 {
+        self.eval_core(x, 0.0, |_| {}, true)
+    }
+
     // Only quadrature records which powers and exponentials survive
     // rounding. Other users keep the ordinary allocation-free evaluator.
     fn eval_observed(&self, x: f64, y: f64, observed: impl Fn(usize)) -> f64 {
+        self.eval_core(x, y, observed, false)
+    }
+
+    /// With `nudge`, a product, quotient, exponential or power whose nonzero
+    /// result rounded to 0 yields the smallest subnormal of that zero's sign.
+    fn eval_core(&self, x: f64, y: f64, observed: impl Fn(usize), nudge: bool) -> f64 {
         let mut stack = [0.0_f64; MAX_STACK];
         let mut sp = 0usize;
         let unit = self.angle_unit;
@@ -419,14 +444,24 @@ impl CompiledProgram {
                         return f64::NAN;
                     }
                     sp -= 1;
-                    stack[sp - 1] *= stack[sp];
+                    let (a, b) = (stack[sp - 1], stack[sp]);
+                    stack[sp - 1] *= b;
+                    if nudge && stack[sp - 1] == 0.0 && a != 0.0 && b != 0.0 && b.is_finite() {
+                        stack[sp - 1] = libm::copysign(f64::from_bits(1), stack[sp - 1]);
+                    }
                 }
                 OpCode::Div => {
                     if sp < 2 {
                         return f64::NAN;
                     }
                     sp -= 1;
-                    stack[sp - 1] /= stack[sp];
+                    let (a, b) = (stack[sp - 1], stack[sp]);
+                    stack[sp - 1] /= b;
+                    // A quotient of a nonzero by an overflowed (infinite)
+                    // denominator is a tiny number, not 0: 1/(1+exp(-x)).
+                    if nudge && stack[sp - 1] == 0.0 && a != 0.0 && b != 0.0 && !a.is_nan() {
+                        stack[sp - 1] = libm::copysign(f64::from_bits(1), stack[sp - 1]);
+                    }
                 }
                 OpCode::Pow | OpCode::OddPower { .. } => {
                     if sp < 2 {
@@ -437,6 +472,8 @@ impl CompiledProgram {
                     stack[sp - 1] = op.power(base, stack[sp]);
                     if base == 0.0 || stack[sp - 1] != 0.0 {
                         observed(index);
+                    } else if nudge {
+                        stack[sp - 1] = libm::copysign(f64::from_bits(1), stack[sp - 1]);
                     }
                 }
                 OpCode::Mod => {
@@ -580,6 +617,8 @@ impl CompiledProgram {
                     stack[sp - 1] = libm::exp(stack[sp - 1]);
                     if stack[sp - 1] != 0.0 {
                         observed(index);
+                    } else if nudge {
+                        stack[sp - 1] = f64::from_bits(1);
                     }
                 }
                 OpCode::Sqrt => {
