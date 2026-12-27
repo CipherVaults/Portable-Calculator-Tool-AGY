@@ -1146,6 +1146,11 @@
 }
 .db-list small, .db-detail output { font-variant-numeric: tabular-nums; }
 .db-detail { display: grid; gap: .25em; }
+/* A control chosen with the calculator's keys must show it, also after a click elsewhere. */
+#sciLcdViewport .db-detail :is(button, input, select, summary):focus {
+  outline: 2px solid var(--lcd-active-ink);
+  outline-offset: -2px;
+}
 .db-detail p { margin: 0; }
 .db-detail strong { flex: 1; }
 .db-detail output { font-size: 1.15em; font-weight: 650; overflow-wrap: anywhere; }
