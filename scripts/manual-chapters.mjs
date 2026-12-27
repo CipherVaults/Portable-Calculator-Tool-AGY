@@ -399,6 +399,13 @@ export function renderBook(ctx) {
             ["1.5,2 ↵ 3,4", "[1.5, 2; 3, 4]"],
           ].map(row => row.map(math))) + p(c.apply, {apply: app("sci.applyRows")}) +
           h("eigenvalues", app("sci.eigen")) + p(c.eigen) + h("vectors", "‖v‖") + p(c.vector) +
+          p(c.exactVector) +
+          table(u.example + " · RAD", [u.input, u.output], [
+            ["‖(1, 3)‖", "√10 ≈ 3.16"],
+            ["(5, 5) / ‖(5, 5)‖", "[√2/2, √2/2] ≈ [0.707, 0.707]"],
+            ["∠((1, 1), (−1, 1))", "π/2 ≈ 1.57"],
+          ].map(row => row.map(math))) +
+          p(c.exactProof) +
           h("registers", app("sci.register")) +
           withPicture(p(c.register, { name: app("db.name"), gridName: app("sci.operand"), saveTo: app("db.save") }) +
             p(c.recall, { recallFrom: app("platform.recall") }), shoot("matrix-registers", "Vct Ans → u")) +
