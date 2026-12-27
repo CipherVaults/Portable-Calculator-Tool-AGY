@@ -2331,7 +2331,7 @@ async function readBeforeImport({ settings, countdowns, notes, history, local })
 // Keep the progress of local writes in the space already reserved for the
 // final mark. At most 200 figures, one memory bank, six lists and a session.
 function localMark(id, count) {
-  return (Number(id).toString(36) + ":" + count).padEnd(id.length, ".");
+  return (BigInt(id).toString(36) + ":" + count).padEnd(id.length, ".");
 }
 
 function localWrites(rows, id, durable) {
@@ -2617,13 +2617,16 @@ export async function runImport(plan, commit) {
   async function run(recoverable) {
     // One limit for all of it, the undo of an earlier import included.
     const limit = newLimit();
-    const id = String(Date.now());
+    let id;
     let history = plan.history;
     let leftOut = 0;
     let before;
     let db = null;
     let reserved = false;
     try {
+      // A refused reservation can leave an earlier completion or progress
+      // mark in place. Use a fresh ID even when the wall clock repeats.
+      id = Array.from(crypto.getRandomValues(new Uint32Array(2)), word => String(word).padStart(10, "0")).join("");
       db = recoverable ? await openDocs() : null;
       if (db && await settleImport(await readImportRecord(), limit) === "pending") return { ...refused, undone: false };
       if (db) importState = null;
