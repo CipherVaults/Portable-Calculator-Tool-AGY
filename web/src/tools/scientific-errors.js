@@ -27,6 +27,9 @@ export const statMessages = new Map([
   ["Type I sequential sums of squares in order A, B, A x B.", "sequential"],
   ["Frequency refinement is local within selected brackets; other oscillations may fit.", "waveLimit"],
   ["Damped least squares refines local solutions; weakly observed asymptotes may be uncertain.", "logisticLimit"],
+  ["The predictor is ln(x).", "logPredictor"],
+  ["Least squares minimizes squared errors in ln(y). Predictions and residuals use the original units of y.", "logResponse"],
+  ["Covariance uses frequency weights. Sample covariance uses the total frequency minus one.", "covarianceRule"],
   ["Predictions outside the observed range extrapolate.", "extrapolation"],
 ]);
 export function statNote(message) {
@@ -64,6 +67,18 @@ const scientificMessages = new Map([
   ["Factorial is undefined for negative integers.", "sci.negativeFact"],
   ["A difference needs two entries.", "sci.deltaPair"],
   ["Invalid random integer interval.", "sci.randomInterval"],
+  ["A square matrix is required.", "sci.arraySquare"],
+  ["Matrix dimensions must match.", "sci.arraySame"],
+  ["Supply a second vector of matching length.", "sci.arraySame"],
+  ["Matrix dimensions do not match multiplication.", "sci.arrayMultiply"],
+  ["The matrix is singular.", "sci.arraySingular"],
+  ["The zero vector has no direction.", "sci.vectorDirection"],
+  ["Cross product requires two or three components.", "sci.crossLength"],
+  ["This vector operation requires real components.", "sci.complexVector"],
+  ["Sample deviation needs at least two observations.", "sci.sampleSize"],
+  ["The total frequency must be between 1 and 4294967295.", "sci.frequencyTotal"],
+  ["Supply one frequency per observation for median or standard deviation.", "sci.listMatch"],
+  ["List dimensions must agree.", "sci.listMatch"],
 ]);
 
 const tangentAngles = new Map([["90 degrees", "90°"], ["100 gradians", "100 gon"], ["pi/2", "π/2"]]);

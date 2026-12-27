@@ -4,7 +4,8 @@ import { worksheetCommand } from "./worksheet.js";
 
 // Each file has its own storage key. A linked sort, CSV import or worksheet
 // edit commits exactly once. Retain the old file if storage refuses a write.
-export function createStatLists(session) {
+export function createStatLists(session, onManualWrite = () => {}) {
+  const allIds = Array.from({ length: 26 }, (_, i) => String(i + 1));
   const empty = () => ({ name: "", values: [], colors: [] });
   const invalid = () => Error(t("sci.invalid"));
   const checked = (id, max) => {
@@ -26,7 +27,8 @@ export function createStatLists(session) {
     l.colors.length === l.values.length &&
     l.colors.every((c) => Number.isInteger(c) && c >= 0 && c <= 3);
   let selected = checked(session.initial?.listFile ?? 1, 6);
-  let answer = session.initial?.lists?.Ans;
+  let initialLists = session.initial?.lists;
+  let answer = initialLists?.Ans;
   function load(file) {
     const number = checked(file, 6);
     const raw = session.readListFile(number);
@@ -34,7 +36,7 @@ export function createStatLists(session) {
     if (raw === null) {
       lists = Array.from({ length: 26 }, empty);
       if (number === 1) {
-        for (const [id, values] of Object.entries(session.initial?.lists ?? {})) {
+        for (const [id, values] of Object.entries(initialLists ?? {})) {
           if (id !== "Ans") lists[checked(id, 26) - 1] = { name: "", values, colors: values.map(() => 0) };
         }
       }
@@ -46,9 +48,12 @@ export function createStatLists(session) {
     if (!Array.isArray(lists) || lists.length !== 26 || !lists.every(validList)) throw invalid();
     return { number, lists, raw };
   }
-  function commit(file, lists) {
+  function commit(file, lists, manualIds = []) {
     if (lists.length !== 26 || !lists.every(validList)) throw invalid();
     session.writeListFile(file.number, file.raw, JSON.stringify({ version: 1, lists }));
+    // A failed write never changes correction history. An intentional
+    // same-value write or Clear still owns this list from this point on.
+    if (selected === file.number && manualIds.length) onManualWrite(manualIds.map(String));
     session.schedule();
   }
   function replaceValues(list, values, colors) {
@@ -67,12 +72,25 @@ export function createStatLists(session) {
   }
   return {
     active: () => selected,
+    restoreSession(saved) {
+      selected = checked(saved.listFile ?? 1, 6);
+      initialLists = saved.lists;
+      answer = initialLists?.Ans;
+    },
     select(file) {
-      selected = checked(file, 6);
+      const next = checked(file, 6);
+      if (next === selected) return;
+      selected = next;
+      // List Ans spans the six files. Numbered lists do not.
+      onManualWrite(allIds);
       session.schedule();
     },
     registers,
     answer: () => answer,
+    sessionLists: () => ({
+      ...(session.readListFile(1) === null ? initialLists : {}),
+      ...(answer ? { Ans: answer } : {}),
+    }),
     read(file, id) {
       return structuredClone(load(file).lists[checked(id, 26) - 1]);
     },
@@ -84,7 +102,7 @@ export function createStatLists(session) {
         ...replaceValues(original, patch.values ?? original.values, patch.colors),
         name: patch.name ?? original.name,
       };
-      commit(current, current.lists);
+      commit(current, current.lists, patch.values === undefined ? [] : [id]);
     },
     async sort(file, key, dependents, descending) {
       const current = load(file);
@@ -93,17 +111,17 @@ export function createStatLists(session) {
         ids: [key, ...dependents].map(Number),
         descending,
       });
-      commit(current, result.lists);
+      commit(current, result.lists, [key, ...dependents]);
     },
     async importCsv(file, csv, firstList = null) {
       const current = load(file);
       const result = await transform("import", { csv });
-      if (firstList == null) commit(current, result.lists);
+      if (firstList == null) commit(current, result.lists, allIds);
       else {
         const index = checked(firstList, 26) - 1;
         if (index + result.columns > 26) throw invalid();
         current.lists.splice(index, result.columns, ...result.lists.slice(0, result.columns));
-        commit(current, current.lists);
+        commit(current, current.lists, allIds.slice(index, index + result.columns));
       }
     },
     async exportCsv(file, format = "comma") {
@@ -115,9 +133,9 @@ export function createStatLists(session) {
       const result = await worksheetCommand(formula, { lists: registers(file), seed: 1, angleUnit });
       if (!Array.isArray(result?.values) || result.destination) throw invalid();
       current.lists[index] = replaceValues(current.lists[index], result.values);
-      commit(current, current.lists);
+      commit(current, current.lists, [id]);
     },
-    beginWorksheet() {
+    beginWorksheet({ fromCalculate = false } = {}) {
       const current = load(selected);
       return {
         lists: registers(selected),
@@ -127,8 +145,11 @@ export function createStatLists(session) {
             const i = checked(id, 26) - 1;
             current.lists[i] = replaceValues(current.lists[i], changes[id]);
           }
-          if (ids.length) commit(current, current.lists);
-          if (changes.Ans) answer = changes.Ans.map(String);
+          if (ids.length) commit(current, current.lists, fromCalculate ? [] : ids);
+          if (changes.Ans) {
+            answer = changes.Ans.map(String);
+            if (!fromCalculate) onManualWrite(["Ans"]);
+          }
         },
       };
     },

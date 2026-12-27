@@ -130,8 +130,16 @@ export async function verifyLcdSettings(browser, server) {
         assert.equal(await page.locator("#sciRightWorkbench").getAttribute("data-panel"), "history");
         assert.equal(await menu.count(), 0);
         await keys("settings");
+        const choices = menu.locator("button[data-setting]");
+        await keys("up");
+        assert.equal(await choices.last().getAttribute("aria-current"), "true");
+        await keys("down");
+        assert.equal(await choices.first().getAttribute("aria-current"), "true");
         await keys("2");
         await keys("1");
+        assert.equal(await menu.locator('[data-setting=angle]').getAttribute("aria-current"), "true");
+        await keys("back");
+        assert.equal(await menu.count(), 0);
         assert.ok((await page.locator("#sciLcdStatus").textContent()).includes("Deg"));
         assert.equal(await input.inputValue(), "12+35");
       }

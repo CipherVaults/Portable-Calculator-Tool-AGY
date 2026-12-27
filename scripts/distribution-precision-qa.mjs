@@ -16,6 +16,55 @@ const directory = join(process.env.PCT_MATH_QA_DIR || join(root, "target", "math
   single ? "distribution-precision-single" : "distribution-precision");
 mkdirSync(directory, { recursive: true });
 
+// Check the actual request and the committed probability, not just the label.
+// For discrete data, "at least k" includes the probability mass at k.
+async function verifyDiscreteTails(page, messages) {
+  const field = id => page.locator("#sci-distribution-" + id);
+  const key = id => page.locator('[data-key-id="' + id + '"]').click();
+  const ask = async (family, params, x, relation = "rightInclusive") => {
+    if (await field("action").inputValue() !== family) await field("action").selectOption(family);
+    await field("query").selectOption(relation);
+    const label = messages[relation === "survival" ? "sci.queryAbove" : "sci.queryAtLeast"];
+    assert.equal(await field("x").evaluate(n => n.parentElement.firstElementChild.textContent), label);
+    for (const [id, value] of Object.entries(params)) await field(id).fill(value);
+    await field("x").fill(x);
+    await key("exe");
+    const result = page.locator(".distribution-answer");
+    await result.waitFor();
+    assert((await result.textContent()).includes(relation === "survival" ? "X >" : "X ≥"));
+    await page.waitForFunction(([op, query]) => {
+      const doc = JSON.parse(localStorage.getItem("pcalc:instrument:main"))?.document;
+      const form = doc?.forms?.distribution;
+      return form?.op === op && form.fields?.query === query &&
+        document.querySelector("#sessionPersistBanner")?.dataset.state === "saved";
+    }, [family, relation]);
+    const value = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("pcalc:instrument:main")).document.variableData.p);
+    await key("prev");
+    return value;
+  };
+  for (const family of ["normal", "studentT", "chiSquare", "f"]) {
+    await field("action").selectOption(family);
+    assert.equal(await field("query").locator('option[value="rightInclusive"]').count(), 0);
+  }
+  const four = { n: "4", p: "5e-1" };
+  assert.equal(await ask("binomial", four, "2", "survival"), "0.3125");
+  assert.equal(await ask("binomial", four, "2"), "0.6875");
+  // Use an exponent so the same input works in decimal-comma locales.
+  assert.deepEqual(await ask("binomial", four, "0;2;25e-1;4;5"), ["1", "0.6875", "0.3125", "0.0625", "0"]);
+  assert.equal(Number(await ask("binomial", { n: "100" }, "100")), 2 ** -100);
+  assert.match(await ask("binomial", { n: "2000" }, "2000"), /^8\.7098098162\d+[Ee]-603$/);
+  assert(Math.abs(Number(await ask("poisson", {lambda:"2"}, "2")) - (1 - 3 * Math.exp(-2))) < 1e-14);
+  assert.equal(Number(await ask("geometric", {p:"5e-1"}, "1")), 1);
+  const hyper = { population:"4", successes:"2", draws:"2" };
+  assert(Math.abs(Number(await ask("hypergeometric", hyper, "2")) - 1 / 6) < 1e-14);
+  // A decimal just above an atom must not silently round down to that atom.
+  await field("x").fill("200000000000000001e-17");
+  await key("exe");
+  await page.locator(".sci-workform .field-error:not(:empty)").waitFor();
+  assert.equal(await page.locator(".distribution-answer").count(), 0);
+}
+
 async function exercise(browser, url, lang, phone, theme) {
   const page = await browser.newPage(phone
     ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
@@ -156,6 +205,8 @@ async function exercise(browser, url, lang, phone, theme) {
     await snap("binomial-bound");
     assert.equal(await loc('.distribution-reuse [data-result-name="p"]').count(), 0);
     assert((await loc(".distribution-details").textContent()).includes(messages["sci.distBound"]));
+    await key("prev");
+    await verifyDiscreteTails(page, messages);
     assert.deepEqual(errors, []);
     return { lang, phone, theme, size };
   } catch (e) {

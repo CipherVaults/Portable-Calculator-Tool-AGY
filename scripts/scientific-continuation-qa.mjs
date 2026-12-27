@@ -295,7 +295,16 @@ test("the LCD shows all digits and keeps the scale intact", async ({ page, tap, 
     await page.evaluate("sciExprInput.focus()");
     await page.send("Input.insertText", { text: formula });
     await tap("exe");
-    const value = await result(++count);
+    let value = await result(++count);
+    if (formula.startsWith("-123456789")) {
+      assert.equal(value.shown, "-124999.9989");
+      assert.equal(await page.evaluate('sciDisplay.getAttribute("aria-label")'), "≈ -124999.9989");
+      assert.equal(await page.evaluate("sciMoreDigits.hidden"), false);
+      await page.evaluate("sciMoreDigits.click()");
+      assert.equal(await page.evaluate("sciDisplay.textContent"), value.value);
+      await tap("format");
+      value = await result(count);
+    }
     assert.deepEqual([value.saved, value.shown, value.error], [formula, shown, ""]);
     // The full string was already present when its last digits were off screen.
     const check = await page.evaluate('(' + (() => {

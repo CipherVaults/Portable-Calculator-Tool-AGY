@@ -7,6 +7,21 @@ export function coefficientValue(d, id) {
   return d.modifyCoefficients[id] ?? (id === "A" ? d.coefficient : 0);
 }
 
+// Graph & Table uses binary64, while Calculate can store much larger or
+// smaller decimals. Keep an unrepresentable assignment distinct from an
+// absent one. Only referenced, unshadowed names should block a plot.
+export function assignedCoefficients(symbols) {
+  const out = {};
+  for (const [id, text] of symbols) {
+    if (!/^[A-DF-WZ]$/.test(id)) continue;
+    const n = Number(text);
+    const decimal = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text);
+    const underflow = !n && /[1-9]/.test(String(text).split(/[eE]/)[0]);
+    out[id] = decimal && Number.isFinite(n) && !underflow ? n : NaN;
+  }
+  return out;
+}
+
 function coefficientSource(f) {
   return [f.expression, f.plotType === "parametric" ? f.xExpression : ""].join(" ");
 }

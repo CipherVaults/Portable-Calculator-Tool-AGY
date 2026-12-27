@@ -1563,7 +1563,10 @@ async function boot() {
     const expression = el("div", { className: "history-inputs num-ltr", text: formula });
     const full = fullHistoryResult(entry);
     const clipped = typeof full === "string" && full.length > entry.result.length && full.startsWith(entry.result);
-    const approximate = entry.tool === "scientific" && worksheetApproximate(capsule, graph);
+    // A labeled probability already keeps its relation beside the value.
+    // Do not prefix it again or turn a strict upper bound into an estimate.
+    const labeledProbability = input?.workbench === "distribution" && /\) (?:≈|=|<) /.test(entry.result);
+    const approximate = entry.tool === "scientific" && !labeledProbability && worksheetApproximate(capsule, graph);
     const result = el("div", { className: "history-result num-ltr", text: (approximate ? "≈ " : "") + entry.result + (clipped ? "…" : "") });
     if (entry.tool === "percent") {
       percentageText(expression);

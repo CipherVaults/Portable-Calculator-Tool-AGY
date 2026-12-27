@@ -79,7 +79,7 @@ export async function verifyScientificUi(page) {
   await click("#tabScientificBtn");
   await verifyInstrumentRegistration(page);
   await key("home");
-  assert.equal(await page.evaluate('document.querySelectorAll("#sciHomeGrid [data-app]").length'), 18);
+  assert.equal(await page.evaluate('document.querySelectorAll("#sciHomeGrid [data-app]").length'), 19);
   assert.equal(await page.evaluate('sciHomeGrid.querySelectorAll("[data-app=graph3d]").length'), 1);
   assert.equal(
     await page.evaluate(
@@ -145,6 +145,8 @@ export async function verifyScientificUi(page) {
   await key("2");
   assert.equal(await page.evaluate("sciLcdMenu.querySelector('[data-option=\"2\"]').textContent"), "RAD");
   await page.evaluate('document.activeElement.dispatchEvent(new KeyboardEvent("keydown", {key:"2", bubbles:true, cancelable:true}))');
+  await page.waitFor('document.querySelector("#sciLcdMenu [data-setting=angle][aria-current=true]") && sciLcdStatus.textContent.includes("Rad")');
+  await key("back");
   await page.waitFor('!document.querySelector("#sciLcdMenu") && sciLcdStatus.textContent.includes("Rad")');
   await key("variable");
   await key("var-x");
@@ -181,10 +183,14 @@ export async function verifyScientificUi(page) {
   await key("exe");
   await waitText("12");
   await open("inequality");
-  await key("exe");
+  await set('[data-field="a2"]', "1");
+  await set('[data-field="a1"]', "0");
+  await set('[data-field="a0"]', "-1");
+  await click('#sciLcdViewport form button[type="submit"]');
   await waitText("−1".replace("−", "-"));
   await open("equation");
-  await key("exe");
+  await click("#sci-equation-example");
+  await key("ok");
   await waitText("= 2");
   await key("prev");
   await set("#sci-equation-action", "solver");
@@ -206,10 +212,12 @@ export async function verifyScientificUi(page) {
   await key("exe");
   await page.waitFor('/[-−]1\\s*\\+\\s*i/.test(document.querySelector("#sciLcdViewport .book-matrix-row")?.textContent)');
   await open("stat");
-  for (const tab of ["lists", "models", "chart", "tests", "intervals", "parameters"]) {
+  for (const tab of ["lists", "setup", "models", "chart", "tests", "intervals", "parameters"]) {
     await page.waitFor('document.querySelector("#card-scientific").dataset.lcdTab === ' + JSON.stringify(tab));
     if (tab !== "parameters") await key("next");
   }
+  // Empty lists must never silently substitute the demo sample.
+  await set("#sci-stat-source", "sample");
   await key("exe");
   await waitText("1.4142");
   await open("distribution");
@@ -230,9 +238,12 @@ export async function verifyScientificUi(page) {
     assert.deepEqual(await page.evaluate('[' +
       'sciLcdViewport.querySelector(".prob-heading strong").textContent,' +
       'sciLcdViewport.querySelector(".prob-chart").getAttribute("aria-label"),' +
-      '[...sciLcdViewport.querySelectorAll(".prob-frequencies tbody tr > *")].map(c=>c.textContent),' +
-      'sciLcdViewport.querySelector(".prob-export output").textContent.includes("Σ x")]'),
-      [title, title, [draws, "8"], draws === "1"]);
+      '[...sciLcdViewport.querySelectorAll(".prob-frequencies tbody tr > *")].map(c=>c.textContent)]'),
+      [title, title, [draws, "8"]]);
+    await click("#sciLcdViewport [data-prob-action=store]");
+    assert.equal(await page.evaluate(
+      'sciLcdViewport.querySelector(".prob-list-review").textContent.includes("Σ x")'), draws === "1");
+    await click("#sciLcdViewport [data-prob-action=cancel]");
     await key("prev");
   }
   // With this seed the first pair overflows the signed sum and the second fits.
@@ -244,9 +255,12 @@ export async function verifyScientificUi(page) {
   await key("prev");
   await click('#sciLcdViewport [data-prob-action="continue"]');
   await page.waitFor('document.querySelector(\'#sciLcdViewport [data-prob-progress="2"]\')');
-  const preview = await page.evaluate('document.querySelector("#sciLcdViewport .prob-export output").textContent');
-  assert.match(preview, /x1 → .*1 · x2 → .*2$/);
-  assert.ok(!preview.includes("Σ"));
+  await click("#sciLcdViewport [data-prob-action=store]");
+  const preview = await page.evaluate(
+    '[...sciLcdViewport.querySelectorAll("[data-prob-destination]")].map(f => ' +
+    '[f.dataset.probDestination, f.closest("label").querySelector("span").textContent, f.value])');
+  assert.deepEqual(preview, [["draw1", "x1", "1"], ["draw2", "x2", "2"]]);
+  await click("#sciLcdViewport [data-prob-action=cancel]");
 
   await open("graph3d");
   const pane = "#sciWbSolverPane ";
@@ -270,6 +284,8 @@ export async function verifyScientificUi(page) {
   await page.evaluate(
     '[...document.querySelectorAll("#sciLcdMenu button")].find(b=>b.textContent==="Base-N").click()',
   );
+  await key("4");
+  await key("2");
   await key("exe");
   await waitText("2A");
   await open("graph");
@@ -288,7 +304,7 @@ export async function verifyScientificUi(page) {
   await verifyInstrumentGraph(page);
   await verifyNaturalEditor(page);
   console.log(
-    "scientific-ui OK: seventeen HOME apps plus Settings, five fixed-deck overlays, nested BACK, exact/mixed calculation, sheet recalc, recurrence, inequality, RREF, statistics, probability, Base-N and plots.",
+    "scientific-ui OK: eighteen HOME apps plus Settings, five fixed-deck overlays, nested BACK, exact/mixed calculation, sheet recalc, recurrence, inequality, RREF, statistics, probability, Base-N and plots.",
   );
 }
 

@@ -304,7 +304,13 @@ async function main() {
         selector.value = ${JSON.stringify(action)};
         selector.dispatchEvent(new Event("change", { bubbles: true }));
       })()`);
-      await key(page, "exe");
+      if (panel === "equation" || panel === "matrix") await click(page, "#sci-" + panel + "-example");
+      if (panel === "stat") await page.evaluate(`(() => {
+        const source = document.getElementById("sci-stat-source");
+        source.value = "sample";
+        source.dispatchEvent(new Event("change", { bubbles: true }));
+      })()`);
+      await key(page, panel === "stat" ? "exe" : "ok");
       await page.waitFor(expected);
       captured.push(await saveShot(page, `desktop-scientific-${panel}-1280x800.png`));
     }

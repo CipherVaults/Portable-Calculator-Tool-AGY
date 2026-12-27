@@ -20,6 +20,7 @@ export const LCD_APPS = [
   ["matrix", "sci.matrix", "matrix"],
   ["geometry", "geo.app", "geometry"],
   ["settings", "sci.barSettings", "settings"],
+  ["base", "lcd.baseN", "base"],
 ];
 export const LCD_NAMES = Object.fromEntries(LCD_APPS.map(([id, key]) => [id, key]));
 export const LCD_TABS = {
@@ -31,7 +32,7 @@ export const LCD_TABS = {
   sheet: ["cells", "formula", "chart"],
   recursion: ["rule", "table", "web", "phase", "graph"],
   inequality: ["coefficients", "result"],
-  stat: ["lists", "models", "chart", "tests", "intervals", "parameters", "result"],
+  stat: ["lists", "setup", "models", "chart", "tests", "intervals", "parameters", "result"],
   distribution: ["parameters", "result"],
   equation: ["coefficients", "result"],
   matrix: ["parameters", "result"],
@@ -49,6 +50,7 @@ export const LCD_TAB_NAMES = {
   measurements: "geo.measurements",
   animationTable: "geo.table",
   lists: "lab.lists",
+  setup: "lab.setup",
   models: "lab.models",
   tests: "lab.tests",
   intervals: "lab.intervals",

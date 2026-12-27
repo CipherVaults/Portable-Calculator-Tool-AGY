@@ -411,11 +411,11 @@
   "probability": {
     "title": "Simulação de probabilidades",
     "first": "Escolha dados, uma jogada, seis faces, 60 tentativas e semente {seed}. Deixe os pesos vazios. Escolha {restart}. A chance de cada face é {fair}, logo a contagem esperada é {totals}.",
-    "check": "Dez é a média de muitas repetições. Uma série pode ter outra contagem. Reiniciar com os mesmos dados repete a sequência. {continueTrial} a prolonga.",
+    "check": "Dez é a média de muitas repetições. Uma série pode ter outra contagem. Reiniciar com os mesmos dados repete a sequência. {continueTrial} a prolonga. Um novo formulário sugere uma semente que você pode editar. Na tela de resultados, OK ou EXE adiciona aos totais outra série do mesmo tamanho.",
     "extra": "Experimente um disco com dois resultados. Nos pesos, digite 1 e 3 separados por ponto e vírgula. Na proporção {weights} o segundo resultado recebe três das quatro partes. No modo de probabilidades os valores devem somar 1.",
     "sum": "Escolha de 1 a 999 ensaios por execução. Para dados e resultados binários, o gráfico conta a frequência da soma de cada ensaio. Para inteiros aleatórios, conta cada sorteio.",
     "replace": "Sem reposição, a quantidade de cartas ou bolas disponíveis diminui a cada ensaio. Cada categoria começa com dez bolas, a menos que as quantidades sejam definidas como pesos. Os inteiros aleatórios precisam ser diferentes apenas dentro do mesmo ensaio.",
-    "export": "As colunas são gravadas em listas consecutivas a partir da lista escolhida. Verifique quais listas já contêm dados. Cada lista aceita até 999 entradas."
+    "export": "Com até 999 ensaios no total, escolha uma lista diferente para cada coluna que quiser salvar e pule as demais. O número entre parênteses indica quantas linhas a lista já contém. Revise a seleção e salve. Para substituir dados existentes, é preciso confirmar."
   },
   "spreadsheet": {
     "faultTitle": "Localizar a célula que causou o erro",
@@ -425,11 +425,14 @@
     "addressTitle": "Endereço de célula ou expoente?",
     "address": "`=2A1` dobra o valor de `A1`. Para dobrar o de `E2`, digite `=2*E2`. Sem o sinal de multiplicação, `=2E2` significa `2 × 10²`, ou seja, `200`.",
     "title": "Planilha",
-    "first": "Na planilha de exemplo, dois itens a 6 cada custam 12. C1 contém {formula}. Para reproduzir a primeira linha em uma planilha vazia, selecione A1, digite 2 no campo de fórmula e pressione {exe}. Insira 6 em B1 e a fórmula em C1 da mesma forma.",
-    "check": "C1 deve mostrar 12. Mude A1 para 3 e confira se aparece 18. Se o valor antigo permanecer, use {recalc}. Uma fórmula que aponta para a própria célula, mesmo por outra célula, cria um ciclo.",
+    "first": "Na planilha de exemplo, dois itens a 6 cada custam 12. C1 contém {formula}. Um número digitado na grade vai para a célula selecionada. {exe} o armazena e desce uma célula. Em um documento novo, o primeiro número troca o exemplo por uma planilha vazia. Para refazer ali a primeira linha, insira 2 em A1, 6 em B1 e a fórmula em C1.",
+    "check": "C1 deve mostrar 12. Selecione A1, mude para 3 no campo de fórmula e confira se aparece 18. Se o valor antigo permanecer, use {recalc}. Uma fórmula que aponta para a própria célula, mesmo por outra célula, cria um ciclo.",
     "chart": "Coloque três pares de números nas colunas A e B e faça o gráfico de {range}. A fornece x e B fornece y. Com uma única coluna, x é o número da linha. Linhas com número ausente são ignoradas.",
     "preserve": "Salve a pasta de trabalho com um nome antes de importar CSV. A importação substitui a planilha atual. Exporte valores para conservar resultados ou fórmulas para conservar cálculos. Classifique linhas inteiras para manter os pares de medidas juntos.",
-    "cells": "A grade vai de A1 até Z999 e comporta 2.048 células preenchidas. Ao preencher com uma fórmula, {cell} se desloca com ela. {fixedCell} fixa as duas coordenadas. A tabela usa 2, 4 e 6 nas células A1 a A3."
+    "cells": "A grade vai de A1 até Z999 e comporta 2.048 células preenchidas. Ao preencher com uma fórmula, {cell} se desloca com ela. {fixedCell} fixa as duas coordenadas. A tabela usa 2, 4 e 6 nas células A1 a A3.",
+    "copying": "Na grade, abra {tools} e escolha {copy}. Marque as células com as setas ou com um toque e pressione {exe}. Vá até a primeira célula do novo lugar e pressione {exe} de novo. {back} encerra a cópia. {fill} copia a célula selecionada para todas as células marcadas.",
+    "replacing": "Antes de substituir células preenchidas, a tela mostra quais são e espera outro {exe}. Para recuperar as células da última colagem, do último preenchimento ou da última limpeza, abra {tools} e escolha {undo}. As células em que você digitou depois não mudam. Ao recarregar a página, {undo} deixa de estar disponível. Nesse caso, abra uma entrada anterior em {history}.",
+    "clearing": "Os botões {paste} e {fill} em {formula} perguntam da mesma forma. Em {tools}, {clear} esvazia as células marcadas, pergunta antes se houver conteúdo e mantém as cores."
   },
   "financial": {
     "title": "Finanças",

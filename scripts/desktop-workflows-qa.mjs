@@ -385,7 +385,7 @@ try {
   await verifyPower(main, "main");
   await click(main, "#tabStandardBtn");
   await click(sci, '[data-key-id="home"]');
-  await sci.waitFor('document.querySelectorAll("#sciHomeGrid [data-app]").length === 18 && sciHomeGrid.querySelector("[data-app=settings]") && sciHomeGrid.querySelector("[data-app=graph3d]") && sciHomeGrid.querySelector("[data-app=geometry]")');
+  await sci.waitFor('document.querySelectorAll("#sciHomeGrid [data-app]").length === 19 && sciHomeGrid.querySelector("[data-app=base]") && sciHomeGrid.querySelector("[data-app=settings]") && sciHomeGrid.querySelector("[data-app=graph3d]") && sciHomeGrid.querySelector("[data-app=geometry]")');
   assert.deepEqual(await sci.evaluate(HOME_TILE_OVERFLOW), [], "Scientific Mini HOME icons and labels must stay inside their tiles");
   await capture(sci, "scientific-mini-home");
   receipt.dualSlots = (await browser.findPages()).map(t => new URL(t.url).searchParams.get("slot")).filter(Boolean).sort();

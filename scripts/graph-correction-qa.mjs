@@ -26,6 +26,7 @@ export async function verifyGraphCorrection(browser, server) {
       await press("#sciHomeGrid [data-app=graph]");
       for (const [name, source, start, selected, replacement, via] of [
         ["y1", "π+１．２．３x", 5, "．", "/", "lcd"],
+        ["y1", "x+*2", 2, "*", "3*", "back"],
         ["y1", "x+😊", 2, "😊", "3", "exe"],
         ["y1", "2 1/3", 1, " ", "+", "companion"],
         ["x1", "π+３．．２", 4, "．", "2", "companion"],
@@ -50,6 +51,7 @@ export async function verifyGraphCorrection(browser, server) {
           await press(".ig-companion .ig-edit-error");
           await page.waitForFunction(() => !history.state?.companion);
         } else if (via === "exe") await key("exe");
+        else if (via === "back") await key("back");
         else await press(edit);
         await field(name).waitFor({ state: "visible" });
         await page.waitForFunction(name => document.activeElement.dataset.graphField === name, name);

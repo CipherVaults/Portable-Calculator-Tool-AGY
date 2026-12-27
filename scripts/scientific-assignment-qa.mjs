@@ -328,6 +328,8 @@ test("AC in Equation clears its coefficient and leaves the worksheet correction 
   await verifyCorrectionReturn(ctx, async ({ page, tap, home }) => {
     await home("equation");
     const coefficient = 'document.getElementById("sci-equation-a")';
+    assert.equal(await page.evaluate(coefficient + '.value'), "");
+    await page.evaluate('document.getElementById("sci-equation-example").click()');
     assert.equal(await page.evaluate(coefficient + '.value'), "1");
     await page.evaluate(coefficient + '.focus()');
     await tap("ac");

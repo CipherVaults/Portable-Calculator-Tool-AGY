@@ -123,6 +123,32 @@ async function checkLanguageChange(browser, server) {
     await key("exe");
     await page.waitForSelector(".distribution-answer");
     assert(Math.abs(Number(await page.locator(".distribution-answer strong").textContent()) - 0.8413447460685429) < 1e-14);
+    // A cancelled candidate is not an edit. An accepted correction belongs
+    // to the locale in which that composition began, even if the UI moved on.
+    await key("prev");
+    await switchTo("zh-Hans");
+    await field("sigma").fill("1,6");
+    await switchTo("de");
+    await field("sigma").evaluate(node => {
+      node.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+      node.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "" }));
+    });
+    await key("exe");
+    await page.waitForSelector(".sci-workform .field-error:not(:empty)");
+    assert.equal(await field("sigma").inputValue(), "1,6");
+    await field("sigma").evaluate(node => {
+      node.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+      node.value = "1,50";
+      node.dispatchEvent(new InputEvent("input", { bubbles: true, isComposing: true, data: node.value }));
+    });
+    await switchTo("ja");
+    assert.equal(await field("sigma").inputValue(), "1,50");
+    await field("sigma").evaluate(node => {
+      node.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: node.value }));
+      document.querySelector('[data-key-id="exe"]').click();
+    });
+    await page.waitForSelector(".distribution-answer");
+    assert(Math.abs(Number(await page.locator(".distribution-answer strong").textContent()) - 0.8413447460685429) < 1e-14);
   } finally {
     await page.close();
   }
@@ -176,6 +202,9 @@ export async function verifyDistributionData(browser, server) {
       await field("mean").fill("4");
       await field("sigma").fill("2");
       await submit("interval", lang === "ar" ? "٨" : lang === "de" ? "8,0" : "８", "-2");
+      const preview = page.locator("#historyList .history-result").first();
+      await preview.waitFor({ state: "attached" });
+      assert.match(await preview.textContent(), /^P\(.+ ≤ X ≤ .+\) ≈ /);
       assert.deepEqual(await names.evaluateAll(b => b.map(x => x.dataset.resultName)), ["p", "zLow", "zUp"]);
       assert(await names.evaluateAll(buttons => buttons.every(b => b.offsetWidth >= 36 && b.offsetHeight >= 30)));
       assert.equal(await page.locator(".distribution-details").getAttribute("open"), null);

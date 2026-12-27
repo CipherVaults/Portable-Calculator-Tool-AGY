@@ -483,12 +483,13 @@ pub fn fit(req: Request) -> Result<Fit> {
         Sinusoidal => "weighted_profile_frequency_search",
         Logistic => "weighted_levenberg_marquardt",
         MedMed => "weighted_median_median",
+        LinearAxB | LinearABx => "centered_scaled_weighted_line",
         _ => "centered_scaled_weighted_qr",
     };
     let limitations: &[&str] = match req.model {
         Sinusoidal => &["Frequency refinement is local within selected brackets; other oscillations may fit."],
         Logistic => &["Damped least squares refines local solutions; weakly observed asymptotes may be uncertain."],
-        _ => &["Predictions outside the observed range extrapolate."],
+        _ => super::regression::fit_notes(matches!(req.model, Logarithmic | Power), positive),
     };
     let mut assurance = Assurance::new(method, limitations);
     assurance.convergence = if fitted.iterations.is_some() {

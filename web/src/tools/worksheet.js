@@ -1,7 +1,9 @@
 import { engineCall } from "../engine.js";
 import { boundedDecimalInteger } from "../locale-number.js";
 import { scientificErrorMessage } from "./scientific-errors.js";
+import { exactClaims } from "./exact-answers.js";
 import { localizeDigits, t } from "../i18n.js";
+import { hasWorksheetArray, worksheetArrays, worksheetArrayTarget } from "./worksheet-arrays.js";
 
 // The repeated ° key delimits degrees, minutes and seconds (guide p. 289).
 // Keep the user's source for editing and replay. Only the engine evaluates
@@ -62,14 +64,18 @@ export function worksheetOverrides(rows, saved) {
 }
 
 export function worksheetReplay() {
-  const changes = new Map();
+  const changes = new Map(), proven = new Map();
+  function record(name, value, exact) {
+    changes.set(name, value);
+    proven.set(name, exact ?? null);
+  }
   // Calculate privately until every dependent row succeeds. An absent prior
   // value is a deletion when an assignment is removed or retargeted.
   function advance(row, original, writes, following) {
     const now = worksheetStore(row.source)?.name;
     const old = original && worksheetStore(original.source)?.name;
-    if (old && old !== now) changes.set(old, row.bindings[old]);
-    if (now) changes.set(now, row.value);
+    if (old && old !== now) record(old, row.bindings[old], exactClaims(row.exacts)[old]);
+    if (now) record(now, row.value, row.exact);
     if (!original || !changes.size) return;
     if (writes === null) throw Error(t("sci.replayConflict"));
     for (const name of changes.keys()) {
@@ -85,13 +91,20 @@ export function worksheetReplay() {
     }
     return next;
   }
-  function commit(symbols) {
+  // The exact values that belong to bindingsAt of the same snapshot.
+  function exactsAt(snapshot) {
+    const next = exactClaims(snapshot);
+    for (const name of changes.keys()) next[name] = proven.get(name);
+    return exactClaims(next);
+  }
+  function commit(symbols, proofs) {
     for (const [name, value] of changes) {
       if (value === undefined) symbols.delete(name);
       else symbols.set(name, value);
+      proofs?.set(name, value, proven.get(name));
     }
   }
-  return { advance, bindingsAt, commit };
+  return { advance, bindingsAt, exactsAt, commit };
 }
 
 // Keep list operands and random state explicit. Every arithmetic operation uses
@@ -263,7 +276,7 @@ function worksheetSplit(input) {
   return sum !== -1 ? sum : product !== -1 ? product : power;
 }
 
-export async function worksheetCommand(source, { lists, seed, series = null, angleUnit, bindings = {} }) {
+export async function worksheetCommand(source, { lists, seed, series = null, angleUnit, bindings = {}, registers, exact }) {
   const text = source.trim();
   const listNumber = (s) => {
     const id = /^List\s*(2[0-6]|1\d|[1-9]|Ans)$/i.exec(s)?.[1];
@@ -276,7 +289,10 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
   const provenance = {};
   const warnings = new Set(), limitations = new Set();
   const assignment = /^(.*?)\s*(?:→|->)\s*(List\s*(?:\d+|Ans))\s*(?:\[(.+)\])?$/i.exec(text);
-  const input = assignment ? assignment[1].trim() : text;
+  const arrayTarget = worksheetArrayTarget(text);
+  const input = assignment ? assignment[1].trim() : arrayTarget?.expression ?? text;
+  const arrays = arrayTarget || hasWorksheetArray(input) ?
+    worksheetArrays(registers, calculate, worksheetArguments, worksheetInteger, angleUnit) : null;
   if (assignment) {
     destination = listNumber(assignment[2]);
     if (!destination || destination === "Ans") throw Error(t("sci.invalid"));
@@ -286,6 +302,12 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
       request.seed = Number(BigInt.asUintN(32, BigInt(nextSeed)));
     const response = await engineCall(endpoint, request);
     if (response.ok !== "true") {
+      // The typed API rejects out-of-range Decimal34 inputs before an
+      // operation runs. Show the user a number error, not a wire diagnostic.
+      if (endpoint === "calc.worksheet" && ["list", "map", "reduce", "matrixBank"].includes(request.action) &&
+          response.error?.code === "invalid_request" &&
+          response.error.message === "Request must be valid JSON matching the operation schema.")
+        throw Error(t("error.invalidNumber") + " · Decimal34");
       const reason = scientificErrorMessage(response.error);
       const item = /^values\[(\d+)\]$/.exec(response.error.field ?? "");
       if (listOffset !== null && item) {
@@ -295,8 +317,11 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
       throw Error(reason);
     }
     const result = response.result;
-    for (const key of ["method","exactness","arithmeticTier"])
+    for (const key of ["method","exactness","arithmeticTier"]) {
+      // An exact final reduction cannot restore digits lost by an operand.
+      if (key === "exactness" && provenance.exactness === "approximate") continue;
       if (result[key] !== undefined) provenance[key] = result[key];
+    }
     for (const [key, collected] of [["warnings",warnings],["limitations",limitations]]) {
       for (const item of [result[key] ?? []].flat()) collected.add(typeof item === "string" ? item : JSON.stringify(item));
     }
@@ -320,6 +345,7 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
       : { action: "ranStreamList", streamId, step, count });
   }
   async function combine(left, right, operation) {
+    if (left?.kind || right?.kind) return arrays.binary(left, right, operation);
     if (!left || !right || [left, right].some((v) => v.value === undefined && !v.values))
       throw Error(t("sci.invalid"));
     const values = left.values ?? Array(right.values?.length ?? 1).fill(left.value);
@@ -370,7 +396,8 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
     // spacing. Only an unsigned number can name a series here.
     const indexed = /^Ran#\s*([\d.].*)$/i.exec(input);
     if (indexed && worksheetDecimal.test(indexed[1])) return numbered(indexed[1]);
-    const listExpression = worksheetListExpression.test(input);
+    const arrayExpression = arrays && hasWorksheetArray(input);
+    const listExpression = arrayExpression || worksheetListExpression.test(input);
     if (listExpression) {
       const at = worksheetSplit(input);
       if (at >= 0 && !(input[at] === "^" && /^[+−-]/.test(input))) {
@@ -381,12 +408,34 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
       if (input.startsWith("(") && input.endsWith(")")) return child(input.slice(1, -1));
       if (/^[+−-]/.test(input)) {
         const operand = await child(input.slice(1));
+        if (operand?.kind && input[0] !== "+") return combine({ value: "-1" }, operand, "multiply");
         return input[0] === "+" ? operand : combine({ value: "0" }, operand, "subtract");
+      }
+      if (arrayExpression) {
+        const term = await arrays.terminal(input);
+        if (term) return term;
       }
       const unary = /^([a-z][a-z0-9]*|√|∛)\s*\((.+)\)$/i.exec(input);
       if (unary) {
         const raw = unary[1].toLowerCase();
         const name = worksheetAliases.get(raw) ?? raw;
+        if (arrayExpression) {
+          const operation = await arrays.call(raw, unary[2], child);
+          if (operation) return operation;
+        }
+        if (["sum", "mean", "min", "max", "median", "stddev", "dim", "prod"].includes(raw)) {
+          const args = worksheetArguments(unary[2]);
+          if (args.length > 2 || (args.length === 2 && !["min", "max", "median", "stddev"].includes(raw)))
+            throw Error(t("sci.invalid"));
+          const values = await readList(args[0]);
+          const other = args.length === 2 ? await readList(args[1]) : null;
+          if (other && other.length !== values.length) throw Error(t("sci.listMatch"));
+          if (other && (raw === "min" || raw === "max")) return combine({ values }, { values: other }, raw);
+          return calculate("calc.worksheet", {
+            action: "reduce", operation: raw === "stddev" ? "stdDev" : raw, values,
+            ...(other ? { frequency: other.map(n => worksheetInteger(n, 0, 4294967295)) } : {}),
+          });
+        }
         if (worksheetUnary.has(name)) return applyFunction(name, await child(unary[2]));
       }
       if (/[²³]$/.test(input)) {
@@ -532,6 +581,7 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
         root: { kind: "expression", source: input },
         angleUnit,
         bindings,
+        exact,
       });
     } else if (listExpression) throw Error(t("sci.invalid"));
     else return null;
@@ -545,7 +595,8 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
   // the ordinary seed intact. The caller commits only completed rows.
   if (!assignment && /^Ran#\s*0$/i.test(input))
     return { display: t("sci.seriesReset"), seed, series: null, method: "series_reset" };
-  const r = await resolve(input, assignment?.[3] ? 1 : 0);
+  const evaluated = await resolve(input, assignment?.[3] || arrayTarget ? 1 : 0);
+  const r = arrays && evaluated ? await arrays.complete(evaluated, arrayTarget) : evaluated;
   if (!r) return null;
   let destinationValues = r.values;
   if (assignment?.[3]) {
@@ -556,7 +607,8 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
     destinationValues[index] = String(r.value);
   }
   let display;
-  if (r.values) display = "{" + r.values.join(", ") + "}";
+  if (r.arrayDisplay) display = r.arrayDisplay;
+  else if (r.values) display = "{" + r.values.join(", ") + "}";
   else if (r.factors) display = r.factors.map(([p, n]) => p + (n > 1 ? "^" + n : "")).join(" × ");
   else if (r.divisor !== undefined) display = r.numerator + "/" + r.denominator;
   else display = r.value;

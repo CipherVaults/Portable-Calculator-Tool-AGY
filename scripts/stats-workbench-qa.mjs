@@ -12,7 +12,7 @@ export function statsDriver(page, mini = false) {
   const tab = async (k) => {
     if (mini) {
       if ((await lcd.getAttribute("data-stat-tab")) === k) return;
-      const index = ["lists", "models", "chart", "tests", "intervals", "parameters"].indexOf(k);
+      const index = ["lists", "setup", "models", "chart", "tests", "intervals", "parameters"].indexOf(k);
       assert(index >= 0, "Unknown Statistics tab");
       await page.locator('[data-key-id="tools"]').click();
       await page.locator("#sciLcdMenu button").nth(index).click();

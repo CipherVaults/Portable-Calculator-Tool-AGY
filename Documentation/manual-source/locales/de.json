@@ -411,11 +411,11 @@
   "probability": {
     "title": "Zufallsexperimente",
     "first": "Wähle Würfel, einen Wurf, sechs Seiten, 60 Versuche und den Startwert {seed}. Lass die Gewichte leer. Wähle {restart}. Die Chance je Seite ist {fair}, der Erwartungswert für ihre Häufigkeit also {totals}.",
-    "check": "Zehn ist der Durchschnitt vieler Wiederholungen. Eine Serie kann davon abweichen. Ein Neustart mit gleichen Werten wiederholt die Folge. {continueTrial} verlängert sie.",
+    "check": "Zehn ist der Durchschnitt vieler Wiederholungen. Eine Serie kann davon abweichen. Ein Neustart mit gleichen Werten wiederholt die Folge. {continueTrial} verlängert sie. Ein neues Formular schlägt einen Startwert vor, den du ändern kannst. Auf dem Ergebnisbildschirm zählt OK oder EXE eine weitere gleich große Serie hinzu.",
     "extra": "Probiere eine Drehscheibe mit zwei Ergebnissen. Trage die Gewichte 1 und 3 durch ein Semikolon getrennt ein. Beim Verhältnis {weights} entfallen drei von vier Anteilen auf das zweite Ergebnis. Wahrscheinlichkeiten müssen zusammen 1 ergeben.",
     "sum": "Wählen Sie 1 bis 999 Versuche pro Durchlauf. Bei Würfeln und binären Ergebnissen zeigt das Diagramm die Häufigkeit der Summe pro Versuch. Bei zufälligen ganzen Zahlen zählt jede Ziehung einzeln.",
     "replace": "Ohne Zurücklegen nimmt der Vorrat an Karten oder Kugeln von Versuch zu Versuch ab. Jede Kategorie enthält anfangs zehn Kugeln, sofern Sie keine Stückzahlen als Gewichte angeben. Zufällige ganze Zahlen müssen nur innerhalb desselben Versuchs verschieden sein.",
-    "export": "Die Spalten werden ab der gewählten Liste in aufeinanderfolgenden Listen gespeichert. Prüfen Sie vorher, welche Listen bereits Daten enthalten. Jede Liste fasst höchstens 999 Einträge."
+    "export": "Bei insgesamt höchstens 999 Versuchen wählst du für jede gewünschte Spalte eine andere Zielliste. Lass die übrigen Spalten aus. Die Zahl in Klammern zeigt, wie viele Zeilen die Liste schon enthält. Prüfe die Auswahl und speichere sie. Das Ersetzen vorhandener Daten musst du bestätigen."
   },
   "spreadsheet": {
     "faultTitle": "Die Ursache eines Zellfehlers finden",
@@ -425,11 +425,14 @@
     "addressTitle": "Zelladresse oder Exponent?",
     "address": "`=2A1` verdoppelt den Wert in `A1`. Für den doppelten Wert von `E2` geben Sie `=2*E2` ein. Ohne Malzeichen bedeutet `=2E2` so viel wie `2 × 10²`, also `200`.",
     "title": "Tabellenkalkulation",
-    "first": "Im Beispielblatt kosten zwei Artikel zu je 6 insgesamt 12. In C1 steht {formula}. Für die erste Zeile auf einem leeren Blatt wählen Sie A1, geben 2 im Formelfeld ein und drücken {exe}. Geben Sie ebenso 6 in B1 und die Formel in C1 ein.",
-    "check": "C1 sollte 12 anzeigen. Ändere A1 auf 3 und prüfe, ob 18 erscheint. Bleibt der alte Wert, wähle {recalc}. Ein Verweis auf die eigene Zelle erzeugt einen Zirkelbezug, auch über eine andere Zelle.",
+    "first": "Im Beispielblatt kosten zwei Artikel zu je 6 insgesamt 12. In C1 steht {formula}. Eine im Raster eingegebene Zahl kommt in die ausgewählte Zelle. {exe} speichert sie und geht eine Zelle nach unten. In einem neuen Dokument ersetzt die erste Zahl das Beispiel durch ein leeres Blatt. Für die erste Zeile geben Sie dort 2 in A1, 6 in B1 und die Formel in C1 ein.",
+    "check": "C1 sollte 12 anzeigen. Wählen Sie A1, ändern Sie den Wert im Formelfeld auf 3 und prüfen Sie, ob 18 erscheint. Bleibt der alte Wert, wählen Sie {recalc}. Ein Verweis auf die eigene Zelle erzeugt einen Zirkelbezug, auch über eine andere Zelle.",
     "chart": "Gib drei Zahlenpaare in A und B ein und zeichne {range}. A liefert x, B liefert y. Bei nur einer Spalte entspricht x der Zeilennummer. Zeilen mit fehlenden Zahlen werden übersprungen.",
     "preserve": "Speichere die Arbeitsmappe vor dem CSV-Import unter einem Namen. Der Import ersetzt das aktuelle Blatt. Exportiere Werte für Ergebnisse oder Formeln für Berechnungen. Sortiere ganze Zeilen, damit Messpaare zusammenbleiben.",
-    "cells": "Das Raster reicht von A1 bis Z999 und fasst 2.048 belegte Zellen. Beim Ausfüllen wandert {cell} mit der Formel. {fixedCell} fixiert beide Koordinaten. Die Tabelle verwendet 2, 4 und 6 in A1 bis A3."
+    "cells": "Das Raster reicht von A1 bis Z999 und fasst 2.048 belegte Zellen. Beim Ausfüllen wandert {cell} mit der Formel. {fixedCell} fixiert beide Koordinaten. Die Tabelle verwendet 2, 4 und 6 in A1 bis A3.",
+    "copying": "Öffnen Sie im Raster {tools} und wählen Sie {copy}. Markieren Sie die Zellen mit den Pfeiltasten oder durch Tippen und drücken Sie {exe}. Gehen Sie zur ersten Zielzelle und drücken Sie erneut {exe}. {back} beendet das Kopieren. {fill} kopiert die ausgewählte Zelle in alle markierten Zellen.",
+    "replacing": "Bevor gefüllte Zellen ersetzt werden, zeigt der Bildschirm sie an und wartet auf ein weiteres {exe}. Um die Zellen des letzten Einfügens, Ausfüllens oder Leerens wiederherzustellen, öffnen Sie {tools} und wählen {undo}. Zellen, in die Sie seitdem etwas eingegeben haben, bleiben unverändert. Nach dem Neuladen ist {undo} nicht mehr verfügbar. Öffnen Sie dann einen früheren Eintrag unter {history}.",
+    "clearing": "Die Schaltflächen {paste} und {fill} unter {formula} fragen ebenso nach. Um markierte Zellen zu leeren, wählen Sie unter {tools} den Eintrag {clear}. Bei vorhandenem Inhalt wird zuerst nachgefragt, die Farben bleiben erhalten."
   },
   "financial": {
     "title": "Finanzrechnung",

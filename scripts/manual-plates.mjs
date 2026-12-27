@@ -408,11 +408,13 @@ try {
         }
         for (const app of ["equation", "distribution", "inequality", "recursion", "conic", "graph3d", "dynamic", "database", "financial", "probsim", "projected", "matrix", "geometry", "graph"]) {
           await open(app);
-          if (app === "equation") await fill("#sci-equation-", { b: "0", c: "-4" });
+          if (app === "equation") await fill("#sci-equation-", { a: "1", b: "0", c: "-4" });
           if (app === "matrix") await fill("#sci-matrix-", { action: "det", A00: "1", A01: "2", A10: "3", A11: "4" });
           if (app === "distribution") await fill("#sci-distribution-", { action: "binomial", n: "4", x: "2", query: "cdf" });
           if (app === "inequality") {
-            await lcd.locator("[data-field=coefficients]").fill("1;-5;6");
+            await lcd.locator("[data-field=a2]").fill("1");
+            await lcd.locator("[data-field=a1]").fill("-5");
+            await lcd.locator("[data-field=a0]").fill("6");
             await lcd.locator("[data-field=relation]").selectOption("lt");
           }
           if (app === "recursion") {
@@ -442,7 +444,7 @@ try {
           }
           await screen(app);
           if (["equation", "matrix", "distribution", "probsim", "inequality", "recursion"].includes(app)) {
-            await press("exe");
+            await press(app === "equation" ? "ok" : "exe");
             await page.waitForTimeout(200);
             await screen(app + "-result");
           }

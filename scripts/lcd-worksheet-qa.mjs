@@ -1,0 +1,448 @@
+#!/usr/bin/env node
+// Run after build-web. Pass browser names to include the optional Playwright engines.
+// Each test gets a new origin store in a private browser context.
+import assert from "node:assert/strict";
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { chromium, firefox, webkit } from "playwright-core";
+import { findLocalBrowser } from "./browser-boot.mjs";
+import { runBrowserGroups } from "./browser-groups.mjs";
+import { SHIPPING_LOCALES } from "./scientific-startup-qa.mjs";
+import { startStaticServer } from "./serve-web.mjs";
+
+const line = kind => '[data-lcd-line="' + kind + '"]';
+const row = n => '[data-lcd-row="' + n + '"]';
+const selected = "[data-lcd-selected]";
+const cursor = "[data-lcd-cursor]";
+
+async function insideLCD(node, label) {
+  const geometry = await node.evaluate(el => {
+    const a = el.getBoundingClientRect(), v = el.closest(".lcd-content").getBoundingClientRect();
+    return { width: a.width, height: a.height, top: a.top - v.top, bottom: v.bottom - a.bottom,
+      left: a.left - v.left, right: v.right - a.right };
+  });
+  const { width, height, top, bottom, left, right } = geometry;
+  assert(width > 0 && height > 0 && Math.min(top, bottom, left, right) >= -1.5,
+    label + " outside the LCD " + JSON.stringify(geometry));
+}
+
+async function checkSheet(sheet, expected) {
+  const layout = await sheet.evaluate(root => {
+    const viewport = root.closest(".lcd-content");
+    const rows = Array.from(root.querySelectorAll("[data-lcd-row]"));
+    const clips = [document.documentElement, viewport, root, ...rows].filter(node =>
+      node.scrollWidth > node.clientWidth + 1).map(node => [node.id || node.className, node.clientWidth, node.scrollWidth]);
+    const pairs = rows.map(pair => {
+      const [source, answer] = pair.querySelectorAll("[data-lcd-line]");
+      const a = source?.getBoundingClientRect(), b = answer?.getBoundingClientRect();
+      const inOrder = a?.height > 0 && b?.height > 0 && b.top >= a.bottom - 1 &&
+        source.dataset.lcdLine === "source" && answer.dataset.lcdLine === "answer";
+      const ltr = inOrder && [source, answer].every(el => getComputedStyle(el).direction === "ltr");
+      return [Number(pair.dataset.lcdRow), inOrder, ltr];
+    });
+    return { clips, pairs };
+  });
+  assert.deepEqual(layout.clips, [], "Horizontal overflow");
+  assert.deepEqual(layout.pairs, expected.map(n => [n, true, true]), "Chronological left-to-right expression and answer pairs");
+  assert.doesNotMatch(await sheet.innerText(), /\{\{|\b(?:sci|lcd)\.|undefined|\[object Object\]/);
+  await insideLCD(sheet.locator(cursor), "New line");
+}
+
+function controls(page, phone) {
+  const expr = page.locator("#sciExprInput");
+  const sheet = page.locator("#sciWorksheet");
+  const tap = async (...keys) => {
+    for (const key of keys) {
+      const button = page.locator('[data-key-id="' + key + '"]');
+      if (phone) await button.tap();
+      else await button.click();
+    }
+  };
+  const state = () => page.evaluate(() => JSON.parse(localStorage.getItem("pcalc:instrument:main"))?.document);
+  const caret = () => expr.evaluate(input => [input.value, input.selectionStart, input.selectionEnd]);
+  // Repeated equal answers must wait for the new saved pair. A matching
+  // display alone may still belong to the previous calculation.
+  const committed = async (count, source) => {
+    await page.waitForFunction(([n, value]) => {
+      const d = JSON.parse(localStorage.getItem("pcalc:instrument:main"))?.document;
+      return document.getElementById("sciExprInput").getAttribute("aria-invalid") === "true" ||
+        (document.documentElement.dataset.sessionState === "saved" && d?.calculator.evaluated &&
+        d.worksheet.length === n && d.worksheet.at(-1)?.source === value);
+    }, [count, source]);
+    assert.notEqual(await expr.getAttribute("aria-invalid"), "true", source + " " + await page.locator("#sciError").innerText());
+    return state();
+  };
+  const submit = async (source, count) => {
+    await expr.fill(source);
+    await tap("exe");
+    return committed(count, source);
+  };
+  const expectSelected = async (n, kind) => {
+    assert.equal(await sheet.locator(selected).count(), 1, "One line selected");
+    await insideLCD(sheet.locator(row(n) + " " + line(kind) + selected), "Row " + n + " " + kind);
+  };
+  return { page, expr, sheet, tap, state, caret, committed, submit, expectSelected };
+}
+
+async function simple({ sheet, tap, committed, expr, caret, expectSelected, digits }) {
+  await tap("3", "exe");
+  await committed(1, "3");
+  await tap("times", "3", "exe");
+  await committed(2, "Ans*3");
+  await tap("6", "2", "minus", "1", "4", "5", "decimal", "5", "exe");
+  const saved = await committed(3, "62-145.5");
+  assert.deepEqual(saved.worksheet.map(r => r.value), ["3", "9", "-83.5"]);
+  await checkSheet(sheet, [1, 2, 3]);
+  const decimal = sheet.locator(row(3) + " " + line("answer"));
+  assert.equal((await decimal.innerText()).replace("−", "-"), digits === "latin" ? "-83.5" : "-٨٣.٥");
+  const first = sheet.locator(row(1));
+  const second = sheet.locator(row(2));
+  assert.equal((await first.locator(line("source")).innerText()).trim(), digits === "latin" ? "3" : "٣");
+  assert.equal((await second.locator(line("answer")).innerText()).trim(), digits === "latin" ? "9" : "٩");
+  await tap("up");
+  await expectSelected(3, "answer");
+  await tap("up");
+  await expectSelected(3, "source");
+  await tap("down", "down");
+  assert.equal(await sheet.locator(selected).count(), 0);
+  await insideLCD(sheet.locator(cursor), "Restored input");
+  await expr.fill("7+8");
+  await tap("left");
+  const draft = await caret();
+  assert.deepEqual(draft, ["7+8", 2, 2]);
+  await tap("up", "up", "up");
+  await expectSelected(2, "answer");
+  await tap("down", "down", "down");
+  assert.deepEqual(await caret(), draft, "Browsing must preserve the unfinished input and its caret");
+  await insideLCD(expr, "Draft");
+  await tap("ac");
+  assert.equal(await expr.inputValue(), "");
+  assert.equal(await sheet.locator("[data-lcd-row]").count(), 3, "AC erased previous work");
+}
+
+async function fractionSlots({ sheet, tap, committed, submit, expectSelected, caret }) {
+  await submit("2+1", 1);
+  await tap("fraction", "1", "down", "5", "up");
+  assert.deepEqual(await caret(), ["((1)/(5))", 2, 3]);
+  assert.equal(await sheet.locator(selected).count(), 0);
+  await tap("down");
+  assert.deepEqual(await caret(), ["((1)/(5))", 6, 7]);
+  await tap("exe");
+  const saved = await committed(2, "((1)/(5))");
+  assert.equal(saved.worksheet[1].value, "0.2");
+  await checkSheet(sheet, [1, 2]);
+  await tap("up");
+  await expectSelected(2, "answer");
+  await tap("up");
+  await expectSelected(2, "source");
+  await tap("back");
+  assert.equal(await sheet.locator(selected).count(), 0);
+}
+
+async function keyboardReplay({ page, expr, sheet, submit, committed, expectSelected, caret, state }) {
+  await submit("3", 1);
+  await submit("Ans*3", 2);
+  await submit("Ans+1", 3);
+  await expr.focus();
+  for (let n = 3; n >= 1; n--) {
+    await page.keyboard.press("ArrowUp");
+    await expectSelected(n, "answer");
+    await page.keyboard.press("ArrowUp");
+    await expectSelected(n, "source");
+  }
+  await page.keyboard.press("ArrowLeft");
+  assert.deepEqual(await caret(), ["3", 1, 1]);
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type("5");
+  await page.keyboard.press("Enter");
+  const corrected = await committed(3, "Ans+1");
+  assert.deepEqual(corrected.worksheet.map(r => [r.source, r.prior, r.value]),
+    [["5", "0", "5"], ["Ans*3", "5", "15"], ["Ans+1", "15", "16"]]);
+  assert.equal(corrected.calculator.ans, "16");
+  assert.equal(await expr.inputValue(), "Ans+1");
+  await checkSheet(sheet, [1, 2, 3]);
+  assert.equal(await sheet.locator(row(2) + " " + line("answer")).innerText(), "15");
+  assert.equal(await sheet.locator(row(3) + " " + line("answer")).innerText(), "16");
+  await expr.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowRight");
+  assert.deepEqual(await caret(), ["Ans*3", 0, 0]);
+  await expr.fill("1/0");
+  await expr.press("Enter");
+  await page.waitForSelector('#sciExprInput[aria-invalid="true"]');
+  await page.waitForSelector('html[data-session-state="saved"]');
+  const rejected = await state();
+  assert.deepEqual(rejected.worksheet, corrected.worksheet);
+  assert.equal(rejected.calculator.ans, "16");
+  assert.equal(await expr.inputValue(), "1/0");
+}
+
+// Calculate stopping distance in metres from speed in km/h, reaction time
+// and deceleration. An in-place edit must replay all dependent registers.
+async function variableReplay({ page, expr, sheet, tap, submit, committed, expectSelected, state }) {
+  const sources = ["120.0→O", "1.00→T", "7.00→D", "O/3.6→V", "(V^2)/(2D)→B", "V*T→F", "B+F"];
+  let original;
+  for (const [i, source] of sources.entries()) original = await submit(source, i + 1);
+  const close = (actual, expected) => assert(Math.abs(Number(actual) - expected) < 1e-12, actual + " ≠ " + expected);
+  close(original.calculator.ans, 7100 / 63);
+  assert.equal(original.symbols.O, "120");
+  const answer = sheet.locator("#sciDisplay");
+  const more = sheet.locator("#sciMoreDigits");
+  assert.equal(await answer.getAttribute("aria-label"), "≈ 112.6984127");
+  assert.equal(await more.getAttribute("aria-expanded"), "false");
+  const before = await page.evaluate(() => window.scrollY);
+  for (let n = 7; n >= 1; --n) {
+    await tap("up", "up");
+    await expectSelected(n, "source");
+  }
+  assert.equal(await page.evaluate(() => window.scrollY), before);
+  await tap("left", "left", "left", "left", "left", "delete", "delete", "delete", "6", "0");
+  assert.equal(await expr.inputValue(), "60.0→O");
+  await tap("exe");
+  const corrected = await committed(7, "B+F");
+  assert.deepEqual(corrected.worksheet.map(r => r.source), ["60.0→O", ...sources.slice(1)]);
+  const values = [60, 1, 7, 50 / 3, 1250 / 63, 50 / 3, 2300 / 63];
+  for (const [i, key] of Array.from("OTDVBF").entries()) close(corrected.symbols[key], values[i]);
+  for (const [i, r] of corrected.worksheet.entries()) close(r.value, values[i]);
+  close(corrected.calculator.ans, 2300 / 63);
+  assert.equal(await expr.inputValue(), "B+F");
+  await checkSheet(sheet, [1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(await answer.getAttribute("aria-label"), "≈ 36.50793651");
+  assert.equal(await sheet.locator(row(6) + " " + line("answer")).innerText(), "≈ 16.66666667");
+  await insideLCD(more, "More digits");
+  await more.tap();
+  assert.equal(await more.getAttribute("aria-expanded"), "true");
+  assert.equal(await answer.innerText(), corrected.calculator.ans);
+  await more.tap();
+  assert.equal(await answer.getAttribute("aria-label"), "≈ 36.50793651");
+  await page.waitForSelector('html[data-session-state="saved"]');
+  assert.deepEqual((await state()).worksheet, corrected.worksheet);
+  await page.reload();
+  await page.waitForSelector("html[data-engine-ready=true]");
+  await page.evaluate(() => document.fonts.ready);
+  assert.deepEqual((await state()).worksheet, corrected.worksheet);
+  await checkSheet(sheet, [1, 2, 3, 4, 5, 6, 7]);
+}
+
+async function bounded({ sheet, expr, tap, committed }) {
+  // Thirty equal calculations must remain individually addressable.
+  for (let i = 1; i <= 32; i++) {
+    await tap("7", "exe");
+    await sheet.locator(row(i)).waitFor();
+  }
+  const keep = Array.from({ length: 30 }, (_, i) => i + 3);
+  const saved = await committed(30, "7");
+  assert.deepEqual(saved.worksheet.map(r => r.source), Array(30).fill("7"));
+  await checkSheet(sheet, keep);
+  for (let i = 0; i < 10; ++i) await tap("page-up");
+  await insideLCD(sheet.locator(row(3) + " " + line("source") + selected), "First retained row");
+  await tap("down", "down", "left");
+  await expr.fill("8");
+  await tap("exe");
+  const corrected = await committed(30, "7");
+  assert.deepEqual(corrected.worksheet.map(r => r.value), ["7", "8", ...Array(28).fill("7")]);
+  assert.equal(await sheet.locator(row(4) + " " + line("answer")).innerText(), "8");
+  await checkSheet(sheet, keep);
+}
+
+async function reuse({ page, tap, submit, expr, sheet }) {
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+    value: { async writeText(value) { window.lcdClipboard = value; } },
+  }));
+  await submit("1/7", 1);
+  await submit("3", 2);
+  await expr.fill("2+");
+  await tap("up", "up", "up", "ok");
+  assert.equal(await expr.inputValue(), "2+", "Copying a value must not change the draft");
+  assert.equal(await page.evaluate(() => window.lcdClipboard), undefined, "Internal copy touched the system clipboard");
+  await tap("shift", "decimal");
+  assert.equal(await expr.inputValue(), "2+0.1428571428571428571428571428571429");
+  await tap("ac");
+  await submit("Seq(X,X,1,999)^2", 3);
+  await submit("42", 4);
+  await checkSheet(sheet, [1, 2, 3, 4]);
+  const list = sheet.locator(row(3) + " " + line("answer"));
+  assert((await list.innerText()).length < 175, "A long list took over the entire screen");
+  await list.click();
+  await page.locator("#sciLcdMenu").waitFor();
+  await tap("back");
+  assert.equal(await expr.inputValue(), "42");
+  await sheet.locator(cursor).click();
+  assert.equal(await expr.inputValue(), "");
+  assert.equal(await sheet.locator("[data-lcd-row]").count(), 4);
+  const long = "1234567+".repeat(24) + "1";
+  await submit(long, 5);
+  await submit("15", 6);
+  await checkSheet(sheet, [1, 2, 3, 4, 5, 6]);
+  await sheet.locator(row(5) + " " + line("source")).click();
+  assert.equal(await expr.inputValue(), long);
+  await insideLCD(expr, "Long expression in the editor");
+}
+
+async function deleteRows({ page, sheet, tap, expr, submit, state, committed }) {
+  const menu = label => page.locator('#sciLcdMenu button[aria-label="' + label + '"]');
+  const archive = () => page.locator("#historyList .history-result").allTextContents();
+  const remaining = async n => {
+    await page.waitForFunction(count =>
+      document.documentElement.dataset.sessionState === "saved" &&
+      JSON.parse(localStorage.getItem("pcalc:instrument:main")).document.worksheet.length === count, n);
+    assert.equal(await sheet.locator("[data-lcd-row]").count(), n);
+    return state();
+  };
+  await submit("2→A", 1);
+  await submit("A+1", 2);
+  await submit("2→A", 3);
+  await submit("A*2", 4);
+  await page.waitForSelector("#historyList .history-result", { state: "attached" });
+  const history = await archive();
+  await tap("up", "up", "up", "up", "tools");
+  await menu("Delete row 3").click();
+  const kept = await remaining(3);
+  assert.deepEqual(kept.worksheet.map(r => r.source), ["2→A", "A+1", "A*2"]);
+  assert.deepEqual(await archive(), history);
+  // The deleted write assigned the same value already in A. A correction
+  // above it must still respect that later assignment's boundary.
+  await sheet.locator(row(1) + " " + line("source")).click();
+  await expr.fill("6→A");
+  await tap("exe");
+  const corrected = await committed(3, "A*2");
+  assert.deepEqual(corrected.worksheet.map(r => r.value), ["6", "7", "4"]);
+  assert.equal(corrected.symbols.A, "2");
+  const previous = await archive();
+  await tap("tools");
+  await menu("Clear worksheet").click();
+  await menu("cancel").click();
+  await tap("back");
+  assert.deepEqual((await remaining(3)).worksheet, corrected.worksheet);
+  await tap("tools");
+  await menu("Clear worksheet").click();
+  await menu("cancel").waitFor();
+  await menu("Clear worksheet").click();
+  const cleared = await remaining(0);
+  assert.equal(cleared.calculator.ans, "4");
+  assert.deepEqual(cleared.symbols, corrected.symbols);
+  assert.deepEqual(await archive(), previous);
+  await submit("Ans+A", 1);
+  await tap("ac");
+  assert.equal(await expr.inputValue(), "");
+  assert.equal(await sheet.locator("[data-lcd-row]").count(), 1);
+  await tap("ac");
+  const empty = await remaining(0);
+  assert.equal(empty.calculator.ans, "6");
+  assert.deepEqual(empty.symbols, corrected.symbols);
+}
+
+async function ansAndEngineering({ page, sheet, expr, submit, tap, state, committed }) {
+  await submit("7", 1);
+  await tap("ac", "plus", "1", "exe");
+  assert.equal((await committed(2, "Ans+1")).calculator.ans, "8");
+  await tap("ac", "shift", "minus", "2", "exe");
+  assert.equal((await committed(3, "-2")).calculator.ans, "-2");
+  const saved = await submit("1234", 4);
+  const decimal = sheet.locator("#sciDisplay");
+  const step = async (reverse, expected) => {
+    await tap("shift", "format");
+    await page.locator("#sciLcdMenu button").filter({ hasText: reverse ? "Reverse ENG" : "Engineering" }).click();
+    assert.equal(await decimal.innerText(), expected);
+    assert.equal(await expr.inputValue(), "1234");
+    await page.waitForSelector('html[data-session-state="saved"]');
+    const current = await state();
+    assert.equal(current.calculator.ans, "1234");
+    assert.deepEqual(current.worksheet, saved.worksheet);
+  };
+  await step(false, "1.234 × 10^3");
+  await step(false, "1234 × 10^0");
+  await step(true, "1.234 × 10^3");
+  await step(true, "0.001234 × 10^6");
+  await tap("times", "2", "exe");
+  const doubled = await committed(5, "Ans*2");
+  assert.equal(doubled.calculator.ans, "2468");
+  assert.equal(await decimal.innerText(), "2.468 × 10^3");
+}
+
+// Count the two separators in mixed fractions. Crossing the ten-character
+// threshold changes the initial presentation, never the saved operand.
+async function formatAndPrecision({ page, sheet, expr, submit, tap, state }) {
+  const exact = sheet.locator("#sciExactDisplay");
+  const decimal = sheet.locator("#sciDisplay");
+  const more = sheet.locator("#sciMoreDigits");
+  await submit("123457/123456", 1);
+  assert.equal(await exact.isVisible(), true);
+  assert.equal(await exact.getAttribute("aria-label"), "123457/123456");
+  assert.equal(await more.isVisible(), false);
+  const saved = await submit("1234568/1234567", 2);
+  assert.equal(await exact.isVisible(), false);
+  assert.equal(await decimal.getAttribute("aria-label"), "≈ 1.00000081");
+  assert.equal(await decimal.evaluate(el => getComputedStyle(el, "::before").content.includes("≈")), true);
+  await tap("format");
+  assert.equal(await exact.isVisible(), true);
+  assert.equal(await exact.getAttribute("aria-label"), "1234568/1234567");
+  assert.equal(await more.isVisible(), false);
+  await page.waitForSelector('html[data-session-state="saved"]');
+  assert.deepEqual((await state()).worksheet, saved.worksheet);
+  await expr.fill("2+");
+  await tap("up", "ok", "shift", "decimal");
+  assert.equal(await expr.inputValue(), "2+" + saved.calculator.ans);
+}
+
+async function runCase(browser, server, task, options = {}) {
+  const { phone = false, lang = "en", theme = "terminal", scale = 100, width = 414 } = options;
+  const digits = lang === "ar" ? "arabic-indic" : "latin";
+  const page = await browser.newPage({
+    viewport: phone ? { width, height: 896 } : { width: 1366, height: 812 },
+    hasTouch: phone, isMobile: phone && browser.browserType().name() !== "firefox",
+  });
+  page.setDefaultTimeout(15000);
+  const faults = [];
+  page.on("pageerror", e => faults.push(e.message));
+  try {
+    const query = new URLSearchParams({ view: "scientific", lang, scale, theme, digits });
+    await page.goto(server.url + "/?" + query);
+    await page.waitForSelector("html[data-engine-ready=true]");
+    await page.evaluate(() => document.fonts.ready);
+    // The sound feature has its own QA. Mute only this disposable profile.
+    await page.locator("#keySoundEnabled").evaluate(toggle => { if (toggle.checked) toggle.click(); });
+    await page.waitForFunction(() => document.getElementById("keySoundOptions").hidden);
+    assert.deepEqual(await page.locator("html").evaluate(el => [el.lang, el.dataset.theme, el.dataset.digits, el.dataset.scale]),
+      [lang, theme, digits, String(scale)]);
+    await task({ ...controls(page, phone), digits });
+    assert.deepEqual(faults, []);
+  } catch (error) {
+    throw new Error([task.name, lang, theme, scale, phone ? width : "desktop"].join(" ") + " " + error.message, { cause: error });
+  } finally {
+    await page.close();
+  }
+}
+
+export async function verifyLcdWorksheet(browser, server) {
+  const tests = [
+    () => runCase(browser, server, ansAndEngineering, { phone: true }),
+    () => runCase(browser, server, formatAndPrecision),
+    () => runCase(browser, server, deleteRows),
+    () => runCase(browser, server, fractionSlots),
+    () => runCase(browser, server, keyboardReplay),
+    () => runCase(browser, server, variableReplay, { phone: true }),
+    () => runCase(browser, server, bounded),
+    () => runCase(browser, server, reuse, { phone: true, width: 360 }),
+    ...SHIPPING_LOCALES.map((lang, i) => () => runCase(browser, server, simple, {
+      phone: true, lang, theme: ["terminal", "daylight", "retro"][i % 3],
+      scale: i % 2 === 0 ? 100 : 150, width: [414, 390, 360][i % 3],
+    })),
+  ];
+  await runBrowserGroups("Calculate LCD " + browser.browserType().name(), tests);
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+  const names = process.argv.slice(2);
+  const engines = { chromium, firefox, webkit };
+  const server = await startStaticServer({ dir: process.env.PCT_WEB_QA_DIR });
+  try {
+    for (const name of names.length ? names : ["chromium"]) {
+      assert(Object.hasOwn(engines, name), "Unknown browser " + name);
+      const browser = await engines[name].launch(name === "chromium"
+        ? { executablePath: findLocalBrowser(), args: ["--mute-audio"] } : {});
+      try { await verifyLcdWorksheet(browser, server); }
+      finally { await browser.close(); }
+    }
+  } finally { await server.close(); }
+}

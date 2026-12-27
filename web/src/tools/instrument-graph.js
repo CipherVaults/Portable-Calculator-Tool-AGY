@@ -5,7 +5,7 @@ import { plotDefaults, plotGuides } from "./plot-preferences.js";
 import { SVG_NS, buildIcon } from "../icons.js";
 import { copyToClipboard, downloadTextFile, relabelControls, trackDraftComposition, updateDraftText } from "../dom.js";
 import { coefficientValue, coefficientNames, coefficientBindings, substituteCoefficients,
-  modifyRows, coefficientStep } from "./graph-coefficients.js";
+  modifyRows, coefficientStep, assignedCoefficients } from "./graph-coefficients.js";
 import { graphAnswers, graphDiagnosticLabel, graphHistory, graphPosition } from "./graph-answers.js";
 import { graphPowerText } from "./graph-notation.js";
 import { createSweepPlayer, fixedBindings, rememberSweep, sweepInputError, sweepRows } from "./dynamic-graph.js";
@@ -164,6 +164,9 @@ function igSeriesLabel(d, index, formula, compact = false) {
   const dependent = axis === "y" ? "x" : "y";
   return (compact ? dependent : dependent.toUpperCase()) + n + (compact ? "  " : " = ") + igFormula(formula);
 }
+function igTurn(unit) {
+  return unit === "deg" ? 360 : unit === "grad" ? 400 : 2 * Math.PI;
+}
 function igTraceRange(d) {
   const slot = d.functions[d.selected];
   const axis = igTraceAxis(d);
@@ -172,7 +175,7 @@ function igTraceRange(d) {
   // Only the separate projected plot sends a global parameter range.
   // Mixed Graph & Table slots use graph-core's angle-specific default turn.
   const projected = d.plotType !== "rect";
-  const turn = d.angleUnit === "deg" ? 360 : d.angleUnit === "grad" ? 400 : 2 * Math.PI;
+  const turn = igTurn(d.angleUnit);
   return [slot?.parameterMin ?? (projected ? d.parameterMin : 0),
     slot?.parameterMax ?? (projected ? d.parameterMax : turn)];
 }
@@ -180,7 +183,7 @@ function igClampTrace(d) {
   const [lo, hi] = igTraceRange(d);
   d.trace = Math.max(lo, Math.min(hi, d.trace));
 }
-function igDocument(app, sharedFunctions = null) {
+function igDocument(app, sharedFunctions = null, angleUnit = "rad") {
   const rectangular = app === "graph";
   const isShared = app === "graph" || app === "dynamic";
   const initialFunctions =
@@ -195,7 +198,7 @@ function igDocument(app, sharedFunctions = null) {
   return {
     functions: initialFunctions,
     window: rectangular ? { ...instrumentDefaultWindow } : { xMin: -4, xMax: 4, yMin: -3, yMax: 3 },
-    angleUnit: "rad",
+    angleUnit,
     plotType: app === "projected" ? "parametric" : "rect",
     parameterMin: 0,
     parameterMax: 2 * Math.PI,
@@ -548,13 +551,41 @@ export function createInstrumentGraph({
   readList, storeList, capsule,
   surface = "main",
   settings = () => ({}),
+  defaultAngle = () => "rad",
 }) {
   const docs = new Map();
+  // Calculate supplies defaults. Modify overrides only explicitly edited
+  // coefficients, and each function's own suffix takes precedence over both.
+  // Live defaults never become saved overrides in the Graph document.
+  let assigned = {};
+  const scope = d => ({
+    functions:d?.functions, coefficient:d?.coefficient,
+    modifyCoefficients:{ ...assigned, ...d?.modifyCoefficients },
+  });
+  function setVariables(symbols) {
+    const next = assignedCoefficients(symbols);
+    const d = docs.get("graph");
+    const changed = d && coefficientNames(d).some(id =>
+      !Object.hasOwn(d.modifyCoefficients, id) && !Object.is(assigned[id], next[id]));
+    assigned = next;
+    if (!changed) return;
+    // A table may still be in flight after moving back to Calculate.
+    invalidateTable();
+    clearTracePins(d);
+    if (app === "graph") {
+      retirePlot(d);
+      if (lcd || (companion && !companion.hidden)) refresh();
+    } else {
+      d.result = d.issue = null;
+      d.error = "";
+    }
+  }
   // Keep the keyboard's spelling across remounts (e.g. a phone sheet).
   // This belongs to one submission, never to a saved project or replay.
   const functionText = new WeakMap();
   const draftLocales = new WeakMap();
   const refreshForms = new WeakMap();
+  const formulaEditors = new WeakMap();
   // Use the same slot defaults on first draw and after session restoration.
   let sharedFunctions = ["x^3-x", "x/5-0.5"].map((expression, i) =>
     functionSlot({ id:"f" + (i + 1), expression }, i));
@@ -570,7 +601,7 @@ export function createInstrumentGraph({
     observer = null,
     submitTab = null;
   const getDoc = (targetApp = app) => {
-    if (!docs.has(targetApp)) docs.set(targetApp, igDocument(targetApp, sharedFunctions));
+    if (!docs.has(targetApp)) docs.set(targetApp, igDocument(targetApp, sharedFunctions, defaultAngle()));
     return docs.get(targetApp);
   };
   // The setup form may already have sampled this exact first frame to
@@ -728,7 +759,7 @@ export function createInstrumentGraph({
       boundary: selCheck.isInequality || Boolean(otherCheck?.isInequality),
       request: {
         functions: solveFunctions,
-        coefficients: coefficientBindings(d),
+        coefficients: coefficientBindings(scope(d)),
         window: d.window,
         angleUnit: d.angleUnit,
         selectedId: selected.id,
@@ -756,6 +787,27 @@ export function createInstrumentGraph({
     }
     return reply.result;
   }
+  // Scalar window fields retain their original locale/grouping rules.
+  // A formula uses Calculate's parser with no access to user memory.
+  async function windowExpression(raw, locale, angleUnit) {
+    let source = normalizeExpressionNumbers(raw).trim();
+    if (!/pi|[π√()*/^×÷]|[^eEᴇ][+\-]/i.test(source)) return NaN;
+    // A comma in a function call is an argument separator, just as on
+    // Calculate. A bare localized factor such as 1,5π is unambiguous.
+    if (!source.includes("(") && getLocaleMeta(locale).decimal === ",")
+      source = source.replace(/(\d+),(\d+)/g, "$1.$2");
+    try {
+      const { value } = await call("calc.scientific.document", {
+        version:1, root:{ kind:"expression", source }, angleUnit,
+        bindings:{}, requestedRepresentation:"decimal",
+      });
+      if (value == null || !String(value).trim()) return NaN;
+      const n = Number(value);
+      return !n && /[1-9]/.test(String(value).split(/[eE]/)[0]) ? NaN : n;
+    } catch {
+      return NaN;
+    }
+  }
   function solveChoices(d, kind) {
     return d.functions.flatMap((f, i) => solveRow(f, kind).ok
       ? [[f.id, "y" + igSubscript(i) + " = " + f.expression]] : []);
@@ -770,7 +822,7 @@ export function createInstrumentGraph({
   }
   function exploreRequest(d,trace=d.trace) {
     return {functions:d.functions.map(functionWire),angleUnit:d.angleUnit,window:d.window,region:d.region,coefficient:d.coefficient,
-      coefficients:coefficientBindings(d),xs:d.xs.length ? d.xs : Array.from({length:d.count},(_,i)=>d.tableStart+i*d.tableStep),trace,selected:d.selected};
+      coefficients:coefficientBindings(scope(d)),xs:d.xs.length ? d.xs : Array.from({length:d.count},(_,i)=>d.tableStart+i*d.tableStep),trace,selected:d.selected};
   }
   async function refresh(changingCoefficient = false, advancing = false) {
     const d = getDoc(),
@@ -798,7 +850,7 @@ export function createInstrumentGraph({
       // Worksheet rows have their own saved bindings. Only the live matrix
       // belongs to the current functions, table inputs and coefficients.
       const key = JSON.stringify([base, d.tableStart, d.tableStep, d.count, d.xs, d.derivatives,
-        d.coefficient, d.modifyCoefficients]);
+        coefficientBindings(scope(d))]);
       if (d.tableKey !== key) {
         invalidateTable();
         d.tableKey = key;
@@ -843,7 +895,9 @@ export function createInstrumentGraph({
         f.enabled && (/^\s*[xy]\s*(?:[<>≤≥]|=)/i.test(f.expression) ||
           /[\[{]|\by\d|\bA(?:x|y)?\b|\(\s*[a-z]\s*=/i.test(f.expression) ||
           /[\[{]|\by\d/i.test(f.xExpression || ""))))) {
-        explore=await call("graph.explore", exploreRequest(d));
+        const query = exploreRequest(d);
+        if (!Object.values(query.coefficients).every(Number.isFinite)) throw Error(t("graph.modifyRange"));
+        explore=await call("graph.explore", query);
         sample={curves:explore.curves};table=explore.table;tracePoint=explore.tracePoint;
       } else {
         const projected = active === "projected";
@@ -1009,7 +1063,7 @@ export function createInstrumentGraph({
     onTraceChange();
   }
   function coefficientAt(d, key) {
-    return key === "Δ" ? d.modifyStep : coefficientValue(d, key);
+    return key === "Δ" ? d.modifyStep : coefficientValue(scope(d), key);
   }
   function commitCoefficient(d, key, value) {
     d.modifyIssue = "";
@@ -1017,9 +1071,11 @@ export function createInstrumentGraph({
       d.modifyStep = value;
       render();
     } else {
-      // Keep the active binding set bounded when functions are replaced.
-      d.modifyCoefficients = { ...coefficientBindings(d), [key]:value };
-      if (key === "A") d.coefficient = value;
+      // Do not turn an untouched register into a local override.
+      const names = coefficientNames(d);
+      d.modifyCoefficients = Object.fromEntries(Object.entries({ ...d.modifyCoefficients, [key]:value })
+        .filter(([id]) => names.includes(id)));
+      d.coefficient = d.modifyCoefficients.A ?? 1;
       refresh(true);
     }
     onTraceChange();
@@ -1083,7 +1139,7 @@ export function createInstrumentGraph({
       render();
       onTraceChange();
     } else if (["left","right"].includes(key)) {
-      const current = coefficientValue(d, d.modifyKey);
+    const current = coefficientAt(d, d.modifyKey);
       const value = coefficientStep(current, d.modifyStep, delta);
       if (!Number.isFinite(value) || value === current) {
         d.modifyIssue = t("graph.modifyRange");
@@ -1102,6 +1158,10 @@ export function createInstrumentGraph({
       return true;
     }
     const d = getDoc();
+    if (d.error && d.issue && !d.loading) {
+      editIssue(d, false);
+      return true;
+    }
     if (modifying(d)) {
       finishModify(d);
       return true;
@@ -1599,6 +1659,70 @@ export function createInstrumentGraph({
     const group = input.closest(".ig-terms, .ig-window-bounds, .ig-window-steps");
     (group || field || input).after(error);
   }
+  // The calculator keys edit one highlighted formula at a time. Tapping a
+  // text field instead opens the native editor, with its own caret and normal
+  // whole-form submit. Keep the row independently of DOM focus on touch.
+  function bindFormulaRows(form, inputs, ensureRow) {
+    let current = null, editing = false;
+    const row = input => input?.dataset.graphField?.match(/^y(\d+)$/)?.[1];
+    const release = () => { current = null; };
+    form.addEventListener("pointerdown", release);
+    form.addEventListener("beforeinput", release);
+    form.addEventListener("focusin", e => { if (e.target !== current) release(); });
+
+    function highlight(input) {
+      current = input;
+      editing = false;
+      const mode = input.getAttribute("inputmode");
+      input.inputMode = "none";
+      input.focus({ preventScroll:true });
+      if (mode === null) input.removeAttribute("inputmode");
+      else input.setAttribute("inputmode", mode);
+      input.setSelectionRange(0, input.value.length);
+      input.scrollIntoView({ block:"nearest", inline:"nearest" });
+    }
+    function move(key, field) {
+      const input = field || current || inputs.get("y0");
+      const index = row(input);
+      if (index === undefined) return false;
+      if (key === "exe") {
+        if (current !== input) return false;
+        if (!editing) {
+          editing = true;
+          input.setSelectionRange(input.value.length, input.value.length);
+          return true;
+        }
+      } else if (key !== "down" && key !== "up") return false;
+      const next = Math.max(0, Math.min(INSTRUMENT_MAX_FUNCTIONS - 1,
+        Number(index) + (key === "up" ? -1 : 1)));
+      ensureRow(next);
+      highlight(inputs.get("y" + next));
+      return true;
+    }
+    form.addEventListener("keydown", e => {
+      if (e.defaultPrevented || e.isComposing || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (["ArrowUp", "ArrowDown"].includes(e.key) && move(e.key === "ArrowUp" ? "up" : "down", e.target))
+        e.preventDefault();
+    });
+    formulaEditors.set(form, {
+      move,
+      active: () => current,
+      begin(input, implicit, { text }) {
+        if (row(input) === undefined || (!implicit && current !== input)) return;
+        const highlighted = current === input
+          ? !editing && input.selectionStart === 0 && input.selectionEnd === input.value.length
+          : input.selectionStart === input.value.length;
+        if (highlighted) {
+          // A row highlight is not a user-selected operand. A fraction or
+          // function starts fresh here, while a native selection still wraps.
+          if (text.includes("□") && text.length <= input.maxLength) input.value = "";
+          else input.setSelectionRange(0, input.value.length);
+        }
+        current = input;
+        editing = true;
+      },
+    });
+  }
   function formView(host) {
     const d = getDoc(),
       form = igElement("form", "ig-form");
@@ -1688,6 +1812,7 @@ export function createInstrumentGraph({
     };
     const scalar = (value, key) => {
       const parsed = parseLocalizedFiniteNumber(value, locales.get(key) || getCurrentLocale());
+      if (kind === "window" && parsed.number === 0 && /[1-9]/.test(parsed.canonical.split(/[eE]/)[0])) return NaN;
       return parsed.ok && !parsed.empty ? parsed.number : NaN;
     };
     const num = k => scalar(inputs.get(k)?.value || "", k);
@@ -1846,6 +1971,13 @@ export function createInstrumentGraph({
       for (let i = 0; i < total; i++) appendRow(i);
       if (isSharedBank) field("region",t("bundle.region"),d.region,[["union","∪"],["intersection","∩"]]);
       if (app === "graph") {
+        const ensureRow = index => {
+          if (index !== total || index >= INSTRUMENT_MAX_FUNCTIONS) return;
+          appendRow(total, inputs.get("region").parentElement);
+          total++;
+          refreshNumbers();
+        };
+        if (host) bindFormulaRows(form, inputs, ensureRow);
         const linear = igElement("details", "ig-linear");
         linear.append(igElement("summary", "", "ax + by + c = 0"));
         const terms = igElement("div", "ig-terms");
@@ -1876,11 +2008,7 @@ export function createInstrumentGraph({
           while (index < total && (val("y" + index) || draft.has("review" + index))) index++;
           if (index === INSTRUMENT_MAX_FUNCTIONS) return rangeIssue(null, "graph.linesFull");
           clearIssue();
-          if (index === total) {
-            appendRow(total, inputs.get("region").parentElement);
-            total++;
-            refreshNumbers();
-          }
+          ensureRow(index);
           const fields = {
             relation: b ? "y=" : "x=", type: "rect", enabled: "yes",
             y: igLinearExpression(a, b, c),
@@ -2166,12 +2294,21 @@ export function createInstrumentGraph({
         return;
       }
       let next = "graph";
+      const resolved = new Map();
+      const windowAttempt = kind === "window" ? ++validation : 0;
       for (const [key, input] of inputs) {
         if (input.tagName === "SELECT" || kind === "functions" || kind === "sketchText") continue;
         if (["params","fixed","xs"].includes(key)) continue;
         if (["xScale","yScale","parameterPitch"].includes(key) && val(key) === "") continue;
         if (kind === "dynamic" && input.closest(".ig-field").hidden) continue;
-        if (!Number.isFinite(num(key))) {
+        let value = num(key);
+        if (kind === "window" && !Number.isFinite(value) && val(key)) {
+          const raw = input.value, angle = d.angleUnit, locale = getCurrentLocale();
+          value = await windowExpression(raw, locales.get(key) || locale, angle);
+          if (validation !== windowAttempt || !lcd?.contains(form) || !form.isConnected || !isToolActive() ||
+              d !== getDoc() || angle !== d.angleUnit || locale !== getCurrentLocale() || input.value !== raw) return;
+        }
+        if (!Number.isFinite(value)) {
           if (kind === "dynamic") return rangeIssue(key, "error.invalidNumber");
           if (kind === "window") return rangeIssue(key, Object.hasOwn(d.window, key)
             ? "graph.errorInvalidBounds" : "graph.windowStep");
@@ -2180,6 +2317,7 @@ export function createInstrumentGraph({
           input.setCustomValidity("");
           return;
         }
+        if (kind === "window") resolved.set(key, value);
       }
       if (kind === "functions") {
         const isSharedBank = app === "graph" || app === "dynamic";
@@ -2231,8 +2369,8 @@ export function createInstrumentGraph({
         while (d.functions.length <= slot)
           d.functions.push({ id: "f"+(d.functions.length+1), expression:"", enabled:false });
         d.functions[slot] = {
-          ...src, id:"f"+(slot+1), expression:substituteCoefficients(d,src.expression),
-          ...(src.xExpression ? { xExpression:substituteCoefficients(d,src.xExpression,src.expression) } : {}),
+          ...src, id:"f"+(slot+1), expression:substituteCoefficients(scope(d),src.expression),
+          ...(src.xExpression ? { xExpression:substituteCoefficients(scope(d),src.xExpression,src.expression) } : {}),
         };
         syncSharedFunctions(d.functions,app);
       } else if (kind === "modifySetup") {
@@ -2290,7 +2428,7 @@ export function createInstrumentGraph({
         Object.assign(d, candidate);
         if (sample) firstSweep.set(d, { key, sample });
       } else if (kind === "window") {
-        const win = Object.fromEntries(Object.keys(d.window).map((k) => [k,num(k)]));
+        const win = Object.fromEntries(Object.keys(d.window).map(k => [k,resolved.get(k)]));
         for (const axis of ["x","y"]) {
           const lo = win[axis+"Min"], hi = win[axis+"Max"];
           if (hi <= lo) return rangeIssue(axis+"Max", "graph.windowOrder");
@@ -2298,8 +2436,8 @@ export function createInstrumentGraph({
         }
         const scales = {};
         for (const k of ["xScale","yScale","parameterPitch"]) if (val(k)) {
-          if (!(num(k) > 0)) return rangeIssue(k, "graph.windowStep");
-          scales[k] = num(k);
+          if (!(resolved.get(k) > 0)) return rangeIssue(k, "graph.windowStep");
+          scales[k] = resolved.get(k);
         }
         if (Object.keys(win).some(k => win[k] !== d.window[k])) rememberWindow(d);
         // Back can have refreshed the edited function at the previous range.
@@ -2459,7 +2597,9 @@ export function createInstrumentGraph({
       // Retain input drafts, caret and scroll position during asynchronous sample delivery.
       const formTab = ["functions", "parameters", "type", "form"].includes(tab);
       const marker = app + ":" + tab + ":" + (currentForm || "");
-      if (!formTab || lcd.dataset.graphForm !== marker || !lcd.querySelector("form")) {
+      // Other apps reuse the same LCD host and mount their own forms there.
+      // Only an existing graph form can retain this editor’s caret and draft.
+      if (!formTab || lcd.dataset.graphForm !== marker || !lcd.querySelector("form.ig-form")) {
         lcd.replaceChildren();
         lcd.dataset.graphForm = formTab ? marker : "";
         if (formTab) formView(lcd);
@@ -2749,12 +2889,16 @@ export function createInstrumentGraph({
     } else {
       entries.push(action(t("graph.zoomIn"), () => zoom(0.75)), action(t("graph.zoomOut"), () => zoom(4 / 3)));
     }
+    // Select the current unit's full turn only on an explicit preset
+    // request. Changing the unit must leave a manually chosen view alone.
+    const turn = igTurn(active.angleUnit);
     entries.push({ label:t("graph.presetsLabel"), items: [
       action(t("g3.reset"),()=>{applyZoom(active, igDocument(id).window);}),
-      ...[[-10,10,-10,10],[-1,1,-1,1],[-2*Math.PI,2*Math.PI,-1.5,1.5]].map(([xMin,xMax,yMin,yMax]) =>
-        action("["+igNumber(xMin)+", "+igNumber(xMax)+"] × ["+igNumber(yMin)+", "+igNumber(yMax)+"]", () => {
-          applyZoom(active, {xMin,xMax,yMin,yMax});
-        })),
+      ...[[-10,10,-10,10],[-1,1,-1,1],[-turn,turn,-1.5,1.5,"sin · " + active.angleUnit.toUpperCase() + " "]]
+        .map(([xMin,xMax,yMin,yMax,prefix = ""]) =>
+          action(prefix+"["+igNumber(xMin)+", "+igNumber(xMax)+"] × ["+igNumber(yMin)+", "+igNumber(yMax)+"]", () => {
+            applyZoom(active, {xMin,xMax,yMin,yMax});
+          })),
       previous,
     ] });
     if (["projected", "graph"].includes(id))
@@ -2768,9 +2912,19 @@ export function createInstrumentGraph({
     if (id === "graph" || id === "conic") {
       const d=getDoc();
       if (id === "graph") {
-        entries.push(action(t("graph.copySlot"), () => edit("copySlot")));
+        if (Object.values(coefficientBindings(scope(d))).every(Number.isFinite))
+          entries.push(action(t("graph.copySlot"), () => edit("copySlot")));
         entries.push(action(t("bundle.modify"), () => modifyTool(false)));
         entries.push(action("Δ " + t("bundle.modify"), () => modifyTool(true)));
+        const overrides = Object.keys(d.modifyCoefficients);
+        if (tab === "graph" && overrides.length)
+          entries.push(action(t("db.resetAll") + " · " + overrides.join(", "), () => {
+            d.modifyCoefficients = {};
+            d.coefficient = 1;
+            clearTracePins(d);
+            refresh(true);
+            onTraceChange();
+          }));
       } else entries.push(action(t("bundle.modify"),()=>edit("conic")));
       entries.push({label:t("bundle.sketch"),items:[
         ...sketchModes.filter(mode=> id === "graph" || !["tangent","normal","inverse"].includes(mode)).map(mode=>action(t("bundle."+mode),()=>{
@@ -2989,9 +3143,11 @@ export function createInstrumentGraph({
     }
     const form = lcd?.querySelector("form");
     if (form) {
+      // A touch on the keypad can move focus out of the LCD before EXE.
+      const field = form.contains(document.activeElement) ? document.activeElement
+        : form.contains(previous) ? previous : null;
+      if (formulaEditors.get(form)?.move(key, field)) return true;
       if (key === "ok" || key === "exe") {
-        // A touch on the keypad can move focus out of the LCD before EXE.
-        const field = form.contains(document.activeElement) ? document.activeElement : previous;
         if (form.contains(field) && field.matches(".ig-linear[open] :is(input, button)"))
           field.closest("details").querySelector("button").click();
         else form.requestSubmit();
@@ -3170,7 +3326,8 @@ export function createInstrumentGraph({
     }
     return { documents, sharedFunctions, app, form: currentForm };
   }
-  function restoreSession(snapshot) {
+  function restoreSession(snapshot, symbols = []) {
+    assigned = assignedCoefficients(symbols);
     if (!snapshot?.documents || typeof snapshot.documents !== "object") return;
     const ids = ["graph", "dynamic", "conic", "projected"];
     const forms = [
@@ -3220,7 +3377,7 @@ export function createInstrumentGraph({
         !(s.window.xMin < s.window.xMax && s.window.yMin < s.window.yMax)
       )
         continue;
-      const d = igDocument(id, sharedFunctions);
+      const d = igDocument(id, sharedFunctions, defaultAngle());
       if (Array.isArray(s.xs) && s.xs.length <= 200 && s.xs.every(Number.isFinite)) d.xs = s.xs;
       d.derivatives = s.derivatives === true;
       d.scales = Object.fromEntries(Object.entries(s.scales || {}).filter(([k,v]) =>
@@ -3324,7 +3481,7 @@ export function createInstrumentGraph({
       ...(app === "graph" || app === "dynamic" ? { region: d.region } : {}),
       xs:d.xs, derivatives:d.derivatives, conicModel:d.conicModel, conicParams:d.conicParams,
       fixedCoefficients:d.fixedCoefficients, scales:d.scales,
-      modifyCoefficients:app === "graph" ? coefficientBindings(d) : d.modifyCoefficients,
+      modifyCoefficients:app === "graph" ? coefficientBindings(scope(d)) : d.modifyCoefficients,
       ...(app === "graph" ? { modifyStep:d.modifyStep } : {}),
       parameter: { ...d.parameter },
       frame: d.frame,
@@ -3380,20 +3537,23 @@ export function createInstrumentGraph({
     return true;
   }
   return {
-    captureSession, restoreSession, restyle, preview,
+    captureSession, restoreSession, setVariables, restyle, preview,
+    // History may restore a plot in a different unit. Display the unit
+    // actually used by that plot without changing Calculate's preference.
+    angleUnit: id => docs.get(id)?.angleUnit ?? defaultAngle(),
     functionBank() {
       const d = docs.get("graph");
       return {
         functions: sharedFunctions.map(functionWire),
-        angleUnit: d?.angleUnit ?? "rad",
+        angleUnit: d?.angleUnit ?? defaultAngle(),
         coefficient: d?.coefficient ?? 1,
-        modifyCoefficients: { ...d?.modifyCoefficients },
+        modifyCoefficients: scope(d).modifyCoefficients,
       };
     },
     isDrawingTable: () => app === "graph" && !!getDoc().loading && getDoc().loading === pending,
     storeRegression(slot, expression, sine) {
       if (!Number.isInteger(slot) || slot < 1 || slot > INSTRUMENT_MAX_FUNCTIONS || !expression) return false;
-      const d = docs.get("graph") ?? igDocument("graph", sharedFunctions);
+      const d = docs.get("graph") ?? igDocument("graph", sharedFunctions, defaultAngle());
       const i = slot - 1;
       if (d.functions[i]?.expression || d.drafts.get("functions")?.get("y" + i)) return false;
       // Fitted phase and frequency use radians. Convert the argument for this graph's angle unit.
@@ -3458,18 +3618,20 @@ export function createInstrumentGraph({
       observer?.disconnect();
     },
     move,
-    functionField(previous) {
+    functionField(previous, forKeypadEdit = false) {
       if (tab !== "functions" || app === "conic") return null;
       const form = lcd?.querySelector("form.ig-form");
       if (!form) return null;
       const focused = document.activeElement;
       const field = form.contains(focused) && focused.matches("input,select") ? focused : previous;
       const name = form.contains(field) ? field?.dataset.graphField : "";
-      if (name && field.tagName === "INPUT" && !field.closest("details:not([open]), [hidden]"))
-        return field;
+      const editor = formulaEditors.get(form);
       // A closed details panel must never receive an invisible keystroke.
       const row = name?.match(/^(?:type|relation|x|y)(\d+)$/)?.[1] ?? "0";
-      return form.querySelector('[data-graph-field="y'+row+'"]');
+      const input = name && field.tagName === "INPUT" && !field.closest("details:not([open]), [hidden]")
+        ? field : (!name && editor?.active()) || form.querySelector('[data-graph-field="y'+row+'"]');
+      if (forKeypadEdit) editor?.begin(input, !name, forKeypadEdit);
+      return input;
     },
     refreshLocale,
     startTraceEntry,

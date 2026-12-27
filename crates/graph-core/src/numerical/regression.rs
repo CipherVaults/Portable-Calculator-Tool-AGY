@@ -1,9 +1,24 @@
 //! Paired summaries and least-squares fits. Fit on centered/scaled abscissae
-//! with reorthogonalized QR, then transform coefficients back to input units.
+//! by direct projection for a line and reorthogonalized QR for other models.
 use super::{
     domain, finite, summary_weighted, QuartileMode, Result, ShiftedMoments, SumAccumulator, Summary,
 };
 use serde::{Deserialize, Serialize};
+
+// Keep the compact calculator and the weighted workbench consistent. A
+// logarithmic predictor does not change the units of the response.
+pub(super) fn fit_notes(log_x: bool, log_y: bool) -> &'static [&'static str] {
+    const RANGE: &str = "Predictions outside the observed range extrapolate.";
+    const LOG_X: &str = "The predictor is ln(x).";
+    const LOG_Y: &str = "Least squares minimizes squared errors in ln(y). Predictions and residuals use the original units of y.";
+    match (log_x, log_y) {
+        (false, false) => &[RANGE],
+        (true, false) => &[RANGE, LOG_X],
+        (false, true) => &[RANGE, LOG_Y],
+        (true, true) => &[RANGE, LOG_X, LOG_Y],
+    }
+}
+
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Model {
@@ -328,7 +343,7 @@ pub fn fit(model: Model, x: Vec<f64>, y: Vec<f64>, forecast_at: Option<f64>) -> 
             r_squared_scale: "original",
             assurance: crate::assurance::Assurance::new(
                 "centeredScaledLeastSquares",
-                &["Predictions outside the observed range extrapolate."],
+                fit_notes(false, false),
             ),
         });
     }
@@ -402,7 +417,7 @@ pub fn fit(model: Model, x: Vec<f64>, y: Vec<f64>, forecast_at: Option<f64>) -> 
         r_squared_scale: "original",
         assurance: crate::assurance::Assurance::new(
             "centeredScaledLeastSquares",
-            &["Transformed fits minimize errors on the transformed scale."],
+            fit_notes(log_x, log_y),
         ),
     })
 }

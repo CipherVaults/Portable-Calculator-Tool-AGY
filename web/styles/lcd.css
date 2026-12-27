@@ -387,9 +387,94 @@
   opacity: 0;
   pointer-events: none;
 }
+/* Calculate is one continuous sheet. Use the LCD's own type scale,
+   palette and viewport even when the application uses another theme. */
 #sciWorksheet {
-  padding: 0.55em 0.7em;
+  padding: 0.18em 0.45em;
+  direction: ltr;
+  text-align: left;
+  overflow-anchor: none;
 }
+#sciWorksheet .lcd-live {
+  position: relative;
+}
+#sciWorksheet [data-lcd-line],
+#sciWorksheet button[data-lcd-cursor] {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 1.18em;
+  margin: 0;
+  padding: 0.035em 0.1em;
+  border-radius: 0;
+  font: 1.36em/1.12 Cambria, "Times New Roman", serif;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  direction: ltr;
+  unicode-bidi: isolate-override;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#sciWorksheet [data-lcd-line] .book-row {
+  direction: ltr;
+  unicode-bidi: isolate-override;
+}
+#sciWorksheet [data-lcd-line="answer"] {
+  color: var(--hw-lcd-accent);
+  text-align: right;
+}
+#sciWorksheet [data-lcd-line][data-long],
+#sciWorksheet #sciDisplay[data-list] {
+  font-size: 1.12em;
+}
+#sciWorksheet [data-lcd-line]:is([data-lcd-selected], :focus-visible) {
+  color: var(--face-strip-ink);
+  background: var(--face-strip);
+  outline-offset: -2px;
+}
+#sciWorksheet[data-lcd-settled] .book-lane.is-current {
+  outline: none;
+  background: transparent;
+}
+#sciWorksheet button[data-lcd-line] {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+#sciWorksheet[data-lcd-settled] #sciExprInput {
+  /* Keep native typing, IME, paste and Undo attached to the same field.
+     The editable source returns when the user moves its caret. */
+  position: absolute;
+  inset: 0 auto auto 0;
+  margin: 0;
+  padding: 0;
+  block-size: 1px;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+#sciWorksheet[data-lcd-empty] .lcd-expression,
+#sciWorksheet button[data-lcd-cursor][hidden] { display: none; }
+#sciWorksheet button[data-lcd-cursor]::before {
+  content: "";
+  display: inline-block;
+  inline-size: 0.56em;
+  block-size: 0.88em;
+  vertical-align: -0.09em;
+  border: 1px solid currentColor;
+}
+#sciWorksheet[data-lcd-browsing] button[data-lcd-cursor]::before { visibility: hidden; }
+#sciWorksheet button[data-lcd-cursor]:focus-visible { outline-offset: -2px; }
+#sciDisplay[data-lcd-rounded]::before { content: "≈ "; }
+#sciWorksheet #sciMoreDigits {
+  display: block;
+  padding: 0.18em 0.3em;
+  margin-inline-start: auto;
+  color: var(--hw-lcd-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+#sciWorksheet #sciMoreDigits[hidden] { display: none; }
 #sciNatural,
 #sciExactDisplay {
   font:
@@ -665,6 +750,10 @@
 #sciLcdViewport .sci-form-controls * {
   font: inherit;
 }
+/* Native menus follow the light LCD, even under a dark outer shell. */
+#sciLcdViewport select {
+  color-scheme: light;
+}
 #sciLcdViewport input,
 #sciLcdViewport select {
   box-shadow: none;
@@ -724,6 +813,26 @@
 #sciLcdViewport #sci-matrix-rowText:focus-visible {
   outline: 2px solid var(--lcd-active-ink);
   outline-offset: -2px;
+}
+#sciLcdViewport .sci-equation-hint {
+  display: flex;
+  gap: .25em .6em;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+#sciLcdViewport :is(#sci-equation-example, #sci-matrix-example) {
+  padding: .25em .4em;
+  text-decoration: underline;
+  color: var(--hw-lcd-accent);
+}
+#sciLcdViewport :is(#sci-equation-example, #sci-matrix-example):disabled { visibility: hidden; }
+#sciLcdViewport [data-coefficient-active] {
+  border-color: var(--lcd-active-ink);
+  box-shadow: inset 0 0 0 1px var(--lcd-active-ink);
+}
+#sciLcdViewport .sci-workform:has(#sci-equation-action) .sci-matrix-input-row {
+  align-items: center;
 }
 #sciLcdViewport .sci-matrix-input {
   overflow-x: auto;
@@ -862,6 +971,23 @@
   font-weight: 700;
   white-space: nowrap;
 }
+/* The line for a cell being typed, below the grid. Empty the rest of the time. */
+.sheet-entry .lcd-field {
+  grid-template-columns: auto minmax(0, 1fr);
+  padding: .16em .4em;
+  border-block-start: 1px solid var(--face-screen-lip);
+}
+.sheet-output .lcd-error:not(:empty) {
+  padding: .1em .4em;
+  overflow-wrap: anywhere;
+}
+/* What a copy, paste or fill is about to do, below the grid. */
+.sheet-aim {
+  border-block-start: 1px solid var(--face-screen-lip);
+}
+.sheet-lost {
+  text-align: start;
+}
 .sheet-context {
   padding: .22em .4em;
   overflow-wrap: anywhere;
@@ -887,6 +1013,25 @@
 #sciLcdViewport .book-stats {
   padding: 0.45em;
   margin: 0;
+}
+/* A compact LCD has room for one complete label/value pair per row.
+   Keep mathematical labels intact and align the numbers without cutting
+   off a long result. The wide companion retains its two-pair layout. */
+#sciLcdViewport .book-stats {
+  inline-size: 100%;
+  box-sizing: border-box;
+  grid-template-columns: max-content minmax(0, 1fr);
+  row-gap: .1em;
+}
+#sciLcdViewport .book-stats dt {
+  white-space: nowrap;
+}
+#sciLcdViewport .book-stats dd {
+  min-inline-size: 0;
+  text-align: end;
+  direction: ltr;
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
 }
 .lcd-stat-plot {
   display: block;
@@ -1012,6 +1157,18 @@
 .financial-form select {
   min-inline-size: 0;
   inline-size: 100%;
+}
+.financial-form input[aria-invalid] { outline: 2px solid currentColor; outline-offset: -2px; }
+.financial-field {
+  display: grid;
+  gap: 0.2em;
+  align-content: start;
+}
+.financial-note {
+  justify-self: end;
+  margin: 0;
+  font-size: 0.8em;
+  overflow-wrap: anywhere;
 }
 .financial-results {
   overflow: auto;
@@ -1419,6 +1576,27 @@
 .stat-reading > span { margin-inline-end: auto; }
 .stat-reading output, .stat-equation, .stat-stored-expression { font-family: var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .stat-error { font-weight: 700; }
+.stat-type, .stat-setup {display:grid; grid-template-columns:minmax(0,1fr); gap:.24em; min-inline-size:0;}
+.stat-type button {text-align:start; white-space:normal; overflow-wrap:anywhere;}
+.stat-type strong, .stat-summary > strong {border-block-end:1px solid; padding-block-end:.12em;}
+#sciLcdViewport .stat-type button {padding:.22em .4em; line-height:1.2; min-block-size:1.8em;}
+.stat-lcd .stat-type {font-size:1.08em;}
+#sciLcdViewport .stat-type button[aria-current="true"] {color:var(--hw-lcd-bg); background:var(--hw-lcd-fg); box-shadow:none;}
+#sciLcdViewport .stat-setup [data-stat-action="run"] {justify-self:end; border:1px solid; border-radius:1em; padding:.12em .82em;}
+#sciLcdViewport .stat-setup .stat-field:focus-within {
+  color:var(--hw-lcd-bg); background:var(--hw-lcd-fg); padding-inline-start:.3em;
+}
+.stat-companion .stat-type {max-inline-size:32rem; gap:.5em;}
+.stat-companion .stat-type button {padding:.6em .8em;}
+.stat-companion .stat-setup, .stat-companion .stat-summary {max-inline-size:46rem; gap:.5em;}
+.stat-setup .stat-field {grid-template-columns:minmax(0,35%) minmax(0,1fr); align-items:center; gap:.35em;}
+.stat-setup .stat-field > span {overflow-wrap:anywhere;}
+.stat-setup .stat-field select {min-inline-size:0; max-inline-size:100%;}
+.stat-setup [data-stat-action="procedure"] {text-align:start; overflow-wrap:anywhere; white-space:normal;}
+.stat-summary .stat-reading {display:grid; grid-template-columns:minmax(0,auto) minmax(0,1fr); align-items:baseline;}
+.stat-summary .stat-reading output {text-align:end;}
+.stat-lcd .stat-summary {gap:.18em; line-height:1.25; font-size:1.09em;}
+.stat-lcd .stat-summary .stat-reading {border-color:color-mix(in srgb, currentColor 16%, transparent);}
 .stat-plot {
   display:block; inline-size:100%; max-block-size:27rem; direction:ltr;
   background:var(--graph-paper-bg); color:var(--graph-paper-axis); border:1px solid var(--graph-paper-border);

@@ -95,6 +95,64 @@ export async function verifyGraphRows(browser, server, languages = ["en", "ar", 
       await preferLastApp(page);
       await key("home");
       await press(page.locator("#sciHomeGrid [data-app=graph]"));
+      // A round trip via a different form must restore the unpublished draft.
+      await key("prev");
+      // Two equations entered entirely on the keypad. Row confirmation is
+      // separate from Next → View Window, even when the key stole focus.
+      const current = async name => {
+        assert.equal(await page.evaluate(() => document.activeElement.dataset.graphField), name, lang);
+        assert.equal(await control("xMin").count(), 0, lang);
+      };
+      const enterPair = async () => {
+        for (const id of ["var-x", "square", "minus", "1", "exe"]) await key(id);
+        await current("y1");
+        assert.equal(await control("y0").inputValue(), "x^2-1", lang);
+        await key("var-x");
+        await key("exe");
+        await current("y2");
+        assert.equal(await control("y1").inputValue(), "x", lang);
+      };
+      await enterPair();
+      await key("up");
+      await key("up");
+      await current("y0");
+      await key("ac");
+      await enterPair();
+      await key("next");
+      await lcd.locator(".ig-window[data-review]").waitFor();
+      assert.equal((await control("xMin").inputValue()).includes("x"), false, lang);
+      await key("ok");
+      await plot();
+      await key("prev");
+      await key("down");
+      await current("y1");
+      assert.equal(await control("y0").inputValue(), "x^2-1", lang);
+      assert.equal(await control("y1").inputValue(), "x", lang);
+      await key("down");
+      await current("y2");
+      await key("up");
+      await current("y1");
+      await control("y1").press("ArrowUp");
+      await current("y0");
+      await control("y0").press("ArrowDown");
+      await current("y1");
+      // A row highlight replaces the formula. A deliberately selected
+      // operand inside a text field still belongs inside the new template.
+      for (const id of ["fraction", "1", "down", "var-x"]) await key(id);
+      assert.equal(await control("y1").inputValue(), "((1)/(x))", lang);
+      await key("up");
+      for (const id of ["2", "cos", "var-x", "close", "plus", "1"]) await key(id);
+      assert.equal(await control("y0").inputValue(), "2cos(x)+1", lang);
+      await control("y0").fill("x^2+23");
+      for (const app of ["equation", "distribution", "matrix"]) {
+        await key("home");
+        await press(page.locator("#sciHomeGrid [data-app=" + app + "]"));
+        await lcd.locator("#sci-" + app + "-action").waitFor();
+        await key("home");
+        await press(page.locator("#sciHomeGrid [data-app=graph]"));
+        assert.equal(await lcd.locator(".sci-workform").count(), 0, lang + " via " + app);
+        assert.equal(await control("y0").inputValue(), "x^2+23", lang + " via " + app);
+      }
       await edit({y0:"x+1", y1:"2*x", color0:"5", line0:"dotted", color1:"4", line1:"dashed"});
       const original = await strokes();
       await edit({y2:"1-x", color2:"1", line2:"solid"});

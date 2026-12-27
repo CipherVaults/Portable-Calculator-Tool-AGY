@@ -114,6 +114,16 @@ function instrumentRegisterBank(bank) {
       (kind === "vct" ? value.every(cell) : value.every(row => Array.isArray(row) && row.length === value[0]?.length &&
         row.length > 0 && row.length <= 16 && row.every(cell)))));
 }
+function instrumentArrayNames(names) {
+  return names === undefined || (Array.isArray(names) && names.length <= 54 &&
+    names.every(s => typeof s === "string" && /^(?:mat|vct)\.(?:[A-Z]|Ans)$/.test(s)));
+}
+const instrumentListId = id => typeof id === "string" && /^(?:[1-9]|1[0-9]|2[0-6]|Ans)$/.test(id);
+function instrumentLists(lists) {
+  return lists === undefined || (instrumentSessionOwn(lists) && Object.entries(lists).every(
+    ([id, values]) => instrumentListId(id) && Array.isArray(values) &&
+      values.length <= 999 && values.every(instrumentSessionNumber)));
+}
 function instrumentWorksheet(v) {
   return (
     Array.isArray(v) &&
@@ -129,6 +139,12 @@ function instrumentWorksheet(v) {
         instrumentSessionText(row.special, 65536) &&
         (row.exact === null || instrumentSessionText(row.exact)) &&
         instrumentBindings(row.bindings) &&
+        (row.readArrays === undefined || instrumentRegisterBank(row.readArrays)) &&
+        instrumentArrayNames(row.arrayWrites) && instrumentArrayNames(row.manualArrays) &&
+        instrumentLists(row.readLists) &&
+        (row.destination == null || (instrumentListId(row.destination) && row.destination !== "Ans")) &&
+        (row.manualLists === undefined || (Array.isArray(row.manualLists) &&
+          row.manualLists.length <= 27 && row.manualLists.every(instrumentListId))) &&
         (row.functionGraph === undefined || validFunctionRecall(row.functionGraph)) &&
         validNumberedSeries(row.series) && validNumberedSeries(row.nextSeries) &&
         instrumentSeed(row.seed) &&
@@ -157,17 +173,7 @@ export function isInstrumentSessionDocument(s) {
     (s.statLab?.numberLocales !== undefined && !instrumentNumberLocales(s.statLab)) ||
     !validNumberedSeries(s.series) ||
     (s.seed !== undefined && !instrumentSeed(s.seed)) ||
-    (s.lists !== undefined &&
-      !(
-        instrumentSessionOwn(s.lists) &&
-        Object.entries(s.lists).every(
-          ([id, values]) =>
-            /^(?:[1-9]|1[0-9]|2[0-6]|Ans)$/.test(id) &&
-            Array.isArray(values) &&
-            values.length <= 999 &&
-            values.every(instrumentSessionNumber),
-        )
-      ))
+    !instrumentLists(s.lists)
   )
     return false;
   const c = s.calculator,

@@ -57,7 +57,7 @@ export function textbookExpression(source, editable = false) {
   if (raw.length > 2048) return bookText(raw);
   const normalized = raw.replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-");
   const matches = Array.from(
-    normalized.matchAll(/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[a-zA-Z_]+\d*|[^\s]/gu),
+    normalized.matchAll(/(?:List\s+(?:\d+|Ans)|(?:Mat|Vct)\s+(?:[A-Z]|Ans))\b|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[a-zA-Z_]+\d*|[^\s]/giu),
   );
   const tokens = matches.map((match) => match[0]);
   // Bound parser recursion and DOM growth even on pasted, unvalidated input.
@@ -286,7 +286,7 @@ export function textbookExpression(source, editable = false) {
 
 // Round the coefficient as decimal digits. Only the bounded exponent and
 // digit counts are converted to machine numbers.
-export function textbookDecimal(value, mode, { fixDigits = 6, sciDigits = 10, norm = 1 } = {}) {
+export function textbookDecimal(value, mode, { fixDigits = 6, sciDigits = 10, norm = 1, normDigits, engStep = 0 } = {}) {
   const source = String(value);
   const match = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(source);
   if (!match) return source;
@@ -307,6 +307,13 @@ export function textbookDecimal(value, mode, { fixDigits = 6, sciDigits = 10, no
   }
   const decimal = (coefficient, point) => point <= 0 ? "0." + "0".repeat(-point) + coefficient :
     coefficient.padEnd(point, "0").slice(0, point) + (coefficient.length > point ? "." + coefficient.slice(point) : "");
+  // Optional LCD preview. Never route decimal34 through Number, including
+  // when rounding carries into a new exponent or a NORM display boundary.
+  if (mode === "NORM" && normDigits === 10 && digits.length > normDigits) {
+    const rounded = roundAt(normDigits);
+    if (rounded.length > normDigits) exponent++;
+    digits = rounded.replace(/0+$/, "");
+  }
   if (mode === "NORM" && exponent < 10 && exponent >= (norm === 2 ? -9 : -2))
     return (digits === "0" ? "" : sign) + decimal(digits, exponent + 1);
   if (mode === "FIX" && exponent < 80) {
@@ -321,7 +328,10 @@ export function textbookDecimal(value, mode, { fixDigits = 6, sciDigits = 10, no
     if (rounded.length > sciDigits) exponent++;
     digits = rounded.slice(0, sciDigits);
   }
-  const scale = mode === "ENG" ? Math.floor(exponent / 3) * 3 : exponent;
+  // Move the decimal point without re-parsing a rounded mantissa. Bound
+  // padding to the same order as a Decimal34 coefficient even for bad input.
+  const shift = Number.isInteger(engStep) && Math.abs(engStep) <= 10 && first >= 0 ? engStep : 0;
+  const scale = mode === "ENG" ? (Math.floor(exponent / 3) - shift) * 3 : exponent;
   return (first < 0 ? "" : sign) + decimal(digits, exponent - scale + 1) + " × 10^" + scale;
 }
 

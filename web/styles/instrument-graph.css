@@ -15,8 +15,25 @@
 .worksheet-chart { display: block; inline-size: 100%; block-size: auto; aspect-ratio: 5 / 2; }
 .prob-chart { display: block; inline-size: 100%; block-size: auto; aspect-ratio: 160 / 49; }
 .prob-export { justify-content: start; flex-wrap: wrap; }
-.prob-export .lcd-field { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4em; }
-.prob-export output { flex-basis: 100%; line-height: 1.4; }
+.prob-list-review, .prob-list-review .lcd-field > span, .prob-export button {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.prob-list-review .lcd-field select { min-inline-size: 0; max-inline-size: 100%; }
+.prob-list-review output, .prob-notice { line-height: 1.3; overflow-wrap: anywhere; }
+#sciLcdViewport .prob-chart { aspect-ratio: 160 / 39; }
+#sciLcdViewport .prob-results { gap: .15em; }
+#sciLcdViewport .prob-frequencies summary { padding-block: .12em; }
+#sciLcdViewport .prob-list-review { padding-inline: .48em; }
+#sciLcdViewport .prob-list-review output { line-height: 1.22; }
+#sciLcdViewport .prob-export button {
+  border: 1px solid var(--graph-paper-grid-major);
+  flex: 1 1 auto;
+  padding: .2em .45em;
+  line-height: 1.2;
+}
+#sciLcdViewport .prob-notice { display: block; padding: .25em .48em; }
+#sciWbSolverPane .prob-list-review .lcd-field select { padding: .4rem .65rem; }
 .prob-results > *, .prob-parameters > *, .prob-parameters .lcd-field > * { min-inline-size: 0; }
 .prob-parameters .lcd-field > span, .prob-note, .prob-heading { overflow-wrap: anywhere; }
 .prob-parameters .lcd-field > span:lang(ko), .prob-note:lang(ko) { word-break: keep-all; }

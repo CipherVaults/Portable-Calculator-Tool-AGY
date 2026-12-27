@@ -856,6 +856,7 @@ async function auxiliaryCases({ observe, open, tab, field, key, loc, read, page 
       async () => {
         await open("inequality");
         await tab("coefficients");
+        await field("[data-field=model]", "polynomial");
         await field("[data-field=coefficients]", values);
         await field("[data-field=relation]", rel);
         await key("exe");
@@ -867,6 +868,7 @@ async function auxiliaryCases({ observe, open, tab, field, key, loc, read, page 
     await open("base");
     await tab("parameters");
     await field("[data-field=radix]", "hex");
+    await field("[data-field=width]", "word");
     await field("[data-field=a]", "AA");
     await field("[data-field=b]", "F");
     await field("[data-field=op]", "xor");

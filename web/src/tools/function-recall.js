@@ -52,6 +52,7 @@ function captureFunctions(source, bank) {
   const functions = Array.from(slots.values());
   const coefficients = coefficientBindings({ ...bank, functions });
   if (Object.keys(coefficients).length > 5) throw Error(t("graph.modifyGuide"));
+  if (!Object.values(coefficients).every(Number.isFinite)) throw Error(t("graph.modifyRange"));
   return { functions, coefficients, angleUnit:bank.angleUnit };
 }
 

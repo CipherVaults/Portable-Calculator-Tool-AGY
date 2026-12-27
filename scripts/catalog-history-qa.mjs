@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { buildExportBundle, validateImportBundle } from "../web/src/storage-core.js";
+import { verifyCatalogConversions } from "./catalog-units-qa.mjs";
 import { I18N_CATALOGS } from "../web/src/i18n-catalogs.js";
 import {
   isCatalogHistory, rememberCatalogInput, orderedCatalogHistory,
@@ -29,12 +30,16 @@ async function verifyCatalogBundle(document) {
   })));
   assert((await roundTrip(undefined)).ok, "Older projects can omit history");
   assert((await roundTrip(document.catalogHistory)).ok, "Pins survive export and import");
+  const units = [{ token: "25.4[cm]→[in]", pinned: false }, { token: "[m]→[cm]", pinned: true }];
+  assert((await roundTrip(units)).ok);
+  assert.equal((await roundTrip([{ token: "[m]→[kg]", pinned: true }])).code, "invalid_scientific_session");
   const bad = await roundTrip([{ token: "sin(35)", pinned: false }]);
   assert.equal(bad.code, "invalid_scientific_session");
 }
 
 export async function verifyCatalogHistory(browser, server) {
   checkCatalogStorage();
+  await verifyCatalogConversions(browser, server);
   for (const lang of ["ja", "zh-Hans", "ko", "ar"]) {
     const page = await browser.newPage({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
     const errors = [];

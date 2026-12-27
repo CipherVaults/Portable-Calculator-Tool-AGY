@@ -280,7 +280,10 @@ export async function verifyAnswerRegisters(browser, server, locales = ["en", "f
       await run("recall", "Z", "A", "sci.emptyRegister");
       // An unfinished B does not prevent saving A. Conversely a selected B
       // must stay selected if recall rebuilds the page at another size.
-      await fill({ A00: "17", B00: "" });
+      await fill({ A00: "17", A01: "", B00: "" });
+      await run("store", "P", "A", "sci.rowError");
+      await run("recall", "P", "A", "sci.emptyRegister");
+      await fill({ A01: "0", A10: "0", A11: "1" });
       await run("store", "P", "A");
       await choose("size", 3);
       await run("recall", "P", "B");
@@ -396,6 +399,9 @@ export async function verifyAnswerRegisters(browser, server, locales = ["en", "f
         // the last column of Mat Ans into a fresh one-element vector.
         await action("vSub");
         await choose("size", 16);
+        // Complete all 16 cells explicitly. A fresh grid has no hidden
+        // identity-matrix entries to fill the other 15 components.
+        await id("example").click();
         await fill({ u0_15: "31", v0_15: "2" });
         await compute();
         const wide = await saved();

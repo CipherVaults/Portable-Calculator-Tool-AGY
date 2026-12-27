@@ -19,6 +19,7 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Script } from "node:vm";
+import { spawnSync } from "node:child_process";
 import { languageMenu } from "../Documentation/manual-source/examples.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -59,6 +60,7 @@ const JS_BUNDLE_ORDER = [
   "src/desktop-session.js",
   "src/history-dock.js",
   "src/tools/distribution-data.js",
+  "src/tools/catalog-units.js",
   "src/tools/catalog-history.js",
   "src/tools/instrument-directory.js",
   "src/storage-core.js",
@@ -81,10 +83,12 @@ const JS_BUNDLE_ORDER = [
   "src/tools/graph-answers.js",
   "src/tools/scientific-errors.js",
   "src/tools/scientific-catalog.js",
+  "src/tools/exact-answers.js",
   "src/tools/instrument-glyphs.js",
   "src/tools/instrument-hardware.js",
   "src/tools/math-document.js",
   "src/tools/worksheet-graphs.js",
+  "src/tools/base-entry.js",
   "src/tools/lcd-apps.js",
   "src/tools/instrument-settings.js",
   "src/tools/plot-preferences.js",
@@ -99,9 +103,12 @@ const JS_BUNDLE_ORDER = [
   "src/tools/dynamic-graph.js",
   "src/tools/instrument-graph.js",
   "src/tools/matrix-entry.js",
+  "src/tools/scientific-coefficients.js",
   "src/tools/scientific-panels.js",
+  "src/tools/worksheet-arrays.js",
   "src/tools/worksheet.js",
   "src/tools/worksheet-view.js",
+  "src/tools/lcd-worksheet.js",
   "src/tools/database.js",
   "src/tools/financial.js",
   "src/tools/prob-data.js",
@@ -423,11 +430,18 @@ function prepareServedApp() {
   const launchCss = CSS_ORDER.slice(0, 3).map(readCss).join("\n");
   const css = CSS_ORDER.slice(3).map(readCss).join("\n");
   const modules = packageModules(false);
-  new Script('"use strict";\n' + modules, { filename: "served-app.js", displayErrors: false });
   // Retain the existing read/engine API for consumers of the running app.
   // Importing a second copy of storage or the engine would test different state.
   const js = modules + "\nexport { engineCall, restartEngineWorker, t, localizeDigits, getLocaleMeta, " +
     "getDigitsMode, loadHistoryEntries };\n";
+  // The served app is one ES module. A classic script parser accepts
+  // duplicate top-level function names that prevent browsers from booting.
+  // Include the generated exports. Parse from stdin without executing code.
+  const checked = spawnSync(process.execPath, ["--input-type=module", "--check"], {
+    input: js, encoding: "utf8", maxBuffer: 4 * 1024 * 1024,
+  });
+  if (checked.error) throw checked.error;
+  if (checked.status !== 0) throw Error("Invalid served module. " + checked.stderr.slice(0, 1200));
   return { html, js, css, launchCss };
 }
 

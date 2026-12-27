@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { I18N_CATALOGS } from "../web/src/i18n-catalogs.js";
 import { formatLocaleScalarInput } from "../web/src/locale-number.js";
-import { coefficientBindings, coefficientNames, coefficientStep, substituteCoefficients } from "../web/src/tools/graph-coefficients.js";
+import { assignedCoefficients, coefficientBindings, coefficientNames, coefficientStep, substituteCoefficients } from "../web/src/tools/graph-coefficients.js";
 
 function checkBindings() {
+  assert.deepEqual(assignedCoefficients(new Map([
+    ["A","-3.5"], ["B","1e400"], ["C","-1e-400"], ["D","0e-400"],
+    ["E","5"], ["X","6"], ["Y","7"], ["T","2"], ["F","0x10"],
+  ])), { A:-3.5, B:NaN, C:NaN, D:0, T:2, F:NaN });
   const doc = {
     coefficient: 1, modifyCoefficients: { A:3, B:5, C:7, D:9, T:11 },
     functions: [

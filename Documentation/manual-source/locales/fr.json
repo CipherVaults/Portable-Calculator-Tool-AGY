@@ -411,11 +411,11 @@
   "probability": {
     "title": "Simulation de probabilités",
     "first": "Choisissez les dés, un tirage, six faces, 60 essais et la graine {seed}. Laissez les poids vides. Choisissez {restart}. La probabilité de chaque face vaut {fair}, donc l’effectif attendu est {totals}.",
-    "check": "Dix est une moyenne sur de nombreuses répétitions. Une série peut donner un autre effectif. Un redémarrage avec les mêmes valeurs reproduit la suite. {continueTrial} la prolonge.",
+    "check": "Dix est une moyenne sur de nombreuses répétitions. Une série peut donner un autre effectif. Un redémarrage avec les mêmes valeurs reproduit la suite. {continueTrial} la prolonge. Un nouveau formulaire propose une graine modifiable. Sur l’écran des résultats, OK ou EXE ajoute aux totaux une nouvelle série de même taille.",
     "extra": "Essayez une roue à deux issues. Saisissez les poids 1 et 3 séparés par un point-virgule. Avec le rapport {weights} la deuxième issue reçoit trois parts sur quatre. En mode probabilités la somme doit être égale à 1.",
     "sum": "Choisissez de 1 à 999 essais par série. Pour les dés et les résultats binaires, le graphique compte les occurrences de la somme obtenue à chaque essai. Pour les entiers aléatoires, il compte chaque tirage.",
     "replace": "Sans remise, le nombre de cartes ou de billes disponibles diminue au fil des essais. Chaque catégorie contient initialement dix billes, sauf si vous indiquez les quantités dans les poids. Les entiers aléatoires doivent être distincts uniquement au sein d’un même essai.",
-    "export": "L’enregistrement dans des listes écrit les colonnes à partir de la liste choisie et dans les suivantes. Vérifiez quelles listes contiennent déjà des données. Chaque liste accepte au plus 999 valeurs."
+    "export": "Jusqu’à 999 essais au total, choisissez une liste différente pour chaque colonne à conserver. Ignorez les autres. Le nombre entre parenthèses indique le nombre de lignes déjà présentes dans la liste. Vérifiez vos choix et enregistrez. Le remplacement de données existantes demande une confirmation."
   },
   "spreadsheet": {
     "faultTitle": "Trouver la cellule à l’origine d’une erreur",
@@ -425,11 +425,14 @@
     "addressTitle": "Adresse de cellule ou exposant ?",
     "address": "`=2A1` double la valeur de `A1`. Pour doubler celle de `E2`, tapez `=2*E2`. Sans le signe de multiplication, `=2E2` signifie `2 × 10²`, soit `200`.",
     "title": "Tableur",
-    "first": "Dans la feuille d’exemple, deux articles à 6 coûtent 12. C1 contient {formula}. Pour reproduire la première ligne sur une feuille vide, sélectionnez A1, saisissez 2 dans le champ de formule et appuyez sur {exe}. Saisissez de même 6 en B1 et la formule en C1.",
-    "check": "C1 doit afficher 12. Passez A1 à 3 pour obtenir 18. Si l’ancienne valeur reste affichée, utilisez {recalc}. Une formule qui renvoie à sa propre cellule, même par une autre cellule, crée un cycle.",
+    "first": "Dans la feuille d’exemple, deux articles à 6 coûtent 12. C1 contient {formula}. Un nombre saisi sur la grille va dans la cellule sélectionnée. {exe} l’enregistre et descend d’une cellule. Dans un nouveau document, le premier nombre remplace l’exemple par une feuille vide. Pour y refaire la première ligne, saisissez 2 en A1, 6 en B1 et la formule en C1.",
+    "check": "C1 doit afficher 12. Sélectionnez A1 et passez-la à 3 dans le champ de formule pour obtenir 18. Si l’ancienne valeur reste affichée, utilisez {recalc}. Une formule qui renvoie à sa propre cellule, même par une autre cellule, crée un cycle.",
     "chart": "Placez trois paires de nombres en colonnes A et B puis tracez {range}. A fournit x et B fournit y. Avec une seule colonne, x est le numéro de ligne. Les lignes avec un nombre manquant sont ignorées.",
     "preserve": "Donnez un nom au classeur et enregistrez-le avant d’importer un CSV. L’importation remplace la feuille active. Exportez les valeurs pour garder les résultats ou les formules pour garder les calculs. Triez les lignes entières pour conserver les paires de mesures.",
-    "cells": "La grille va de A1 à Z999 et peut contenir 2 048 cellules remplies. Lors de la recopie d’une formule, {cell} se déplace avec elle. {fixedCell} fixe les deux coordonnées. Le tableau utilise 2, 4 et 6 de A1 à A3."
+    "cells": "La grille va de A1 à Z999 et peut contenir 2 048 cellules remplies. Lors de la recopie d’une formule, {cell} se déplace avec elle. {fixedCell} fixe les deux coordonnées. Le tableau utilise 2, 4 et 6 de A1 à A3.",
+    "copying": "Sur la grille, ouvrez {tools} et choisissez {copy}. Marquez les cellules avec les flèches ou en les touchant, puis appuyez sur {exe}. Allez à la première cellule du nouvel emplacement et appuyez de nouveau sur {exe}. {back} termine la copie. {fill} recopie la cellule sélectionnée dans toutes les cellules marquées.",
+    "replacing": "Avant de remplacer des cellules remplies, l’écran les affiche et attend un autre {exe}. Pour rétablir les cellules du dernier collage, remplissage ou effacement, ouvrez {tools} et choisissez {undo}. Les cellules où vous avez écrit depuis ne changent pas. Après un rechargement, {undo} n’est plus disponible. Ouvrez alors une entrée antérieure dans {history}.",
+    "clearing": "Les boutons {paste} et {fill} de {formula} demandent la même confirmation. Dans {tools}, {clear} vide les cellules marquées, demande d’abord si elles contiennent quelque chose et conserve leurs couleurs."
   },
   "financial": {
     "title": "Finance",

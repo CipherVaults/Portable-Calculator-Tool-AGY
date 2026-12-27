@@ -1,5 +1,10 @@
 // VectorCraft masters expressed as SVG primitives for the offline renderer.
 const instrumentArtwork = {
+  "base": [
+    ["path", {"d":"M3 5L5 3V10M3 10H7M17 14L19 12V20M17 20H21M14 4L10 19","fill":"none","stroke":"currentColor","stroke-width":"1.9","stroke-linecap":"round","stroke-linejoin":"round"}],
+    ["rect", {"x":"16.5","y":"2.5","width":"5","height":"7","rx":"2.3","fill":"none","stroke":"currentColor","stroke-width":"1.8"}],
+    ["rect", {"x":"2.5","y":"13.5","width":"5","height":"7","rx":"2.3","fill":"none","stroke":"currentColor","stroke-width":"1.8"}]
+  ],
   "geometry": [
     ["path", {"d":"M3 20L9 4L21 18ZM9 4L12 19","fill":"none","stroke":"currentColor","stroke-width":"1.6","stroke-linejoin":"round"}],
     ["circle", {"cx":"12","cy":"13","r":"5","fill":"none","stroke":"currentColor","stroke-width":"1.5"}]

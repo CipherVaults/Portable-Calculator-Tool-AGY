@@ -202,3 +202,34 @@ fn a_fitted_model_cannot_report_spurious_zero_coefficients_or_predictions() {
     );
     assert_eq!(failed["error"]["code"], "precision_loss");
 }
+
+#[test]
+fn regression_notes_describe_the_actual_transform_and_algorithm() {
+    let x = &[1., 2., 3., 4., 5.];
+    let y = &[1., 4., 9., 16., 25.];
+    for op in BOTH {
+        for (model, log_x, log_y) in [
+            ("quadratic", false, false),
+            ("logarithmic", true, false),
+            ("exponential", false, true),
+            ("power", true, true),
+        ] {
+            let result = fit(op, model, x, y, 3.);
+            let notes = result["limitations"].as_array().unwrap();
+            let text = result["limitations"].to_string();
+            assert_eq!(text.contains("ln(x)"), log_x, "{op} {model} {text}");
+            assert_eq!(text.contains("ln(y)"), log_y, "{op} {model} {text}");
+            assert!(text.contains("extrapolate"), "{op} {model}");
+            assert_eq!(notes.len(), 1 + usize::from(log_x) + usize::from(log_y));
+            if op == "stats.regression" {
+                assert_eq!(result["method"], "centered_scaled_weighted_qr");
+            }
+        }
+    }
+    for model in ["linearAxB", "linearABx"] {
+        let result = fit("stats.regression", model, x, y, 3.);
+        assert_eq!(result["method"], "centered_scaled_weighted_line");
+    }
+    let power = fit("stats.regression", "exponentialBase", x, y, 3.);
+    assert!(power["limitations"].to_string().contains("ln(y)"));
+}

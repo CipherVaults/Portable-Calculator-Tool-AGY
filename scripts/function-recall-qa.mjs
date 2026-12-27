@@ -259,6 +259,45 @@ export async function verifyFunctionRecall(browser, server, locales = ["en", "ar
       await draw();
       await app("calculate");
       await calculate("Y1(1)", 0.8414709848078965);
+      // Calculate and the live graph share named registers. A local
+      // parameter and an explicit Modify edit can shadow one at a time.
+      const resetModify = async () => {
+        await key("tools");
+        await page.locator("#sciLcdMenu button").filter({ hasText:t("db.resetAll") }).click();
+        await plot.waitFor();
+      };
+      await calculate("5→A", 5);
+      await app("graph");
+      await resetModify();
+      await key("prev");
+      await field("y0").fill("Ax");
+      await field("y1").fill("Ax+B (A=3)");
+      await field("y2").fill("");
+      await draw();
+      await key("next");
+      const last = page.locator(".lcd-content tr[data-row='4']");
+      await last.waitFor();
+      assert.deepEqual(await last.locator("td").allTextContents(), ["1","5","3"]);
+      await key("prev");
+      await app("calculate");
+      const linked = await calculate("Y1(2)", 10);
+      assert.deepEqual(linked.worksheet.at(-1).functionGraph.coefficients, { A:5 });
+      await calculate("Y2(2)", 6);
+      await app("graph");
+      await tool("bundle.modify");
+      await coefficient("B", 4);
+      await key("back");
+      await app("calculate");
+      const changed = await calculate("7→A", 7);
+      assert.equal(changed.variableData.FResult, undefined);
+      assert.deepEqual(changed.graph.documents.graph.coefficientsByName, { B:4 });
+      assert.deepEqual(changed.worksheet.at(-3).functionGraph.coefficients, { A:5 });
+      await calculate("Y1(2)", 14);
+      await calculate("Y2(2)", 10);
+      await app("graph");
+      await resetModify();
+      await app("calculate");
+      await calculate("Y2(2)", 6);
       if (!mobile) {
         // Exercise a hidden but addressable graph with a closed interval.
         await app("graph");

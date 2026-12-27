@@ -21,6 +21,11 @@ export async function verifyGraphWindow(browser, server) {
     const saved = () => page.evaluate(() =>
       JSON.parse(localStorage.getItem("pcalc:instrument:main"))?.document);
     const menu = label => page.locator("#sciLcdMenu button").filter({ hasText:label });
+    const chooseAngle = async unit => {
+      await key("settings");
+      await press(menu(t["sci.angleUnit"]));
+      await press(page.locator("#sciLcdMenu").getByRole("button", { name:unit, exact:true }));
+    };
     const draw = async () => {
       await page.waitForSelector(".lcd-content .ig-canvas");
       assert.equal(await review.count(), 0, lang);
@@ -54,6 +59,17 @@ export async function verifyGraphWindow(browser, server) {
         };
         Worker.prototype.postMessage = function(message, ...rest) {
           if (message?.op?.startsWith("graph.")) window.drawCalls.push(message.op);
+          if (window.holdBound && message?.op === "calc.scientific.document") {
+            window.holdBound = false;
+            const done = event => {
+              if (event.data.id !== message.id) return;
+              this.removeEventListener("message", done);
+              window.boundAnswered = true;
+            };
+            this.addEventListener("message", done);
+            window.finishBound = () => send.call(this, message, ...rest);
+            return;
+          }
           if (window.holdSample && message?.op === "graph.sample") {
             window.holdSample = false;
             window.finishSample = () => send.call(this, message, ...rest);
@@ -65,9 +81,18 @@ export async function verifyGraphWindow(browser, server) {
       await page.goto(server.url + "/?view=scientific&lang=" + lang + "&theme=" + theme + "&contrast=" + (index % 2 ? "normal" : "high") + "&scale=150");
       await page.waitForSelector("html[data-engine-ready=true]");
       await preferLastApp(page);
+      if (index === 0) await chooseAngle("GRAD");
       await key("home");
       await press(page.locator("#sciHomeGrid [data-app=graph]"));
       await draw();
+      if (index === 0) {
+        // The first Graph document may be created after changing Calculate.
+        await page.waitForFunction(() => JSON.parse(localStorage.getItem("pcalc:instrument:main"))
+          ?.document.graph.documents.graph?.angleUnit === "grad");
+        assert.equal((await saved()).options.graphAngle, "grad");
+        await chooseAngle("RAD");
+        await draw();
+      }
       await key("prev");
       await field("y0").fill("x^2-4");
       await field("y1").fill("");
@@ -310,6 +335,52 @@ export async function verifyGraphWindow(browser, server) {
         ?.document.graph.documents.graph.window.yMax === 8);
       assert.deepEqual((await saved()).graph.documents.graph.window,
         { xMin:-3, xMax:1.005, yMin:-5, yMax:8 }, lang + " persisted bounds");
+      await key("prev");
+      await field("y0").fill("x");
+      await key("exe");
+      await review.waitFor();
+      await invalid("xMax", "1e-400", "graph.errorInvalidBounds");
+      await invalid("xMax", "1/0", "graph.errorInvalidBounds");
+      if (index === 0) {
+        await max.fill("π+1");
+        await page.evaluate(() => { window.holdBound = true; });
+        await key("exe");
+        await page.waitForFunction(() => !!window.finishBound);
+        await max.fill("4π");
+        await page.evaluate(() => window.finishBound());
+        await page.waitForFunction(() => window.boundAnswered);
+        assert.equal(await max.inputValue(), "4π");
+        assert.equal((await saved()).graph.documents.graph.window.xMax, 1.005);
+      }
+      await press(max);
+      for (const id of ["ac","2","shift","7"]) await key(id);
+      assert.equal(await max.inputValue(), "2π");
+      await field("xScale").fill("π/2");
+      await key("exe");
+      await chart.waitFor();
+      await page.waitForFunction(() => JSON.parse(localStorage.getItem("pcalc:instrument:main"))
+        ?.document.graph.documents.graph.window.xMax === 2*Math.PI);
+      const manual = (await saved()).graph.documents.graph;
+      assert.equal(manual.window.xMin, -3);
+      assert.equal(manual.scales.xScale, Math.PI/2);
+      if (index === 0) {
+        let before = manual.window;
+        for (const [unit, limit] of [["DEG",360],["GRAD",400],["RAD",2*Math.PI]]) {
+          await chooseAngle(unit);
+          await chart.waitFor();
+          await page.waitForFunction(value => JSON.parse(localStorage.getItem("pcalc:instrument:main"))
+            ?.document.graph.documents.graph.angleUnit === value, unit.toLowerCase());
+          assert.deepEqual((await saved()).graph.documents.graph.window, before);
+          await key("tools");
+          await press(menu(t["graph.presetsLabel"]));
+          await press(menu("sin · " + unit));
+          await chart.waitFor();
+          await page.waitForFunction(x => JSON.parse(localStorage.getItem("pcalc:instrument:main"))
+            ?.document.graph.documents.graph.window.xMax === x, limit);
+          before = { xMin:-limit, xMax:limit, yMin:-1.5, yMax:1.5 };
+          assert.deepEqual((await saved()).graph.documents.graph.window, before);
+        }
+      }
       if (lang === "de") {
         await key("prev");
         await key("exe");
@@ -354,5 +425,5 @@ export async function verifyGraphWindow(browser, server) {
       await page.close();
     }
   }
-  console.log("Graph window OK. 12 locales, three themes, Back, validation, one sample per confirmation, five table rows, paired offsets, powers, exponent signs, cycle zoom and area, direct draw, manual range, reload, decimal key and localized bounds.");
+  console.log("Graph window OK. 12 locales, three themes, Back, validation, one sample per confirmation, five table rows, paired offsets, powers, exponent signs, cycle zoom and area, direct draw, manual range, reload, decimal key, localized bounds, formula entry, stale replies and angle presets.");
 }

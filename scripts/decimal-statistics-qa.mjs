@@ -218,7 +218,9 @@ async function exercise(browser, url, lang) {
       const saved = scope.locator(".stat-saved");
       await saved.waitFor({ state: "attached" });
       const full = await saved.textContent();
-      assert(full.startsWith(preview.slice(0, -1) + "\n"), lang);
+      // The approximation marker and ellipsis belong to the History preview.
+      assert(preview.startsWith("≈ "), lang);
+      assert(full.startsWith(preview.slice(2, -1) + "\n"), lang);
       assert(full.includes(messages["lab.meanDifference"]), lang);
       assert(full.includes(messages["lab.scope"]), lang);
       assert.equal(copied, full, lang);

@@ -14,7 +14,9 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
   let invalid = "";
   let state = {
     kind: "coin",
-    seed: "1",
+    // The seed remains visible, editable and part of the saved experiment.
+    // A fresh form need not begin with the same sample on every device.
+    seed: String(crypto.getRandomValues(new Uint32Array(1))[0]),
     trials: "100",
     draws: "1",
     sides: "2",
@@ -29,6 +31,7 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
   };
   let result = null,
     savedRun = null,
+    transfer = null,
     restoring = false,
     animating = null,
     host = null,
@@ -113,6 +116,7 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
   }
   function control(parent, key, label, options) {
     const input = el(options ? "select" : "input", { attrs: { "data-prob-field": key } });
+    let editLocale;
     if (options) for (const [v, text] of options) input.append(el("option", { value: v, text }));
     else {
       input.type = "text";
@@ -122,6 +126,9 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
       input.spellcheck = false;
       if (!["weights", "min", "max"].includes(key)) input.inputMode = "numeric";
       if (key === "weights") {
+        // An unfinished value may belong to an earlier language. Apply
+        // the new edit's punctuation only when the IME commits an input.
+        input.addEventListener("compositionstart", () => { editLocale = getCurrentLocale(); });
         trackDraftComposition(input, composing, () => key, () => { refreshDraft(); changed(); });
         if (outcomeCount() === 2) {
           input.placeholder = state.bias === "probabilities"
@@ -132,13 +139,13 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
     }
     input.value = state[key];
     input.addEventListener(options ? "change" : "input", () => {
-      if (key !== "list") generation++;
+      generation++;
       message = issue = invalid = "";
       state[key] = input.value;
-      if (key === "weights" && !composing.has(key)) weightLocale = getCurrentLocale();
+      if (key === "weights") weightLocale = composing.has(key) ? editLocale : getCurrentLocale();
       changed();
-      if (key === "list" || key === "bias") {
-        if (key === "bias") weightLocale = getCurrentLocale();
+      if (key === "bias") {
+        weightLocale = getCurrentLocale();
         draw();
         return;
       }
@@ -207,7 +214,124 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
     });
     return form;
   }
+  function listName(number) {
+    return caption("list") + " " + localizeDigits(String(number));
+  }
+  function redrawStore(wide, focus) {
+    // A pinned companion can stay open while the LCD is in another app.
+    // It must never replace that app's form or move its cursor.
+    if (onInstrument() && (!wide || host.querySelector(".prob-list-review"))) draw();
+    else companionView();
+    const root = wide ? companion : host;
+    const control = root?.querySelector(focus);
+    if (control) {
+      if (!wide) root.scrollTop = 0;
+      control.focus({ preventScroll: true });
+    }
+  }
+  function cancelStore() {
+    if (!transfer) return false;
+    const { wide } = transfer;
+    transfer = null;
+    redrawStore(wide, '[data-prob-action="store"]');
+    return true;
+  }
+  function openStore(wide, columns) {
+    try {
+      // Capture the file BEFORE the preview. Commit through the original
+      // transaction so an edit in another window cannot be overwritten.
+      const first = trialInteger(state.list);
+      const start = first >= 1 && first <= 26 ? first : 1;
+      transfer = {
+        wide, columns, file: listBook.active(), draft: listBook.beginWorksheet(), confirming: false,
+        ids: columns.map((_, i) => start + i <= 26 ? start + i : 0),
+      };
+      issue = message = "";
+      redrawStore(wide, "[data-prob-destination]");
+    } catch {
+      transfer = null;
+      issue = "lab.storage";
+      redrawStore(wide, '[data-prob-action="store"]');
+    }
+  }
+  function storePanel() {
+    const current = transfer;
+    const { wide, file, draft, ids, columns, confirming } = current;
+    const heading = caption("exportList") + " · " + t("lab.file") + " " + localizeDigits(String(file));
+    const panel = el("div", { className: "prob-results prob-list-review", attrs: {
+      role: "group", "aria-label": heading,
+    } }, [el("strong", { text: heading, attrs: { dir: "auto" } })]);
+    const cancel = el("button", { type: "button", text: t("action.cancel"), dataset: { probAction: "cancel" } });
+    const save = el("button", {
+      type: "button", text: confirming ? t("graph.replaceList") : caption("exportList"),
+      dataset: { probAction: confirming ? "replace" : "save" },
+    });
+    const note = el("output", { attrs: { role: "status", dir: "auto" } });
+    const selected = () => ids.filter(id => id > 0);
+    const occupied = () => selected().filter(id => draft.lists[id].length);
+    const names = values => values.map(listName).join(" · ");
+    function check() {
+      const used = selected();
+      const duplicate = new Set(used).size !== used.length;
+      save.disabled = !used.length || duplicate;
+      note.textContent = confirming ? t("prob.confirmLists", { lists: names(occupied()) }) :
+        t(duplicate ? "prob.duplicateLists" : "prob.chooseLists");
+    }
+    panel.append(note);
+    if (!confirming) columns.forEach(([key], i) => {
+      const label = ({ rank: "A … K", suit: "♣ ♦ ♥ ♠", cumulativeHeads: "Σ x", outcome: "x",
+        sum: t("lab.total"), card: caption("card") })[key] || "x" + localizeDigits(key.slice(4));
+      const select = el("select", { dataset: { probDestination: key } });
+      select.append(el("option", { value: "0", text: t("prob.skipList") }));
+      for (let n = 1; n <= 26; n++) {
+        const count = draft.lists[n].length;
+        const text = listName(n) + (count ? " (" + localizeDigits(String(count)) + ")" : "");
+        select.append(el("option", { value: String(n), text }));
+      }
+      select.value = String(ids[i]);
+      select.addEventListener("change", () => {
+        if (current !== transfer || current.confirming || !select.isConnected) return;
+        const id = Number(select.value);
+        ids[i] = Number.isInteger(id) && id >= 1 && id <= 26 ? id : 0;
+        check();
+      });
+      panel.append(el("label", { className: "lcd-field" }, [
+        el("span", { text: label, attrs: { dir: "auto" } }), select,
+      ]));
+    });
+    cancel.addEventListener("click", () => {
+      if (current === transfer && cancel.isConnected) cancelStore();
+    });
+    save.addEventListener("click", () => {
+      if (current !== transfer || !save.isConnected || save.disabled) return;
+      if (!confirming && occupied().length) {
+        current.confirming = true;
+        redrawStore(wide, '[data-prob-action="cancel"]');
+        return;
+      }
+      transfer = null;
+      try {
+        if (listBook.active() !== file) throw Error();
+        draft.apply(Object.fromEntries(columns.flatMap(([, values], i) => ids[i] ? [[ids[i], values]] : [])));
+        state.list = String(selected()[0]);
+        changed();
+        message = "✓ " + names(selected());
+      } catch {
+        issue = "lab.storage";
+      }
+      redrawStore(wide, '[data-prob-action="store"]');
+    });
+    check();
+    panel.append(el("div", { className: "prob-export" }, [cancel, save]));
+    return panel;
+  }
+  function feedback() {
+    return el("output", {
+      className: "prob-notice", text: notice(), attrs: { role: issue ? "alert" : "status", dir: "auto" },
+    });
+  }
   function results(wide = false, existing = null) {
+    if (transfer?.wide === wide) return storePanel();
     const panel = existing || el("div", { className: "lcd-output prob-results" });
     if (!result) {
       panel.append(el("span", { text: "—" }));
@@ -240,7 +364,8 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
       });
     if (!existing) {
       canvas.width = wide ? 1280 : 640;
-      canvas.height = wide ? 392 : 196;
+      // Keep Table and the actions in the first screenful of the LCD.
+      canvas.height = wide ? 392 : 156;
     }
     const ctx = canvas.getContext("2d");
     if (ctx) {
@@ -328,6 +453,15 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
       table,
     ]);
     details.open = wide;
+    const controls = el("div", { className: "prob-export" });
+    if (!wide) {
+      const more = el("button", {
+        type: "button", text: caption("continueTrials"), dataset: { probAction: "continue" },
+      });
+      more.addEventListener("click", () => calculate(true, true, true));
+      if (result.count > 999) panel.append(more);
+      else controls.append(more);
+    }
     if (result.count > 999) {
       panel.append(el("output", {
         className: "prob-limit",
@@ -336,32 +470,15 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
       }), details);
       return panel;
     }
-    const list = el("div");
-    control(
-      list,
-      "list",
-      caption("list"),
-      Array.from({ length: 26 }, (_, i) => [String(i + 1), localizeDigits(String(i + 1))]),
-    );
-    const save = el("button", { type: "button", text: caption("exportList") });
-    const columns = Object.entries(result.columns);
-    const first = Number(state.list);
-    const columnLabel = k => ({ rank: "r", suit: "♠", cumulativeHeads: "Σ x", outcome: "x", sum: "Σ", card: caption("card") })[k] ||
-      (k.startsWith("draw") ? "x" + localizeDigits(k.slice(4)) : k);
-    list.append(el("output", { text: columns.map(([k], i) =>
-      columnLabel(k) + " → " + caption("list") + " " + localizeDigits(String(first + i))).join(" · ") }));
-    save.disabled = first + columns.length > 27 || columns.some(([,v]) => v.length > 999);
-    save.addEventListener("click", async () => {
-      try {
-        listBook.beginWorksheet().apply(Object.fromEntries(columns.map(([, v], i) => [first + i, v])));
-        message = "✓ " + caption("list") + " " + state.list;
-        draw();
-      } catch (e) {
-        message = e.message;
-        draw();
-      }
+    const save = el("button", {
+      type: "button", text: caption("exportList"), dataset: { probAction: "store" },
     });
-    const controls = el("div", { className: "prob-export" }, [list, save]);
+    const columns = Object.entries(result.columns);
+    save.disabled = !columns.length || columns.some(([, values]) => values.length > 999);
+    save.addEventListener("click", () => {
+      if (save.isConnected) openStore(wide, columns);
+    });
+    controls.append(save);
     if (wide) panel.append(controls, details);
     else panel.append(details, controls);
     return panel;
@@ -380,7 +497,7 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
       const next = companion.querySelector(".prob-frequencies");
       if (next) next.open = false;
     }
-    if (notice()) companion.append(el("output", { text: notice() }));
+    if (notice()) companion.querySelector(".prob-results").before(feedback());
   }
   let lastPanel = "";
   let parameterScroll = 0;
@@ -392,8 +509,8 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
         host.replaceChildren(results());
         const table = host.querySelector(".prob-frequencies");
         if (open && table) table.open = true;
-        if (notice()) host.append(el("output", { text: notice() }));
-        if (lastPanel !== tab) host.scrollTop = 0;
+        if (notice()) host.prepend(feedback());
+        if (lastPanel !== tab || notice()) host.scrollTop = 0;
       } else {
         const previous = host.querySelector(".prob-parameters");
         const form = parameters();
@@ -425,6 +542,7 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
     completedSides = req.sides;
     support = trialSupport(req);
     result = data;
+    transfer = null;
     savedRun = null;
     message = issue = invalid = "";
   }
@@ -452,6 +570,16 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
     else if (onCompanion()) companionView();
   }
   async function calculate(save = true, show = save, continuation = false) {
+    if (transfer && !transfer.wide && tab === "result") {
+      // A destination picker is still open. EXE can activate a focused
+      // action there but must never advance the trial or commit by itself.
+      const control = document.activeElement;
+      if (host.contains(control) && control.matches(".prob-list-review button:enabled")) control.click();
+      return;
+    }
+    // OK and EXE on Result add another batch. Setup's Restart button stays
+    // reproducible, and reopening a saved result never advances the stream.
+    if (save && tab === "result" && (result || savedRun)) continuation = true;
     const token = ++generation;
     try {
       const kind = state.kind,
@@ -548,6 +676,7 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
   return {
     render(node, next, languageChange) {
       host = node;
+      if (!languageChange) transfer = null;
       tab = next;
       if (tab === "parameters" && result) {
         visibleTrials = result.count;
@@ -561,6 +690,7 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
       companion = node;
       companionView();
     },
+    back: cancelStore,
     calculate,
     capture: () => ({
       fields: { ...state, ...(result ? trialRecord(experiment, result, support) : savedRun) },
@@ -568,6 +698,7 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
     }),
     restore(data, resultView = true) {
       ++generation;
+      transfer = null;
       animating = null;
       savedRun = null;
       result = null;

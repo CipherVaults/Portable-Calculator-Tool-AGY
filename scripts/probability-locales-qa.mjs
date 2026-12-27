@@ -1,5 +1,6 @@
 import { preferLastApp } from "./instrument-start-qa.mjs";
 import assert from "node:assert/strict";
+import { verifyProbabilityResults } from "./probability-results-qa.mjs";
 import { I18N_CATALOGS } from "../web/src/i18n-catalogs.js";
 import { formatLocaleScalarInput } from "../web/src/locale-number.js";
 import { trialInteger, trialSeries, trialDraft, reopenTrials, trialRecord } from "../web/src/tools/prob-data.js";
@@ -44,6 +45,7 @@ function verifyInputs() {
 
 export async function verifyProbabilityLocales(browser, server) {
   verifyInputs();
+  await verifyProbabilityResults(browser, server);
   // Missing or inconsistent data must never trigger an unbounded replay.
   const sign = JSON.stringify({ kind: "coin", draws: 1, replacement: true, seed: 5 });
   const saved = trialRecord(sign, {
@@ -130,6 +132,25 @@ export async function verifyProbabilityLocales(browser, server) {
       assert.deepEqual(await page.evaluate(() => window.experiments.at(-1).probabilities), [0.25, 0.75]);
       await back();
     }
+    // An incomplete Chinese draft retains its original punctuation. A
+    // valid correction begun in German must still use decimal commas,
+    // even if the display language changes before composition ends.
+    await change("zh-Hans");
+    await field("weights").fill("0,25; 0,");
+    await change("de");
+    await field("weights").evaluate(node => {
+      node.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+      node.value = "0,25; 0,75";
+      node.dispatchEvent(new InputEvent("input", { bubbles: true, isComposing: true, data: node.value }));
+    });
+    await change("ja");
+    await field("weights").evaluate(node => {
+      node.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: node.value }));
+      document.querySelector('[data-key-id="exe"]').click();
+    });
+    await progress(12);
+    assert.deepEqual(await page.evaluate(() => window.experiments.at(-1).probabilities), [0.25, 0.75]);
+    await back();
     await change("de");
     await field("weights").fill("0,25; 0,70");
     await action("restart");

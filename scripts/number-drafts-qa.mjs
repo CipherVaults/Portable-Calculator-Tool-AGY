@@ -30,7 +30,7 @@ async function verifyDraftPair(page, origin, from, to) {
   }, [app, id, value, from]);
   const calc = async operation => {
     await page.evaluate(() => { window.numberRequests.length = 0; });
-    await key("exe");
+    await key(["calc.equation", "calc.matrix"].includes(operation) ? "ok" : "exe");
     await page.waitForFunction(op => window.numberRequests.some(c => c.op === op) ||
       document.querySelector("#sciLcdViewport [role=alert]:not(:empty)"), operation);
     const request = await page.evaluate(op => window.numberRequests.find(c => c.op === op), operation);
@@ -46,6 +46,7 @@ async function verifyDraftPair(page, origin, from, to) {
   await load(from);
   await preferLastApp(page);
   await open("equation");
+  await control("#sci-equation-example").tap();
   const coefficient = control("#sci-equation-a");
   await coefficient.fill(value);
   await focus(coefficient);
@@ -56,6 +57,7 @@ async function verifyDraftPair(page, origin, from, to) {
 
   await switchTo(from);
   await open("matrix");
+  await control("#sci-matrix-example").tap();
   const cell = control("#sci-matrix-A00");
   await cell.fill(value);
   await control("#sci-matrix-matrixMode").selectOption("complex");
@@ -141,6 +143,7 @@ async function verifyDraftPair(page, origin, from, to) {
   await page.waitForSelector('[data-lcd-app="recursion"][data-lcd-tab="table"]');
   await switchTo(from);
   await open("inequality");
+  await control('[data-field="model"]').selectOption("polynomial");
   await control('[data-field="coefficients"]').fill("1,234; 0; -1,234");
   await switchTo(to);
   assert.deepEqual((await calc("calc.inequality.solve")).coefficients, ["1.234", "0", "-1.234"]);

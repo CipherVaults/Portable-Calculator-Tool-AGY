@@ -16,7 +16,7 @@ async function phoneDirectory(page, url, ready) {
     assert.equal(await page.evaluate('document.querySelector("#card-scientific").dataset.lcdApp'), "calculate");
     assert.equal(await page.evaluate('!!document.getElementById("sciHomeGrid")'), false);
     await page.evaluate("sciHomeBtn.click()");
-    assert.equal(await page.evaluate("sciHomeGrid.querySelectorAll('[data-app]').length"), 18, lang);
+    assert.equal(await page.evaluate("sciHomeGrid.querySelectorAll('[data-app]').length"), 19, lang);
     assert.deepEqual(await page.evaluate(HOME_TILE_OVERFLOW), [], "LCD tile overflow in " + lang);
     await page.evaluate('sciHomeGrid.querySelector("[data-app=settings]").click()');
     const fit = await page.evaluate('(() => {' +
@@ -41,7 +41,7 @@ async function phoneDirectory(page, url, ready) {
       'pane.contains(document.elementFromPoint(innerWidth/2,innerHeight-2)), count:rows.length,' +
       'clipped: [pane,sciWbSolverPane,...rows].some(e=>e.scrollWidth > e.clientWidth+1),' +
       'untranslated: rows.some(b=>b.textContent.includes("home."))};})()');
-    assert.deepEqual(directory, {covered:true,count:18,clipped:false,untranslated:false}, lang);
+    assert.deepEqual(directory, {covered:true,count:19,clipped:false,untranslated:false}, lang);
     await page.evaluate("phoneInstrumentBtn.click()");
     await page.waitFor('!sciRightWorkbench.hasAttribute("aria-modal") && !history.state?.companion');
   }
@@ -76,11 +76,11 @@ export async function verifyScientificStartup(browser, { dir } = {}) {
     await page.waitFor('document.getElementById("sciHomeGrid")?.getClientRects().length > 0');
     await idle();
     const order = await page.evaluate('[...sciHomeGrid.querySelectorAll("[data-app]")].map(b=>[b.dataset.app,b.dataset.option,b.getAttribute("aria-current")])');
-    assert.equal(order.length, 18);
-    assert.deepEqual(order.slice(-2).map(row => row[0]), ["geometry", "settings"]);
+    assert.equal(order.length, 19);
+    assert.deepEqual(order.slice(-3).map(row => row[0]), ["geometry", "settings", "base"]);
     assert.deepEqual(order.slice(0, 12).map(row=>row[0]), ["calculate","equation","distribution","stat",
       "graph","inequality","recursion","conic","graph3d","dynamic","sheet","database"]);
-    assert.equal(order.map(row=>row[1]).join(""), "123456789ABCDEFGHI");
+    assert.equal(order.map(row=>row[1]).join(""), "123456789ABCDEFGHIJ");
     assert.deepEqual(order.filter(row=>row[2]==="true").map(row=>row[0]), ["calculate"]);
     assert.equal(await page.evaluate('sciWbGraphPane.hidden'), true, "A graph was drawn before selection");
     assert.equal(await page.evaluate(envelope), null, "Opening HOME alone created a document");

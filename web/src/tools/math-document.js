@@ -13,7 +13,9 @@ export const fractionTemplate = "((□)/(□))";
 // copied, restored from history, or assembled by inserting templates on the deck.
 export function mathDocument(source) {
   const parts = Array.from(
-    source.matchAll(/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|[^\s]/gu),
+    // A spaced register is one operand. Keep the spoken MathML from
+    // announcing a nonexistent multiplication between List and its number.
+    source.matchAll(/(?:List\s+(?:\d+|Ans)|(?:Mat|Vct)\s+(?:[A-Z]|Ans))\b|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|[^\s]/giu),
     (m) => m[0],
   );
   if (parts.some((token) => /^(?:mod|npr|ncr|rmdr|intdiv|and|or|xor|xnor|[<>=≤≥≠])$/i.test(token)))
