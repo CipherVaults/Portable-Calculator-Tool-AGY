@@ -30,7 +30,12 @@ export const SCIENTIFIC_CATALOG = [
 ];
 
 export const CATALOG_SYMBOLS = ["{", "}", "[", "]", ";", "x", "~"];
+// Only these built-in reductions and numbered registers can enter history.
+// List names, contents and the current file never form part of a template.
+export const LIST_REDUCTIONS = ["Sum", "Mean", "Min", "Max", "Median", "StdDev", "Dim", "Prod"];
+export const LIST_REGISTERS = Array.from({ length: 26 }, (_, index) => index + 1);
 const catalogTemplates = new Set([
+  ...LIST_REDUCTIONS.flatMap(op => LIST_REGISTERS.map(id => op + "(List " + id + ")")),
   ...SCIENTIFIC_CATALOG.flatMap(([, tokens]) => tokens), ...CATALOG_SYMBOLS,
   ...DISTRIBUTION_NAMES.flatMap(name => [name, name + "[□]"]),
 ]);

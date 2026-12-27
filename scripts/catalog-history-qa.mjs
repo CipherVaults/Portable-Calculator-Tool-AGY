@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { buildExportBundle, validateImportBundle } from "../web/src/storage-core.js";
+import { verifyCatalogLists } from "./catalog-lists-qa.mjs";
 import { verifyCatalogConversions } from "./catalog-units-qa.mjs";
 import { I18N_CATALOGS } from "../web/src/i18n-catalogs.js";
 import {
@@ -39,6 +40,7 @@ async function verifyCatalogBundle(document) {
 
 export async function verifyCatalogHistory(browser, server) {
   checkCatalogStorage();
+  await verifyCatalogLists(browser, server);
   await verifyCatalogConversions(browser, server);
   for (const lang of ["ja", "zh-Hans", "ko", "ar"]) {
     const page = await browser.newPage({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
