@@ -16,7 +16,7 @@ test("the new setting comes last, so every earlier shortcut stays in place", () 
   const before = ["start", "enlarge", "angle", "number", "complex", "numbers", "exponent", "format"];
   const keys = state => instrumentSettingItems(state, () => {}).map(item => item.key);
   assert.deepEqual(keys(screen), [...before, "display", "holdDelete"]);
-  assert.deepEqual(keys({ ...screen, graph: true, plot }), [...before, "window", "display", "plot", "holdDelete"]);
+  assert.deepEqual(keys({ ...screen, graph: true, plot }), [...before, "window", "display", "plot", "tableWithGraph", "holdDelete"]);
 });
 
 test("the setting is a switch that keeps the menu open", () => {
