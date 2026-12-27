@@ -248,6 +248,7 @@
   "inequalities": {
     "title": "Inequações",
     "first": "Para {smaller}, escolha o modelo polinomial, digite 1, −5, 6 e selecione o sinal de menor estrito. A fatoração dá {closeRoots}. Em {halfWay} um fator é positivo e o outro negativo.",
+    "window": "A busca por intervalos verifica uma amostra de pontos da faixa escolhida. Um resultado vazio pode deixar passar uma solução isolada. Por exemplo, x² − x + 0,25 ≤ 0 só vale em x = 0,5. Confira no modelo polinomial com os coeficientes 1, −1 e 0,25. Se houver um aviso de busca incompleta, reduza o intervalo e repita a busca.",
     "test": "A solução é {between}. Mude para ≤ e repita. As extremidades entram na solução porque o produto é zero nelas. Para uma expressão geral, escolha o modelo de intervalo e confira os limites."
   },
   "matrices": {

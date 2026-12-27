@@ -248,6 +248,7 @@
   "inequalities": {
     "title": "Inéquations",
     "first": "Pour {smaller}, choisissez le modèle polynomial, entrez 1, −5, 6 et choisissez le signe strictement inférieur. La factorisation donne {closeRoots}. En {halfWay}, un facteur est positif et l’autre négatif.",
+    "window": "La recherche teste des points de l’intervalle choisi. Un résultat vide peut masquer une solution isolée. Ainsi, x² − x + 0,25 ≤ 0 est vraie uniquement pour x = 0,5. Pour le vérifier, choisissez le modèle polynomial et les coefficients 1, −1 et 0,25. Si un message signale une recherche incomplète, réduisez l’intervalle et relancez la recherche.",
     "test": "La solution est {between}. Passez à ≤ et recommencez. Les bornes sont incluses car le produit y est nul. Pour une expression générale, choisissez le modèle par intervalle et vérifiez les bornes."
   },
   "matrices": {

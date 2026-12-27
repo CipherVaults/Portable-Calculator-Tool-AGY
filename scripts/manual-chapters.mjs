@@ -400,7 +400,7 @@ export function renderBook(ctx) {
         break;
       case "inequalities":
         body = p(c.first) + pair("inequality", "x² − 5x + 6 < 0", "2 < x < 3") +
-          h("ends", u.expectedResult) + p(c.test) + diagram("interval", c.title) + appendices();
+          h("ends", u.expectedResult) + p(c.test) + p(c.window) + diagram("interval", c.title) + appendices();
         break;
       case "matrices":
         body = p(c.first) + pair("matrix", "det(A)", "det(A) = −2") + callout(u.ifWrong, c.check) +

@@ -69,6 +69,18 @@
   position: relative;
   overflow: hidden;
 }
+.lcd-output .interval-note,
+.lcd-output .inequality-intervals {
+  line-height: 1.28;
+  overflow-wrap: anywhere;
+}
+.lcd-output .interval-note {
+  font-family: inherit;
+  margin-block-end: .36em;
+}
+.lcd-output .interval-note.area-warning {
+  font-weight: 650;
+}
 .lcd-content {
   position: absolute;
   inset: 0;

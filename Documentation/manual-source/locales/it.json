@@ -248,6 +248,7 @@
   "inequalities": {
     "title": "Disequazioni",
     "first": "Per {smaller} scegli il modello polinomiale, inserisci 1, −5, 6 e seleziona il segno minore stretto. La scomposizione dà {closeRoots}. Per {halfWay} un fattore è positivo e l’altro negativo.",
+    "window": "La ricerca per intervalli esamina alcuni punti dell’intervallo scelto. Un risultato vuoto può nascondere una soluzione isolata. Ad esempio, x² − x + 0,25 ≤ 0 vale solo per x = 0,5. Verifica con il modello polinomiale e i coefficienti 1, −1 e 0,25. Se la ricerca risulta incompleta, restringi l’intervallo e riprova.",
     "test": "La soluzione è {between}. Passa a ≤ e ripeti. Ora gli estremi sono inclusi perché il prodotto si annulla in entrambi. Per un’espressione generale scegli il modello a intervallo e controlla gli estremi."
   },
   "matrices": {
