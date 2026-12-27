@@ -678,6 +678,45 @@ async function replaceInline({ page, tap, expr, sheet, committed, expectSelected
 }
 
 
+async function factorHistory({ page, tap, state, committed, submit, expectSelected, digits }) {
+  const paint = text => digits === "latin" ? text : text.replace(/\d/g, n => "٠١٢٣٤٥٦٧٨٩"[Number(n)]);
+  const answer = page.locator("#sciLcdMenu button");
+  const read = async () => {
+    await tap("tools", "4");
+    await answer.first().waitFor();
+    assert.equal(await answer.count(), 1);
+    return answer.getAttribute("aria-label");
+  };
+  await tap("1", "2", "exe");
+  await committed(1, "12");
+  await tap("7", "exe");
+  const saved = await committed(2, "7");
+  await tap("up", "up", "up");
+  await expectSelected(1, "answer");
+  assert.equal(await read(), paint("2^2 × 3"));
+  assert((await page.locator("[data-menu] > header").textContent()).includes(paint("12")));
+  await tap("back");
+  await expectSelected(1, "answer");
+  await tap("back");
+  assert.equal(await read(), paint("7"));
+  await tap("back");
+  assert.deepEqual((await state()).worksheet, saved.worksheet);
+  assert.equal((await state()).calculator.ans, "7");
+  await submit("12.0000000000000000001", 3);
+  const invalid = await read();
+  assert(invalid.includes(paint("999999999999")), invalid);
+  await tap("back");
+  await submit("{1,2}", 4);
+  await tap("up", "up", "up", "up", "up");
+  await expectSelected(2, "answer");
+  assert.equal(await read(), paint("7"));
+}
+
+export async function verifyFactorHistory(browser, server) {
+  await runCase(browser, server, factorHistory);
+  await runCase(browser, server, factorHistory, { phone: true, lang: "ar", theme: "retro" });
+}
+
 async function factorKeys({ tap, expr, committed, submit, page, state }) {
   const a = ["alpha", "var-x"], b = ["alpha", "fraction"], e = ["alpha", "square"];
   const sign = ["shift", "minus"], arrow = ["shift", "var-x"], pi = ["shift", "7"];
@@ -746,6 +785,7 @@ export async function verifyLcdWorksheet(browser, server) {
     ]),
     () => verifyAlphaRegisterKeys(browser, server),
     () => verifyFactorKeys(browser, server),
+    () => verifyFactorHistory(browser, server),
     () => verifyInlineReplacement(browser, server),
     () => runCase(browser, server, ansAndEngineering, { phone: true }),
     () => runCase(browser, server, formatAndPrecision),
