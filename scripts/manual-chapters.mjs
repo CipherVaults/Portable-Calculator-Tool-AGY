@@ -689,6 +689,9 @@ export function renderBook(ctx) {
           pair("loan", "n = 24 · PV = 1200 · FV = I% = 0", "PMT = −50") + p(c.check) +
           h("modes", u.referenceCard) + p(c.methods) +
           table(app("finance.app"), [u.control, u.input, u.output], financeRows(app, esc, math)) +
+          h("calendar", app("modal.settings.calendar")) +
+          p(c.dateEntry, { dayMode: app("finance.days"), bondMode: app("finance.bond") }) +
+          p(c.datePicker, { todayLabel: app("cal.legendToday"), clearLabel: app("action.clear") }) +
           h("rates", app("finance.conversion")) + p(c.rate) +
           h("cash", app("finance.cash")) + p(c.tip) +
           h("irr", "IRR · " + app("finance.irrRate")) +

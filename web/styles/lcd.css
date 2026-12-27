@@ -1188,6 +1188,64 @@
   stroke: currentColor;
   stroke-width: 1.4;
 }
+.financial-picker {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: 0.5rem;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  font: 400 var(--text-sm)/1.35 var(--font-ui);
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+  position: fixed;
+  z-index: 12;
+  inset: 0;
+  margin: auto;
+  block-size: fit-content;
+  inline-size: min(25rem, 100vw - 1rem);
+  max-block-size: calc(100vh - 1rem);
+  max-block-size: calc(100dvh - 1rem);
+  overflow: auto;
+  box-shadow: var(--shadow-modal);
+}
+.financial-picker .mini-cal-title bdi { text-transform: none; }
+.financial-picker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-block-start: 0.4rem;
+}
+.financial-picker-actions button { flex: 1 1 auto; }
+:is(#sciLcdViewport, #sciWbSolverPane) .financial-picker button {
+  margin: 0;
+  min-block-size: max(34px, 2.4em);
+  padding: 0;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid transparent;
+  font: inherit;
+}
+:is(#sciLcdViewport, #sciWbSolverPane) .financial-picker .mini-cal-nav {
+  min-inline-size: 34px;
+  padding-inline: 0.4em;
+  background: var(--bg-well);
+  border-color: var(--border-strong);
+}
+.financial-picker .mini-cal-head .mini-cal-nav { direction: ltr; }
+:is(#sciLcdViewport, #sciWbSolverPane) .financial-picker .weekend { background: var(--bg-weekend); }
+:is(#sciLcdViewport, #sciWbSolverPane) .financial-picker .out { color: var(--text-muted); }
+:is(#sciLcdViewport, #sciWbSolverPane) .financial-picker .today { box-shadow: inset 0 0 0 1px currentColor; }
+:is(#sciLcdViewport, #sciWbSolverPane) .financial-picker .selected {
+  background: var(--accent-gold-tint-strong);
+  border-color: var(--accent-gold);
+  font-weight: 700;
+}
+:is(#sciLcdViewport, #sciWbSolverPane) .financial-picker button:hover { border-color: currentColor; }
+:is(#sciLcdViewport, #sciWbSolverPane) .financial-picker button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
 /* Rendered, because a browser opens its calendar beside this box, but never seen. */
 .financial-form .financial-calendar-source {
   position: absolute;

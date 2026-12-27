@@ -50,6 +50,7 @@ test("unfinished, short and joined entries are never completed by guessing", () 
 test("digits and separators typed on other keyboards mean the same day", () => {
   assert.equal(iso(" 2024-01-15 "), "2024-01-15");
   assert.equal(iso("٥/٣/٢٠٢٤", "ar"), "2024-03-05");
+  assert.equal(iso("۵/۳/۲۰۲۴", "ar"), "2024-03-05");
   assert.equal(iso("２０２４／１／１５", "ja"), "2024-01-15");
   assert.equal(iso("2024−01−15"), "2024-01-15");
 });
