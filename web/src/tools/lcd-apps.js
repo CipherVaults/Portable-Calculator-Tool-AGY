@@ -3,7 +3,7 @@ import { worksheetCsvText, worksheetReadCsv, worksheetRangePoints, worksheetPlot
   worksheetAddress, worksheetWalk, worksheetRewrite } from "./worksheet-graphs.js";
 import { engineCall } from "../engine.js";
 import { evaluateBaseEntry } from "./base-entry.js";
-import { coefficientListParts, parseCoefficient, evaluateGridRatio, translateCoefficient } from "./scientific-coefficients.js";
+import { coefficientListParts, parseCoefficient, resolveCoefficient, translateCoefficient } from "./scientific-coefficients.js";
 import { t, applyI18nToDom, normalizeAsciiDigits, localizeDigits, getCurrentLocale, normalizeLocale } from "../i18n.js";
 import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList, translateNumberDraft } from "../locale-number.js";
 
@@ -351,7 +351,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     if (!keys.length) {
       if (value("model") !== "polynomial") throw Error(t("sci.invalid"));
       const source = value("coefficients"), locale = locales.get("coefficients");
-      if (!/[÷/]/.test(source)) {
+      if (!/[÷/π√(]|pi|[*×]10\^/i.test(source)) {
         const data = list("coefficients");
         if (data.length < 1 || data.length > 5 || /(?:^|[;؛；、])\s*(?:[;؛；、]|$)/.test(source))
           throw Error(t("error.invalidNumber"));
@@ -360,13 +360,13 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       const parts = coefficientListParts(source, locale);
       if (!parts) throw Error(t("error.invalidNumber"));
       const parsed = parts.map(part => parseCoefficient(part, locales.get("coefficients")));
-      return Promise.all(parsed.map(evaluateGridRatio));
+      return Promise.all(parsed.map(resolveCoefficient));
     }
     gridPaste(keys);
     const out = [];
     for (const name of keys) {
       if (ticket !== generation) return [];
-      try { out.push(await evaluateGridRatio(coefficientAt(name))); }
+      try { out.push(await resolveCoefficient(coefficientAt(name))); }
       catch (e) {
         if (ticket === generation && inputs.isConnected) selectCell(fields.get(name));
         throw e;

@@ -96,6 +96,40 @@ async function exercise(browser, server, phone, lang, theme, scale) {
     await press("ac 2");
     assert.equal(await field("expression").inputValue(), "2");
     assert.equal(await field("coefficients").inputValue(), "1; ; -2");
+    const root = "1.414213562373095048801688724209698";
+    const tau = "6.283185307179586476925286766559006";
+    await field("model").selectOption("grid2");
+    await field("relation").selectOption("ge");
+    await field("a2").click();
+    await press("ac radical 2 exe");
+    await current("a1");
+    await press("ac 0 exe");
+    await current("a0");
+    await press("ac shift minus 1 exe");
+    await check([root, "0", "-1"], "ge", 5);
+    await press("prev");
+    assert.equal(await field("a2").inputValue(), "sqrt(2)");
+    await field("a2").click();
+    await press("ac 2 shift 7 exe exe exe");
+    await check([tau, "0", "-1"], "ge", 6);
+    await press("prev");
+    assert.equal(await field("a2").inputValue(), "2π");
+    await field("a2").click();
+    await press("ac 2 exp10 3 exe exe exe");
+    await check(["2e3", "0", "-1"], "ge", 7);
+    await press("prev");
+    assert.equal(await field("a2").inputValue(), "2ᴇ(3)");
+    await field("model").selectOption("polynomial");
+    // Preserve the engine's certification limit. Never round two long
+    // coefficient values to make this difficult case look solvable.
+    await field("coefficients").fill("√2; 2π; -2×10^3");
+    await press("exe");
+    await lcd.locator(".lcd-error:not(:empty)").waitFor();
+    assert.deepEqual((await calls()).at(-1), { coefficients: [root, tau, "-2e3"], relation: "ge" });
+    if (lang === "en") assert.match(await lcd.innerText(), /exact rational certification budget/i);
+    await field("coefficients").fill("√2; 0; -1");
+    await press("exe");
+    await check([root, "0", "-1"], "ge", 9);
     assert.deepEqual(errors, []);
   } catch (e) {
     throw Error([lang, theme, phone ? "phone" : "desktop", e.message, (await lcd.innerText()).slice(0,300),

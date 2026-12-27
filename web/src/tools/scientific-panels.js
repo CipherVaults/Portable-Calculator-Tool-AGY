@@ -6,7 +6,7 @@ import { mountMatrixEntry, matrixAnswer, matrixAnswerBank } from "./matrix-entry
 import { SCI_OPERATIONS } from "./instrument-directory.js";
 import { statMessages, statNote } from "./scientific-errors.js";
 import { engineCall } from "../engine.js";
-import { parseCoefficient, evaluateGridRatio, translateCoefficient } from "./scientific-coefficients.js";
+import { parseCoefficient, resolveCoefficient, translateCoefficient } from "./scientific-coefficients.js";
 import { bindDecimalInput, el, updateDraftText, trackDraftComposition } from "../dom.js";
 import { getCurrentLocale, localizeDigits, normalizeAsciiDigits, normalizeLocale, t } from "../i18n.js";
 import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList, translateNumberDraft, formatLocaleScalarInput } from "../locale-number.js";
@@ -1043,16 +1043,26 @@ export function mountScienceForm(
   }
   async function resolvedCoefficients(ticket, operand = "") {
     const values = new Map();
-    if (!coefficients.length || readField("matrixMode") === "complex") return values;
-    const entries = Array.from(inputs).filter(([key, input]) =>
-      key.startsWith(operand) && coefficients.includes(input) && /[÷/]/.test(input.value));
-    // One engine transaction per distinct fraction. Do not let a slow
+    if (readField("matrixMode") === "complex") return values;
+    const entries = Array.from(inputs).filter(([key, input]) => {
+      if (kind !== "distribution") return key.startsWith(operand) && coefficients.includes(input);
+      // A single real parameter may use a calculator template. Preserve
+      // the count checks, batch grammar and inactive interval endpoint.
+      if (["query", "n", "population", "successes", "draws"].includes(key)) return false;
+      if (key === "lo" && readField("query") !== "interval") return false;
+      return /[÷/π√(]|pi|[*×]10\^/i.test(input.value);
+    });
+    // One engine transaction per distinct compound coefficient. Do not let a slow
     // response submit a partially changed grid or update a different form.
     const evaluated = new Map();
     for (const [key, input] of entries) {
-      const pair = parseCoefficient(input.value, language(key));
-      const id = JSON.stringify(pair);
-      if (!evaluated.has(id)) evaluated.set(id, await evaluateGridRatio(pair));
+      const root = parseCoefficient(input.value, language(key));
+      if (root.kind === "number") {
+        values.set(key, root.value);
+        continue;
+      }
+      const id = JSON.stringify(root);
+      if (!evaluated.has(id)) evaluated.set(id, await resolveCoefficient(root));
       if (ticket !== revision) return values;
       values.set(key, evaluated.get(id));
     }
@@ -1473,19 +1483,24 @@ export function mountScienceForm(
     if (kind === "distribution") {
       const q = readField("query");
       const family = { kind: op };
+      const scalar = k => resolved?.get(k) ?? scienceDecimalInput(readField(k), language(k));
       const forward = op === "normal" && ["cdf", "density", "survival", "interval"].includes(q);
       for (const k of inputs.keys()) {
         if (["query", "x", "lo"].includes(k)) continue;
-        if (forward) family[k] = scienceDecimalInput(readField(k), language(k));
-        else if (k === "p") family[k] = distributionProbability(decimalText(k), t);
+        if (forward) family[k] = scalar(k);
+        else if (k === "p") family[k] = distributionProbability(coefficient(k), t);
         else if (["n", "population", "successes", "draws"].includes(k))
           family[k] = distributionCount(decimalText(k), 0, k === "draws" ? 200 : 100000, t);
-        else family[k] = numeric(k);
+        else {
+          family[k] = resolved?.has(k) ? Number(resolved.get(k)) : numeric(k);
+          if (!Number.isFinite(family[k])) throw Error(t("error.invalidNumber"));
+        }
       }
       if (forward && Number(family.sigma) === 0 && /[1-9]/.test(family.sigma.split(/[Ee]/)[0]))
         throw Error(t("sci.spreadLimit"));
       if (forward && !(Number(family.sigma) > 0)) throw Error(t("sci.positiveSigma"));
-      const split = splitLocalizedList(readField("x"), language("x"));
+      const split = resolved?.has("x") ? { ok: true, values: [resolved.get("x")] } :
+        splitLocalizedList(readField("x"), language("x"));
       if (!split.ok || !split.values.length || split.values.length > 999 || split.values.some((v) => !Number.isFinite(Number(v))))
         throw Error(t(split.messageKey || "error.invalidNumber"));
       const terms = split.values;
@@ -1501,7 +1516,7 @@ export function mountScienceForm(
       };
       const makeQuery = (x) =>
         q === "invNormCenter" ? { kind: q, area: x } : q === "interval"
-          ? { kind: q, lo: endpoint(scienceDecimalInput(readField("lo"), language("lo"))), hi: x }
+          ? { kind: q, lo: endpoint(scalar("lo")), hi: x }
           : q === "inverse"
             ? { kind: q, p: x }
             : { kind: q, x };
@@ -1602,7 +1617,7 @@ export function mountScienceForm(
       submittedAngle = angleUnit();
     clearMessage();
     try {
-      const resolved = coefficients.length ? await resolvedCoefficients(ticket) : null;
+      const resolved = coefficients.length || kind === "distribution" ? await resolvedCoefficients(ticket) : null;
       if (ticket !== revision) return;
       const [name, args] = request(resolved);
       const response = await engineCall(name, args);
