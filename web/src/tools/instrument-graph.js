@@ -245,10 +245,52 @@ function plotPaths(curve) {
 function waveLabel(wave) {
   return "y ∈ [" + wave.range.map(igNumber).join(", ") + "]   T = " + igNumber(wave.period);
 }
+// A function row may expand into several curves. Resolve only the matching
+// member of the matching source row, even after earlier rows are hidden.
+function traceMember(d) {
+  return d.memberRow === d.functions[d.selected] ? d.memberIndex ?? 0 : 0;
+}
+function chooseCurve(d, index, member = 0) {
+  d.selected = index;
+  d.restoringMember = false;
+  d.memberRow = d.functions[index];
+  d.memberIndex = member;
+}
+function memberTag(index) {
+  return index == null ? "" : "[" + localizeDigits(String(index + 1)) + "]";
+}
+function memberLabel(d, row = d.selected, member = traceMember(d)) {
+  const curve = d.result?.explore?.curves.find(c => c.id === d.functions[row]?.id &&
+    c.familyIndex === member);
+  return curve ? (curve.horizontal ? "x" : "y") + curve.id.slice(1) + memberTag(curve.familyIndex) + " " : "";
+}
+function adjacentCurve(d, delta) {
+  const curves = d.result?.explore?.curves;
+  if (curves?.some(c => c.familyIndex != null)) {
+    const at = curves.findIndex(c => c.id === d.functions[d.selected]?.id &&
+      (c.familyIndex ?? 0) === traceMember(d));
+    if (at >= 0) {
+      const next = curves[at + delta];
+      if (!next) return false;
+      const target = d.functions.findIndex(f => f.id === next.id);
+      if (target < 0) return false;
+      chooseCurve(d, target, next.familyIndex);
+      return true;
+    }
+  }
+  let index = d.selected + delta;
+  while (d.functions[index] && (!d.functions[index].enabled || !d.functions[index].expression.trim()))
+    index += delta;
+  if (!d.functions[index]) return false;
+  chooseCurve(d, index);
+  return true;
+}
+
 function waveOf(d) {
   const curves = d.result?.sample?.curves || [];
   const id = d.functions[d.selected]?.id;
-  return (curves.find(c => c.id === id && c.wave) || curves.find(c => c.wave))?.wave;
+  const selected = curves.find(c => c.id === id && (c.familyIndex ?? 0) === traceMember(d));
+  return selected?.familyIndex != null ? selected.wave : (selected?.wave || curves.find(c => c.wave)?.wave);
 }
 function cycleWindow(d) {
   const wave = waveOf(d);
@@ -495,7 +537,7 @@ function igPaint(canvas, doc, compact, allocation, picking = null, options = plo
       );
       ctx.restore();
     }
-    ctx.fillStyle = p.curves[doc.selected % 6];
+    ctx.fillStyle = p.curves[doc.functions[doc.selected]?.color ?? doc.selected % 6];
     ctx.beginPath();
     ctx.arc(px(x), py(y), compact ? 2.4 : 3.5, 0, 2 * Math.PI);
     ctx.fill();
@@ -855,7 +897,8 @@ export function createInstrumentGraph({
   }
   function exploreRequest(d,trace=d.trace) {
     return {functions:d.functions.map(functionWire),angleUnit:d.angleUnit,window:d.window,region:d.region,coefficient:d.coefficient,
-      coefficients:coefficientBindings(scope(d)),xs:igTableInputs(d),trace,selected:d.selected};
+      coefficients:coefficientBindings(scope(d)),xs:igTableInputs(d),trace,selected:d.selected,
+      ...(traceMember(d) ? { selectedMember: traceMember(d) } : {}) };
   }
   async function refresh(changingCoefficient = false, advancing = false, editedTable = null) {
     const d = getDoc(),
@@ -878,7 +921,7 @@ export function createInstrumentGraph({
     d.pinFull = false;
     const base = { functions: d.functions.map(functionWire), angleUnit: d.angleUnit };
     const selected = d.selected, at = d.trace;
-    const request = { pins:d.tracePins, mark:false, steps:[] };
+    const request = { pins:d.tracePins, member:traceMember(d), mark:false, steps:[] };
     d.traceRequest = request;
     if (active === "graph") {
       // Worksheet rows have their own saved bindings. Only the live matrix
@@ -935,7 +978,17 @@ export function createInstrumentGraph({
           /[\[{]|\by\d/i.test(f.xExpression || ""))))) {
         const query = exploreRequest(d);
         if (!Object.values(query.coefficients).every(Number.isFinite)) throw Error(t("graph.modifyRange"));
-        explore=await call("graph.explore", query);
+        try {
+          explore = await call("graph.explore", query);
+        } catch (err) {
+          // A saved cursor can outlive its column. Retry the first member
+          // only on restore, never redirect a live trace to another curve.
+          if (!d.restoringMember || !query.selectedMember || !err.graphError || token !== pending) throw err;
+          chooseCurve(d, selected);
+          request.member = 0;
+          explore = await call("graph.explore", exploreRequest(d));
+        }
+        if (token === pending) d.restoringMember = false;
         sample={curves:explore.curves};table=explore.table;tracePoint=explore.tracePoint;
       } else {
         const projected = active === "projected";
@@ -987,7 +1040,7 @@ export function createInstrumentGraph({
       // still owe the user a mark. A fresh pins array closes that session.
       if (active !== app || docs.get(active) !== d) return;
       const mark = request.mark && request.pins === d.tracePins && tracing(d);
-      if (mark) toggleTracePin(d, tracePoint, selected);
+      if (mark) toggleTracePin(d, tracePoint, selected, request.member);
       if (token !== pending) {
         if (mark && !d.loading) render();
         return;
@@ -1643,14 +1696,14 @@ export function createInstrumentGraph({
       d.result = null;
     }
   }
-  function toggleTracePin(d, point, curve) {
+  function toggleTracePin(d, point, curve, member = traceMember(d)) {
     if (!point?.every(Number.isFinite)) return;
     const pins = d.tracePins;
-    const index = pins.findIndex(pin => pin.curve === curve &&
+    const index = pins.findIndex(pin => pin.curve === curve && pin.member === member &&
       pin.point.every((v,i) => Math.abs(v - point[i]) <=
         8 * Number.EPSILON * Math.max(1, Math.abs(v), Math.abs(point[i]))));
     if (index >= 0) pins.splice(index, 1);
-    else if (pins.length < 32) pins.push({ point:point.slice(), curve });
+    else if (pins.length < 32) pins.push({ point:point.slice(), curve, member });
     else d.pinFull = true;
   }
 
@@ -1844,10 +1897,10 @@ export function createInstrumentGraph({
     else if (d.traceActive && !d.action && point) {
       const axis = igTraceAxis(d);
       const parameter = axis === "t" || axis === "θ" ? axis + " = " + igNumber(d.trace) + "  " : "";
-      readout = parameter + pointLabel(point);
+      readout = memberLabel(d) + parameter + pointLabel(point);
       coordinate = true;
     }
-    else if ((tracing(d) || graphLinked()) && !d.loading && d.result) readout = t("graph.traceUndefined");
+    else if ((tracing(d) || graphLinked()) && !d.loading && d.result) readout = memberLabel(d) + t("graph.traceUndefined");
     if (readout) {
       const output = igElement("output", "ig-readout", readout);
       if (d.sketchMode === "tangent" && compact) {
@@ -1916,7 +1969,7 @@ export function createInstrumentGraph({
       list.setAttribute("aria-label", t("graph.pinnedPoints"));
       list.setAttribute("aria-live", "polite");
       for (const pin of d.tracePins)
-        list.append(igElement("li", "ig-trace-pin", "ƒ" + igSubscript(pin.curve) + " " + pointLabel(pin.point)));
+        list.append(igElement("li", "ig-trace-pin", (memberLabel(d, pin.curve, pin.member) || "ƒ" + igSubscript(pin.curve) + " ") + pointLabel(pin.point)));
       wrap.append(list);
     }
     const diagnostics = (d.action && d.result?.solution) || d.result?.conic || d.result?.frames;
@@ -1951,9 +2004,11 @@ export function createInstrumentGraph({
     const cols = [{label:tableDomain(d),read:r=>r.x}];
     if (curves) curves.forEach((c,i) => {
       const slot = d.functions.find(f => f.id === c.id);
+      const suffix = c.id.slice(1) + memberTag(c.familyIndex);
       if (mixed && slot?.plotType && slot.plotType !== "rect")
-        cols.push({label:"x"+c.id.slice(1), read:r=>r.xCoordinates?.[i]});
-      cols.push({label:(c.horizontal?"x":"y")+c.id.slice(1),read:r=>r.values[i],curve:d.functions.indexOf(slot)});
+        cols.push({label:"x"+suffix, read:r=>r.xCoordinates?.[i]});
+      cols.push({ label:(c.horizontal ? "x" : "y") + suffix, read:r=>r.values[i],
+        curve:d.functions.indexOf(slot), member:c.familyIndex });
     });
     else d.functions.forEach((f,i)=>{
       // The worker leaves gaps for disabled rows. Keep the original
@@ -1983,7 +2038,12 @@ export function createInstrumentGraph({
       thead = igElement("thead"),
       header = igElement("tr");
     const columns = tableColumns(d, tb);
-    for (const col of columns) header.append(igElement("th", null, col.label));
+    for (const col of columns) {
+      const th = igElement("th", null, col.label);
+      th.scope = "col";
+      th.dir = "ltr";
+      header.append(th);
+    }
     thead.append(header);
     table.append(thead);
     const body = igElement("tbody");
@@ -1995,7 +2055,8 @@ export function createInstrumentGraph({
       tr.classList.toggle("ig-picked", d.row === ri && !(compact && plotActive()));
       columns.forEach((col, k) => {
         const td = igElement("td", null, k && r.pending ? "" : igNumber(col.read(r)));
-        if (compact && graphLinked() && d.row === ri && col.curve === d.selected) {
+        if (compact && graphLinked() && d.row === ri && col.curve === d.selected &&
+            (col.member ?? 0) === traceMember(d)) {
           td.classList.add("ig-linked-cell");
           td.setAttribute("aria-current", "true");
         }
@@ -2010,8 +2071,8 @@ export function createInstrumentGraph({
             tableWindow = "table";
             clearTracePins(d);
           }
-          const curve = columns[event?.target.cellIndex]?.curve;
-          if (graphLinked() && visibleRow(d.functions[curve])) d.selected = curve;
+          const col = columns[event?.target.cellIndex];
+          if (graphLinked() && visibleRow(d.functions[col?.curve])) chooseCurve(d, col.curve, col.member);
           goToTableRow(d, ri);
           return;
         }
@@ -2969,7 +3030,7 @@ export function createInstrumentGraph({
           return;
         }
         startSolution(d, kind);
-        d.selected = index;
+        chooseCurve(d, index);
         if (inputs.has("other")) d.other = val("other");
         if (inputs.has("a")) d.bounds = [num("a"), num("b")];
         if (inputs.has("input")) d.input = num("input");
@@ -3261,7 +3322,7 @@ export function createInstrumentGraph({
       const answer = d.action && d.showSolution && d.result?.solution?.answers?.[d.solutionIndex];
       const trace = d.traceActive && !d.action && d.result?.tracePoint;
       if (!preview && !regionZoom && (answer || trace)) {
-        const value = igElement("div", "ig-coordinate", answer ? localizeDigits(answer) : pointLabel(trace));
+        const value = igElement("div", "ig-coordinate", answer ? localizeDigits(answer) : memberLabel(d) + pointLabel(trace));
         if (trace) {
           value.dataset.plotLabel = "coordinates";
           value.hidden = !plotStyle().coordinates;
@@ -3775,12 +3836,7 @@ export function createInstrumentGraph({
     }
     if (modifying(d)) return moveCoefficient(d, key, delta);
     if (graphLinked() && (key === "left" || key === "right")) {
-      let curve = d.selected + delta;
-      while (d.functions[curve] && !visibleRow(d.functions[curve])) curve += delta;
-      if (d.functions[curve]) {
-        d.selected = curve;
-        goToTableRow(d, d.row);
-      }
+      if (adjacentCurve(d, delta)) goToTableRow(d, d.row);
       return true;
     }
     if ((tab === "table" && !plotActive()) || tab === "link") {
@@ -3810,10 +3866,7 @@ export function createInstrumentGraph({
       onTraceChange();
       return true;
     } else if (key === "up" || key === "down") {
-      let index = d.selected + delta;
-      while (d.functions[index] && (!d.functions[index].enabled || !d.functions[index].expression.trim()))
-        index += delta;
-      if (d.functions[index]) d.selected = index;
+      adjacentCurve(d, delta);
       igClampTrace(d);
       d.traceActive = true;
       d.action = "";
@@ -3895,6 +3948,7 @@ export function createInstrumentGraph({
         input,
         bounds: integral,
         action,
+        ...(id === "graph" && traceMember(d) ? { selectedMember: traceMember(d) } : {}),
         ...(action === "integral" && d.showSolution ? { showSolution: true } : {}),
         parameter,
         frame,
@@ -3998,6 +4052,12 @@ export function createInstrumentGraph({
         if (Number.isInteger(s[k]) && s[k] >= (k === "count" ? 1 : 0) && s[k] <= max) d[k] = s[k];
       }
       d.row = Math.min(d.row, d.count - 1);
+      if (id === "graph" && Number.isInteger(s.selectedMember) && s.selectedMember > 0 &&
+          s.selectedMember < 24 && s.selected === d.selected &&
+          s.functions[d.selected]?.expression === d.functions[d.selected]?.expression && visibleRow(d.functions[d.selected])) {
+        chooseCurve(d, d.selected, s.selectedMember);
+        d.restoringMember = true;
+      }
       d.traceActive = s.traceActive === true;
       if (
         s.action === "" ||
