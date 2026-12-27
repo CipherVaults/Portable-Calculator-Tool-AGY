@@ -5,6 +5,7 @@ import { distributionCount, distributionProbability, extendedProbability, probab
 import { mountMatrixEntry, matrixAnswer, matrixAnswerBank } from "./matrix-entry.js";
 import { SCI_OPERATIONS } from "./instrument-directory.js";
 import { statMessages, statNote } from "./scientific-errors.js";
+import { vectorExact, vectorExactAnswer } from "./vector-exact.js";
 import { engineCall } from "../engine.js";
 import { parseCoefficient, resolveCoefficient, translateCoefficient } from "./scientific-coefficients.js";
 import { bindDecimalInput, el, updateDraftText, trackDraftComposition } from "../dom.js";
@@ -1592,7 +1593,8 @@ export function mountScienceForm(
       return integralAnswer(result, answer, readField("expression"), [readField("a"), readField("b")]);
     }
     if (kind === "matrix")
-      return matrixAnswer(answer, result, scienceDiagnosticRows(result).filter(([, value]) => value !== "—"));
+      return vectorExactAnswer(matrixAnswer(answer, result,
+        scienceDiagnosticRows(result).filter(([, value]) => value !== "—")), result, decimal);
     const diagnostics = scienceDiagnosticRows(result).map(([k, v]) => k + " = " + v);
     if (diagnostics.length) {
       answer.text += " · " + diagnostics.join(" · ");
@@ -1654,6 +1656,7 @@ export function mountScienceForm(
         if (Array.isArray(result.value[0]?.[0]) || (opKey === "det" && !Array.isArray(result.value[0])))
           result = {...result, valueComplex:result.value};
       }
+      if (name === "calc.vector") result = { ...result, vectorExact: vectorExact(args, result.value) };
       if (Object.hasOwn(result, "re")) {
         const a = [result.re, result.im];
         if (a.every((value) => value === "0")) polarResult = ["0", "0"];
