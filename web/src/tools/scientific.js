@@ -34,8 +34,9 @@ import {
   catalogConversionExample, isCatalogConversion, catalogConversionInput, catalogUnitMenu,
 } from "./catalog-units.js";
 import {
-  SCIENTIFIC_CATALOG, CATALOG_SYMBOLS, LIST_REDUCTIONS, LIST_REGISTERS, rememberCatalogInput, orderedCatalogHistory,
+  SCIENTIFIC_CATALOG, CATALOG_SYMBOLS, INTEGER_OPERATORS, LIST_REDUCTIONS, LIST_REGISTERS, rememberCatalogInput, orderedCatalogHistory,
 } from "./catalog-history.js";
+import { catalogOperatorInput, catalogOperatorLabel, isCatalogOperator } from "./catalog-operators.js";
 import {
   reduceCatalogExpression,
   substituteScientificBindings,
@@ -597,11 +598,15 @@ export function initScientificTool({
     chooseFormat(saved.approximateDisplay ? "decimal" : resultFormat, saved.approximateDisplay);
     session.schedule();
   }
-  const operator = /^[+*/^!%×÷−→°∠▶-]/;
+  const operator = /^[+*/^!%×÷−→°∠▶ᴇ=<>≤≥≠-]/;
+  function blankCalculation() {
+    return expression.value === "" && editingRow === null && !wrapNext;
+  }
   function startsCalculation(text) {
     // Clearing every row leaves Ans intact. It is available even with an
     // empty worksheet, including between a rapid EXE, AC and the next key.
-    return expression.value === "" && editingRow === null && !wrapNext && /^[+*/×÷−-]$/.test(text);
+    return blankCalculation() && (/^[+*/×÷−!°=<>≤≥≠-]$/.test(text) ||
+      ["ᴇ", "ᴇ(□)", "*10^(□)"].includes(text));
   }
   function waitingForAnswer() {
     return awaitingResult !== null && awaitingResult.ticket === exprRevision &&
@@ -668,13 +673,21 @@ export function initScientificTool({
       // The worksheet can navigate structured slots. Plain fields keep their own grammar.
       if (entry === "index") text = "root(□,□)";
       const conversion = fromCatalog && (text === catalogConversionExample || isCatalogConversion(text));
+      const infix = fromCatalog && isCatalogOperator(text);
       const waiting = !erase && waitingForAnswer();
-      if (waiting && (awaitingResult.target !== null || awaitingResult.queue.length || conversion || operator.test(text))) {
+      if (waiting && (awaitingResult.target !== null || awaitingResult.queue.length || conversion || infix || operator.test(text))) {
         if (awaitingResult.queue.length < expression.maxLength)
           awaitingResult.queue.push(fromCatalog ? { catalog: text } : { text, entry });
         return;
       }
       const replace = !erase && (waiting || followsAnswer());
+      if (infix) {
+        // nPr and nCr retain their prefix calls on a blank worksheet.
+        // The other infix keys require a value to their left even after AC.
+        const reuse = replace || (blankCalculation() && !text.endsWith("("));
+        wrapNext = false;
+        return mathEditor.insert(catalogOperatorInput(text, field, reuse ? chainAnswer() : ""), { replace });
+      }
       // A pasted -3 and the shifted (−) key supply a sign. Only an
       // operator key should turn that subtraction into Ans−3.
       if (!erase && entry !== "negative" && entry !== "paste" && operator.test(text) &&
@@ -693,6 +706,7 @@ export function initScientificTool({
       }
       return mathEditor.insert(text, { erase, overwrite, replace, entry });
     }
+    if (fromCatalog && INTEGER_OPERATORS.includes(text)) text = catalogOperatorInput(text, field);
     focusWithoutSoftKeyboard(field);
     let start = field.selectionStart,
       end = field.selectionEnd;
@@ -2087,7 +2101,7 @@ export function initScientificTool({
       sleeping, menu, announce: announce && !sleeping, assign: canAssign(),
       variable: graphApp() && !top ? activeField()?.dataset.graphVariable : null,
       toggleFormat: formatKey === "toggle",
-      pinAction: top?.kind === "recent" && top.items[top.index]?.token ? pinLabel(top.items[top.index].token) : null,
+      pinAction: top?.kind === "recent" && top.items[top.index]?.token ? pinLabel(top.items[top.index]) : null,
       shortcut: menu ? id => {
         const code = optionShortcut(id);
         return code ? top.items[top.shortcuts.indexOf(code)]?.label : null;
@@ -2328,7 +2342,9 @@ export function initScientificTool({
     }
   }
   function catalogChoice(token) {
-    return { label: token, token, run: () => insertFromCatalog(token) };
+    const label = app === "calculate" && tab === "worksheet" && isCatalogOperator(token)
+      ? catalogOperatorLabel(token, expression, followsAnswer() || waitingForAnswer()) : token;
+    return { label, token, run: () => insertFromCatalog(token) };
   }
   function catalogLists() {
     return {
@@ -2352,15 +2368,15 @@ export function initScientificTool({
       ? orderedCatalogHistory(catalogHistory).map(item => catalogChoice(item.token))
       : [{ label: t("db.back"), back: true }];
   }
-  function pinLabel(token) {
+  function pinLabel({ token, label }) {
     const active = catalogHistory.find(item => item.token === token)?.pinned;
-    return t(active ? "sci.unpinTemplate" : "sci.pinTemplate", { token });
+    return t(active ? "sci.unpinTemplate" : "sci.pinTemplate", { token: label });
   }
-  function updatePin(button, token) {
-    const active = catalogHistory.find(item => item.token === token)?.pinned;
+  function updatePin(button, choice) {
+    const active = catalogHistory.find(item => item.token === choice.token)?.pinned;
     button.setAttribute("aria-pressed", String(active));
-    button.title = pinLabel(token);
-    button.setAttribute("aria-label", t("sci.pinTemplate", { token }));
+    button.title = pinLabel(choice);
+    button.setAttribute("aria-label", t("sci.pinTemplate", { token: choice.label }));
   }
   function selectRecent(f, index, pin = false) {
     f.index = index;
@@ -2382,14 +2398,14 @@ export function initScientificTool({
     // Preserve the cursor and scroll position until History reopens.
     const list = byId("sciLcdMenu");
     const control = list.children[index].querySelector(".catalog-pin");
-    updatePin(control, token);
+    updatePin(control, f.items[index]);
     selectRecent(f, index, pin);
     session.schedule();
   }
   function catalogRow(f, i, button) {
-    const token = f.items[i].token;
+    const choice = f.items[i];
     const row = el("div", { className: "catalog-row" });
-    button.replaceChildren(el("bdi", { text: token, attrs: { dir: "ltr" } }));
+    button.replaceChildren(el("bdi", { text: choice.label, attrs: { dir: "ltr" } }));
     const pin = lcdButton("", () => toggleCatalogPin(f, i, true), {
       tabindex: i === f.index ? "0" : "-1",
     });
@@ -2397,7 +2413,7 @@ export function initScientificTool({
     const icon = buildIcon("pin");
     icon.setAttribute("viewBox", "7 7 34 34");
     pin.append(icon);
-    updatePin(pin, token);
+    updatePin(pin, choice);
     row.append(button, pin);
     return row;
   }
@@ -2477,6 +2493,10 @@ export function initScientificTool({
         b.setAttribute("aria-keyshortcuts", f.shortcuts[i]);
         if (showOptionNumbers) b.dataset.option = f.shortcuts[i];
       }
+      // Keep literal formulas and symbols in input order, including an
+      // unmatched opening parenthesis. Localized labels keep the menu direction.
+      if (item.token && (item.label === item.token || isCatalogOperator(item.token)))
+        b.replaceChildren(el("bdi", { text: item.label, attrs: { dir: "ltr" } }));
       if (item.coordinate) b.replaceChildren(el("bdi", { className: "ig-answer", text:item.label, attrs:{ dir:"ltr" } }));
       // A right-to-left menu must never reverse the conversion direction.
       if (item.unitCode) {

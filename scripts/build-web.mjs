@@ -62,6 +62,7 @@ const JS_BUNDLE_ORDER = [
   "src/tools/distribution-data.js",
   "src/tools/catalog-units.js",
   "src/tools/catalog-history.js",
+  "src/tools/catalog-operators.js",
   "src/tools/instrument-directory.js",
   "src/storage-core.js",
   "src/import-reasons.js",

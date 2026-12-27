@@ -341,6 +341,15 @@ export function renderBook(ctx) {
       }
       case "functions":
         body = withPicture(p(c.pin) + p(c.input), shoot("catalog", app("sci.catalog"))) + p(c.test) +
+          h("operators", c.operatorTitle) + p(c.operatorEntry) +
+          table(c.operatorTitle, [u.key, u.input, u.output], [
+            [key("10 CATALOG 6 2 3 EXE"), math("10 nCr 3"), math("120")],
+            [key("10 EXE CATALOG 6 1 3 EXE"), math("Ans nPr 3"), math("720")],
+            [key("5 EXE ×10ˣ 3 EXE"), math("5 × 10³"), math("5000")],
+            [key("17 CATALOG 3 8 7 EXE"), math("17 IntDiv 7"), math("2")],
+            [key("17 CATALOG 3 9 7 EXE"), math("17 Rmdr 7"), math("3")],
+            [key("3 CATALOG B 8 5 EXE"), math("3 ≤ 5"), math("1")],
+          ]) + p(c.operatorOrder) +
           SCIENTIFIC_CATALOG.map(([name, tokens], n) => h("group-" + (n+1), app(name)) +
             table(app(name), [app("sci.catalog"), u.input, u.output], tokens.map(token => [
               math(token), ...functionExamples[token].map(math),

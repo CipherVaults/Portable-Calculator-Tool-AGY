@@ -3,10 +3,13 @@
 import { catalogConversionExample, isCatalogConversion } from "./catalog-units.js";
 import { DISTRIBUTION_NAMES } from "./distribution-data.js";
 
+export const INTEGER_OPERATORS = ["Int÷", "Rmdr"];
+export const RELATION_OPERATORS = ["≤", "≥", "<", ">", "≠", "="];
+
 export const SCIENTIFIC_CATALOG = [
   ["sci.calculus", ["derivative(□,□)", "secondDerivative(□,□)", "integral(□,□,□)", "sum(□,□,□)", "product(□,□,□)"]],
   ["sci.complex", ["cabs(3,4)", "carg(1,1)", "Arg(", "ReP(", "ImP(", "Conjg(", "Pol(□,□)", "Rec(□,□)"]],
-  ["sci.decimalMode", ["Int(", "Intg(", "Frac(", "Rnd(", "RndFix(□,□)", "MOD(□,□)", "MOD_Exp(□,□,□)"]],
+  ["sci.decimalMode", ["Int(", "Intg(", "Frac(", "Rnd(", "RndFix(□,□)", "MOD(□,□)", "MOD_Exp(□,□,□)", ...INTEGER_OPERATORS]],
   ["sci.trigHyp", ["sin(", "cos(", "tan(", "asin(", "acos(", "atan(", "sinh(", "cosh(", "tanh("]],
   ["sci.logExp", ["ln(", "log(", "log2(", "exp(", "sqrt(", "cbrt("]],
   ["sci.probComb", ["npr(", "ncr(", "gcd(", "lcm(", "!", "RanInt#(□,□)", "RanNorm#(□,□)", "RanBin#(□,□)", "RanList#(□)", "Ran#□", "RanList#(□,□)"]],
@@ -29,7 +32,7 @@ export const SCIENTIFIC_CATALOG = [
   ],
 ];
 
-export const CATALOG_SYMBOLS = ["{", "}", "[", "]", ";", "x", "~"];
+export const CATALOG_SYMBOLS = ["{", "}", "[", "]", ";", "x", "~", ...RELATION_OPERATORS];
 // Only these built-in reductions and numbered registers can enter history.
 // List names, contents and the current file never form part of a template.
 export const LIST_REDUCTIONS = ["Sum", "Mean", "Min", "Max", "Median", "StdDev", "Dim", "Prod"];
