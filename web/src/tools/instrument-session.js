@@ -279,6 +279,18 @@ export function newerLocalVersion(raw) {
   }
 }
 
+// A project import records only writes it made. Recheck after it sets the
+// recovery mark, before storing the actual value.
+export function writeLocalPart(storage, key, value, expected) {
+  const write = () => {
+    if (expected && storage.getItem(key) !== expected.get(key)) throw Error();
+    if (value === null) storage.removeItem(key);
+    else storage.setItem(key, value);
+  };
+  if (expected) expected.write(key, write);
+  else write();
+}
+
 export function openInstrumentSession(surface, { storageOverride = null } = {}) {
   const named = /^pcalc-mini-([1-9]\d?)$/.exec(typeof window !== "undefined" ? window.name || "" : "");
   const slotParam =
@@ -577,7 +589,6 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
       if (!api.canImport()) return false;
       // This very window may have saved since the outer import took its snapshot.
       if (scientificSession != null && expected && expected.get(key) !== raw) return false;
-      const put = (name, value) => value === null ? storage.removeItem(name) : storage.setItem(name, value);
       const written = [];
       try {
         // Read every affected value before writing. Refuse a late change to
@@ -585,15 +596,15 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
         for (const change of listChanges(statListFiles, expected)) {
           const { name, before, after } = change;
           if (storage.getItem(name) !== before) throw Error();
-          put(name, after);
+          writeLocalPart(storage, name, after, expected);
           written.push(change);
         }
-        if (scientificSession == null ? !api.canImport() : !api.replaceDocument(scientificSession)) throw Error();
+        if (scientificSession == null ? !api.canImport() : !api.replaceDocument(scientificSession, expected)) throw Error();
         return true;
       } catch {
         for (const { name, before, after } of written.reverse()) {
           try {
-            if (storage.getItem(name) === after) put(name, before);
+            if (storage.getItem(name) === after) writeLocalPart(storage, name, before);
           } catch { /* Keep restoring other slots. The outer import also has its recovery record. */ }
         }
         return false;
@@ -607,7 +618,7 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
       readOnly = true;
       return true;
     },
-    replaceDocument(doc) {
+    replaceDocument(doc, expected = null) {
       if (!api.canImport()) return false;
       const plan = planInstrumentSession(doc, revision + 1);
       if (!plan.ok) {
@@ -616,7 +627,7 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
       }
       const { raw: next, bytes: byteLen } = plan;
       try {
-        storage.setItem(key, next);
+        writeLocalPart(storage, key, next, expected);
         revision++;
         raw = next;
         previous = JSON.stringify(doc);

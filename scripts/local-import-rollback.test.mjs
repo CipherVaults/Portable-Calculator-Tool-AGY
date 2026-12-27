@@ -46,8 +46,8 @@ for (const [kind, peer] of [
       removeItem(key) { data.delete(key); },
     });
     const stop = Error("Stop after writing the project");
-    const outcome = await runImport(plan(), async () => {
-      assert.equal(importGeometryFigures(incoming), true);
+    const outcome = await runImport(plan(), async (_, expected) => {
+      assert.equal(importGeometryFigures(incoming, expected), true);
       rollingBack = true;
       throw stop;
     });
@@ -71,8 +71,12 @@ const bank = value => ({ slots: [{ value }] });
 
 // A project import may wait for notes and History after recording the old local
 // values. An intervening edit belongs to its writer, even on a successful import.
-for (const kind of ["unchanged", "figure", "next figure", "memory", "deleted", "list", "session"]) {
-  test("Import compares the project with the undo record before each write, " + kind, async t => {
+for (const scenario of ["unchanged", "figure", "next figure", "memory", "deleted", "list", "session",
+  "same figure", "same next figure", "same memory", "same list", "same session"]) {
+  test("Import compares the project with the undo record before each write, " + scenario, async t => {
+    const same = scenario.startsWith("same ");
+    const kind = same ? scenario.slice(5) : scenario;
+    const title = same ? "NEW" : "Edited", value = same ? "65" : "81";
     const project = { geometryFigures: incoming, memoryBank: bank("65"), statListFiles: { 1: list("65") },
       scientificSession: sessionDoc("65") };
     const before = new Map([[a, raw("OLD")], [b, raw("OLD")], [c, raw("OLD")],
@@ -83,7 +87,7 @@ for (const kind of ["unchanged", "figure", "next figure", "memory", "deleted", "
       setItem(name, value) {
         data.set(name, value);
         if (kind === "next figure" && name === a && value === raw("NEW")) {
-          data.set(b, raw("Edited"));
+          data.set(b, raw(title));
           before.set(b, data.get(b));
         }
       },
@@ -93,11 +97,11 @@ for (const kind of ["unchanged", "figure", "next figure", "memory", "deleted", "
     const session = openInstrumentSession("main", { storageOverride: store });
     const result = await runImport({ ...plan(), local: projectLocalValues(project, key) }, async (_, expected) => {
       await Promise.resolve();
-      if (kind === "figure") data.set(a, raw("Edited"));
-      if (kind === "memory") data.set(memoryKey, JSON.stringify({ version: 1, bank: bank("81") }));
+      if (kind === "figure") data.set(a, raw(title));
+      if (kind === "memory") data.set(memoryKey, JSON.stringify({ version: 1, bank: bank(value) }));
       if (kind === "deleted") data.delete(memoryKey);
-      if (kind === "list") data.set(listKey, JSON.stringify(list("81")));
-      if (kind === "session") assert.equal(session.replaceDocument(sessionDoc("81")), true);
+      if (kind === "list") data.set(listKey, JSON.stringify(list(value)));
+      if (kind === "session") assert.equal(session.replaceDocument(sessionDoc(value)), true);
       for (const name of [a, memoryKey, listKey, key]) {
         if (data.has(name)) before.set(name, data.get(name));
         else before.delete(name);
@@ -120,3 +124,20 @@ for (const kind of ["unchanged", "figure", "next figure", "memory", "deleted", "
     }
   });
 }
+
+test("A refusal before local writes preserves an independent copy of the intended value", async t => {
+  const data = new Map([[a, raw("OLD")]]);
+  localOnly(t, {
+    getItem: k => data.get(k) ?? null,
+    setItem: (k, v) => data.set(k, v),
+    removeItem: k => data.delete(k),
+  });
+  const stop = Error("Notes could not be stored");
+  const result = await runImport(plan(), async () => {
+    data.set(a, raw("NEW"));
+    throw stop;
+  });
+  assert.equal(result.error, stop);
+  assert.equal(result.undone, true);
+  assert.equal(data.get(a), raw("NEW"));
+});

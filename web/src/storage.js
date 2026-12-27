@@ -27,7 +27,7 @@ import {
   normalizeRetentionDays,
 } from "./storage-core.js";
 import { ImportRefusal } from "./import-reasons.js";
-import { newerLocalVersion } from "./tools/instrument-session.js";
+import { newerLocalVersion, writeLocalPart } from "./tools/instrument-session.js";
 import {
   BACKUPS_STORE,
   DB_NAME,
@@ -2328,6 +2328,50 @@ async function readBeforeImport({ settings, countdowns, notes, history, local })
   return before;
 }
 
+// Keep the progress of local writes in the space already reserved for the
+// final mark. At most 200 figures, one memory bank, six lists and a session.
+function localMark(id, count) {
+  return (Number(id).toString(36) + ":" + count).padEnd(id.length, ".");
+}
+
+function localWrites(rows, id, durable) {
+  const positions = new Map(rows.map(([key], i) => [key, i]));
+  let through = 0;
+  const written = [];
+  const mark = n => window.localStorage.setItem(IMPORT_DONE_KEY, localMark(id, n));
+  return {
+    written,
+    get: key => rows[positions.get(key)]?.[1],
+    write(key, put) {
+      const i = positions.get(key);
+      if (i === undefined || i < through) throw Error();
+      // Mark before writing so a reload immediately after put can still
+      // restore this item. Undo never goes beyond the last key reached.
+      if (durable) mark(i + 1);
+      try {
+        put();
+      } catch (err) {
+        if (durable) {
+          try { mark(through); } catch { /* Storage can still be unavailable. */ }
+        }
+        throw err;
+      }
+      through = i + 1;
+      written.push(rows[i]);
+    },
+  };
+}
+
+function localRecovery(record) {
+  const { id, before, committed, localProgress } = record;
+  // Older records used the entire list. A committed record also reached
+  // every local item, even if the browser lost the final storage mark.
+  if (!localProgress || committed) return before;
+  const mark = window.localStorage.getItem(IMPORT_DONE_KEY);
+  const last = before.local.findIndex((_, i) => localMark(id, i + 1) === mark);
+  return { ...before, local: before.local.slice(0, last + 1) };
+}
+
 function restoreLocal(items) {
   const now = new Map(items.map(([key]) => [key, window.localStorage.getItem(key)]));
   // Shrink before growing, so that full storage cannot refuse an old value
@@ -2500,7 +2544,7 @@ async function settleImport(record, limit) {
   const finished = importIsFinished(record);
   // Some browsers keep the worker of a page that was closed or reloaded alive for a while.
   if (!finished && !invoke && !await within(READ_MS, nameWriter(null))) return "pending";
-  if (!finished && !await withStorageWorker(record, () => undoImport(record.before), limit)) return "pending";
+  if (!finished && !await withStorageWorker(record, () => undoImport(localRecovery(record)), limit)) return "pending";
   await dropImportRecord();
   return finished ? null : "undone";
 }
@@ -2591,7 +2635,7 @@ export async function runImport(plan, commit) {
       before = await readBeforeImport({ ...plan, history });
       if (!before) return refused;
       if (before.refused) return { ...refused, error: new ImportRefusal(before.refused) };
-      if (db) await putImportRecord(db, { id, before });
+      if (db) await putImportRecord(db, { id, before, localProgress: before.local.length > 0 });
     } catch {
       return refused;
     }
@@ -2620,14 +2664,17 @@ export async function runImport(plan, commit) {
       }
       return marked;
     }
+    const local = localWrites(before.local, id, Boolean(db));
     return withStorageWorker(db && { id, before }, async () => {
       try {
         // Notes and History can take time. Keep the exact local values the
         // undo record describes, so a later project write refuses newer work.
-        await commit(history, new Map(before.local));
+        await commit(history, local);
         if (!await finish(true)) throw new Error();
       } catch (error) {
-        const undone = !operation?.unknown && await undoImport(before);
+        // A peer can independently have saved a value equal to the backup.
+        // While this attempt is alive, undo only the writes it completed.
+        const undone = !operation?.unknown && await undoImport({ ...before, local: local.written });
         if (undone) await finish(false);
         return { ok: false, error, undone };
       }
@@ -2714,7 +2761,7 @@ export function saveMemoryBank(bank, expected = null) {
   const clean = sanitizeMemoryBank(bank);
   try {
     if (!canWriteLocal(LS_MEMORY_BANK_KEY, expected)) return false;
-    window.localStorage.setItem(LS_MEMORY_BANK_KEY, JSON.stringify({ version: 1, bank: clean }));
+    writeLocalPart(window.localStorage, LS_MEMORY_BANK_KEY, JSON.stringify({ version: 1, bank: clean }), expected);
     return true;
   } catch {
     return false;
@@ -2770,7 +2817,7 @@ export function importGeometryFigures(figures, expected = null) {
     for (const [name, doc] of Object.entries(figures)) {
       if (!name || !doc || typeof doc !== "object") continue;
       if (!canWriteLocal(GEO_FIGURE_PREFIX + name, expected)) return false;
-      window.localStorage.setItem(GEO_FIGURE_PREFIX + name, JSON.stringify(doc));
+      writeLocalPart(window.localStorage, GEO_FIGURE_PREFIX + name, JSON.stringify(doc), expected);
     }
     return true;
   } catch {
