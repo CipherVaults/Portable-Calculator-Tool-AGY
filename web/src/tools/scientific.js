@@ -6,7 +6,7 @@ import { el, byId, focusableWithin, copyToClipboard, bindDecimalInput, decimalKe
 import { buildIcon } from "../icons.js";
 import { DISTRIBUTION_NAMES, isDistributionValue, distributionResults, distributionInput, referencedResults } from "./distribution-data.js";
 import { t, localizeDigits } from "../i18n.js";
-import { normalizeExpressionNumbers } from "../locale-number.js";
+import { boundedDecimalInteger, normalizeExpressionNumbers } from "../locale-number.js";
 import { mountInstrumentHardware, instrumentGlyph } from "./instrument-hardware.js";
 import { createInstrumentGraph } from "./instrument-graph.js";
 import { createMathEditor, mathDocument, fractionTemplate } from "./math-document.js";
@@ -3006,6 +3006,29 @@ export function initScientificTool({
     drawChrome();
     session.schedule();
   }
+  async function factorResult(line) {
+    // Read the selected result directly. Recalling it would also replace the
+    // current formula, angle and editing target. Ans must stay unchanged.
+    const special = line ? line.row.special : worksheetText;
+    const raw = line ? line.row.value : evaluated && canonical;
+    const value = special ? null : boundedDecimalInteger(raw, 2, 999999999999);
+    const title = t("lcd.factor");
+    if (value === null) {
+      const label = t("sci.integerRange", { min: localizeDigits("2"), max: localizeDigits("999999999999") });
+      frame("menu", title, [{ label, run: () => {} }]);
+      return;
+    }
+    const ticket = exprRevision;
+    const epoch = worksheetEpoch;
+    const data = await engineCall("calc.worksheet", { action: "factor", value });
+    if (!isToolActive() || lcdScreenStack.length || app !== "calculate" ||
+        exprRevision !== ticket || worksheetEpoch !== epoch || lcdRows.selected() !== line) return;
+    const label = data.ok === "true"
+      ? localizeDigits(data.result.factors.map(([p, n]) => p + (n > 1 ? "^" + n : "")).join(" × "))
+      : t("sci.invalid");
+    frame("menu", title + " · " + localizeDigits(String(value)), [{ label, run: () => {} }]);
+  }
+
   function showMenu(key, selected, focus = true) {
     if (key === "settings") return openSettings(selected, focus);
     if (settingsIndex() >= 0) leaveSettings(true);
@@ -3026,6 +3049,8 @@ export function initScientificTool({
       })));
       return;
     }
+    const line = canAssign() ? lcdRows.selected() : null;
+    const special = line ? line.row.special || "" : worksheetText;
     const base = { label: t("lcd.baseN"), run: () => setApp("base") };
     const menus = {
       variable: [t("lcd.variables"), variables()],
@@ -3078,21 +3103,11 @@ export function initScientificTool({
               { label: t("sci.calculus"), run: () => setApp("calculus") },
               { label: t("sci.complex"), run: () => setApp("complex") },
               base,
-              ...(app === "calculate" && !worksheetListItems(worksheetText) && !worksheetText.startsWith("[")
+              ...(app === "calculate" && !worksheetListItems(special) && !special.startsWith("[")
                 ? [
                     {
                       label: t("lcd.factor"),
-                      run: async () => {
-                        const data = await engineCall("calc.worksheet", {
-                          action: "factor",
-                          value: Number(canonical),
-                        });
-                        const label =
-                          data.ok === "true"
-                            ? data.result.factors.map(([p, n]) => p + (n > 1 ? "^" + n : "")).join(" × ")
-                            : data.error?.message || t("sci.invalid");
-                        frame("menu", t("lcd.factor"), [{ label, run: () => {} }]);
-                      },
+                      run: () => factorResult(line),
                     },
                     {
                       label: "▶Simp",
