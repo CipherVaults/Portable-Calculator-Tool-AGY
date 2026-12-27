@@ -1,5 +1,6 @@
 import { byId, el } from "../dom.js";
 import { t, localizeDigits } from "../i18n.js";
+import { QUARTILE_METHODS } from "./quartile-method.js";
 
 // The LCD and the large workbench are two views of the same menu. Each
 // position is an instrument shortcut, including the context-sensitive ones.
@@ -75,6 +76,9 @@ export function instrumentSettingItems(s, apply) {
       entry("resetPlot", t("lcd.resetPlot"), null, true),
     ],
   });
+  // Statistics only, and after everything else, so no other setting changes its shortcut.
+  if (s.quartiles) items.push(pick("quartiles", t("lab.quartiles"),
+    QUARTILE_METHODS.map(([id, name, hint]) => [id, name, t(hint)]), s.quartiles));
   return items;
 }
 

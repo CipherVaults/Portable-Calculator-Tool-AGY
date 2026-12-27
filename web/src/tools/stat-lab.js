@@ -6,6 +6,7 @@ import { boundedDecimalInteger, parseLocalizedFiniteNumber, parseLocalizedNumber
 import { extendedProbability, probabilityText } from "./distribution-data.js";
 import { drawGuide, drawSignature, normalOrderTag, savedWorksheetSource } from "./worksheet.js";
 import { interactionKey, statPlot } from "./stat-plot.js";
+import { quartileCaption, quartilesOutdated, withQuartileMethod } from "./quartile-method.js";
 import { statMessages, statNote } from "./scientific-errors.js";
 
 const statModels = {
@@ -129,7 +130,8 @@ function statBatch(raw, locale) {
   return values;
 }
 
-export function createStatLab({ listBook, changed, changeTab, saveFunction, publishVariable, angle, recordStatResult }) {
+export function createStatLab({ listBook, changed, changeTab, saveFunction, publishVariable, angle, recordStatResult,
+    quartiles = () => "standard" }) {
   const defaults = {
     list: "1",
     row: "1",
@@ -903,7 +905,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
     if (c.kind === "bar") req.series = [s.extraBar, s.extraBar2].filter((id) => Number(id)).map(vals);
     return {
       kind: c.kind,
-      ...(await callStats("chart", req)),
+      ...(await callStats("chart", withQuartileMethod(req, quartiles()))),
       channel: index,
       caption: statCaption(statKinds[c.kind]),
     };
@@ -953,6 +955,8 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
         next = { inference, level: request.level, layers: inference.plot ? [{ kind: "tails", ...inference.plot }] : [] };
       }
       if (task !== generation) return;
+      // The choice changed while this box plot was on its way.
+      if (quartilesOutdated(next.layers ?? [], quartiles())) return calculate();
       selectedSeries = null;
       result = next;
       cursor = null;
@@ -1363,6 +1367,9 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
         );
       addNotes(shown, inference, title);
     }
+    // Every box plot on one screen uses the same method, so one line is enough.
+    const method = quartileCaption(layers?.find((l) => l.boxPlot), t);
+    if (method) shown.append(el("p", { text: method, dataset: { statNote: "quartiles" }, attrs: { dir: "auto" } }));
     if (tab === "chart")
       for (const l of layers) {
         const readings = [];
@@ -1452,6 +1459,10 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       message="";error=false;refresh();
     },
     refreshLocale,
+    // The choice also applies to a box plot that is already on screen.
+    quartilesChanged() {
+      if (tab === "chart" && quartilesOutdated(result?.layers ?? [], quartiles())) calculate();
+    },
     render(host, next, languageChange = false) {
       if (next !== tab) {
         discard();

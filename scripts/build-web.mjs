@@ -86,6 +86,7 @@ const JS_BUNDLE_ORDER = [
   "src/tools/math-document.js",
   "src/tools/worksheet-graphs.js",
   "src/tools/lcd-apps.js",
+  "src/tools/quartile-method.js",
   "src/tools/instrument-settings.js",
   "src/tools/plot-preferences.js",
   "src/tools/function-recall.js",
