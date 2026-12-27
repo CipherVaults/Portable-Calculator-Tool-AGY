@@ -1,3 +1,4 @@
+import { roundingFor } from "./display-rounding.js";
 import { engineCall } from "../engine.js";
 import { boundedDecimalInteger } from "../locale-number.js";
 import { scientificErrorMessage } from "./scientific-errors.js";
@@ -263,7 +264,7 @@ function worksheetSplit(input) {
   return sum !== -1 ? sum : product !== -1 ? product : power;
 }
 
-export async function worksheetCommand(source, { lists, seed, series = null, angleUnit, bindings = {} }) {
+export async function worksheetCommand(source, { lists, seed, series = null, angleUnit, bindings = {}, rounding = null }) {
   const text = source.trim();
   const listNumber = (s) => {
     const id = /^List\s*(2[0-6]|1\d|[1-9]|Ans)$/i.exec(s)?.[1];
@@ -532,6 +533,7 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
         root: { kind: "expression", source: input },
         angleUnit,
         bindings,
+        ...roundingFor(input, rounding),
       });
     } else if (listExpression) throw Error(t("sci.invalid"));
     else return null;
