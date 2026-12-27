@@ -190,7 +190,14 @@ cases.angles = async ({ lines, decimal, reopen }) => {
 cases.format = async ({ line, lines, press, format, keys, state }) => {
   await line("7/3");
   assert.equal(await format("Mixed"), "2 1/3");
+  // FORMAT converts this result. Settings > Number Format > Fraction
+  // Result is the persistent choice for subsequent calculations.
+  assert.equal(await press("plus 1 exe"), "10/3");
+  await keys("settings", "3", "5", "2", "back");
+  assert.equal((await state()).answer, "3 1/3");
+  await line("7/3");
   assert.equal(await press("plus 1 exe"), "3 1/3");
+  await keys("settings", "3", "5", "1", "back");
   await format("Decimal");
   assert.match(await line("1/3"), /^0\.3333333333/);
   assert.equal(await press("times 3 exe"), "1");
@@ -238,6 +245,17 @@ cases.formatAfter = async page => {
       : "0.001333333333333333333333333333333333 × 10^3");
   }
 };
+cases.fractionReopen = async ({ lines, format, reopen, keys, state, press }) => {
+  await keys("settings", "3", "5", "2", "back");
+  await lines(["4/3", "1 1/3"]);
+  assert.equal(await format("Improper"), "4/3");
+  await reopen();
+  assert.equal((await state()).answer, "1 1/3");
+  assert.equal(await press("plus 1 exe"), "2 1/3");
+  await keys("settings", "3", "5", "1", "back");
+  await reopen();
+  await lines(["4/3", "4/3"]);
+};
 cases.formatBefore = async page => {
   const { shows, choose, twelfth, third } = formats(page);
   await page.lines(["1/2", "1/2"]);
@@ -246,7 +264,7 @@ cases.formatBefore = async page => {
     await twelfth();
     await shows(row[0], row[1]);
     await third();
-    await shows(row[0], row[2]);
+    await shows(row[0], row[0] === "Mixed" ? "4/3" : row[2]);
   }
   await choose("Reverse ENG");
   await twelfth();
