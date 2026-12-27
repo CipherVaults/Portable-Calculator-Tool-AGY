@@ -31,6 +31,10 @@ pub struct Request {
     trace: Option<f64>,
     #[serde(default)]
     selected: usize,
+    // Position inside this source row, not the full set of rendered
+    // curves. A disabled row or a preceding family can move the latter.
+    #[serde(default)]
+    selected_member: u32,
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Relation {
@@ -586,6 +590,7 @@ pub(crate) fn frame(
         xs: Vec::new(),
         trace: None,
         selected: 0,
+        selected_member: 0,
     };
     render(
         req,
@@ -810,7 +815,15 @@ fn render(req: Request, frame: Option<Frame<'_>>) -> Result<Output> {
             }
         })
         .collect();
-    let selected_series = series.iter().find(|s| s.source_index == req.selected);
+    let selected_series = series
+        .iter()
+        .filter(|s| s.source_index == req.selected)
+        .nth(req.selected_member as usize);
+    // Legacy requests can name a disabled row. Keep their empty trace,
+    // but never silently show a sibling when an explicit member is stale.
+    if req.selected_member != 0 && selected_series.is_none() {
+        return Err(domain("Select an available curve in the graph family."));
+    }
     let trace_point = req
         .trace
         .and_then(|t| selected_series.and_then(|s| s.point(t)));
