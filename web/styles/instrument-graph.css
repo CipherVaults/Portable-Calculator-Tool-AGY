@@ -365,6 +365,15 @@
 .ig-trace-entry output:empty {
   display: none;
 }
+/* Under the table the box takes the free space first. Once the lines need
+   that space it stays at the bottom edge while they scroll behind it. */
+.lcd-content > .ig-table-entry {
+  position: sticky;
+  inset-inline: auto;
+  inset-block-end: 0;
+  margin-block-start: .25em;
+  margin-inline: 3%;
+}
 @media (pointer: coarse) {
   #sciLcdViewport .ig-trace-entry :is(input, button) {
     min-block-size: 44px;

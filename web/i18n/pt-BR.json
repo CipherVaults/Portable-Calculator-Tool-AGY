@@ -677,6 +677,8 @@
   "graph.tableGenerate": "atualizar tabela",
   "graph.tableCopyCsv": "copiar CSV",
   "graph.tableEmpty": "Digite ao menos uma função ativa para preencher a Tabela de Valores.",
+  "graph.xListInUse": "Estes valores de x são usados no lugar do início e do passo. Apague-os para usar o novo intervalo ou pressione EXE para mantê-los.",
+  "graph.xListOlder": "A tabela tem valores de x mais recentes do que esta lista. Pressione EXE para usar esta lista ou “Voltar” para manter a tabela.",
   "graph.rowChanged": "{{name}} mudou durante a edição.",
   "graph.keepEdit": "Manter minha edição",
   "graph.useCurrent": "Usar linha atual",
