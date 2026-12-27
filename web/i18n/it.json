@@ -831,7 +831,7 @@
   "sci.sideLength": "Ogni lato misura {{n}} m. Moltiplicando la lunghezza del lato per se stessa si ottengono 81 m².",
   "sci.combinations": "Ogni interruttore raddoppia il numero di possibilità, per un totale di {{n}} combinazioni.",
   "sci.editRow": "Modifica riga {{row}}",
-  "sci.assignHint": "Inserisci un valore, premi SHIFT + x (→), poi ALPHA e il tasto di una sola lettera (A–Z), infine EXE.",
+  "sci.assignHint": "Inserisci il valore, premi SHIFT + x (→), scegli A–Z, r, θ o un intervallo come A~F e premi EXE.",
   "sci.replayConflict": "Non è possibile ricalcolare le righe in modo affidabile dopo questa modifica. I valori precedenti restano invariati. Avvia un nuovo calcolo.",
   "sci.storeVariable": "Salva in una variabile",
   "sci.quadratic": "Quadratica",

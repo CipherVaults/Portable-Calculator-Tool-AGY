@@ -210,6 +210,8 @@
   "memory": {
     "title": "变量、列表与内存",
     "store": "在标准模式输入 12，按{store}。清除显示后按{recall}，应再次看到 12。可以在内存面板中选择较早的值。",
+    "alphaRegisters": "在{calculate}中，输入数值后按 {storeArrow}。按 {alpha} 和字母键输入字母，用 {rKey} 输入 r，用 {thetaKey} 输入 θ。按 {exe} 更新变量和 {ans}。R 和 r 分别保存各自的值。",
+    "alphaRange": "要为连续的变量赋同一个值，请从 {catalog} → {symbols} 中插入 {rangeMark}。范围包含首尾两个变量。",
     "lists": "在计算页中，{sampleList}将三个数写入 List 1。再用{cList}得到累加和 1、3、6，每一项都包含之前各项的和。",
     "functionTitle": "对列表中的每一项应用函数",
     "map": "在计算模式下，函数按顺序处理每一项。小数点用英文句点，列表各项用逗号分隔。示例的角度单位为度（`Deg`）。这里的 `List 1` 包含 1、2 和 3。位置从 1 开始编号。",

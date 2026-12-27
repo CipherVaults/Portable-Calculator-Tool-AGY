@@ -831,7 +831,7 @@
   "sci.sideLength": "Cada lado mide {{n}} m. Al multiplicar esa longitud por sí misma obtenemos 81 m².",
   "sci.combinations": "Cada interruptor duplica el número de posibilidades hasta llegar a {{n}} combinaciones.",
   "sci.editRow": "Editar fila {{row}}",
-  "sci.assignHint": "Introduce un valor, pulsa SHIFT + x (→), luego ALPHA y una sola tecla de letra (A–Z) y, por último, EXE.",
+  "sci.assignHint": "Introduce el valor, pulsa SHIFT + x (→), elige A–Z, r, θ o un intervalo como A~F y pulsa EXE.",
   "sci.replayConflict": "No se puede recalcular este cambio de forma fiable. Se conservan los valores anteriores. Inicia un cálculo nuevo.",
   "sci.storeVariable": "Guardar en una variable",
   "sci.quadratic": "Cuadrática",

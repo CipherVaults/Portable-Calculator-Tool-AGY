@@ -61,7 +61,8 @@ test("decimal presentation follows only the operands actually read", () => {
 
 test("decimal presentation cannot create an exact value or survive replacement", () => {
   const proofs = exactAnswers(), symbols = new Map([["A", "0.5"], ["B", "0.1"]]);
-  for (const bad of [undefined, {}, "A", ["Xx", 2, null, {}], Array(28).fill("A")])
+  // 28 scalar variables and Ans can each have one display preference.
+  for (const bad of [undefined, {}, "A", ["Xx", 2, null, {}], Array(30).fill("A")])
     assert.deepEqual(decimalNames(bad), []);
   proofs.load({ A: "1/2" }, Object.fromEntries(symbols), ["A", "B", "A", "Ans"]);
   assert.deepEqual(proofs.decimals("0", symbols), ["A"]);

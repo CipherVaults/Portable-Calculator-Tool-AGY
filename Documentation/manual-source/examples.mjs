@@ -43,6 +43,7 @@ export const homeGuide = {
 };
 
 export const keys = {
+  storeArrow: "SHIFT · x (→)", rKey: "SHIFT · 1", thetaKey: "SHIFT · 2", rangeMark: "~",
   settings: "SETTINGS", variable: "VARIABLE", settingsShortcut: "I", startShortcut: "0",
   dmsMark: "SHIFT +", dmsKeys: "1 SHIFT + 15 SHIFT + EXE",
   enter: "Enter", workspaces: "Alt+1 … Alt+6", palette: "Ctrl+K", mini: "Ctrl+Shift+M",

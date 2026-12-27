@@ -68,7 +68,7 @@ function instrumentBindings(v) {
     Object.entries(v).every(
       ([k, n]) =>
         DISTRIBUTION_NAMES.includes(k) ? isDistributionValue(n) :
-        (/^[A-Z]$/.test(k) || instrumentScalarNames.has(k)) &&
+        (/^[A-Zrθ]$/u.test(k) || instrumentScalarNames.has(k)) &&
         (instrumentSessionNumber(n) ||
           (instrumentScalarNames.has(k) &&
             Array.isArray(n) &&
@@ -202,7 +202,7 @@ export function isInstrumentSessionDocument(s) {
     !["exact", "decimal", "mixed", "improper", "eng", "sci", "dms"].includes(o.resultFormat)
   )
     return false;
-  if (!Object.entries(s.symbols).every(([k, v]) => /^[A-Z]$/.test(k) && instrumentSessionNumber(v)))
+  if (!Object.entries(s.symbols).every(([k, v]) => /^[A-Zrθ]$/u.test(k) && instrumentSessionNumber(v)))
     return false;
   return Object.entries(s.forms).every(
     ([id, data]) =>

@@ -210,6 +210,8 @@
   "memory": {
     "title": "Variables, lists and memory",
     "store": "{store} stores the displayed value. After storing 12 in Standard and clearing the display, {recall} returns 12. The memory drawer selects older entries.",
+    "alphaRegisters": "In {calculate}, use {storeArrow} after a value. Press {alpha} and the letter key, or use {rKey} for r and {thetaKey} for θ. Press {exe} to update the variable and {ans}. Capital R and lowercase r hold separate values.",
+    "alphaRange": "To fill consecutive variables, insert {rangeMark} from {catalog} → {symbols}. The first and last variables are included.",
     "lists": "In Calculate, {sampleList} writes three numbers to List 1. Then {cList} produces the running totals 1, 3 and 6. Each term includes the previous ones.",
     "functionTitle": "Applying a function to a list",
     "map": "In Calculate, functions act on each entry in order. Separate entries with commas and use decimal points in numbers. The examples use degrees (`Deg`). `List 1` holds 1, 2 and 3. The first position is 1.",

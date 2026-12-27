@@ -210,6 +210,8 @@
   "memory": {
     "title": "Variabili, liste e memoria",
     "store": "In modalità standard digita 12 e premi {store}. Cancella il display e premi {recall}. Controlla che ricompaia 12. Il pannello della memoria permette di scegliere un valore precedente.",
+    "alphaRegisters": "In {calculate}, premi {storeArrow} dopo il valore. Usa {alpha} e il tasto della lettera, {rKey} per r o {thetaKey} per θ. Premi {exe} per aggiornare la variabile e {ans}. R e r sono variabili distinte.",
+    "alphaRange": "Per assegnare il valore a variabili consecutive, inserisci {rangeMark} da {catalog} → {symbols}. Sono inclusi entrambi gli estremi.",
     "lists": "In Calcolo, {sampleList} scrive tre numeri in List 1. Poi {cList} restituisce le somme cumulative 1, 3 e 6. Ogni somma include i termini precedenti.",
     "functionTitle": "Applicare una funzione a un elenco",
     "map": "In Calcolo la funzione si applica a ogni elemento nell’ordine dell’elenco. Usa il punto decimale e separa gli elementi con la virgola. Gli esempi usano i gradi (`Deg`). Qui `List 1` contiene 1, 2 e 3. La prima posizione è 1.",

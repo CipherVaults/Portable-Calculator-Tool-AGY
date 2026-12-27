@@ -1,11 +1,11 @@
-/* Exact values that belong to Ans and to the letters A to Z.
+/* Exact values that belong to Ans and to scalar registers A to Z, r and θ.
  *
  * The engine alone decides whether an answer is exact. Its reply holds a rounded
  * `value` and, only when proven, an `exact` text such as 1/3, sqrt(2) or pi/6.
  * Keep the two together and send the text back unread, as `exact` beside
  * `bindings`. The engine checks it again and ignores a text that is damaged or
  * disagrees with the decimal. Nothing here derives a fraction from digits. */
-const EXACT_NAME = /^(?:Ans|[A-Z])$/;
+const EXACT_NAME = /^(?:Ans|[A-Zrθ])$/u;
 const EXACT_TEXT = /^[\x21-\x7e]{1,256}$/;
 
 // The usable entries of a request, a worksheet row or a saved document.
@@ -18,7 +18,7 @@ export function exactClaims(saved) {
 // These names carry a display preference only. A saved preference cannot
 // add a proof or enter the engine request. Older documents omit it.
 export function decimalNames(saved) {
-  if (!Array.isArray(saved) || saved.length > 27) return [];
+  if (!Array.isArray(saved) || saved.length > 29) return [];
   return [...new Set(saved.filter(name => typeof name === "string" && EXACT_NAME.test(name)))];
 }
 

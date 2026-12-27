@@ -206,6 +206,22 @@ fn tokenize(input: &str, bindings: &BTreeMap<String, Operand>) -> Result<Vec<Tok
             continue;
         }
 
+        // θ is a single register, including in 2θ or θ(1+X). Keep its
+        // original UTF-8 extent so error spans still point to the right key.
+        if ch == 'θ' {
+            if let Some(value) = bindings.get("θ") {
+                tokens.push(Token {
+                    kind: TokenKind::Bound(value.clone()),
+                    span: CalcSpan {
+                        start: i,
+                        end: i + ch_len,
+                    },
+                });
+                i += ch_len;
+                continue;
+            }
+        }
+
         // ASCII identifier (function, constant, or infix keyword like mod/nPr/nCr)
         if ch.is_ascii_alphabetic() || ch == '_' {
             let start = i;

@@ -18,7 +18,7 @@ import { createProbSimApp } from "./prob-sim.js";
 import { createGraph3dApp } from "./graph3d.js";
 import { createGeometryApp } from "./geometry.js";
 import { createStatLab } from "./stat-lab.js";
-import { drawGuide, drawSignature, normalOrderTag, normalSignature, savedWorksheetSource, worksheetDecimalInput } from "./worksheet.js";
+import { ALPHA_REGISTERS, drawGuide, drawSignature, normalOrderTag, normalSignature, savedWorksheetSource, worksheetDecimalInput } from "./worksheet.js";
 import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay, worksheetListItems, worksheetHistoryRow, worksheetPreview, worksheetRelation } from "./worksheet.js";
 import { worksheetArrayAnswer, worksheetArrayReplay } from "./worksheet-arrays.js";
 import { answerExact, decimalNames, exactAnswers, exactClaims } from "./exact-answers.js";
@@ -812,7 +812,7 @@ export function initScientificTool({
       if (prior >= 0) {
         // Preserve a register write between surviving snapshots, even
         // when the deleted assignment wrote the same numeric value.
-        const removed = worksheetStore(selected.row.source)?.name || "";
+        const removed = worksheetStore(selected.row.source)?.names ?? "";
         writesAfter[prior] = writesAfter[prior] === null || writesAfter[index] === null ? null
           : [...new Set(writesAfter[prior] + removed + writesAfter[index])].sort().join("");
         const { arrayWrites = [], manualArrays = [] } = selected.row;
@@ -1174,7 +1174,7 @@ export function initScientificTool({
   sheet.querySelector("#sciEvalBtn").addEventListener("click", () => evaluate());
   async function computeRow(source, unit, previousAns, bindings, state, listData, bank, saved, position, registers, exacts, decimals) {
     const store = worksheetStore(source);
-    if (!store && /(?:→|->)\s*(?:[A-Za-z]+|[Yy][0-9]+)?\s*$/.test(source) && !/(?:→|->)\s*(?:List\s*Ans|(?:Mat|Vct)\s*[A-Z])\s*$/i.test(source))
+    if (!store && /(?:→|->)\s*(?:[A-Za-zθ~][A-Za-zθ~\s]*|[Yy][0-9]+)?\s*$/u.test(source) && !/(?:→|->)\s*(?:List\s*Ans|(?:Mat|Vct)\s*[A-Z])\s*$/i.test(source))
       throw Error(t("sci.assignHint"));
     const formula = store ? store.expression : source;
     if (store && (!formula || /(?:→|->)(?!\s*\[)/.test(formula))) throw Error(t("sci.assignHint"));
@@ -2377,7 +2377,7 @@ export function initScientificTool({
     };
   }
   function variables() {
-    const scalar = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i));
+    const scalar = [...ALPHA_REGISTERS];
     return [
       ...scalar.map((id) => ({
         label: id + "   " + (symbols.get(id) ?? "—"),
@@ -3358,7 +3358,7 @@ export function initScientificTool({
       insert(">");
       return;
     }
-    if (!inField && !lcdScreenStack.length && ev.key.length === 1 && /^[\da-zA-Z.()+*/^,=!-]$/.test(ev.key)) {
+    if (!inField && !lcdScreenStack.length && ev.key.length === 1 && /^[\da-zA-Zθ~.()+*/^,=!-]$/u.test(ev.key)) {
       ev.preventDefault();
       if (ev.key === "=" && app === "calculate") evaluate();
       else insert(ev.key);
@@ -3780,8 +3780,8 @@ export function initScientificTool({
       if (data.bindings && typeof data.bindings === "object") {
         symbols.clear();
         for (const [k, v] of Object.entries(data.bindings))
-          if (/^[A-Z]$/.test(k) && typeof v === "string") symbols.set(k, v);
-        noteManualWrite("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+          if (/^[A-Zrθ]$/u.test(k) && typeof v === "string") symbols.set(k, v);
+        noteManualWrite(ALPHA_REGISTERS);
         proofs.load(data.exacts, data.bindings, data.decimalInputs);
       }
       proofs.drop(["Ans"]);
@@ -3797,7 +3797,7 @@ export function initScientificTool({
         series = validNumberedSeries(data.capsule.series) ? data.capsule.series ?? null : null;
         readPolicy(data.capsule.displayPolicy);
         for (const [key, value] of Object.entries(data.capsule.bindingsSnapshot || {}))
-          if (!/^[A-Z]$/.test(key) && (!DISTRIBUTION_NAMES.includes(key) || isDistributionValue(value)))
+          if (!/^[A-Zrθ]$/u.test(key) && (!DISTRIBUTION_NAMES.includes(key) || isDistributionValue(value)))
             variableData[key] = value;
         evaluated = true;
         paintValue();

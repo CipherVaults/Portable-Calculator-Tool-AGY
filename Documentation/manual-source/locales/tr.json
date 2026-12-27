@@ -210,6 +210,8 @@
   "memory": {
     "title": "Değişkenler, listeler ve bellek",
     "store": "Standart modda 12 girip {store} tuşuna basın. Ekranı temizleyip {recall} tuşuna basın. 12 geri gelmelidir. Bellek panelinden daha eski bir değer seçebilirsiniz.",
+    "alphaRegisters": "{calculate} içinde değeri girdikten sonra {storeArrow} tuşlarına basın. Harf için {alpha} ve harf tuşunu, r için {rKey}, θ için {thetaKey} kullanın. {exe} ile değişken ve {ans} güncellenir. R ve r ayrı değişkenlerdir.",
+    "alphaRange": "Ardışık değişkenlere aynı değeri atamak için {catalog} → {symbols} bölümünden {rangeMark} ekleyin. Aralığa iki uç da dahildir.",
     "lists": "Hesaplama ekranında {sampleList} komutu List 1’e üç sayı yazar. Ardından {cList} ile birikimli toplamlar 1, 3 ve 6 bulunur. Her toplam önceki terimleri içerir.",
     "functionTitle": "Listeye fonksiyon uygulama",
     "map": "Hesaplama modunda fonksiyon her öğeye sırayla uygulanır. Ondalık ayırıcı olarak nokta, öğeleri ayırmak için virgül kullanın. Örneklerde açı birimi derecedir (`Deg`). Burada `List 1` içinde 1, 2 ve 3 vardır. İlk öğenin sıra numarası 1’dir.",

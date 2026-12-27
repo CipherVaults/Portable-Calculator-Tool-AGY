@@ -292,6 +292,53 @@ async function reuse({ page, tap, submit, expr, sheet }) {
   await insideLCD(expr, "Long expression in the editor");
 }
 
+async function alphaRegisterKeys({ page, tap, expr, committed, submit, state, sheet }) {
+  const arrow = ["shift", "var-x"], r = ["shift", "1"], theta = ["shift", "2"];
+  const a = ["alpha", "var-x"], f = ["alpha", "exp"];
+  const choose = label => page.locator('#sciLcdMenu button[aria-label="' + label + '"]').tap();
+  await tap("5", ...arrow, ...r, "exe");
+  assert.equal((await committed(1, "5→r")).symbols.r, "5");
+  await tap("3", ...arrow, ...theta, "exe");
+  assert.equal((await committed(2, "3→θ")).symbols.θ, "3");
+  await tap(...r, "times", ...theta, "exe");
+  assert.equal((await committed(3, "r*θ")).calculator.ans, "15");
+  await tap("1", "0", ...arrow, ...a, "catalog");
+  await choose("Symbols");
+  await choose("~");
+  await tap(...f);
+  assert.equal(await expr.inputValue(), "10→A~F");
+  await tap("exe");
+  const ten = await committed(4, "10→A~F");
+  const values = { r:"5", θ:"3", A:"10", B:"10", C:"10", D:"10", E:"10", F:"10" };
+  assert.deepEqual(ten.symbols, values);
+  assert.equal(ten.calculator.ans, "10");
+  await tap(...a, "plus", ...f, "exe");
+  assert.equal((await committed(5, "A+F")).calculator.ans, "20");
+  await page.reload();
+  await page.waitForSelector("html[data-engine-ready=true]");
+  assert.deepEqual((await state()).symbols, values);
+  await sheet.locator(row(4) + " " + line("source")).tap();
+  await expr.fill("7→A~F");
+  await tap("exe");
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("pcalc:instrument:main"))
+    .document.worksheet.at(-1).value === "14");
+  const seven = await state();
+  assert.equal(seven.worksheet.length, 5);
+  for (const name of "ABCDEF") assert.equal(seven.symbols[name], "7");
+  assert.equal(seven.symbols.r, "5");
+  assert.equal(seven.symbols.θ, "3");
+  await tap("ac");
+  await expr.fill("1→F~A");
+  await tap("exe");
+  await page.waitForSelector('#sciExprInput[aria-invalid="true"]', { state: "attached" });
+  assert.deepEqual((await state()).symbols, seven.symbols);
+  await tap("ac");
+  await submit("1/3→r~θ", 6);
+  const exact = await submit("r+θ+θ", 7);
+  assert.equal(exact.calculator.ans, "1");
+  assert.equal(exact.worksheet.at(-1).exact, "1");
+}
+
 async function deleteRows({ page, sheet, tap, expr, submit, state, committed, expectSelected }) {
   const menu = label => page.locator('#sciLcdMenu button[aria-label="' + label + '"]');
   const archive = () => page.locator("#historyList .history-result").allTextContents();
@@ -433,8 +480,13 @@ async function runCase(browser, server, task, options = {}) {
   }
 }
 
+export async function verifyAlphaRegisterKeys(browser, server) {
+  await runCase(browser, server, alphaRegisterKeys, { phone: true });
+}
+
 export async function verifyLcdWorksheet(browser, server) {
   const tests = [
+    () => verifyAlphaRegisterKeys(browser, server),
     () => runCase(browser, server, ansAndEngineering, { phone: true }),
     () => runCase(browser, server, formatAndPrecision),
     () => runCase(browser, server, deleteRows),
