@@ -27,6 +27,7 @@ import {
   normalizeRetentionDays,
 } from "./storage-core.js";
 import { ImportRefusal } from "./import-reasons.js";
+import { newerLocalVersion } from "./tools/instrument-session.js";
 import {
   BACKUPS_STORE,
   DB_NAME,
@@ -2314,8 +2315,16 @@ async function readBeforeImport({ settings, countdowns, notes, history, local })
       if (!incoming.has(row.id) && !isProtectedEntry(row) && row.timestampMs <= cutoff) before.history.push([row.id, row, null]);
     }
   }
-  before.local = local.map(([key, value]) => [key, window.localStorage.getItem(key),
-    value ? fingerprint(localValue(JSON.stringify(value))) : null]);
+  for (const [key, value] of local) {
+    const original = window.localStorage.getItem(key);
+    const version = newerLocalVersion(original);
+    if (version !== null) {
+      const part = key === LS_MEMORY_BANK_KEY ? "rail.memoryStatus" : key.startsWith(GEO_FIGURE_PREFIX) ? "geo.app"
+        : key.includes(":lists:") ? "lab.lists" : "tool.scientific";
+      return { refused: t("store.newerNotice", { name: t(part), version }) };
+    }
+    before.local.push([key, original, value ? fingerprint(localValue(JSON.stringify(value))) : null]);
+  }
   return before;
 }
 
@@ -2694,6 +2703,7 @@ export function loadMemoryBank() {
 export function saveMemoryBank(bank) {
   const clean = sanitizeMemoryBank(bank);
   try {
+    if (newerLocalVersion(window.localStorage.getItem(LS_MEMORY_BANK_KEY)) !== null) return false;
     window.localStorage.setItem(LS_MEMORY_BANK_KEY, JSON.stringify({ version: 1, bank: clean }));
     return true;
   } catch {
@@ -2749,6 +2759,7 @@ export function importGeometryFigures(figures) {
   try {
     for (const [name, doc] of Object.entries(figures)) {
       if (!name || !doc || typeof doc !== "object") continue;
+      if (newerLocalVersion(window.localStorage.getItem(GEO_FIGURE_PREFIX + name)) !== null) return false;
       window.localStorage.setItem(GEO_FIGURE_PREFIX + name, JSON.stringify(doc));
     }
     return true;

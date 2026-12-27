@@ -221,3 +221,23 @@ test("a transient session read failure prevents replacement without losing the a
   assert.equal(active.replaceDocument(documentFor(2)), true);
   assert.equal(open().initial.worksheet.length, 2);
 });
+
+test("a newer list in a later slot blocks the whole list or Mini replacement before writing", () => {
+  for (const direct of [true, false]) {
+    for (const clear of [true, false]) {
+      const { data, open, writes } = storage(9);
+      const active = open();
+      data.set(file(6), JSON.stringify({ version: 7, future: "keep" }));
+      const before = new Map(data);
+      const incoming = project(documentFor(2));
+      incoming.statListFiles[6] = clear ? null : list("new");
+      const ok = direct ? active.importAllListFiles(incoming.statListFiles) : active.importForReload(incoming);
+      assert.equal(ok, false);
+      assert.deepEqual(writes, []);
+      assert.deepEqual(data, before);
+      delete incoming.statListFiles[6];
+      assert.equal(active.importAllListFiles(incoming.statListFiles), true);
+      assert.equal(data.get(file(6)), before.get(file(6)));
+    }
+  }
+});

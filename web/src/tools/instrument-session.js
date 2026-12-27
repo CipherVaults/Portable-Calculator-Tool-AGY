@@ -243,6 +243,18 @@ export function planInstrumentSession(doc, revision = 1) {
   }
 }
 
+// Session, list, figure and memory envelopes are independently versioned.
+// A matching session version says nothing about a companion document.
+export function newerLocalVersion(raw) {
+  if (raw === null) return null;
+  try {
+    const version = JSON.parse(raw)?.version;
+    return typeof version === "number" && version > 1 ? version : null;
+  } catch {
+    return null;
+  }
+}
+
 export function openInstrumentSession(surface, { storageOverride = null } = {}) {
   const named = /^pcalc-mini-([1-9]\d?)$/.exec(typeof window !== "undefined" ? window.name || "" : "");
   const slotParam =
@@ -403,6 +415,20 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
     }
   }
 
+  function listChanges(files) {
+    const changes = [];
+    for (let i = 1; i <= 6; i++) {
+      const file = files?.[i];
+      if (file === undefined) continue;
+      const name = key + ":lists:" + i;
+      const before = storage.getItem(name);
+      if (newerLocalVersion(before) !== null) throw Error();
+      const after = file === null ? null : JSON.stringify(file);
+      if (after !== before) changes.push({ name, before, after });
+    }
+    return changes;
+  }
+
   const api = {
     initial,
     key,
@@ -521,12 +547,10 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
       if (!listFiles || typeof listFiles !== "object" || !Object.keys(listFiles).length) return true;
       if (!api.canImport()) return false;
       try {
-        for (let i = 1; i <= 6; i++) {
-          const k = key + ":lists:" + i;
-          const fileDoc = listFiles[String(i)];
-          if (fileDoc === undefined) continue;
-          if (fileDoc === null) storage.removeItem(k);
-          else storage.setItem(k, JSON.stringify(fileDoc));
+        for (const { name, before, after } of listChanges(listFiles)) {
+          if (storage.getItem(name) !== before) return false;
+          if (after === null) storage.removeItem(name);
+          else storage.setItem(name, after);
         }
         return true;
       } catch {
@@ -537,17 +561,10 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
       if (!storage || readOnly || !planInstrumentSession(parts?.scientificSession, revision + 1).ok) return false;
       // Read every affected value before writing. An unreadable key is
       // different from a missing one and must never be removed on rollback.
-      const changes = [];
+      let changes;
       try {
         if (storage.getItem(key) !== raw) return false;
-        for (let i = 1; i <= 6; i++) {
-          const file = parts.statListFiles?.[i];
-          if (file === undefined) continue;
-          const name = key + ":lists:" + i;
-          const before = storage.getItem(name);
-          const after = file === null ? null : JSON.stringify(file);
-          if (after !== before) changes.push({ name, before, after });
-        }
+        changes = listChanges(parts.statListFiles);
       } catch {
         return false;
       }
