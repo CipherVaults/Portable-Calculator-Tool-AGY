@@ -1,6 +1,10 @@
 //! Numerical geometry for the one-variable Statistics charts.
 use super::distribution::{evaluate, Family, Probability, Query};
-use super::{domain, finite, models::frequencies, summary_weighted, QuartileMode, Result, Summary};
+use super::typed_decimal::{Ranked, TypedDecimal};
+use super::{
+    domain, finite, models::frequencies, summary_typed, summary_weighted, QuartileMode, Result,
+    Summary,
+};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
@@ -125,7 +129,57 @@ fn bin_data(
     Ok((bins, width))
 }
 
+/// Finds the five numbers and the outliers on the exact places of the
+/// observations. Only the drawn numbers are binary64.
+fn box_plot(
+    out: &mut Chart,
+    ranked: &Ranked,
+    weights: &[f64],
+    quartile_mode: QuartileMode,
+    outliers: bool,
+) -> Result<()> {
+    let (s, _) = summary_typed(&ranked.places, Some(weights), quartile_mode, &ranked.typed)?;
+    let (mut low, mut high) = (s.min, s.max);
+    // The axis extends past both ends, so it needs room there.
+    finite(4. * ranked.drawn(low).abs().max(ranked.drawn(high).abs()))?;
+    if outliers {
+        let [q1, q3] = s.quartile_rows;
+        let within = ranked.typed.within_fences(q1, q3);
+        let mut tails = Vec::new();
+        (low, high) = (s.max, s.min);
+        for (&place, &w) in ranked.places.iter().zip(weights) {
+            if within(place) {
+                (low, high) = (low.min(place), high.max(place));
+            } else {
+                tails.push((place, w));
+            }
+        }
+        tails.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (place, w) in tails {
+            let v = ranked.drawn(place);
+            // Preserve v1 array multiplicities for its supported frequencies.
+            if s.n <= 4096. {
+                out.outliers.extend(std::iter::repeat_n(v, w as usize));
+                out.outlier_frequencies
+                    .extend(std::iter::repeat_n(1, w as usize));
+            } else {
+                out.outliers.push(v);
+                out.outlier_frequencies.push(w as usize);
+            }
+        }
+    }
+    out.box_plot = Some([ranked.drawn(low), s.q1, s.median, s.q3, ranked.drawn(high)]);
+    out.quartile_mode = Some(s.quartile_mode);
+    Ok(())
+}
+
 pub fn chart(req: Request) -> Result<Chart> {
+    chart_typed(req, None)
+}
+
+/// The same chart when the typed digits of each observation are known. A box
+/// plot uses them. Without them, a number stands for its shortest decimal.
+pub fn chart_typed(req: Request, typed: Option<&[TypedDecimal]>) -> Result<Chart> {
     use Kind::*;
     if req.frequency.is_some() && matches!(req.kind, Pie | Bar | Qq) {
         return Err(domain("Supply individual chart data for this chart type."));
@@ -138,12 +192,17 @@ pub fn chart(req: Request) -> Result<Chart> {
     let freq = frequencies(req.values.len(), req.frequency.as_deref())?;
     let mut out = Chart::default();
     let (mut data, mut weights) = (Vec::new(), Vec::new());
+    let mut decimals = Vec::new();
     for (i, (&v, &w)) in req.values.iter().zip(&freq).enumerate() {
         if w == 0. {
             out.excluded_rows.push(i);
         } else {
             data.push(finite(v)?);
             weights.push(w);
+            if req.kind == Box {
+                let digits = typed.and_then(|t| t.get(i)).copied();
+                decimals.push(digits.unwrap_or_else(|| TypedDecimal::shortest(v)));
+            }
         }
     }
     let categories = |v: &[f64]| {
@@ -205,45 +264,16 @@ pub fn chart(req: Request) -> Result<Chart> {
                 }
             }
         }
+        Box => box_plot(
+            &mut out,
+            &Ranked::new(&data, &decimals),
+            &weights,
+            req.quartile_mode,
+            req.outliers.unwrap_or(false),
+        )?,
         _ => {
             let (s, _) = summary_weighted(&data, Some(&weights), req.quartile_mode)?;
             match req.kind {
-                Box => {
-                    let mut whiskers = [s.min, s.q1, s.median, s.q3, s.max];
-                    if req.outliers.unwrap_or(false) {
-                        let fence = 1.5 * (s.q3 - s.q1);
-                        let inside = |v: f64| v >= s.q1 - fence && v <= s.q3 + fence;
-                        whiskers[0] = data
-                            .iter()
-                            .copied()
-                            .filter(|&v| inside(v))
-                            .fold(s.max, f64::min);
-                        whiskers[4] = data
-                            .iter()
-                            .copied()
-                            .filter(|&v| inside(v))
-                            .fold(s.min, f64::max);
-                        let mut tails: Vec<_> = data
-                            .into_iter()
-                            .zip(weights)
-                            .filter(|(v, _)| !inside(*v))
-                            .collect();
-                        tails.sort_by(|a, b| a.0.total_cmp(&b.0));
-                        for (v, w) in tails {
-                            // Preserve v1 array multiplicities for its supported frequencies.
-                            if s.n <= 4096. {
-                                out.outliers.extend(std::iter::repeat_n(v, w as usize));
-                                out.outlier_frequencies
-                                    .extend(std::iter::repeat_n(1, w as usize));
-                            } else {
-                                out.outliers.push(v);
-                                out.outlier_frequencies.push(w as usize);
-                            }
-                        }
-                    }
-                    out.box_plot = Some(whiskers);
-                    out.quartile_mode = Some(s.quartile_mode);
-                }
                 Density => out.points = density(&s, 1.)?,
                 Histogram | BrokenLine => {
                     let (bins, width) = bin_data(&data, &weights, req.start, req.width, &s)?;

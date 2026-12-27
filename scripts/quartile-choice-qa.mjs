@@ -368,7 +368,42 @@ export const quartileCases = {
     assert.deepEqual(await s.drawn(), [[1, 1.5, 3, 7, 10], [], Standard]);
     await s.app("calculate");
     await s.press("next");
-    assert.equal(await s.lcd.locator("button").filter({ hasText: "13, 2, 8, 5" }).count(), 1, "one History row");
+    const row = text => s.lcd.locator("button").filter({ hasText: text });
+    assert.equal(await row("13, 2, 8, 5").count(), 1, "one History row");
+    // EXE again on an unchanged list, and then the choice.
+    await s.app("stat");
+    await s.summary([2, 4, 4, 6]);
+    await s.goTo("parameters");
+    await s.overtake("#sci-stat-values", "OnData");
+    assert.equal(await s.tab(), "result");
+    assert.deepEqual(await s.reading(), [2, 4, 4, OnData]);
+    await s.app("calculate");
+    await s.press("next");
+    assert.equal(await row("2, 4, 4, 6").filter({ hasText: "OnData" }).count(), 1, "the second EXE has its own row");
+    // The answer is on screen, but its History row is still being written.
+    await s.app("stat");
+    await s.goTo("parameters");
+    await s.press("settings");
+    await s.menu.locator("[data-setting=quartiles]").first().click();
+    await s.menu.locator("button").filter({ hasText: "Standard" }).first().waitFor();
+    await s.page.evaluate(() => {
+      const screen = document.querySelector("#sciLcdViewport"), choice = name =>
+        [...document.querySelectorAll("#sciLcdMenu button")].find(n => n.innerText.includes(name));
+      const standard = choice("Standard");
+      window.quartilesSeen = false;
+      const seen = new MutationObserver(() => {
+        if (!screen.querySelector(".book-stats")) return;
+        seen.disconnect();
+        window.quartilesSeen = true;
+        standard.click();
+      });
+      seen.observe(screen, { childList: true, subtree: true });
+      document.querySelector("#sci-stat-values").form.requestSubmit();
+    });
+    await s.page.waitForFunction(() => window.quartilesSeen);
+    for (let i = 0; i < 3 && await s.menu.count(); i++) await s.press("back");
+    await s.page.waitForFunction(() => document.querySelector("#sciLcdViewport")?.textContent.includes("): Standard"));
+    assert.deepEqual(await s.reading(), [3, 4, 5, Standard]);
     return s;
   },
   // Nothing else in Settings moves, and other apps don't show the choice.
