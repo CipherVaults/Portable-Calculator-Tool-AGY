@@ -894,13 +894,16 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
         caption: statModels[c.kind] ?? "(x, y)",
       };
     }
-    // A box plot ranks and compares the digits as typed.
-    const req = c.kind === "box" ? { kind: c.kind, decimalValues: entry(c.x).values } : { kind: c.kind, values: x };
+    // A box plot ranks the digits as typed, and histogram bars count them.
+    const bars = ["histogram", "brokenLine"].includes(c.kind);
+    const req = bars || c.kind === "box" ? { kind: c.kind, decimalValues: entry(c.x).values } : { kind: c.kind, values: x };
     if (!["pie", "bar", "qq"].includes(c.kind)) req.frequency = frequency;
     if (c.kind === "box") req.outliers = s.outliers === "1";
-    if (["histogram", "brokenLine"].includes(c.kind)) {
-      if (s.start.trim()) req.start = number("start");
-      if (s.width.trim()) req.width = number("width");
+    if (bars) {
+      // number() still refuses what no graph can show, such as 1e400.
+      const digits = key => (number(key), decimal(key));
+      if (s.start.trim()) req.decimalStart = digits("start");
+      if (s.width.trim()) req.decimalWidth = digits("width");
       req.overlay = s.overlay === "1";
     }
     if (c.kind === "bar") req.series = [s.extraBar, s.extraBar2].filter((id) => Number(id)).map(vals);
