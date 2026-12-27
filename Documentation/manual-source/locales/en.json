@@ -155,6 +155,11 @@
     "return": "{home} then {settingsShortcut} opens calculator settings. Press {back} once for the app grid and again for the calculation left open. The sliders key opens settings directly."
   },
   "instrument-settings": {
+    "decimalAnswer": "To see a decimal for one calculation, press {shift} then {exe}.",
+    "resultGuide": "In {calculate}, open {settings} and choose {numberMode} (`3`). These choices stay in effect for later answers.",
+    "fractionChoice": "Choose {mixedChoice} to see `7/3` as `2 1/3`. Switching between mixed and improper fractions with {format} affects only the current answer.",
+    "rootChoice": "Turn off {rootMode} to see `√2 ≈ 1.414213562` in `NORM 1`. The value in `Ans` stays the same.",
+    "symbolChoice": "Turn on {engineeringChoice} to see `1000` as `1 k` and `1e−6` as `1 μ`. In `1 E`, the `E` means `10¹⁸`. In the {format} menu, {reverseEng} increases the exponent by `3`.",
     "title": "Calculator settings",
     "test": "In {angle}, DEG interprets 30 as degrees and sin(30) gives {decimal}. In RAD the same input means 30 radians. Angle units affect trigonometric results and their inverses.",
     "wake": "Press {shift} then {ac} to switch off the display. The PCT mark briefly appears in the calculator’s finish. Keys still move and can make sound, but only ON runs a command. Press ON at any time to open the selected start screen. Switching workspaces preserves your work.",
@@ -177,6 +182,7 @@
     "resources": "Mat A–Z and Vct A–Z store matrices and vectors. The catalog lists function names and argument order. The angle unit also applies to Pol and Rec."
   },
   "expressions": {
+    "groupedInput": "With German selected, pasting `4.125` into a number field such as `PV` gives `4125`. The hint shows the decimal spelling `4,125`. Use the decimal key to enter it. In a {calculate} formula, `4.125` is a decimal.",
     "powersTitle": "Powers in graph labels",
     "powers": "In {graphApp}, type `^` before the whole exponent. In `x^2^3`, the exponent is `2³ = 8`. Pasting `x²³` applies square and then cube. To raise `x` to the power 23, type `x^23`.",
     "signs": "In `1e−3` and `1e-3` the sign belongs to the exponent. Both give `0.001`. For Euler’s number minus three, type `e − 3`.",

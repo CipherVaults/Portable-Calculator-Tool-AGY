@@ -155,6 +155,11 @@
     "return": "{home} y después {settingsShortcut} abren los ajustes de la calculadora. Pulsa {back} una vez para volver a las aplicaciones y otra para ver el cálculo abierto. La tecla de deslizadores abre los ajustes directamente."
   },
   "instrument-settings": {
+    "decimalAnswer": "Para ver un decimal en un solo cálculo, pulsa {shift} y después {exe}.",
+    "resultGuide": "En {calculate}, abre {settings} y selecciona {numberMode} (`3`). Las opciones se mantienen para los resultados siguientes.",
+    "fractionChoice": "Elige {mixedChoice} para ver `7/3` como `2 1/3`. El cambio entre fracción mixta e impropia en {format} solo afecta al resultado actual.",
+    "rootChoice": "Desactiva {rootMode} para ver `√2 ≈ 1.414213562` en `NORM 1`. El valor de `Ans` se conserva.",
+    "symbolChoice": "Activa {engineeringChoice} para ver `1000` como `1 k` y `1e−6` como `1 μ`. En `1 E`, la `E` indica `10¹⁸`. En el menú {format}, {reverseEng} aumenta el exponente en `3`.",
     "title": "Ajustes de la calculadora",
     "test": "Abre {angle} y elige DEG. Calcula el seno de 30. Debe dar {decimal}. En RAD, el mismo número representa 30 radianes. Restablece tu unidad anterior tras la prueba.",
     "wake": "Pulsa {shift} y después {ac} para apagar la pantalla. Aparece brevemente el logotipo de PCT con los colores de la calculadora. Las teclas aún se mueven y pueden sonar, pero solo ON ejecuta una orden. Pulsa ON en cualquier momento para abrir la pantalla de inicio elegida. Cambiar de espacio de trabajo conserva tu trabajo.",
@@ -177,6 +182,7 @@
     "resources": "Mat A–Z y Vct A–Z guardan matrices y vectores. El catálogo indica funciones y orden de argumentos. La unidad angular también se aplica a Pol y Rec."
   },
   "expressions": {
+    "groupedInput": "Con el idioma español, al pegar `4.125` en un campo numérico como `PV` se obtiene `4125`. El aviso muestra cómo escribir el decimal `4,125`. Usa la tecla decimal para introducirlo. En una fórmula de {calculate}, `4.125` es un decimal.",
     "powersTitle": "Potencias en las etiquetas de las gráficas",
     "powers": "En {graphApp}, escribe `^` antes del exponente completo. En `x^2^3`, el exponente es `2³ = 8`. Al pegar `x²³` se eleva al cuadrado y luego al cubo. Para elevar `x` a 23, escribe `x^23`.",
     "signs": "En `1e−3` y `1e-3` el signo forma parte del exponente. Ambas entradas dan `0.001`. Para restar tres al número de Euler, escribe `e − 3`.",

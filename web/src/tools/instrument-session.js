@@ -194,6 +194,9 @@ export function isInstrumentSessionDocument(s) {
     (o.plot !== undefined && !validPlotOptions(o.plot)) ||
     (o.confirmGraphWindow !== undefined && typeof o.confirmGraphWindow !== "boolean") ||
     (o.showOptionNumbers !== undefined && typeof o.showOptionNumbers !== "boolean") ||
+    (o.fractionResult !== undefined && !["improper", "mixed"].includes(o.fractionResult)) ||
+    (o.rootPi !== undefined && typeof o.rootPi !== "boolean") ||
+    (o.engineeringSymbols !== undefined && typeof o.engineeringSymbols !== "boolean") ||
     (o.lcdFont !== undefined && !["classic", "book", "mono"].includes(o.lcdFont)) ||
     (o.lcdSize !== undefined && ![100, 115, 130].includes(o.lcdSize)) ||
     (o.lcdLight !== undefined && ![100, 92, 84].includes(o.lcdLight)) ||

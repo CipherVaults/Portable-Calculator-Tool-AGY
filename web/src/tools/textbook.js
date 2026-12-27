@@ -287,9 +287,16 @@ export function textbookExpression(source, editable = false) {
   }
 }
 
+// SI prefixes used in Calculate. The nonbreaking space keeps a display
+// suffix such as E (exa) distinct from a typed exponent or a variable.
+const engineeringPrefix = new Map([
+  [-15, "f"], [-12, "p"], [-9, "n"], [-6, "μ"], [-3, "m"],
+  [3, "k"], [6, "M"], [9, "G"], [12, "T"], [15, "P"], [18, "E"],
+]);
+
 // Round the coefficient as decimal digits. Only the bounded exponent and
 // digit counts are converted to machine numbers.
-export function textbookDecimal(value, mode, { fixDigits = 6, sciDigits = 10, norm = 1, normDigits, engStep = 0 } = {}) {
+export function textbookDecimal(value, mode, { fixDigits = 6, sciDigits = 10, norm = 1, normDigits, engStep = 0, engineeringSymbols = false } = {}) {
   const source = String(value);
   const match = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(source);
   if (!match) return source;
@@ -317,6 +324,29 @@ export function textbookDecimal(value, mode, { fixDigits = 6, sciDigits = 10, no
     if (rounded.length > normDigits) exponent++;
     digits = rounded.replace(/0+$/, "");
   }
+  if (mode === "SCI") {
+    const rounded = roundAt(sciDigits).padEnd(sciDigits, "0");
+    if (rounded.length > sciDigits) exponent++;
+    digits = rounded.slice(0, sciDigits);
+  }
+  if (engineeringSymbols && first >= 0) {
+    let power = Math.floor(exponent / 3) * 3;
+    let coefficient = digits, point = exponent - power + 1;
+    // FIX counts decimal places on the displayed coefficient. A carry
+    // from 999.99… can advance the prefix, including across the units.
+    if (mode === "FIX" && power >= -15 && power <= 18) {
+      const count = point + fixDigits;
+      coefficient = roundAt(count).padEnd(count, "0");
+      if (coefficient.length > count) point++;
+      if (point === 4) {
+        point = 1;
+        power += 3;
+        coefficient = coefficient.slice(0, 1 + fixDigits);
+      }
+    }
+    const prefix = engineeringPrefix.get(power);
+    if (prefix) return sign + decimal(coefficient, point) + "\u00a0" + prefix;
+  }
   if (mode === "NORM" && exponent < 10 && exponent >= (norm === 2 ? -9 : -2))
     return (digits === "0" ? "" : sign) + decimal(digits, exponent + 1);
   if (mode === "FIX" && exponent < 80) {
@@ -325,11 +355,6 @@ export function textbookDecimal(value, mode, { fixDigits = 6, sciDigits = 10, no
     const padded = units.padStart(fixDigits + 1, "0");
     return (/^0+$/.test(units) ? "" : sign) + (fixDigits ?
       padded.slice(0, -fixDigits) + "." + padded.slice(-fixDigits) : padded);
-  }
-  if (mode === "SCI") {
-    const rounded = roundAt(sciDigits).padEnd(sciDigits, "0");
-    if (rounded.length > sciDigits) exponent++;
-    digits = rounded.slice(0, sciDigits);
   }
   // Move the decimal point without re-parsing a rounded mantissa. Bound
   // padding to the same order as a Decimal34 coefficient even for bad input.

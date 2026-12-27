@@ -155,6 +155,11 @@
     "return": "{home} und dann {settingsShortcut} öffnen die Geräteeinstellungen. Mit {back} gelangen Sie zur App-Übersicht und mit einem weiteren Druck zurück zur offenen Rechnung. Die Schiebereglertaste öffnet die Einstellungen direkt."
   },
   "instrument-settings": {
+    "decimalAnswer": "Drücke {shift} und dann {exe}, um nur für diese Rechnung eine Dezimalzahl anzuzeigen.",
+    "resultGuide": "Drücke in {calculate} auf {settings} und wähle {numberMode} (`3`). Die Auswahl gilt auch für die nächsten Ergebnisse.",
+    "fractionChoice": "Wähle {mixedChoice}, damit `7/3` als `2 1/3` erscheint. Der Wechsel zwischen gemischtem und unechtem Bruch über {format} gilt nur für das aktuelle Ergebnis.",
+    "rootChoice": "Schalte {rootMode} aus, um in `NORM 1` die Näherung `√2 ≈ 1.414213562` zu sehen. Der Wert in `Ans` bleibt erhalten.",
+    "symbolChoice": "Mit {engineeringChoice} erscheint `1000` als `1 k` und `1e−6` als `1 μ`. In `1 E` steht `E` für `10¹⁸`. Im Menü {format} erhöht {reverseEng} den Exponenten um `3`.",
     "title": "Rechnereinstellungen",
     "test": "Öffnen Sie {angle} und wählen Sie DEG. Der Sinus von 30 ergibt {decimal}. In RAD bedeutet dieselbe Zahl 30 Radiant. Stellen Sie danach Ihre ursprüngliche Einheit wieder ein.",
     "wake": "Drücke {shift} und dann {ac}, um das Display auszuschalten. Das PCT-Logo erscheint kurz in den Farben des Rechners. Die Tasten bewegen sich noch und können Geräusche machen. Nur ON führt einen Befehl aus. ON öffnet jederzeit die gewählte Startansicht. Beim Wechsel des Arbeitsbereichs bleibt deine Arbeit erhalten.",
@@ -177,6 +182,7 @@
     "resources": "Mat A–Z und Vct A–Z speichern Matrizen und Vektoren. Der Katalog zeigt Funktionen und Reihenfolge der Argumente. Die Winkeleinheit gilt auch für Pol und Rec."
   },
   "expressions": {
+    "groupedInput": "Bei deutscher Spracheinstellung ergibt `4.125` beim Einfügen in ein Zahlenfeld wie `PV` den Wert `4125`. Der Hinweis zeigt die Dezimalschreibweise `4,125`. Gib das Komma mit der Dezimaltaste ein. In einer Formel in {calculate} ist `4.125` eine Dezimalzahl.",
     "powersTitle": "Potenzen in der Legende",
     "powers": "In {graphApp} steht `^` vor dem gesamten Exponenten. Bei `x^2^3` ist der Exponent `2³ = 8`. Die Eingabe `x²³` quadriert zuerst und nimmt dann die dritte Potenz. Für `x` hoch 23 geben Sie `x^23` ein.",
     "signs": "Bei `1e−3` und `1e-3` gehört das Vorzeichen zum Exponenten. Beide Eingaben ergeben `0.001`. Für die Eulersche Zahl minus drei geben Sie `e − 3` ein.",

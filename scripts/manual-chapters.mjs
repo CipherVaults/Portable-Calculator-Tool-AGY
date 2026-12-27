@@ -257,9 +257,21 @@ export function renderBook(ctx) {
             [esc(mapped.calculate), math("DEG"), math("0.5")],
             [esc(mapped.graphApp), math("RAD"), math("≈ −0.9880316241")],
           ]) + h("number", app("sci.decimalMode")) + p(c.check) +
-          table("1 ÷ 3", [u.control, u.displayValue], [
+          p(c.decimalAnswer) + table("1 ÷ 3", [u.control, u.displayValue], [
             ["FIX 2", "0.33"], ["SCI 2", "3.3 × 10⁻¹"], ["ENG", "333.333… × 10⁻³"],
           ].map(row => row.map(math))) +
+          h("result-settings", mapped.calculate + " · " + app("sci.decimalMode")) +
+          p(c.resultGuide, { numberMode: app("sci.decimalMode") }) +
+          table(app("sci.decimalMode"), [u.key, u.control + " · " + u.defaults], [
+            ["5", "sci.fractionResult", "lcd.improper"],
+            ["6", "sci.rootPi", "lcd.on"],
+            ["7", "sci.engineeringSymbols", "lab.off"],
+          ].map(([choice, label, initial]) => [
+            key(choice),
+            esc(app(label)) + " · " + esc(app(initial)),
+          ])) + p(c.fractionChoice, { mixedChoice: app("sci.formatMixed") }) +
+          p(c.rootChoice, { rootMode: app("sci.rootPi") }) +
+          p(c.symbolChoice, { engineeringChoice: app("sci.engineeringSymbols"), reverseEng: app("sci.reverseEng") }) +
           h("display", app("lcd.display")) + p(app("lcd.displayManual")) +
           table(app("lcd.display"), [u.control, u.validRange, u.defaults], [
             [esc(app("lcd.typeface")), appList(["lcd.classic","lcd.book","lcd.mono"]), esc(app("lcd.classic"))],
@@ -292,7 +304,9 @@ export function renderBook(ctx) {
         const fractionKey = '<kbd dir="ltr"><svg class="reader-fraction-key" role="img" aria-label="' +
           esc(fractionName) + '" viewBox="0 0 24 24"><path fill="currentColor" d="' + esc(fractionKeyPath) + '"/></svg></kbd>';
         const sequence = (a, b) => '<bdi dir="ltr">' + key(a) + ' ' + fractionKey + ' ' + key(b) + '</bdi>';
-        body = p(c.first) + p(c.editing) + h("fractions", app("sci.formatMixed")) +
+        body = p(c.first) + p(c.editing) +
+          h("decimal-input", app("access.decimal")) + p(c.groupedInput) +
+          h("fractions", app("sci.formatMixed")) +
           withPicture(p(c.mixedEntry, { fractionName }) + p(c.grouping), shoot("mixed-number", "3 × 2¼ = 27/4")) +
           table(fractionName, [u.input, u.key, u.output], [
             [math("3 × 2¼"), sequence("3 × SHIFT", "2 → 1 ↓ 4 EXE"), math("27/4")],

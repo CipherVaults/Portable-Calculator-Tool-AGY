@@ -155,6 +155,11 @@
     "return": "{home} puis {settingsShortcut} ouvrent les réglages de la calculatrice. Appuyez une fois sur {back} pour la grille des applications et une deuxième fois pour le calcul en cours. La touche des curseurs ouvre directement les réglages."
   },
   "instrument-settings": {
+    "decimalAnswer": "Pour afficher un résultat décimal pour ce seul calcul, appuyez sur {shift}, puis sur {exe}.",
+    "resultGuide": "Dans {calculate}, ouvrez {settings} et choisissez {numberMode} (`3`). Ces réglages s’appliquent aussi aux résultats suivants.",
+    "fractionChoice": "Choisissez {mixedChoice} pour afficher `7/3` sous la forme `2 1/3`. Le passage d’une fraction mixte à une fraction impropre ou inversement dans {format} concerne uniquement le résultat actuel.",
+    "rootChoice": "Désactivez {rootMode} pour afficher `√2 ≈ 1.414213562` en mode `NORM 1`. La valeur de `Ans` est conservée.",
+    "symbolChoice": "Activez {engineeringChoice} pour afficher `1000` sous la forme `1 k` et `1e−6` sous la forme `1 μ`. Dans `1 E`, la lettre `E` désigne `10¹⁸`. Dans le menu {format}, {reverseEng} augmente l’exposant de `3`.",
     "title": "Réglages de la calculatrice",
     "test": "Ouvrez {angle} et choisissez DEG. Calculez le sinus de 30. Vous devez lire {decimal}. En mode RAD, ce même nombre représente 30 radians. Rétablissez votre unité après cet essai.",
     "wake": "Appuyez sur {shift} puis sur {ac} pour éteindre l’écran. Le logo PCT apparaît brièvement aux couleurs de la calculatrice. Les touches bougent encore et peuvent émettre un son, mais seule la touche ON exécute une commande. ON ouvre à tout moment l’écran de démarrage choisi. Votre travail est conservé quand vous changez d’espace de travail.",
@@ -177,6 +182,7 @@
     "resources": "Mat A–Z et Vct A–Z conservent matrices et vecteurs. Le catalogue indique les fonctions et l’ordre des arguments. L’unité d’angle vaut aussi pour Pol et Rec."
   },
   "expressions": {
+    "groupedInput": "Si la langue de la calculatrice est l’allemand, coller `4.125` dans un champ numérique comme `PV` donne `4125`. L’indication montre la notation décimale `4,125`. Utilisez la touche décimale pour la saisir. Dans une formule de {calculate}, `4.125` est un nombre décimal.",
     "powersTitle": "Puissances dans les légendes",
     "powers": "Dans {graphApp}, tapez `^` avant l’exposant entier. Dans `x^2^3`, l’exposant vaut `2³ = 8`. Coller `x²³` élève au carré puis au cube. Pour élever `x` à la puissance 23, tapez `x^23`.",
     "signs": "Dans `1e−3` et `1e-3`, le signe fait partie de l’exposant. Les deux saisies donnent `0.001`. Pour soustraire trois au nombre d’Euler, tapez `e − 3`.",

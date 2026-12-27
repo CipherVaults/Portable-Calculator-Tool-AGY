@@ -239,6 +239,9 @@ export function initScientificTool({
     displayPolicy = { fixDigits: 6, sciDigits: 10, norm: 1 },
     complexMode = "real",
     resultFormat = "exact",
+    fractionResult = "improper",
+    rootPi = true,
+    engineeringSymbols = false,
     showOptionNumbers = true,
     confirmGraphWindow = true;
   let ans = "0",
@@ -409,6 +412,9 @@ export function initScientificTool({
         displayPolicy: { ...displayPolicy },
         complexMode,
         resultFormat,
+        ...(fractionResult === "mixed" ? { fractionResult } : {}),
+        ...(!rootPi ? { rootPi } : {}),
+        ...(engineeringSymbols ? { engineeringSymbols } : {}),
         showOptionNumbers,
         lcdFont: screenStyle.font,
         lcdSize: screenStyle.size,
@@ -742,28 +748,55 @@ export function initScientificTool({
     if (worksheetDecimalInput(row)) return true;
     return textbookMixed(row.exact).replace(/^-/, "").length > 10;
   }
+  // These switches only affect presentation. Keep the proven expression
+  // available for Ans, replay and exact copies, even when √ and π are off.
+  function symbolic(text) {
+    return /sqrt\(|pi/.test(text || "");
+  }
+  function preferredExact(text, format) {
+    if (!rootPi && symbolic(text)) return null;
+    if (format === "mixed") return textbookMixed(text);
+    if (format === "exact" && fractionResult === "mixed") return textbookMixed(text) ?? text;
+    return format === "exact" || format === "improper" ? text : null;
+  }
+  function hasEngineeringSymbol(text) {
+    return engineeringSymbols && text.includes("\u00a0");
+  }
+  function preferDecimal(row, text, decimal) {
+    if (symbolic(text)) return !rootPi;
+    return decimalFirst(row) || hasEngineeringSymbol(decimal);
+  }
+  function numberPolicy() {
+    // Explicit ENG and Reverse ENG must still show the selected power.
+    return { ...displayPolicy, engineeringSymbols: engineeringSymbols && !["eng", "sci"].includes(resultFormat) };
+  }
   function rowDecimal(value, mode, notes) {
-    const text = textbookDecimal(value, mode, displayPolicy);
+    const text = textbookDecimal(value, mode, numberPolicy());
     if (mode === "FIX" && notes?.warnings?.includes(scaledResultNote) &&
         /^0(?:\.0*)?$/.test(text) && /[1-9]/.test(value.split(/[Ee]/)[0]))
       return textbookDecimal(value, "NORM", displayPolicy);
     return text;
   }
   function conciseDecimal(value, mode, full) {
-    const text = mode === "NORM" ? textbookDecimal(value, mode, { ...displayPolicy, normDigits: 10 }) : full;
+    const text = mode === "NORM" ? textbookDecimal(value, mode, { ...numberPolicy(), normDigits: 10 }) : full;
     return { text, rounded: text !== full };
   }
-  function pastPresentation(row) {
+  function pastPresentation(row, full = false) {
     if (row.special) return { text: row.display };
-    const auto = resultFormat === "exact" && decimalFirst(row);
-    const pretty = resultFormat === "mixed" ? textbookMixed(row.exact)
-      : !auto && ["exact", "improper"].includes(resultFormat) ? row.exact : null;
-    if (pretty) return { text: pretty, structured: true };
     const mode = resultFormat === "eng" ? "ENG" : resultFormat === "sci" ? "SCI" : numberFormat;
     const text = rowDecimal(row.value, mode, row.capsule);
-    return auto ? conciseDecimal(row.value, mode, text) : { text };
+    // The companion keeps full earlier answers. Never label a hidden
+    // radical or multiple of π as equal to a finite decimal.
+    if (full && !hasEngineeringSymbol(text) && (rootPi || !symbolic(row.exact)))
+      return { text: preferredExact(row.exact, "exact") || row.display };
+    const auto = resultFormat === "exact" && preferDecimal(row, row.exact, text);
+    const pretty = !auto && preferredExact(row.exact, resultFormat);
+    if (pretty) return { text: pretty, structured: true };
+    const shown = auto && !full ? conciseDecimal(row.value, mode, text) : { text };
+    if (!rootPi && symbolic(row.exact)) shown.rounded = true;
+    return shown;
   }
-  let forcedFraction = null, expandedDigits = null;
+  let forcedFraction = null, forcedFormat = "exact", expandedDigits = null;
   // Manual ENG shifts belong to the live answer. Saving, recalling or
   // computing another value always starts at its natural exponent.
   let engStep = 0;
@@ -777,7 +810,8 @@ export function initScientificTool({
     lcdRows.paint({
       rows: worksheetRows, offset: worksheetStart, current, correction: editIndex(),
       settled: Boolean(current && followsAnswer()),
-      format: pastPresentation, policy: resultFormat + "/" + policyLabel(),
+      format: pastPresentation,
+      policy: [resultFormat, policyLabel(), fractionResult, rootPi, engineeringSymbols].join("/"),
     });
   }
   function browseWorksheet(key) {
@@ -899,16 +933,17 @@ export function initScientificTool({
     const invalid = expression.getAttribute("aria-invalid") === "true";
     const ready = evaluated && !invalid;
     const { pretty, decimal, shown, format, mode } = answerPresentation();
-    const hasExact = ready && !worksheetText && exact && exact !== decimal;
+    const alternative = preferredExact(exact, "exact");
+    const hasExact = ready && !worksheetText && alternative && alternative !== decimal;
     const paired = hasExact && format !== "dms" && pretty !== decimal;
-    const decimalKind = mode === "ENG" ? t("sci.formatEng")
+    const decimalKind = mode === "ENG" || hasEngineeringSymbol(decimal) ? t("sci.formatEng")
       : mode === "SCI" || decimal.includes(" × 10^") ? t("sci.formatSci") : t("sci.formatDecimal");
-    const exactKind = format === "mixed" && pretty ? t("sci.formatMixed") : t("sci.formatExact");
+    const exactKind = /^-?\d+ \d+\/\d+$/.test(pretty || alternative) ? t("sci.formatMixed") : t("sci.formatExact");
     byId("companionDocument").textContent = angleUnit.toUpperCase() + " · " + policyLabel();
     renderWorksheet(host, {
       source: normalizeExpressionNumbers(expression.value),
       primary: ready ? { text: pretty || shown, kind: pretty ? exactKind : decimalKind } : null,
-      secondary: paired ? (pretty ? { text: decimal, kind: decimalKind } : { text: exact, kind: exactKind }) : null,
+      secondary: paired ? (pretty ? { text: decimal, kind: decimalKind } : { text: alternative, kind: exactKind }) : null,
       copyValue: pretty ? exact : worksheetText || (format === "dms" && dmsText) || canonical,
       latest: ready && canonical !== ans && !worksheetText ? ans : "",
       notice: error.classList.contains("hidden") ? "" : error.textContent,
@@ -917,6 +952,7 @@ export function initScientificTool({
       graphInputs: ready ? resultInputs : null,
       invalid, value: canonical, special: worksheetText, correction: editingRow,
       rows: worksheetRows, offset: worksheetStart,
+      previousAnswer: row => pastPresentation(row, true),
       edit: openSheetEditor, example: activeExample?.source === expression.value ? activeExample : null,
       pick: pickExample,
       submit() {
@@ -1029,15 +1065,15 @@ export function initScientificTool({
     latestAns.textContent = latestAns.hidden ? "" : t("sci.ansPrefix") + " " + localizeDigits(ans);
   }
   function answerPresentation() {
-    const auto = evaluated && !approximateDisplay && resultFormat === "exact" &&
-      displayedRow !== forcedFraction && decimalFirst(displayedRow);
-    const format = approximateDisplay || auto ? "decimal" : resultFormat;
-    const pretty = evaluated && !worksheetText &&
-      (format === "mixed" ? textbookMixed(exact) : ["exact", "improper"].includes(format) ? exact : null);
-    const mode = format === "eng" ? "ENG" : format === "sci" ? "SCI" : numberFormat;
-    const decimal = format === "eng" && engStep
+    const forced = displayedRow && displayedRow === forcedFraction;
+    const requested = approximateDisplay ? "decimal" : forced ? forcedFormat : resultFormat;
+    const mode = requested === "eng" ? "ENG" : requested === "sci" ? "SCI" : numberFormat;
+    const decimal = requested === "eng" && engStep
       ? textbookDecimal(canonical, mode, { ...displayPolicy, engStep })
       : rowDecimal(canonical, mode, resultNotes);
+    const auto = evaluated && !forced && requested === "exact" && preferDecimal(displayedRow, exact, decimal);
+    const format = auto ? "decimal" : requested;
+    const pretty = evaluated && !worksheetText && preferredExact(exact, format);
     const shown = (evaluated && (worksheetText || (format === "dms" && dmsText))) || decimal;
     return { format, mode, pretty, decimal, shown, auto };
   }
@@ -1087,8 +1123,10 @@ export function initScientificTool({
     moreDigits.hidden = !preview?.rounded;
     moreDigits.textContent = t(expanded ? "sci.fewerDigits" : "percent.change.digits");
     moreDigits.setAttribute("aria-expanded", String(expanded));
-    display.toggleAttribute("data-lcd-rounded", rounded);
-    if (rounded) display.setAttribute("aria-label", "≈ " + localizeDigits(preview.text));
+    const digits = rounded ? preview.text : shown;
+    const approximate = rounded || (evaluated && !worksheetText && !rootPi && symbolic(exact));
+    display.toggleAttribute("data-lcd-rounded", approximate);
+    if (approximate) display.setAttribute("aria-label", "≈ " + localizeDigits(digits));
     else display.removeAttribute("aria-label");
     exactDisplay.hidden = !pretty;
     exactDisplay.toggleAttribute("data-long", !!pretty && /[0-9]{28}/.test(pretty));
@@ -1099,7 +1137,7 @@ export function initScientificTool({
     // A previous answer remains available through Ans and History. It is
     // not the answer to the unfinished expression currently on the LCD.
     display.hidden = Boolean(pretty) || (!evaluated && (expression.value !== "" || worksheetRows.length > 0));
-    showNumericText(rounded ? preview.text : shown);
+    showNumericText(digits);
     paintLcdRows();
     if (sheet.hasAttribute("data-lcd-settled")) lcdRows.revealCurrent();
     else if (evaluated) revealWorksheetLine(pretty ? exactDisplay : display);
@@ -2281,7 +2319,8 @@ export function initScientificTool({
     if (item.items) {
       // Start a list of settings at the top. Only a group of alternatives
       // should open on the current value, never on an unrelated toggle.
-      const chosen = settingsIndex() >= 0 && item.items.every(it => typeof it.pressed === "boolean")
+      const chosen = settingsIndex() >= 0 &&
+        (item.key === "number" || item.items.every(it => typeof it.pressed === "boolean"))
         ? item.items.findIndex(it => it.pressed) : -1;
       frame(item.section ?? "menu", item.label, item.items, true, Math.max(0, chosen));
       return;
@@ -2508,7 +2547,12 @@ export function initScientificTool({
     const next = reverse ? (continuing ? engStep - 1 : -1) : (continuing ? engStep + 1 : 0);
     engStep = stepping ? Math.max(-10, Math.min(10, next)) : 0;
     if (reverse) format = "eng";
-    if (explicit) forcedFraction = format === "exact" ? displayedRow : null;
+    if (explicit) {
+      // FORMAT changes this fraction. The next EXE follows the standing choice.
+      forcedFraction = ["exact", "improper", "mixed"].includes(format) ? displayedRow : null;
+      forcedFormat = format;
+      if (forcedFraction) format = "exact";
+    }
     approximateDisplay = temporary;
     if (!temporary) resultFormat = format;
     dmsText = null;
@@ -2588,6 +2632,7 @@ export function initScientificTool({
       start: getStartScreen(), startError,
       angle: activeAngle(),
       number: numberFormat, policy: policyLabel(),
+      calculate: app === "calculate", fractionResult, rootPi, engineeringSymbols,
       complex: { complex: "rect", "a+bi": "rect" }[complexMode] || complexMode,
       enlarged: hw.enlarged(),
       exponent: exponentKey, format: formatKey,
@@ -2687,6 +2732,16 @@ export function initScientificTool({
         refreshWorksheet();
         break;
       }
+      case "fractionResult": case "rootPi": case "engineeringSymbols":
+        if (key === "fractionResult") {
+          fractionResult = value;
+          if (["mixed", "improper"].includes(resultFormat)) resultFormat = "exact";
+        } else if (key === "rootPi") rootPi = value;
+        else engineeringSymbols = value;
+        forcedFraction = expandedDigits = null;
+        paintValue();
+        refreshWorksheet();
+        break;
       case "complex":
         complexMode = value;
         if (app === "complex") forms.get("complex")?.show?.();
@@ -2754,7 +2809,7 @@ export function initScientificTool({
           .filter(
             ([k]) =>
               !["exact", "improper", "mixed"].includes(k) ||
-              (exact && (k === "exact" || /^-?\d+\/\d+$/.test(exact))),
+              (preferredExact(exact, "exact") && (k === "exact" || /^-?\d+\/\d+$/.test(exact))),
           )
           .map(([k, label]) => ({ label: t(label), run: () => chooseFormat(k, false, true) })),
       ],
@@ -3842,6 +3897,9 @@ export function initScientificTool({
     readPolicy(o.displayPolicy);
     complexMode = o.complexMode;
     resultFormat = o.resultFormat;
+    fractionResult = o.fractionResult ?? "improper";
+    rootPi = o.rootPi ?? true;
+    engineeringSymbols = o.engineeringSymbols ?? false;
     approximateDisplay = c.approximate === true;
     showOptionNumbers = o.showOptionNumbers ?? true;
     screenStyle = {

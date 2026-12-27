@@ -155,6 +155,11 @@
     "return": "{home} ve ardından {settingsShortcut} hesap makinesi ayarlarını açar. {back} tuşu ilk basışta uygulama ızgarasına, ikincide açık hesaba döner. Sürgü simgeli tuş ayarları doğrudan açar."
   },
   "instrument-settings": {
+    "decimalAnswer": "Yalnızca bu işlemin sonucunu ondalık olarak görmek için önce {shift}, sonra {exe} tuşuna basın.",
+    "resultGuide": "{calculate} uygulamasında {settings} menüsünü açıp {numberMode} (`3`) seçeneğini belirleyin. Ayarlar sonraki sonuçlar için de geçerlidir.",
+    "fractionChoice": "`7/3` değerini `2 1/3` olarak görmek için {mixedChoice} seçeneğini kullanın. {format} menüsünde tam sayılı kesir ile bileşik kesir arasında geçiş yapmak yalnızca geçerli sonucu etkiler.",
+    "rootChoice": "`NORM 1` modunda `√2 ≈ 1.414213562` sonucunu görmek için {rootMode} seçeneğini kapatın. `Ans` değeri değişmez.",
+    "symbolChoice": "{engineeringChoice} seçeneğini açınca `1000` değeri `1 k`, `1e−6` değeri `1 μ` olarak gösterilir. `1 E` içindeki `E`, `10¹⁸` anlamına gelir. {format} menüsündeki {reverseEng} seçeneği üssü `3` artırır.",
     "title": "Hesap makinesi ayarları",
     "test": "{angle} bölümünü açıp DEG seçin. 30 sayısının sinüsünü hesaplayın. Sonuç {decimal} olmalı. RAD modunda aynı sayı 30 radyanı gösterir. Denemeden sonra eski biriminize dönün.",
     "wake": "Ekranı kapatmak için önce {shift}, sonra {ac} tuşuna basın. PCT logosu kısa süreliğine hesap makinesinin renkleriyle görünür. Tuşlar hareket etmeye ve ses çıkarmaya devam edebilir ancak yalnızca ON komut çalıştırır. Seçtiğiniz başlangıç ekranını istediğiniz zaman ON ile açabilirsiniz. Çalışma alanlarını değiştirdiğinizde çalışmanız korunur.",
@@ -177,6 +182,7 @@
     "resources": "Mat A–Z ve Vct A–Z matris ve vektörleri saklar. Katalog işlevleri ve bağımsız değişken sırasını gösterir. Açı birimi Pol ve Rec için de geçerlidir."
   },
   "expressions": {
+    "groupedInput": "Hesap makinesinin dili Türkçeyken `PV` gibi bir sayı alanına `4.125` yapıştırırsanız değer `4125` olarak okunur. İpucu, ondalık yazımı `4,125` olarak gösterir. Giriş için ondalık ayırıcı tuşunu kullanın. {calculate} formüllerinde `4.125` ondalık bir sayıdır.",
     "powersTitle": "Grafik etiketlerinde üsler",
     "powers": "{graphApp} içinde üssün tamamından önce `^` yazın. `x^2^3` ifadesinde üs `2³ = 8` olur. `x²³` yapıştırıldığında önce kare, sonra sonucun küpü alınır. `x` değişkeninin 23. kuvveti için `x^23` yazın.",
     "signs": "`1e−3` ve `1e-3` ifadelerinde işaret üsse aittir. Her ikisinin sonucu `0.001` olur. Euler sayısından üç çıkarmak için `e − 3` yazın.",

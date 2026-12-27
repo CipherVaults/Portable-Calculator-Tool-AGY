@@ -49,6 +49,14 @@ export function instrumentSettingItems(s, apply) {
     pick("exponent", "×10ˣ", [["power", "×10^(□)"], ["mantissa", "a ᴇ n"], ["engineering", "(a × 10ⁿ)"]], s.exponent),
     pick("format", "FORMAT", [["toggle", t("sci.exactToggle")], ["menu", t("sci.format")]], s.format),
   ];
+  // Append to the four number modes so existing shortcuts stay in place.
+  if (s.calculate) items.find(item => item.key === "number").items.push(
+    pick("fractionResult", t("sci.fractionResult"), [
+      ["improper", t("lcd.improper")], ["mixed", t("sci.formatMixed")],
+    ], s.fractionResult),
+    toggle("rootPi", t("sci.rootPi"), s.rootPi),
+    toggle("engineeringSymbols", t("sci.engineeringSymbols"), s.engineeringSymbols),
+  );
   if (s.graph) items.push(toggle("window", t("lcd.checkGraphRange"), s.confirm));
   items.push({
     key: "display", label: t("lcd.display"),

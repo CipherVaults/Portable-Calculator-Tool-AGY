@@ -21,6 +21,7 @@ function worksheetNumber(decimal, inList = false) {
     document.createTextNode(digits.slice(0, mid)),
     mid < digits.length && el("wbr"),
     mid < digits.length && document.createTextNode(digits.slice(mid)),
+    decimal[3] && document.createTextNode(decimal[3]),
     decimal[2] && el("span", { className: "sheet-power" }, [
       document.createTextNode(" × " + localizeDigits("10")),
       el("sup", { text: number(decimal[2]) }),
@@ -30,8 +31,8 @@ function worksheetNumber(decimal, inList = false) {
 
 function worksheetMath(source, className, result = false) {
   const value = normalizeExpressionNumbers(source);
-  const decimal = /^(-?\d+(?:\.\d+)?)(?: × 10\^(-?\d+))?$/.exec(value);
-  const width = decimal ? decimal[1].length + (decimal[2] ? 5 + decimal[2].length : 0) : 0;
+  const decimal = /^(-?\d+(?:\.\d+)?)(?: × 10\^(-?\d+)|(\u00a0[fpnμmkMGTPE]))?$/.exec(value);
+  const width = decimal ? value.length : 0;
   const extent = width > 37 ? "extended" : width > 28 ? "long" : width > 20 ? "medium" : width > 13 ? "short" : null;
   return el("span", {
     className: "sheet-math " + className,
@@ -233,13 +234,14 @@ function worksheetPrevious(state) {
         row.value === state.value && (row.special || "") === state.special) continue;
     const number = localizeDigits(String(position + 1));
     const description = t("sci.recallRow", { row: number });
-    const answer = row.special ? row.display : row.exact || row.display;
+    const answer = state.previousAnswer(row);
+    const approximate = answer.rounded || worksheetApproximate(row.capsule, row.functionGraph);
     const button = worksheetAction("", () => state.recall(position, row), "recall");
     button.dataset.row = String(position);
     button.append(
       el("bdi", { className: "sheet-equation", attrs: { dir: "ltr" } }, [
         el("span", { className: "sci-history-math", text: localizeDigits(row.source.replaceAll("*", "×")) }),
-        el("span", { className: "sci-history-math", text: (worksheetApproximate(row.capsule, row.functionGraph) ? "≈ " : "= ") + localizeDigits(answer) }),
+        el("span", { className: "sci-history-math", text: (approximate ? "≈ " : "= ") + localizeDigits(answer.text) }),
       ]),
       el("span", { className: "sheet-link", text: description }),
     );

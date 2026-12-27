@@ -155,6 +155,11 @@
     "return": "按 {home} 再按 {settingsShortcut} 打开计算器设置。按一次 {back} 回到应用网格，再按一次回到原来的计算。滑杆图标键可直接打开设置。"
   },
   "instrument-settings": {
+    "decimalAnswer": "若只想将本次结果显示为小数，请依次按 {shift} 和 {exe}。",
+    "resultGuide": "在{calculate}中打开 {settings}，选择{numberMode}（`3`）。这些设置也适用于后续计算结果。",
+    "fractionChoice": "选择{mixedChoice}可将 `7/3` 显示为 `2 1/3`。在 {format} 菜单中切换带分数和假分数只影响当前结果。",
+    "rootChoice": "关闭{rootMode}后，`NORM 1` 模式显示 `√2 ≈ 1.414213562`。`Ans` 中的值保持不变。",
+    "symbolChoice": "开启{engineeringChoice}后，`1000` 显示为 `1 k`，`1e−6` 显示为 `1 μ`。`1 E` 中的 `E` 表示 `10¹⁸`。在 {format} 菜单中选择{reverseEng}可使指数增加 `3`。",
     "title": "计算器设置",
     "test": "打开{angle}并选 DEG。计算 30 的正弦，应得到{decimal}。在 RAD 模式下，30 表示 30 弧度。测试后请恢复原来的单位。",
     "wake": "依次按 {shift} 和 {ac} 关闭屏幕。PCT 标志会短暂显示，配色与计算器外壳一致。此时按键仍可按动，也可以发出声音，但只有 ON 能执行命令。随时按 ON 即可打开选定的启动画面。切换工作区会保留当前工作。",
@@ -177,6 +182,7 @@
     "resources": "Mat A–Z 和 Vct A–Z 分别存储矩阵和向量。目录列出函数名和参数顺序。角度单位也适用于 Pol 和 Rec。"
   },
   "expressions": {
+    "groupedInput": "计算器语言为德语时，在 `PV` 等数字输入框中粘贴 `4.125` 会得到 `4125`。提示会显示小数写法 `4,125`。请使用小数点键输入。在{calculate}公式中，`4.125` 表示小数。",
     "powersTitle": "图形标签中的幂",
     "powers": "在{graphApp}中，先输入 `^`，再输入完整的指数。`x^2^3` 的指数是 `2³ = 8`。粘贴 `x²³` 会先求平方，再将结果立方。要计算 `x` 的 23 次方，请输入 `x^23`。",
     "signs": "`1e−3` 和 `1e-3` 中的负号都属于指数，结果都是 `0.001`。要从自然常数中减去三，请输入 `e − 3`。",

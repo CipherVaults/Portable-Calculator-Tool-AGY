@@ -155,6 +155,11 @@
     "return": "{home} e poi {settingsShortcut} aprono le impostazioni della calcolatrice. Premi {back} una volta per la griglia delle app e di nuovo per il calcolo aperto. Il tasto con i cursori apre direttamente le impostazioni."
   },
   "instrument-settings": {
+    "decimalAnswer": "Per visualizzare un decimale solo per questo calcolo, premi {shift} e poi {exe}.",
+    "resultGuide": "In {calculate}, apri {settings} e scegli {numberMode} (`3`). Le impostazioni valgono anche per i risultati successivi.",
+    "fractionChoice": "Scegli {mixedChoice} per visualizzare `7/3` come `2 1/3`. Il passaggio tra frazione mista e impropria in {format} riguarda solo il risultato corrente.",
+    "rootChoice": "Disattiva {rootMode} per visualizzare `√2 ≈ 1.414213562` in `NORM 1`. Il valore in `Ans` rimane invariato.",
+    "symbolChoice": "Attiva {engineeringChoice} per visualizzare `1000` come `1 k` e `1e−6` come `1 μ`. In `1 E`, la `E` indica `10¹⁸`. Nel menu {format}, {reverseEng} aumenta l’esponente di `3`.",
     "title": "Impostazioni della calcolatrice",
     "test": "Apri {angle} e scegli DEG. Calcola il seno di 30. Dovresti ottenere {decimal}. In RAD lo stesso numero indica 30 radianti. Ripristina l’unità precedente dopo la prova.",
     "wake": "Premi {shift} e poi {ac} per spegnere lo schermo. Il logo PCT appare brevemente nei colori della calcolatrice. I tasti continuano a muoversi e possono emettere suoni, ma solo ON esegue un comando. Premi ON in qualsiasi momento per aprire la schermata iniziale scelta. Il lavoro resta intatto quando cambi area di lavoro.",
@@ -177,6 +182,7 @@
     "resources": "Mat A–Z e Vct A–Z memorizzano matrici e vettori. Il catalogo indica funzioni e ordine degli argomenti. L’unità angolare si applica anche a Pol e Rec."
   },
   "expressions": {
+    "groupedInput": "Con l’italiano come lingua della calcolatrice, incollando `4.125` in un campo numerico come `PV` si ottiene `4125`. Il suggerimento mostra la forma decimale `4,125`. Usa il tasto decimale per inserirla. In una formula di {calculate}, `4.125` è un numero decimale.",
     "powersTitle": "Potenze nelle etichette dei grafici",
     "powers": "In {graphApp}, digita `^` prima dell’intero esponente. In `x^2^3` l’esponente è `2³ = 8`. Incollando `x²³` si eleva prima al quadrato e poi al cubo. Per elevare `x` alla potenza 23 digita `x^23`.",
     "signs": "In `1e−3` e `1e-3` il segno fa parte dell’esponente. Entrambe le forme danno `0.001`. Per sottrarre tre al numero di Eulero digita `e − 3`.",
