@@ -576,6 +576,16 @@
   text-align: center;
 }
 
+/* A vector answer that is known exactly, with its decimal below. */
+.vector-exact { overflow-x: auto; }
+#sciLcdViewport .matrix-answer > .vector-exact { font-size: 1.13em; }
+.vector-decimal { display: flex; align-items: center; gap: .35em; direction: ltr; overflow-x: auto; }
+.vector-decimal::before { content: "≈"; }
+.vector-companion { display: grid; gap: .6em; }
+.vector-companion .vector-exact { font-size: 1.6em; }
+.vector-companion .vector-decimal { overflow-wrap: anywhere; }
+.vector-companion p { margin: 0; color: var(--text-label); }
+
 .book-results {
   display: flex;
   flex-wrap: wrap;
