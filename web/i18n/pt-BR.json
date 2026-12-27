@@ -798,6 +798,7 @@
   "sci.checkEnd": "Verifique se há um número, um símbolo ou um parêntese de fechamento a mais no fim da expressão.",
   "sci.closeGroup": "Feche os parênteses antes de calcular.",
   "sci.checkOrder": "Confira a ordem dos números, operadores e parênteses.",
+  "sci.polarParts": "Use um número real de cada lado de ∠.",
   "sci.unsupportedChar": "Exclua ou substitua o caractere não aceito “{{symbol}}”.",
   "sci.emptyFunction": "Insira pelo menos um valor em {{fn}}( ).",
   "sci.checkCall": "Verifique o nome {{fn}} e a quantidade de argumentos necessários. Você inseriu {{n}}.",

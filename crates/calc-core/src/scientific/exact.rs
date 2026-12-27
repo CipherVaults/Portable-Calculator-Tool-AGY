@@ -238,6 +238,12 @@ impl ExactVal {
         Self::term(0, 1, Fraction { num: n, den: 1 })
     }
 
+    /// Only a normalized empty sum proves zero. The decimal projection
+    /// may also round a very small, nonzero component to zero.
+    pub(super) fn is_zero(&self) -> bool {
+        self.0.is_empty()
+    }
+
     pub(super) fn pi() -> Self {
         Self::term(1, 1, Fraction { num: 1, den: 1 })
     }

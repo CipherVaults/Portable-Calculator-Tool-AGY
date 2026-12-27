@@ -1214,6 +1214,8 @@ mod tests {
         let out = expression::evaluate(expression::Request {
             expression: "(-1)^(1/2)".to_string(),
             ans: None,
+            bindings: Default::default(),
+            exact: None,
             angle_unit: AngleUnit::Rad,
         })
         .unwrap();

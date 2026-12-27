@@ -798,6 +798,7 @@
   "sci.checkEnd": "Check the end of the expression for an extra number, symbol or closing bracket.",
   "sci.closeGroup": "Close the parentheses before calculating.",
   "sci.checkOrder": "Check the order of numbers, operators and parentheses.",
+  "sci.polarParts": "Use a real number on each side of ∠.",
   "sci.unsupportedChar": "Remove or replace the unsupported character “{{symbol}}”.",
   "sci.emptyFunction": "Enter at least one value inside {{fn}}( ).",
   "sci.checkCall": "Check the name {{fn}} and how many values it takes. You entered {{n}}.",
