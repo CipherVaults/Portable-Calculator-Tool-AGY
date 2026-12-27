@@ -18,6 +18,12 @@ These changes are on the development branch. For the published build and its kno
 - A very long result uses a power of ten, so its sign, digits and size stay on one line of a phone. 10^20 out of 1 shows `1e+22%`, and 12345678901234 out of 300 shows `≈ 4.12e+12%`.
 - A tiny result keeps its first digits instead of reading as zero. One out of 3,000,000 shows `≈ 0.000033%`.
 
+## Backups and recovery
+
+- Import checks that a Scientific session fits within its 1 MiB storage limit before replacing saved work. If the calculator exports an oversized session as a recovery file, keep the JSON. This version cannot restore that session directly from the file.
+- If the calculator asks for space to finish undoing an interrupted import, free some storage and reopen the same version. Keep older versions closed until recovery finishes. Beta 1 can show a mix of old and imported values while recovery is pending.
+- Before replacing a figure, the memory bank, a list or a Scientific session, the calculator checks for changes since it recorded the previous value. If it detects an edit, it stops and keeps the newer work.
+
 ## Web app updates
 
 - Once the update is downloaded, **Try again** can finish opening the calculator or manual even if the connection drops while you close the other tabs. It briefly rechecks for a window that is still closing. If another tab stays open, the update waits and leaves its work alone.
