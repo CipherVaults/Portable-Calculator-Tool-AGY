@@ -2934,25 +2934,30 @@ export function initScientificTool({
     drawChrome();
     drawOverlay(focus);
   }
-  function changeAngle(unit, explicit = false) {
+  function changeAngle(unit) {
     if (unit === angleUnit) return;
     angleUnit = unit;
     for (const [id, form] of forms) {
+      const pending = form.running();
+      const submittedHere = app === id && pending && !form.restoring();
       const hadAnswer = results.has(id);
       if (!form.angleChanged()) continue;
-      const activeResult = app === id && tab === "result";
-      if (activeResult && hadAnswer && explicit && id === "matrix") {
-        // Recompute an already displayed vector angle without changing
-        // registers, adding History or pulling the user back to this tab.
+      // A draft stays a draft. EXE and a visible answer follow the same
+      // unit even if a worksheet recall changed it from another app.
+      if (hadAnswer || pending) {
+        if (submittedHere) lastTabs.set(id, tab = "result");
         form.recalculate(false, true).then(() => {
-          if (app === id && tab === "result" && !form.restoring() && !results.has(id))
-            changeTab(LCD_TABS[id][0]);
+          if (unit !== angleUnit || form.running()) return;
+          if (!results.has(id)) {
+            // A formula can be defined in degrees but not in radians.
+            // Return to its inputs with the reason from this calculation.
+            if (lastTabs.get(id) === "result") lastTabs.set(id, LCD_TABS[id][0]);
+            if (app === id && tab === "result") changeTab(LCD_TABS[id][0]);
+          }
+          if (companionTab === id) drawCompanionList();
         });
-      } else {
-        if (lastTabs.get(id) === "result") lastTabs.set(id, LCD_TABS[id][0]);
-        if (activeResult) tab = LCD_TABS[id][0];
       }
-      if (activeResult) render(false);
+      if (app === id && tab === "result") render(false);
       else if (companionTab === id) drawCompanionList();
     }
   }
@@ -2963,7 +2968,7 @@ export function initScientificTool({
         if (settingPanel && byId("sciRightWorkbench").getAttribute("aria-modal") === "true") onLaunchFromCompanion?.();
         break;
       case "angle":
-        changeAngle(value, true);
+        changeAngle(value);
         graphAngle = value;
         graph.setAngle(value);
         if (app === "graph3d") aux.get(app)?.angleChanged();
@@ -3869,6 +3874,8 @@ export function initScientificTool({
     if (companionTab === "calculate") return worksheetView(host);
     if (forms.has(companionTab) && companionTab !== "stat") {
       const answer = results.get(companionTab);
+      if (!answer && forms.get(companionTab).restoring())
+        return host.replaceChildren(el("p", { className: "companion-note", text: t("lcd.result") + " …" }));
       if (answer?.companion) {
         host.replaceChildren(answer.companion);
         return;

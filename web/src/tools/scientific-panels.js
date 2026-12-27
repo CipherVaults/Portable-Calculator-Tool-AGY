@@ -1740,8 +1740,6 @@ export function mountScienceForm(
       if (response.ok !== "true") throw new Error(t("sci.invalid") + " " + (response.error?.message || ""));
       // The choice changed while this answer was on its way.
       if (quartilesOutdated([response.result], quartiles())) return calculate(save, restoring);
-      // From here a new choice starts its own calculation, also while the History row is being written.
-      if (runningTicket === ticket) runningTicket = null;
       result = response.result;
       if (kind === "matrix") {
         inverseFormat = null;
@@ -1809,6 +1807,9 @@ export function mountScienceForm(
         answer.node = el("div", {}, [answer.node, predictions]);
       }
       if (kind !== "distribution" && curve) answer.node = el("div", { className: "lcd-stat-result" }, [answer.node, curve]);
+      // The polar projection can itself be asynchronous. Remain in flight
+      // until the entire answer is ready, but not while writing History.
+      if (runningTicket === ticket) runningTicket = null;
       publish(kind, { ...answer, data: result }, args, restoring);
       if (save) {
         const saved = { workbench: kind, op: opKey, size: sizeKey, ...values, angleUnit: submittedAngle };
@@ -1904,6 +1905,7 @@ export function mountScienceForm(
     hasInverseFractions: () => Boolean(result && inverseProof),
     formatInverse,
     hasResult: () => Boolean(result),
+    running: () => runningTicket === revision,
     restoring: () => restoringTicket === revision,
     recalculate: (record = false, restoring = false) => calculate(record, restoring),
     // A calculation on its way checks the choice itself, and keeps its History row.
