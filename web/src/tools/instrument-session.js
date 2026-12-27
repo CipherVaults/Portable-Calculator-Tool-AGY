@@ -61,6 +61,25 @@ function instrumentSessionFields(fields, limit = 160) {
       instrumentSessionText(v),
   );
 }
+// Hidden matrix and vector cells are editable text. They can contain a
+// partial expression and must never be interpreted as committed registers.
+function instrumentOperandDrafts(drafts) {
+  if (!instrumentSessionOwn(drafts) || Object.keys(drafts).length > 64) return false;
+  return Object.entries(drafts).every(([key, draft]) => {
+    const shape = /^(square|vector):([1-9]|1[0-6])(:complex)?$/.exec(key);
+    if (!shape || !instrumentSessionOwn(draft) ||
+        !Object.keys(draft).every(k => ["fields", "numberLocales", "selected"].includes(k)) ||
+        !instrumentSessionFields(draft.fields, 512) || !instrumentNumberLocales(draft) ||
+        (draft.selected !== undefined && (!shape[3] || draft.selected !== true))) return false;
+    const vector = shape[1] === "vector", n = Number(shape[2]);
+    return Object.keys(draft.fields).every(name => {
+      const parts = /^([ABuv])(?:(\d)(\d)|(\d|1[0-5])_(\d|1[0-5]))$/.exec(name);
+      if (!parts || !(vector ? "uv" : "AB").includes(parts[1])) return false;
+      const row = Number(parts[2] ?? parts[4]), col = Number(parts[3] ?? parts[5]);
+      return (row >= 10 || col >= 10) === name.includes("_") && row < (vector ? 1 : n) && col < n;
+    });
+  });
+}
 const instrumentScalarNames = new Set(["Xbar", "R2", "FResult", "RResult", "SimResult", "PlyResult"]);
 function instrumentBindings(v) {
   return (
@@ -221,6 +240,7 @@ export function isInstrumentSessionDocument(s) {
       (data.books === undefined || (id === "sheet" && instrumentWorkbooks(data.books))) &&
       (data.activeBook === undefined || (id === "sheet" && instrumentSessionText(data.activeBook,64) &&
         (data.activeBook === "" || data.books?.some(book => book.name === data.activeBook)))) &&
+      (data.operandDrafts === undefined || (id === "matrix" && instrumentOperandDrafts(data.operandDrafts))) &&
       (data.bank === undefined || (id === "matrix" && instrumentRegisterBank(data.bank))),
   );
 }

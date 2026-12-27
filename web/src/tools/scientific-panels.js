@@ -1113,10 +1113,52 @@ export function mountScienceForm(
     }
     operands.set(keyForMode, next);
   }
+  // The visible form already owns its current cells. Save only the other
+  // nonempty drafts, once per shape and mode, with their original locales.
+  // This belongs to the session, never to a History row or a Mat/Vct bank.
+  function captureForm() {
+    const values = { op: action.value, size: size.value, ...snapshot() };
+    if (kind !== "matrix") return values;
+    values.bank = structuredClone(bank);
+    const group = operandGroup(currentKey);
+    const active = values.fields.matrixMode === "complex" ? group + ":complex" : group;
+    const hidden = {};
+    for (const [key, draft] of operands) {
+      if (typeof draft === "string") continue;
+      const fields = {}, numberLocales = {};
+      for (const [name, value] of Object.entries(draft.fields)) {
+        if (!value || name === "matrixMode" || (key === active && Object.hasOwn(values.fields, name))) continue;
+        fields[name] = value;
+        if (draft.numberLocales[name]) numberLocales[name] = draft.numberLocales[name];
+      }
+      const base = key.replace(/:complex$/, "");
+      const selected = key !== base && operands.get(base + ":mode") === key &&
+        (base !== group || !values.fields.matrixMode);
+      if (selected || Object.keys(fields).length) hidden[key] = { fields, numberLocales, ...(selected ? { selected } : {}) };
+    }
+    if (Object.keys(hidden).length) values.operandDrafts = hidden;
+    return values;
+  }
+  // A whole session replaces the previous project. A History recall only
+  // changes the visible operation and keeps the other working drafts.
+  function prepareMatrixSession(data) {
+    drafts.clear();
+    operands.clear();
+    currentKey = "";
+    for (const [key, draft] of Object.entries(data.operandDrafts ?? {})) {
+      const matrixMode = key.endsWith(":complex") ? "complex" : "real";
+      operands.set(key, { fields: { ...draft.fields, matrixMode }, numberLocales: { ...draft.numberLocales } });
+      if (draft.selected) operands.set(key.replace(/:complex$/, ":mode"), key);
+    }
+    const op = actions.some(([id]) => id === data.op) ? data.op : "add";
+    return { ...data, op, bank: data.bank ?? {} };
+  }
   function rebuild() {
-    const previous = snapshot();
-    drafts.set(currentKey, previous);
-    keepOperands(currentKey, previous);
+    if (currentKey) {
+      const previous = snapshot();
+      drafts.set(currentKey, previous);
+      keepOperands(currentKey, previous);
+    }
     const op = action.value;
     const vector = kind === "matrix" && SCI_VECTOR_OPS.includes(op);
     const allowSize1 = kind === "matrix" && !vector;
@@ -1714,7 +1756,8 @@ export function mountScienceForm(
   size.addEventListener("change", rebuild);
   rebuild();
   return {
-    capture: () => ({ op: action.value, size: size.value, ...snapshot(), ...(kind === "matrix" ? {bank:structuredClone(bank)} : {}) }),
+    capture: captureForm,
+    prepareMatrixSession,
     registerBank: () => bank,
     replaceRegisterBank: next => { bank = next; },
     refreshLocale,

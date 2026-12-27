@@ -458,8 +458,9 @@ export function initScientificTool({
   }
   function recoverForm(id, controller) {
     if (!deferredForms.has(id)) return;
-    const saved = deferredForms.get(id);
+    const data = deferredForms.get(id);
     deferredForms.delete(id);
+    const saved = id === "matrix" ? controller.prepareMatrixSession(data) : data;
     const resultView = ["result", "table"].includes(app === id ? tab : lastTabs.get(id));
     if (forms.get(id) === controller && resultView) {
       // Restoring a saved answer may finish after the user has returned to
@@ -3959,6 +3960,9 @@ export function initScientificTool({
     deferredForms.clear();
     for (const [id, data] of Object.entries(saved.forms || {})) {
       deferredForms.set(id, data);
+    }
+    if (forms.has("matrix") && !deferredForms.has("matrix")) {
+      deferredForms.set("matrix", { op: "add", size: "2", fields: {} });
     }
     for (const [id, controller] of [...forms, ...aux]) {
       if (deferredForms.has(id)) recoverForm(id, controller);
