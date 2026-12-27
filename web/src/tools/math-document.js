@@ -239,6 +239,13 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
       // Each digit and decimal separator maps to one UTF-16 code unit.
       // Parse localized numbers without moving the caret or changing the source.
       visual.append(textbookExpression(parsed, true));
+      // Power on an empty line creates (□)^(□). Its base groups the
+      // future operand, but typing or deleting acts on the box alone.
+      for (const base of visual.querySelectorAll('[data-math-slot="base"]')) {
+        if (field.value.slice(start(base), end(base)) !== "(□)") continue;
+        base.dataset.slotStart = String(start(base) + 1);
+        base.dataset.slotEnd = String(end(base) - 1);
+      }
       view.append(visual, semanticExpression(parsed));
     }
     highlight();

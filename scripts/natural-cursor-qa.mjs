@@ -160,6 +160,16 @@ async function cursorProfile(browser, server, lang, touch) {
       await caret(squared, at);
     }
 
+    // Return from the exponent to a still-empty grouped base.
+    await keys("ac power right 3 left left");
+    await caret("(□)^(3)", 1, 2, "base");
+    await keys("delete");
+    await caret("(□)^(3)", 5, 5, "exponent");
+    await keys("left 2");
+    await submit("(2)^(3)", 8);
+    await keys("ac power delete");
+    assert.equal(await input.inputValue(), "");
+
     // A leading empty slot and a filled trailing one must not lose data.
     await keys("ac fraction down 6 up delete");
     assert.equal(await input.inputValue(), "((□)/(6))");
