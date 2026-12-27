@@ -153,7 +153,7 @@ export function databaseKeyCases(page) {
       await keys("ok");
       const { where, name, chosen, message } = await look();
       return verdict([before, where, name, chosen, message, await stored()], [nothing, "page", "79 · Au   Gold",
-        "Store to variable", "Saved", { ...nothing, letters: { A: GOLD } }]);
+        "Store to variable", "Done", { ...nothing, letters: { A: GOLD } }]);
     }],
     "letter-exe": ["EXE opens the list of letters and stores in the one that was picked", async () => {
       await gold();
@@ -248,7 +248,7 @@ export function databaseKeyCases(page) {
       for (let i = 0; i < 14 && (await look()).chosen !== "Insert"; i++) await keys("up");
       await keys("ok");
       return verdict([chosen, text, where, message, after, (await look()).line],
-        ["Value", GOLD, "page", "Saved", { ...nothing, own: { "value:e:79": "2.5" } }, "2.5"]);
+        ["Value", GOLD, "page", "Done", { ...nothing, own: { "value:e:79": "2.5" } }, "2.5"]);
     }],
     "edit-power": ["A constant takes a new power of ten from the ×10ˣ key", async () => {
       await constant("Planck constant");
@@ -602,6 +602,11 @@ export function databaseKeyCases(page) {
       await touch("alpha fraction ok");
       return verdict([chosen, (await look()).line, (await stored()).letters], ["Insert", GOLD, {}]);
     }],
+    "done-word": ["The message after a store is not the word for money saved, in Japanese", async () => {
+      await gold();
+      await keys("down down down down ok");
+      return verdict((await look()).message, "完了");
+    }, "ja"],
     "arabic": ["The same keys work in Arabic, right to left", async () => {
       await gold();
       await keys("down down down down ok");

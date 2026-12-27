@@ -135,7 +135,7 @@ export function createDatabaseApp({
       else window.localStorage.setItem(key, val);
       loadPreference(record);
       done?.();
-      notice = t("pct.saved");
+      notice = t("action.done");
     } catch {
       notice = t("db.unavailable");
     }
@@ -203,7 +203,7 @@ export function createDatabaseApp({
     const rows = elements.map(r => [r.number, r.symbol, r.configuration, numberValue(r)]);
     confirmAction = "";
     try {
-      notice = t(await writeTable("A1", rows) ? "pct.saved" : "db.unavailable");
+      notice = t(await writeTable("A1", rows) ? "action.done" : "db.unavailable");
     } catch (err) { notice = err.message; }
     repaint();
   }
@@ -215,7 +215,7 @@ export function createDatabaseApp({
         window.localStorage.removeItem(dbKeyPrefix + "value:" + id);
         overrides.delete(id);
       }
-      notice = t("pct.saved");
+      notice = t("action.done");
     } catch { notice = t("db.unavailable"); }
     repaint();
   }
@@ -587,7 +587,7 @@ export function createDatabaseApp({
     async function transfer(run) {
       try {
         if ((await run()) === false) throw Error(t("db.unavailable"));
-        notice = t("pct.saved");
+        notice = t("action.done");
       } catch (e) {
         notice = e.message;
       }
