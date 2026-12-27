@@ -1,5 +1,5 @@
 import { FINANCE_MODES, financeFieldLabel } from "./instrument-directory.js";
-import { el, updateDraftText, trackDraftComposition } from "../dom.js";
+import { bindDecimalInput, el, updateDraftText, trackDraftComposition } from "../dom.js";
 import { SVG_NS } from "../icons.js";
 import { engineCall } from "../engine.js";
 import { t, normalizeAsciiDigits, localizeDigits, calcErrorMessage, getCurrentLocale, normalizeLocale, isRtlLocale } from "../i18n.js";
@@ -453,6 +453,7 @@ export function createFinancialApp({ changeTab, record, openTool, readList }) {
     }
     control.value = state[key] ?? "";
     control.dataset.financeField = key;
+    if (!choices && financialNumericField(key)) bindDecimalInput(control);
     if (locales.has(key)) trackDraftComposition(control, composing, () => key, refreshLocale);
     control.dataset.field = key;
     control.addEventListener(choices ? "change" : "input", () => setState(key, control.value));

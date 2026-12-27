@@ -4,7 +4,7 @@
  */
 
 import { engineCall } from "../engine.js";
-import { byId, copyToClipboard, el, renderSingleLiveResult, renderTraceList, updateDraftText } from "../dom.js";
+import { bindDecimalInput, byId, copyToClipboard, el, renderSingleLiveResult, renderTraceList, updateDraftText } from "../dom.js";
 import { formatLocaleNumber, getCurrentLocale, getDigitsMode, localizeDigits, t } from "../i18n.js";
 import { formatLocaleScalarInput, parseLocalizedNumber } from "../locale-number.js";
 
@@ -48,6 +48,7 @@ export function initUnitsTool({
   const phoneCategory = byId("phoneUnitCategory");
   const catBadgeEl = byId("unitsActiveCategoryBadge");
   const valueInput = byId("unitsValueInput");
+  if (valueInput) bindDecimalInput(valueInput);
   const signBtn = byId("unitsSignBtn");
   const valueErrorEl = byId("unitsValueInput-error");
   const fromSelect = byId("unitsFromSelect");

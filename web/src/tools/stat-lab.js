@@ -1,4 +1,4 @@
-import { el, downloadTextFile, relabelControls, trackDraftComposition, updateDraftText } from "../dom.js";
+import { bindDecimalInput, insertNumpadDecimal, el, downloadTextFile, relabelControls, trackDraftComposition, updateDraftText } from "../dom.js";
 import { engineCall } from "../engine.js";
 import { t, localizeDigits, getCurrentLocale, getLocaleMeta, normalizeLocale } from "../i18n.js";
 import { boundedDecimalInteger, parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList,
@@ -425,6 +425,12 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
     b.addEventListener("click", guard(run));
     return b;
   }
+  // A list cell also accepts formulas. Keep calculator points as literal
+  // dots so a later operator or function can still use the formula grammar.
+  function markCellDecimal(input) {
+    keypadField = input;
+    queueMicrotask(() => { keypadField = null; });
+  }
   function field(
     key,
     caption,
@@ -440,15 +446,21 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
     if (!options) {
       control.spellcheck = false;
       control.maxLength = multi ? 65535 : 4096;
-      if (locales.has(key)) trackDraftComposition(control, composing, () => key, refreshLocale);
+      if (locales.has(key)) {
+        if (key === "value") control.addEventListener("keydown", event => insertNumpadDecimal(event, markCellDecimal));
+        else bindDecimalInput(control);
+        trackDraftComposition(control, composing, () => key, refreshLocale);
+      }
     }
-    control.addEventListener(options ? "change" : "input", () => {
+    control.addEventListener(options ? "change" : "input", event => {
       const input = control.value;
       if (locales.has(key) && !composing.has(key)) {
-        // The deck emits a decimal point. In e.g. German, parsing the
-        // resulting 1.234 as pasted local text would silently store 1234.
-        const keypadScalar = control === keypadField && statDecimalText.test(normalizeExpressionNumbers(input));
-        locales.set(key, keypadScalar ? "en" : getCurrentLocale());
+        // Once the decimal key has been pressed, finishing a number on
+        // another keyboard must not turn the point into a thousands group.
+        // Typing or pasting a new point begins a fresh local spelling.
+        const retained = key === "value" && locales.get(key) === "en" && selection.value.includes(".") &&
+          input.includes(".") && !/[.．]/.test(event.data ?? "") && event.inputType !== "insertFromPaste";
+        locales.set(key, control === keypadField || retained ? "en" : getCurrentLocale());
       }
       if (edit) edit(input);
       else s[key] = input;
@@ -1874,14 +1886,11 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       }
       return false;
     },
-    editSelectedCell(lastField) {
+    editSelectedCell(lastField, text) {
       if (tab !== "lists") return null;
       const input = lcd?.querySelector('[data-stat-field="value"]');
       if (!input) return null;
-      // The shared editor dispatches input synchronously after this hook.
-      // A later edit from the OS keyboard or clipboard keeps its own locale.
-      keypadField = input;
-      queueMicrotask(() => { keypadField = null; });
+      if (text === ".") markCellDecimal(input);
       const cell = lcd.contains(document.activeElement) && document.activeElement.dataset.statCell;
       // Preserve an explicitly chosen editor. With a freshly attached list,
       // the generic first field would be the row number, not its value.

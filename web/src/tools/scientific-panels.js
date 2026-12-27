@@ -7,7 +7,7 @@ import { SCI_OPERATIONS } from "./instrument-directory.js";
 import { statMessages, statNote } from "./scientific-errors.js";
 import { engineCall } from "../engine.js";
 import { parseCoefficient, evaluateGridRatio, translateCoefficient } from "./scientific-coefficients.js";
-import { el, updateDraftText, trackDraftComposition } from "../dom.js";
+import { bindDecimalInput, el, updateDraftText, trackDraftComposition } from "../dom.js";
 import { getCurrentLocale, localizeDigits, normalizeAsciiDigits, normalizeLocale, t } from "../i18n.js";
 import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList, translateNumberDraft, formatLocaleScalarInput } from "../locale-number.js";
 import { textbookExpression, textbookMatrix } from "./textbook.js";
@@ -753,6 +753,7 @@ export function mountScienceForm(
     const current = getCurrentLocale();
     for (const [key, input] of inputs) {
       if (key === "query") input.setAttribute("aria-label", t("sci.operation"));
+      if (input.tagName === "INPUT") bindDecimalInput(input, tracksNumber(key, input));
       if (!tracksNumber(key, input) || composing.has(input)) continue;
       const next = scientificDraft(input.value, locales.get(input), current, key, input.maxLength);
       updateDraftText(input, next.raw);
@@ -1717,11 +1718,6 @@ export function mountScienceForm(
     refreshLocale,
     syncStatistics,
     advanceCoefficient,
-    // A calculator key is unambiguously a decimal separator. A pasted
-    // "1.234" may instead contain grouping in a decimal-comma locale.
-    decimalKey(input) {
-      return locales.has(input) ? formatLocaleScalarInput(".") : null;
-    },
     angleChanged() {
       if (kind !== "complex" && kind !== "calculus" &&
           !(kind === "matrix" && action.value === "angle") &&

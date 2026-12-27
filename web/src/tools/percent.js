@@ -7,6 +7,7 @@
 
 import { engineCall } from "../engine.js";
 import {
+  bindDecimalInput,
   bindModeTabs,
   byId,
   clearCardFieldErrors,
@@ -186,6 +187,7 @@ export function initPercentTool({
   let fieldDigits = getDigitsMode();
   const numberFields = [...document.querySelectorAll("#tool-percent input[inputmode]")];
   for (const field of numberFields) {
+    bindDecimalInput(field);
     field.addEventListener("input", () => blockedDrafts.delete(field));
   }
 

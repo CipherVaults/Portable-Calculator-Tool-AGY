@@ -1,4 +1,4 @@
-import { el, downloadTextFile, updateDraftText, trackDraftComposition } from "../dom.js";
+import { bindDecimalInput, el, downloadTextFile, updateDraftText, trackDraftComposition } from "../dom.js";
 import { worksheetCsvText, worksheetReadCsv, worksheetRangePoints, worksheetPlot, worksheetBounds,
   worksheetAddress, worksheetWalk, worksheetRewrite } from "./worksheet-graphs.js";
 import { engineCall } from "../engine.js";
@@ -1335,6 +1335,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   resetLocales();
   for (const key of locales.keys()) {
     const field = fields.get(key);
+    bindDecimalInput(field);
     trackDraftComposition(field, composing, () => key, refreshLocale);
     field.addEventListener("input", () => {
       if (!composing.has(key)) locales.set(key, getCurrentLocale());

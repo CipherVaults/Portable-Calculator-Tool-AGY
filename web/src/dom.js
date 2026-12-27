@@ -4,6 +4,7 @@
  */
 
 import { localizeDigits } from "./i18n.js";
+import { formatLocaleScalarInput } from "./locale-number.js";
 
 export function byId(id) {
   return document.getElementById(id);
@@ -451,6 +452,38 @@ export async function copyToClipboard(text, btn, defaultLabel, copiedLabel) {
     }, 1200);
   }
   return ok;
+}
+
+// The calculator's decimal key and the numeric keypad both mean a
+// decimal separator. Ordinary punctuation and pasted text keep the
+// field's own grammar, including valid thousands groups.
+const localizedDecimalFields = new WeakSet();
+
+export function decimalKeyText(input) {
+  return localizedDecimalFields.has(input) ? formatLocaleScalarInput(".") : ".";
+}
+
+export function isNumpadDecimal(event) {
+  return event.code === "NumpadDecimal" && [".", ",", "٫"].includes(event.key);
+}
+
+export function bindDecimalInput(input, localized = true) {
+  if (localized) localizedDecimalFields.add(input);
+  input.addEventListener("keydown", insertNumpadDecimal);
+}
+
+export function insertNumpadDecimal(event, beforeInsert) {
+  const input = event.currentTarget;
+  if (!isNumpadDecimal(event) || event.defaultPrevented || event.isComposing || event.ctrlKey ||
+      event.metaKey || event.altKey || input.readOnly || input.disabled || input.selectionStart === null) return;
+  const decimal = decimalKeyText(input);
+  if (event.key === decimal && !beforeInsert) return;
+  event.preventDefault();
+  const { selectionStart: start, selectionEnd: end, maxLength } = input;
+  if (maxLength >= 0 && input.value.length - (end - start) + decimal.length > maxLength) return;
+  beforeInsert?.(input);
+  input.setRangeText(decimal, start, end, "end");
+  input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: decimal }));
 }
 
 // The document composition handler may still need to publish the final

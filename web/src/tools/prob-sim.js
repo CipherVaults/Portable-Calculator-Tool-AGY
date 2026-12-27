@@ -1,4 +1,4 @@
-import { el, relabelControls, trackDraftComposition, updateDraftText } from "../dom.js";
+import { bindDecimalInput, el, relabelControls, trackDraftComposition, updateDraftText } from "../dom.js";
 import { t, getCurrentLocale, localizeDigits } from "../i18n.js";
 import { formatLocaleScalarInput } from "../locale-number.js";
 import { trialInteger, trialSeries, trialDraft, trialIssue,
@@ -126,6 +126,7 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
       input.spellcheck = false;
       if (!["weights", "min", "max"].includes(key)) input.inputMode = "numeric";
       if (key === "weights") {
+        if (state.bias === "probabilities") bindDecimalInput(input);
         // An unfinished value may belong to an earlier language. Apply
         // the new edit's punctuation only when the IME commits an input.
         input.addEventListener("compositionstart", () => { editLocale = getCurrentLocale(); });

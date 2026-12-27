@@ -3,7 +3,7 @@ import { conicModels, conicTemplates } from "./instrument-directory.js";
 import { engineCall, historySnapshot } from "../engine.js";
 import { plotDefaults, plotGuides } from "./plot-preferences.js";
 import { SVG_NS, buildIcon } from "../icons.js";
-import { copyToClipboard, downloadTextFile, relabelControls, trackDraftComposition, updateDraftText } from "../dom.js";
+import { bindDecimalInput, copyToClipboard, downloadTextFile, relabelControls, trackDraftComposition, updateDraftText } from "../dom.js";
 import { coefficientValue, coefficientNames, coefficientBindings, substituteCoefficients,
   modifyRows, coefficientStep, assignedCoefficients } from "./graph-coefficients.js";
 import { graphAnswers, graphDiagnosticLabel, graphHistory, graphPosition } from "./graph-answers.js";
@@ -1750,7 +1750,6 @@ export function createInstrumentGraph({
           ? igTranslateDraft(key, draft.get(key), locales.get(key), target)
           : { raw: initial(), locale: target };
         updateDraftText(input, next.raw);
-        input.dataset.graphDecimal = formatLocaleScalarInput(".");
         if (draft.has(key)) draft.set(key, next.raw);
         locales.set(key, next.locale);
       }
@@ -1774,6 +1773,7 @@ export function createInstrumentGraph({
         input.maxLength = 512;
       }
       const number = !choices && kind !== "sketchText" && !/^[xy]\d+$/.test(key);
+      if (!choices && kind !== "sketchText") bindDecimalInput(input, number);
       if (number) {
         input.dir = "ltr";
         numeric.set(key, () => {

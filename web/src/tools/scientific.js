@@ -2,7 +2,7 @@ import { originalGraphAnswers } from "./graph-answers.js";
 import { plotDefaults } from "./plot-preferences.js";
 import { engineCall, fullHistoryResult, historySnapshot } from "../engine.js";
 import { calculationNotice, normalTailLimit, savedWarnings, scaledResultNote, scientificErrorMessage } from "./scientific-errors.js";
-import { el, byId, focusableWithin, copyToClipboard } from "../dom.js";
+import { el, byId, focusableWithin, copyToClipboard, bindDecimalInput, decimalKeyText, isNumpadDecimal } from "../dom.js";
 import { buildIcon } from "../icons.js";
 import { DISTRIBUTION_NAMES, isDistributionValue, distributionResults, distributionInput, referencedResults } from "./distribution-data.js";
 import { t, localizeDigits } from "../i18n.js";
@@ -172,6 +172,7 @@ export function initScientificTool({
     error = byId("sciError");
   error.setAttribute("dir", "auto");
   expression.setAttribute("aria-errormessage", "sciError");
+  bindDecimalInput(expression, false);
   const natural = el("div", { id: "sciNatural", attrs: { role: "group", dir: "ltr" } });
   const mathEditor = createMathEditor(expression, natural, { captureResult, restoreResult });
   const exactDisplay = el("div", { id: "sciExactDisplay", attrs: { role: "math", dir: "ltr" } });
@@ -595,7 +596,7 @@ export function initScientificTool({
     }
     const trace = !erase && app === "graph" && tab === "graph" && !lcdScreenStack.length &&
       graph.startTraceEntry(text);
-    const field = trace || (inStatLab() && statLab.editSelectedCell(lastField)) || activeField({ text, erase });
+    const field = trace || (inStatLab() && statLab.editSelectedCell(lastField, text)) || activeField({ text, erase });
     if (!field || !["text", "search", "textarea"].includes(field.type)) return;
     // Step over a supplied closing bracket only when no outer function still
     // needs one. A fraction inside an open sin(…) also ends in parentheses.
@@ -3239,8 +3240,7 @@ export function initScientificTool({
       return;
     }
     const variable = key === "var-x" && graphApp() ? activeField()?.dataset.graphVariable : null;
-    const decimal = key === "decimal" ? (graphApp() ? activeField()?.dataset.graphDecimal :
-      forms.get(app)?.decimalKey?.(activeField())) : null;
+    const decimal = key === "decimal" ? decimalKeyText(activeField()) : null;
     const token = variable ?? decimal ?? LCD_PRIMARY[key] ?? (/^\d$/.test(key) ? key : null);
     if (token !== null) insert(token, false, ["sin", "cos", "tan"].includes(key) ? "trig" : null);
   }
@@ -3306,11 +3306,6 @@ export function initScientificTool({
       return;
     }
     if (inField && !lcdScreenStack.length && !["Enter", "Escape"].includes(ev.key)) {
-      if (ev.target.dataset.graphDecimal && ev.code === "NumpadDecimal" && [".", ","].includes(ev.key)) {
-        ev.preventDefault();
-        insert(ev.target.dataset.graphDecimal);
-        return;
-      }
       // Leave editing, selection and input-method composition to the field.
       if (ev.target === expression) {
         if (ev.key.length === 1) flashCharacter(ev.key, ev);
@@ -3345,6 +3340,12 @@ export function initScientificTool({
       if (key === "exe" && ev.shiftKey) modifier = "shift";
       dispatch(key);
       hw.flash(key, ev);
+      return;
+    }
+    if (!inField && !lcdScreenStack.length && isNumpadDecimal(ev)) {
+      ev.preventDefault();
+      insert(decimalKeyText(activeField()));
+      hw.flash("decimal", ev);
       return;
     }
     if (!inField && !lcdScreenStack.length && app === "graph" && tab === "graph" &&
