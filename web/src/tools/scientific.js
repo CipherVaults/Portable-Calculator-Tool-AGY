@@ -19,7 +19,7 @@ import { createGraph3dApp } from "./graph3d.js";
 import { createGeometryApp } from "./geometry.js";
 import { createStatLab } from "./stat-lab.js";
 import { drawGuide, drawSignature, normalOrderTag, normalSignature, savedWorksheetSource } from "./worksheet.js";
-import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay, worksheetListItems, worksheetHistoryRow, worksheetPreview, worksheetRelation } from "./worksheet.js";
+import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay, worksheetListItems, worksheetNoSolution, worksheetHistoryRow, worksheetPreview, worksheetRelation } from "./worksheet.js";
 import { createStatLists } from "./stat-lists.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
@@ -448,6 +448,7 @@ export function initScientificTool({
   function sameAnswer() {
     if (!worksheetText) return canonical === ans;
     const last = listBook.answer();
+    if (last?.length === 0 && worksheetNoSolution(worksheetText)) return true;
     return !!last && worksheetText === "{" + last.join(", ") + "}";
   }
   function answerReady() {
@@ -932,6 +933,7 @@ export function initScientificTool({
       series: position,
       angleUnit: unit,
       bindings: { ...scalarBindings, Ans: previousAns.endsWith("i") ? "0" : previousAns },
+      complexAns: previousAns.endsWith("i"),
     });
     if (command)
       return {
