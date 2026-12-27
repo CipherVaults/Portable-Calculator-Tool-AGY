@@ -18,10 +18,10 @@ import { createProbSimApp } from "./prob-sim.js";
 import { createGraph3dApp } from "./graph3d.js";
 import { createGeometryApp } from "./geometry.js";
 import { createStatLab } from "./stat-lab.js";
-import { drawGuide, drawSignature, normalOrderTag, normalSignature, savedWorksheetSource } from "./worksheet.js";
+import { drawGuide, drawSignature, normalOrderTag, normalSignature, savedWorksheetSource, worksheetDecimalInput } from "./worksheet.js";
 import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay, worksheetListItems, worksheetHistoryRow, worksheetPreview, worksheetRelation } from "./worksheet.js";
 import { worksheetArrayAnswer, worksheetArrayReplay } from "./worksheet-arrays.js";
-import { answerExact, exactAnswers, exactClaims } from "./exact-answers.js";
+import { answerExact, decimalNames, exactAnswers, exactClaims } from "./exact-answers.js";
 import { createStatLists } from "./stat-lists.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
@@ -394,6 +394,7 @@ export function initScientificTool({
   const nameOfTab = (k) => t(LCD_TAB_NAMES[k]);
   function captureSession() {
     const index = editIndex();
+    const decimalInputs = proofs.decimals(ans, symbols);
     const savedForms = new Map(deferredForms);
     for (const [id, form] of [...forms, ...aux]) savedForms.set(id, form.capture());
     return {
@@ -442,6 +443,7 @@ export function initScientificTool({
       },
       symbols: Object.fromEntries(symbols),
       exacts: proofs.claims(ans, symbols),
+      ...(decimalInputs.length ? { decimalInputs } : {}),
       graph: graph.captureSession(),
       statLab: statLab?.capture() ?? session.initial?.statLab,
       forms: Object.fromEntries(savedForms),
@@ -732,7 +734,7 @@ export function initScientificTool({
   // FORMAT still exposes the exact value. Never shorten a saved operand.
   function decimalFirst(row) {
     if (!row?.exact || !/^-?\d+\/\d+$/.test(row.exact)) return false;
-    if (/\d\.|\.\d/.test(row.source)) return true;
+    if (worksheetDecimalInput(row)) return true;
     return textbookMixed(row.exact).replace(/^-/, "").length > 10;
   }
   function rowDecimal(value, mode, notes) {
@@ -1170,7 +1172,7 @@ export function initScientificTool({
     if (graphApp() && ev.target.matches("select")) refreshKeyNames(false);
   });
   sheet.querySelector("#sciEvalBtn").addEventListener("click", () => evaluate());
-  async function computeRow(source, unit, previousAns, bindings, state, listData, bank, saved, position, registers, exacts) {
+  async function computeRow(source, unit, previousAns, bindings, state, listData, bank, saved, position, registers, exacts, decimals) {
     const store = worksheetStore(source);
     if (!store && /(?:→|->)\s*(?:[A-Za-z]+|[Yy][0-9]+)?\s*$/.test(source) && !/(?:→|->)\s*(?:List\s*Ans|(?:Mat|Vct)\s*[A-Z])\s*$/i.test(source))
       throw Error(t("sci.assignHint"));
@@ -1186,6 +1188,7 @@ export function initScientificTool({
     const row = await computeValue(recall?.expression ?? formula, unit, previousAns, bindings, state, listData, position, registers, exacts);
     registers.finish(row);
     row.exacts = exacts;
+    if (decimals.length) row.decimalInputs = decimals;
     // Store the position before each row, even across ordinary calculations.
     // A correction replays the suffix on a draft and can still roll back.
     if (position) {
@@ -1365,10 +1368,11 @@ export function initScientificTool({
         ...(edited ? edited.bindings : liveSymbols),
       };
       const exacts = edited ? exactClaims(edited.exacts) : proofs.claims(previousAns, symbols);
+      const decimals = edited ? decimalNames(edited.decimalInputs) : proofs.decimals(previousAns, symbols);
       let row = await computeRow(source, unit, edited?.prior ?? previousAns, bindings, edited?.seed ?? seed, {
         ...draftLists,
         ...edited?.readLists,
-      }, request.functions, edited?.functionGraph, edited ? edited.series ?? null : series, arrays.at(edited), exacts);
+      }, request.functions, edited?.functionGraph, edited ? edited.series ?? null : series, arrays.at(edited), exacts, decimals);
       const reads = (line, sourceLists) =>
         Object.fromEntries(
           [...line.matchAll(/List\s*(2[0-6]|1\d|[1-9]|Ans)\b/gi)]
@@ -1410,7 +1414,8 @@ export function initScientificTool({
           const atRow = { ...draftLists, ...later.readLists, ...changedLists };
           row = await computeRow(later.source, later.unit, row.value, replay.bindingsAt(later.bindings),
             row.nextSeed, atRow, null, later.functionGraph, row.nextSeries ?? null, arrays.at(later),
-            exactClaims({ ...replay.exactsAt(later.exacts), Ans: answerExact(row) }));
+            exactClaims({ ...replay.exactsAt(later.exacts), Ans: answerExact(row) }),
+            replay.decimalsAt(later.decimalInputs, row));
           advance(i);
           row.capsule = makeCapsule(row);
           row.readLists = reads(later.source, atRow);
@@ -1437,7 +1442,7 @@ export function initScientificTool({
         series = row.nextSeries ?? null;
       }
       ans = row.value;
-      proofs.set("Ans", ans, answerExact(row));
+      proofs.set("Ans", ans, answerExact(row), worksheetDecimalInput(row));
       // An intervening Undo may have restored a previous answer. An older
       // request can advance Ans, but cannot make that selection answer-ready.
       if (ticket !== exprRevision && !sameAnswer()) resultCaret = null;
@@ -1478,6 +1483,8 @@ export function initScientificTool({
         // A 999-value result fits a history snapshot once. Keep the full
         // answer in result for Copy and restore. Summarize the visible line.
         const summary = worksheetPreview(first.special);
+        const decimalInputs = proofs.decimals(ans, symbols).filter(name => name !== "Ans");
+        if (worksheetDecimalInput(first)) decimalInputs.push("Ans");
         const inputs = {
           expression: source,
           ...normalOrderTag(source),
@@ -1490,6 +1497,7 @@ export function initScientificTool({
           ...(first.functionGraph ? { functionGraph:first.functionGraph } : {}),
           bindings: Object.fromEntries(symbols),
           exacts: exactClaims({ ...proofs.claims(ans, symbols), Ans: answerExact(first) }),
+          ...(decimalInputs.length ? { decimalInputs } : {}),
           ...(first.arithmeticTier ? { arithmeticTier: first.arithmeticTier } : {}),
           ...(first.precision != null ? { precision: first.precision } : {}),
         };
@@ -2380,7 +2388,7 @@ export function initScientificTool({
             run: () => {
               symbols.set(id, ans);
               noteManualWrite(id);
-              proofs.set(id, ans, proofs.claims(ans, symbols).Ans);
+              proofs.set(id, ans, proofs.claims(ans, symbols).Ans, proofs.decimals(ans, symbols).includes("Ans"));
               drawCompanionList();
               session.schedule();
             },
@@ -3774,12 +3782,12 @@ export function initScientificTool({
         for (const [k, v] of Object.entries(data.bindings))
           if (/^[A-Z]$/.test(k) && typeof v === "string") symbols.set(k, v);
         noteManualWrite("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
-        proofs.load(data.exacts, data.bindings);
+        proofs.load(data.exacts, data.bindings, data.decimalInputs);
       }
       proofs.drop(["Ans"]);
       if (data.capsule && typeof data.canonical === "string") {
         canonical = ans = data.canonical;
-        proofs.set("Ans", ans, data.exacts?.Ans);
+        proofs.set("Ans", ans, data.exacts?.Ans, decimalNames(data.decimalInputs).includes("Ans"));
         exact = data.exact ?? null;
         resultGraph = savedFunctionGraph(data);
         resultInputs = resultGraph ? graphInputs(data.expression, data.angleUnit, data.ans, data.capsule?.bindingsSnapshot) : null;
@@ -3859,7 +3867,7 @@ export function initScientificTool({
     expression.setSelectionRange(c.start, c.end);
     ans = c.ans;
     proofs.clear();
-    proofs.load(saved.exacts, { ...saved.symbols, Ans: ans });
+    proofs.load(saved.exacts, { ...saved.symbols, Ans: ans }, saved.decimalInputs);
     canonical = c.canonical;
     exact = c.exact;
     evaluated = c.evaluated;

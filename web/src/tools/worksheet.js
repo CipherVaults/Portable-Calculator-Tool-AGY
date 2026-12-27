@@ -1,7 +1,7 @@
 import { engineCall } from "../engine.js";
 import { boundedDecimalInteger } from "../locale-number.js";
 import { scientificErrorMessage } from "./scientific-errors.js";
-import { exactClaims } from "./exact-answers.js";
+import { decimalNames, exactClaims } from "./exact-answers.js";
 import { localizeDigits, t } from "../i18n.js";
 import { hasWorksheetArray, worksheetArrays, worksheetArrayTarget } from "./worksheet-arrays.js";
 
@@ -53,6 +53,21 @@ export function worksheetStore(source) {
   return match ? { expression: source.slice(0, match.index).trim(), name: match[1], end: match.index } : null;
 }
 
+// A decimal measurement stays decimal when read through Ans or a variable.
+// Inspect only actual operands. In 2D, D is a variable. In 2E3, E is not.
+// A new assignment such as 1/3→A does not read the old A.
+export function worksheetDecimalInput(row) {
+  const names = decimalNames(row.decimalInputs);
+  if (row.special) return names.includes("Ans");
+  if (!row.exact) return false;
+  const source = worksheetStore(row.source)?.expression ?? row.source;
+  const tokens = source.matchAll(/(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*/g);
+  for (const [token] of tokens) {
+    if (token.includes(".") || names.includes(token === "x" ? "X" : token)) return true;
+  }
+  return false;
+}
+
 // A user can store the same value twice. Comparing numbers alone would let
 // correcting a prior row overwrite that later choice. Record only the names
 // changed between each pair of rows, including after the final row. An old
@@ -64,18 +79,20 @@ export function worksheetOverrides(rows, saved) {
 }
 
 export function worksheetReplay() {
-  const changes = new Map(), proven = new Map();
-  function record(name, value, exact) {
+  const changes = new Map(), proven = new Map(), decimal = new Set();
+  function record(name, value, exact, prefersDecimal) {
     changes.set(name, value);
     proven.set(name, exact ?? null);
+    if (exact && prefersDecimal) decimal.add(name);
+    else decimal.delete(name);
   }
   // Calculate privately until every dependent row succeeds. An absent prior
   // value is a deletion when an assignment is removed or retargeted.
   function advance(row, original, writes, following) {
     const now = worksheetStore(row.source)?.name;
     const old = original && worksheetStore(original.source)?.name;
-    if (old && old !== now) record(old, row.bindings[old], exactClaims(row.exacts)[old]);
-    if (now) record(now, row.value, row.exact);
+    if (old && old !== now) record(old, row.bindings[old], exactClaims(row.exacts)[old], decimalNames(row.decimalInputs).includes(old));
+    if (now) record(now, row.value, row.exact, worksheetDecimalInput(row));
     if (!original || !changes.size) return;
     if (writes === null) throw Error(t("sci.replayConflict"));
     for (const name of changes.keys()) {
@@ -97,14 +114,24 @@ export function worksheetReplay() {
     for (const name of changes.keys()) next[name] = proven.get(name);
     return exactClaims(next);
   }
+  function decimalsAt(snapshot, previous) {
+    const names = new Set(decimalNames(snapshot));
+    for (const name of changes.keys()) {
+      if (decimal.has(name)) names.add(name);
+      else names.delete(name);
+    }
+    if (worksheetDecimalInput(previous)) names.add("Ans");
+    else names.delete("Ans");
+    return [...names];
+  }
   function commit(symbols, proofs) {
     for (const [name, value] of changes) {
       if (value === undefined) symbols.delete(name);
       else symbols.set(name, value);
-      proofs?.set(name, value, proven.get(name));
+      proofs?.set(name, value, proven.get(name), decimal.has(name));
     }
   }
-  return { advance, bindingsAt, exactsAt, commit };
+  return { advance, bindingsAt, exactsAt, decimalsAt, commit };
 }
 
 // Keep list operands and random state explicit. Every arithmetic operation uses

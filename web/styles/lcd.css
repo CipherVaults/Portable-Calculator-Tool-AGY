@@ -392,7 +392,7 @@
 #sciWorksheet {
   padding: 0.18em 0.45em;
   direction: ltr;
-  text-align: left;
+  text-align: start;
   overflow-anchor: none;
 }
 #sciWorksheet .lcd-live {
@@ -409,7 +409,7 @@
   border-radius: 0;
   font: 1.36em/1.12 Cambria, "Times New Roman", serif;
   font-variant-numeric: tabular-nums;
-  text-align: left;
+  text-align: start;
   direction: ltr;
   unicode-bidi: isolate-override;
   white-space: pre-wrap;
@@ -421,7 +421,7 @@
 }
 #sciWorksheet [data-lcd-line="answer"] {
   color: var(--hw-lcd-accent);
-  text-align: right;
+  text-align: end;
 }
 #sciWorksheet [data-lcd-line][data-long],
 #sciWorksheet #sciDisplay[data-list] {

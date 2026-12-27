@@ -56,6 +56,20 @@ function controls(page) {
       .document.worksheet.some(row => row.source === text), text);
     return settled(rows);
   }
+  // Up visits each answer and formula. Left edits the highlighted
+  // formula at its right edge. EXE follows the replay to its final answer.
+  async function reviseFirst(text) {
+    const { worksheet } = await document_();
+    await keys(...Array(worksheet.length * 2).fill("up"));
+    await until("the first formula", () => Boolean(document.querySelector(
+      '[data-lcd-row="1"] [data-lcd-line="source"][data-lcd-selected]')));
+    await keys("left");
+    await until("the first line", source => {
+      const input = document.getElementById("sciExprInput");
+      return input.value === source && input.selectionStart === source.length && input.selectionEnd === source.length;
+    }, worksheet[0].source);
+    return revise(text);
+  }
   async function press(ids, lines = 1) {
     const { rows } = await state();
     await keys(...ids.split(" "));
@@ -87,14 +101,28 @@ function controls(page) {
     assert.equal((await state()).exact, false, text + " shows " + answer);
     assert.ok(answer.startsWith(start), text + " shows " + answer);
   }
-  return { run, until, state, keys, type, line, lines, decimal, revise, press, menu, reopen, format, document: document_ };
+  // Decimal input and long fractions start in decimal form. FORMAT must
+  // reveal the actual engine ratio, not a guess from the displayed digits.
+  async function decimalFirst(text, shown, ratio) {
+    assert.equal(await line(text), shown, text);
+    assert.equal((await state()).exact, false, text);
+    const before = await document_();
+    assert.equal(before.worksheet.at(-1).exact, ratio);
+    assert.equal(before.exacts.Ans, ratio);
+    await keys("format");
+    assert.equal((await state()).answer, ratio, text + " FORMAT");
+    assert.deepEqual((await document_()).worksheet, before.worksheet);
+  }
+  return { run, until, state, keys, type, line, lines, decimal, decimalFirst, reviseFirst, press, menu, reopen, format, document: document_ };
 }
 
 cases.keys = async ({ press, keys }) => {
   for (const [first, then, want] of [
     ["1 divide 3 exe", "times 3 exe", "1"], ["5 divide 3 0 exe", "divide 4 exe", "1/24"],
-    ["1 divide 3 exe", "plus 1 exe", "4/3"], ["minus 1 divide 3 exe", "times 3 exe", "-1"],
-    ["minus 5 divide 3 0 exe", "divide 4 exe", "-1/24"], ["minus 1 divide 3 exe", "plus 1 exe", "2/3"]]) {
+    ["1 divide 3 exe", "plus 1 exe", "4/3"], ["shift minus 1 divide 3 exe", "times 3 exe", "-1"],
+    ["shift minus 5 divide 3 0 exe", "divide 4 exe", "-1/24"], ["shift minus 1 divide 3 exe", "plus 1 exe", "2/3"],
+    // The unshifted subtraction key continues from Ans even after AC.
+    ["1 divide 3 exe", "ac minus 1 exe", "-2/3"]]) {
     await keys("ac");
     await press(first);
     assert.equal(await press(then), want, first + " " + then);
@@ -109,9 +137,37 @@ cases.letters = ({ lines }) => lines(
 cases.rootsAndPi = ({ lines }) => lines(
   ["π", "pi"], ["Ans/2", "pi/2"], ["-π", "-pi"], ["Ans/2", "-pi/2"], ["√3", "sqrt(3)"], ["Ans*2", "2*sqrt(3)"],
   ["-√3", "-sqrt(3)"], ["Ans*2", "-2*sqrt(3)"], ["Ans^2", "12"]);
-cases.typedDecimals = ({ lines }) => lines(
-  ["0.3333333333", "3333333333/10000000000"], ["Ans*3", "9999999999/10000000000"],
-  ["1/3", "1/3"], ["Ans+0.5", "5/6"], ["0.1→A", "1/10"], ["1/3→B", "1/3"], ["A+B", "13/30"]);
+cases.typedDecimals = async ({ lines, decimalFirst }) => {
+  await decimalFirst("0.3333333333", "0.3333333333", "3333333333/10000000000");
+  await decimalFirst("Ans*3", "0.9999999999", "9999999999/10000000000");
+  await lines(["1/3", "1/3"]);
+  await decimalFirst("Ans+0.5", "0.8333333333", "5/6");
+  await decimalFirst("0.1→A", "0.1", "1/10");
+  await lines(["1/3→B", "1/3"]);
+  await decimalFirst("A+B", "0.4333333333", "13/30");
+};
+cases.decimalReplay = async ({ lines, decimalFirst, reviseFirst, reopen, document, state }) => {
+  await decimalFirst("0.5→A", "0.5", "1/2");
+  await decimalFirst("A/3", "0.1666666667", "1/6");
+  await reopen();
+  await decimalFirst("Ans+1/6", "0.3333333333", "1/3");
+  const before = (await document()).worksheet.map(r => [r.value, r.exact]);
+  assert.equal(await reviseFirst("1/2→A"), "1/3");
+  assert.deepEqual((await document()).worksheet.map(r => [r.value, r.exact]), before);
+  await reopen();
+  assert.equal((await state()).answer, "1/3");
+  await lines(["A/3", "1/6"]);
+  assert.equal(await reviseFirst("0.5→A"), "0.1666666667");
+  assert.equal((await document()).exacts.Ans, "1/6");
+};
+cases.decimalMemory = async ({ lines, decimalFirst, keys, menu, reopen }) => {
+  await decimalFirst("0.5", "0.5", "1/2");
+  await keys("variable");
+  await menu("B   ", "B ← Ans");
+  await reopen();
+  await decimalFirst("B/3", "0.1666666667", "1/6");
+  await lines(["1/2→B", "1/2"], ["B/3", "1/6"]);
+};
 cases.rounded = async ({ decimal, keys, until }) => {
   await decimal("ln(2)", "0.693147");
   await decimal("Ans*2", "1.386294");
@@ -171,9 +227,15 @@ cases.formatAfter = async page => {
     await chain();
     await keys("shift", "format");
     const offered = await until("FORMAT menu", () => [...document.querySelectorAll("#sciLcdMenu button")].map(b => b.textContent));
-    assert.equal(offered.length, FORMATS.length, offered.join("|"));
+    assert.deepEqual(offered, ["Exact", "Decimal", "Improper fraction", "Mixed fraction",
+      "Engineering", "Degrees, minutes, seconds", "Reverse ENG"]);
     await keys("back");
     for (const row of FORMATS) { await choose(row[0]); await shows(row[0], row[index + 1]); }
+    // A reverse step moves the current decimal point three places left.
+    // The next calculation starts at its own natural engineering exponent.
+    await choose("Reverse ENG");
+    await shows("Reverse ENG", index === 0 ? "0.04166666666666666666666666666666667"
+      : "0.001333333333333333333333333333333333 × 10^3");
   }
 };
 cases.formatBefore = async page => {
@@ -186,6 +248,11 @@ cases.formatBefore = async page => {
     await third();
     await shows(row[0], row[2]);
   }
+  await choose("Reverse ENG");
+  await twelfth();
+  await shows("Engineering", "41.66666666666666666666666666666667 × 10^-3");
+  await third();
+  await shows("Engineering", "1.333333333333333333333333333333333");
   await choose("Exact");
   await shows("Exact", "4/3");
 };
@@ -239,14 +306,9 @@ cases.lists = async ({ lines, line }) => {
   await line("{3,6}*A");
   await lines(["A*3", "1"]);
 };
-cases.correction = async ({ lines, keys, until, revise, document }) => {
+cases.correction = async ({ lines, reviseFirst, document }) => {
   await lines(["1/3→A", "1/3"], ["A*3", "1"], ["Ans+1/7", "8/7"]);
-  // Up opens the earlier lines, newest first.
-  await keys("ac", "up");
-  await until("the earlier lines", () => document.activeElement?.dataset.historyIndex === "0");
-  await keys("down", "down", "ok");
-  await until("the first line", () => document.getElementById("sciExprInput").value === "1/3→A");
-  assert.equal(await revise("2/7→A"), "2/7");
+  assert.equal(await reviseFirst("2/7→A"), "1");
   const rows = (await document()).worksheet.map(r => [r.source, r.exact]);
   assert.deepEqual(rows, [["2/7→A", "2/7"], ["A*3", "6/7"], ["Ans+1/7", "1"]]);
   await lines(["Ans+A", "9/7"]);
@@ -275,9 +337,10 @@ cases.complex = async ({ lines, line, state, reopen }) => {
   assert.equal((await state()).exact, false);
   await lines(["A*3", "1"]);
 };
-cases.longFractions = async ({ lines, decimal }) => {
+cases.longFractions = async ({ lines, decimal, decimalFirst }) => {
   const top = "170141183460469231731687303715884105727";
-  await lines([top + "/3", top + "/3"], ["Ans*3", top]);
+  await decimalFirst(top + "/3", "5.671372782 × 10^37", top + "/3");
+  await lines(["Ans*3", top]);
   await decimal("Ans+1", "1.70141183");
 };
 

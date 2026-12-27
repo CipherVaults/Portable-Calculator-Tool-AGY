@@ -1,5 +1,5 @@
 // Exercise the numeric inequality editor through the instrument, including
-// the fx-CG100 guide example. Inspect what the real worker received.
+// the worked guide example. Inspect what the real worker received.
 import assert from "node:assert/strict";
 
 async function exercise(browser, server, phone, lang, theme, scale) {

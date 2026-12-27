@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { answerExact, exactAnswers, exactClaims } from "../web/src/tools/exact-answers.js";
-import { worksheetReplay } from "../web/src/tools/worksheet.js";
+import { answerExact, decimalNames, exactAnswers, exactClaims } from "../web/src/tools/exact-answers.js";
+import { worksheetDecimalInput, worksheetReplay } from "../web/src/tools/worksheet.js";
 
 const THIRD = "0.3333333333333333333333333333333333";
 
@@ -42,6 +42,55 @@ test("a list result keeps the exact value of the scalar answer before it", () =>
 });
 
 const row = (source, value, exact, bindings = {}, exacts = {}) => ({ source, value, exact, special: "", bindings, exacts });
+
+test("decimal presentation follows only the operands actually read", () => {
+  const uses = (source, decimalInputs) => worksheetDecimalInput({ source, exact: "1/2", decimalInputs });
+  assert.equal(uses("0.5→A"), true);
+  assert.equal(uses("1/2→A", ["A"]), false);
+  assert.equal(uses("1/2->A", ["A"]), false);
+  assert.equal(uses("A/2→A", ["A"]), true);
+  assert.equal(uses("2D", ["D"]), true);
+  assert.equal(uses("2E-3", ["E"]), false);
+  assert.equal(uses("sin(30)", ["A", "S", "Ans"]), false);
+  assert.equal(uses("2x", ["X"]), true);
+  assert.equal(uses("Ans+1/6", ["Ans"]), true);
+  assert.equal(uses("A+1/6", ["Ans"]), false);
+  assert.equal(worksheetDecimalInput({ special: "{2, 3}", decimalInputs: ["Ans"] }), true);
+  assert.equal(worksheetDecimalInput({ source: "ln(2.5)", exact: null }), false);
+});
+
+test("decimal presentation cannot create an exact value or survive replacement", () => {
+  const proofs = exactAnswers(), symbols = new Map([["A", "0.5"], ["B", "0.1"]]);
+  for (const bad of [undefined, {}, "A", ["Xx", 2, null, {}], Array(28).fill("A")])
+    assert.deepEqual(decimalNames(bad), []);
+  proofs.load({ A: "1/2" }, Object.fromEntries(symbols), ["A", "B", "A", "Ans"]);
+  assert.deepEqual(proofs.decimals("0", symbols), ["A"]);
+  assert.deepEqual(proofs.claims("0", symbols), { A: "1/2" });
+  symbols.set("A", "2");
+  assert.deepEqual(proofs.decimals("0", symbols), []);
+  proofs.set("A", "2", "2", true);
+  proofs.set("A", "2", "2");
+  assert.deepEqual(proofs.decimals("0", symbols), []);
+});
+
+test("a correction changes presentation even at equal values and respects later manual writes", () => {
+  const before = row("1/2→A", "0.5", "1/2");
+  const after = row("0.5→A", "0.5", "1/2");
+  const replay = worksheetReplay();
+  replay.advance(after, before, "", { A: "0.5" });
+  assert.deepEqual(replay.decimalsAt([], after), ["A", "Ans"]);
+  assert.deepEqual(replay.exactsAt({}), { A: "1/2" });
+  const reset = worksheetReplay();
+  reset.advance(before, after, "", { A: "0.5" });
+  assert.deepEqual(reset.decimalsAt(["A", "Ans", "B"], before), ["B"]);
+  const manual = worksheetReplay();
+  manual.advance(after, before, "A", { A: "0.5" });
+  assert.deepEqual(manual.decimalsAt([], after), ["Ans"]);
+  const symbols = new Map([["A", "0.5"]]), proofs = exactAnswers();
+  proofs.set("A", "0.5", "1/2");
+  manual.commit(symbols, proofs);
+  assert.deepEqual(proofs.decimals("0", symbols), []);
+});
 
 test("a corrected assignment carries its exact value to the rows after it", () => {
   const before = row("1/3→A", THIRD, "1/3");

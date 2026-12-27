@@ -179,13 +179,15 @@ async function keyboardReplay({ page, expr, sheet, submit, committed, expectSele
 
 // Calculate stopping distance in metres from speed in km/h, reaction time
 // and deceleration. An in-place edit must replay all dependent registers.
-async function variableReplay({ page, expr, sheet, tap, submit, committed, expectSelected, state }) {
+async function variableReplay({ page, expr, sheet, tap, submit, committed, expectSelected, state, caret }) {
   const sources = ["120.0→O", "1.00→T", "7.00→D", "O/3.6→V", "(V^2)/(2D)→B", "V*T→F", "B+F"];
   let original;
   for (const [i, source] of sources.entries()) original = await submit(source, i + 1);
   const close = (actual, expected) => assert(Math.abs(Number(actual) - expected) < 1e-12, actual + " ≠ " + expected);
   close(original.calculator.ans, 7100 / 63);
   assert.equal(original.symbols.O, "120");
+  assert.equal(original.exacts.Ans, "7100/63");
+  assert.deepEqual(original.worksheet.slice(3).map(r => r.exact), ["100/3", "5000/63", "100/3", "7100/63"]);
   const answer = sheet.locator("#sciDisplay");
   const more = sheet.locator("#sciMoreDigits");
   assert.equal(await answer.getAttribute("aria-label"), "≈ 112.6984127");
@@ -196,7 +198,9 @@ async function variableReplay({ page, expr, sheet, tap, submit, committed, expec
     await expectSelected(n, "source");
   }
   assert.equal(await page.evaluate(() => window.scrollY), before);
-  await tap("left", "left", "left", "left", "left", "delete", "delete", "delete", "6", "0");
+  await tap("left", "left", "left", "left", "left");
+  assert.deepEqual(await caret(), ["120.0→O", 3, 3]);
+  await tap("delete", "delete", "delete", "6", "0");
   assert.equal(await expr.inputValue(), "60.0→O");
   await tap("exe");
   const corrected = await committed(7, "B+F");
@@ -205,6 +209,8 @@ async function variableReplay({ page, expr, sheet, tap, submit, committed, expec
   for (const [i, key] of Array.from("OTDVBF").entries()) close(corrected.symbols[key], values[i]);
   for (const [i, r] of corrected.worksheet.entries()) close(r.value, values[i]);
   close(corrected.calculator.ans, 2300 / 63);
+  assert.equal(corrected.exacts.Ans, "2300/63");
+  assert.deepEqual(corrected.worksheet.slice(3).map(r => r.exact), ["50/3", "1250/63", "50/3", "2300/63"]);
   assert.equal(await expr.inputValue(), "B+F");
   await checkSheet(sheet, [1, 2, 3, 4, 5, 6, 7]);
   assert.equal(await answer.getAttribute("aria-label"), "≈ 36.50793651");
@@ -222,6 +228,13 @@ async function variableReplay({ page, expr, sheet, tap, submit, committed, expec
   await page.evaluate(() => document.fonts.ready);
   assert.deepEqual((await state()).worksheet, corrected.worksheet);
   await checkSheet(sheet, [1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(await answer.getAttribute("aria-label"), "≈ 36.50793651");
+  await tap("format");
+  const exact = sheet.locator("#sciExactDisplay");
+  assert.equal(await exact.isVisible(), true);
+  assert.equal(await exact.getAttribute("aria-label"), "2300/63");
+  assert.equal(await more.isVisible(), false);
+  assert.deepEqual((await state()).worksheet, corrected.worksheet);
 }
 
 async function bounded({ sheet, expr, tap, committed }) {
@@ -279,7 +292,7 @@ async function reuse({ page, tap, submit, expr, sheet }) {
   await insideLCD(expr, "Long expression in the editor");
 }
 
-async function deleteRows({ page, sheet, tap, expr, submit, state, committed }) {
+async function deleteRows({ page, sheet, tap, expr, submit, state, committed, expectSelected }) {
   const menu = label => page.locator('#sciLcdMenu button[aria-label="' + label + '"]');
   const archive = () => page.locator("#historyList .history-result").allTextContents();
   const remaining = async n => {
@@ -295,7 +308,13 @@ async function deleteRows({ page, sheet, tap, expr, submit, state, committed }) 
   await submit("A*2", 4);
   await page.waitForSelector("#historyList .history-result", { state: "attached" });
   const history = await archive();
-  await tap("up", "up", "up", "up", "tools");
+  await tap("up", "up", "up", "up");
+  await expectSelected(3, "source");
+  await tap("tools");
+  await menu("Delete row 3").waitFor();
+  await tap("back", "down");
+  await expectSelected(3, "answer");
+  await tap("tools");
   await menu("Delete row 3").click();
   const kept = await remaining(3);
   assert.deepEqual(kept.worksheet.map(r => r.source), ["2→A", "A+1", "A*2"]);

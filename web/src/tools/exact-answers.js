@@ -15,6 +15,13 @@ export function exactClaims(saved) {
     EXACT_NAME.test(name) && typeof text === "string" && EXACT_TEXT.test(text)));
 }
 
+// These names carry a display preference only. A saved preference cannot
+// add a proof or enter the engine request. Older documents omit it.
+export function decimalNames(saved) {
+  if (!Array.isArray(saved) || saved.length > 27) return [];
+  return [...new Set(saved.filter(name => typeof name === "string" && EXACT_NAME.test(name)))];
+}
+
 // What a completed row leaves in Ans. A list, a matrix or another special
 // result keeps the previous scalar answer, and so its exact value.
 export function answerExact(row) {
@@ -25,21 +32,25 @@ export function answerExact(row) {
 // decimal from anywhere else makes the old text unusable.
 export function exactAnswers() {
   const known = new Map();
-  const set = (name, value, text) => {
+  const set = (name, value, text, decimal = false) => {
     known.delete(name);
-    if (typeof value === "string" && exactClaims({ [name]: text })[name]) known.set(name, { value, text });
+    if (typeof value === "string" && exactClaims({ [name]: text })[name]) known.set(name, { value, text, decimal });
   };
+  const current = (ans, symbols) => [...known]
+    .filter(([name, { value }]) => value === (name === "Ans" ? ans : symbols.get(name)));
   return {
     set,
     drop(names) { for (const name of names) known.delete(name); },
     clear() { known.clear(); },
-    load(saved, values) {
-      for (const [name, text] of Object.entries(exactClaims(saved))) set(name, values[name], text);
+    load(saved, values, decimals) {
+      const names = decimalNames(decimals);
+      for (const [name, text] of Object.entries(exactClaims(saved))) set(name, values[name], text, names.includes(name));
     },
     claims(ans, symbols) {
-      return Object.fromEntries([...known]
-        .filter(([name, { value }]) => value === (name === "Ans" ? ans : symbols.get(name)))
-        .map(([name, { text }]) => [name, text]));
+      return Object.fromEntries(current(ans, symbols).map(([name, { text }]) => [name, text]));
+    },
+    decimals(ans, symbols) {
+      return current(ans, symbols).filter(([, entry]) => entry.decimal).map(([name]) => name);
     },
   };
 }
