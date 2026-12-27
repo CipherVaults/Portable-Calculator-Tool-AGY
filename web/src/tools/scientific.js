@@ -26,7 +26,7 @@ import { createStatLists } from "./stat-lists.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
 import { functionOptions, graphInputs, graphSourceLabel, hasFunctionVariable, recallPoints, savedFunctionGraph } from "./function-recall.js";
-import { createLcdWorksheet } from "./lcd-worksheet.js";
+import { createLcdWorksheet, exactOperand, operandInsertion } from "./lcd-worksheet.js";
 import { renderWorksheet } from "./worksheet-view.js";
 import { mixedTemplate, textbookResult, textbookDecimal, textbookMixed } from "./textbook.js";
 import {
@@ -887,7 +887,27 @@ export function initScientificTool({
     session.schedule();
     focusWithoutSoftKeyboard(expression);
   }
-  function deleteChoices() {
+  async function insertEarlierResult(line) {
+    const { position, row } = line;
+    const source = expression.value, ticket = exprRevision, focus = document.activeElement;
+    const start = expression.selectionStart, end = expression.selectionEnd, replace = followsAnswer();
+    const current = () => isToolActive() && canAssign() && activeField() === expression &&
+      lcdRows.selected() === line && worksheetRows[position - worksheetStart] === row &&
+      document.activeElement === focus && exprRevision === ticket && !waitingForAnswer() && followsAnswer() === replace &&
+      expression.value === source && expression.selectionStart === start && expression.selectionEnd === end;
+    if (!current()) return;
+    const literal = await exactOperand(row, engineCall).catch(() => null);
+    // A reply cannot replace an edit, follow a deleted row or steal focus
+    // from another application after the operator has moved on.
+    if (!current()) return;
+    lcdRows.release();
+    focusWithoutSoftKeyboard(expression);
+    if (!literal) return refuseEntry("sci.insertUnverified");
+    const token = replace ? literal : operandInsertion(source, start, end, literal);
+    if (!token) return refuseEntry("sci.insertPosition");
+    if (!mathEditor.insert(token, { replace })) refuseEntry();
+  }
+  function worksheetChoices() {
     if (!canAssign() || !worksheetRows.length) return [];
     const selected = lcdRows.selected();
     const choices = [];
@@ -897,6 +917,8 @@ export function initScientificTool({
       { label: t("action.cancel"), back: true },
       { label: t("sci.clearRows"), run: () => discardRows(true) },
     ] });
+    if (selected?.answer && selected.row.exact && !selected.row.special)
+      choices.push({ label: t("sci.insertExactResult"), run: () => insertEarlierResult(selected) });
     return choices;
   }
   function recallWorksheetRow(position, row, inPlace = false) {
@@ -1185,8 +1207,9 @@ export function initScientificTool({
   }, true);
   // A text input may remove line endings or truncate at maxLength before
   // emitting input. Never let a pasted column become one different number.
-  function refuseEntry() {
-    entryNotice.textContent = t("sci.singleFormula", { max: localizeDigits(String(expression.maxLength)) });
+  function refuseEntry(reason = "sci.singleFormula") {
+    entryNotice.dataset.reason = reason;
+    entryNotice.textContent = t(reason, { max: localizeDigits(String(expression.maxLength)) });
     entryNotice.hidden = false;
     revealWorksheetLine(entryNotice);
   }
@@ -1847,7 +1870,7 @@ export function initScientificTool({
     if (answer?.details) content.append(answer.details);
   }
   function render(refreshPlot = true, languageChange = false) {
-    if (languageChange && !entryNotice.hidden) refuseEntry();
+    if (languageChange && !entryNotice.hidden) refuseEntry(entryNotice.dataset.reason);
     if (languageChange && resultNotes && !error.classList.contains("hidden")) showResultNotes(resultNotes);
     if (!graphApp()) graph.unmount();
     if (app === "calculate") {
@@ -2940,7 +2963,7 @@ export function initScientificTool({
                   ]
                 : []),
               ...(app === "sheet" ? aux.get(app)?.tools() ?? [] : []),
-              ...deleteChoices(),
+              ...worksheetChoices(),
             ],
       ],
     };
