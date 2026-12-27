@@ -1,4 +1,6 @@
 import { engineCall } from "../engine.js";
+import { hasDistributionCall, reduceDistributionCalls } from "./distribution-functions.js";
+import { reduceCatalogExpression } from "./scientific-catalog.js";
 import { boundedDecimalInteger } from "../locale-number.js";
 import { scientificErrorMessage } from "./scientific-errors.js";
 import { localizeDigits, t } from "../i18n.js";
@@ -263,7 +265,7 @@ function worksheetSplit(input) {
   return sum !== -1 ? sum : product !== -1 ? product : power;
 }
 
-export async function worksheetCommand(source, { lists, seed, series = null, angleUnit, bindings = {} }) {
+export async function worksheetCommand(source, { lists, seed, series = null, angleUnit, bindings = {}, complexAns = false }) {
   const text = source.trim();
   const listNumber = (s) => {
     const id = /^List\s*(2[0-6]|1\d|[1-9]|Ans)$/i.exec(s)?.[1];
@@ -545,7 +547,19 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
   // the ordinary seed intact. The caller commits only completed rows.
   if (!assignment && /^Ran#\s*0$/i.test(input))
     return { display: t("sci.seriesReset"), seed, series: null, method: "series_reset" };
-  const r = await resolve(input, assignment?.[3] ? 1 : 0);
+  // A value or list takes the place of each distribution function. The rest
+  // of the line is then an ordinary one.
+  const evaluate = async line => await resolve(line, 0) ?? calculate("calc.scientific.document", {
+    version: 1, angleUnit, bindings, requestedRepresentation: "decimal",
+    root: { kind: "expression", source: await reduceCatalogExpression(line, angleUnit, bindings.Ans, bindings) },
+  });
+  const distribution = hasDistributionCall(input)
+    ? await reduceDistributionCalls(input, { evaluate, ask: engineCall, complexAns }) : null;
+  const r = await (distribution ? evaluate(distribution.expression) : resolve(input, assignment?.[3] ? 1 : 0));
+  if (distribution) {
+    for (const key of ["method", "exactness", "arithmeticTier"]) provenance[key] = distribution[key];
+    for (const note of distribution.notes) warnings.add(note);
+  }
   if (!r) return null;
   let destinationValues = r.values;
   if (assignment?.[3]) {
@@ -570,6 +584,7 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
     destinationValues,
     values: r.values,
     sampled,
+    outputs: distribution?.outputs,
     ...provenance, warnings:[...warnings], limitations:[...limitations],
   };
 }
