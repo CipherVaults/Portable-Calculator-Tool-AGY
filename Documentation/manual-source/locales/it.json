@@ -156,6 +156,10 @@
   },
   "instrument-settings": {
     "title": "Impostazioni della calcolatrice",
+    "roundLast": "Rnd arrotonda l’ultima risposta secondo l’impostazione {format}, così il passaggio successivo usa le cifre che vedi. FIX mantiene quel numero di decimali e SCI quel numero di cifre significative. Con NORM o ENG, Rnd mantiene dieci cifre significative. `RndFix(x,m)` mantiene `m` decimali, da 0 a 9, qualunque sia l’impostazione. Senza `m`, `RndFix(x)` segue l’impostazione. Scegliere un’altra vista con FORMAT non cambia l’arrotondamento.",
+    "roundTies": "Un valore esattamente a metà va alla cifra pari, sia sullo schermo sia con Rnd. Con FIX 0, `2.5` diventa 2 e `3.5` diventa 4. Altre calcolatrici possono arrotondare le metà per eccesso.",
+    "roundExample": "L’esempio usa FIX 3. PCT lavora con un massimo di 34 cifre dietro lo schermo. Senza Rnd, quindi, `× 3` dà `10.000` anche se lo schermo mostra `3.333`. Rnd elimina le cifre nascoste, che non si possono recuperare. Arrotonda alla fine del calcolo, a meno che una regola lo richieda prima.",
+    "roundLines": "Dopo una lista, una risposta complessa o un comando come Simp o Factor, Rnd viene rifiutato. Quando correggi una riga precedente, le righe Rnd successive mantengono l’arrotondamento con cui sono state calcolate. Per usare una nuova impostazione, apri la riga ed eseguila di nuovo.",
     "test": "Apri {angle} e scegli DEG. Calcola il seno di 30. Dovresti ottenere {decimal}. In RAD lo stesso numero indica 30 radianti. Ripristina l’unità precedente dopo la prova.",
     "wake": "Premi {shift} e poi {ac} per spegnere lo schermo. Il logo PCT appare brevemente nei colori della calcolatrice. I tasti continuano a muoversi e possono emettere suoni, ma solo ON esegue un comando. Premi ON in qualsiasi momento per aprire la schermata iniziale scelta. Il lavoro resta intatto quando cambi area di lavoro.",
     "check": "Prova FIX 2 con {third}. Vedrai due decimali. SCI 2 mostra due cifre significative. ENG usa potenze di dieci a passi di tre. Alla fine torna a NORM 1.",

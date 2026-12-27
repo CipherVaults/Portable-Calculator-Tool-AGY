@@ -156,6 +156,10 @@
   },
   "instrument-settings": {
     "title": "Ajustes de la calculadora",
+    "roundLast": "Rnd redondea la última respuesta según el ajuste {format}, así que el paso siguiente usa los dígitos que ves. FIX conserva ese número de decimales y SCI ese número de cifras significativas. Con NORM o ENG, Rnd conserva diez cifras significativas. `RndFix(x,m)` conserva `m` decimales, de 0 a 9, sea cual sea el ajuste. Sin `m`, `RndFix(x)` sigue el ajuste. Elegir otra vista con FORMAT no cambia el redondeo.",
+    "roundTies": "Un valor que queda justo en la mitad va al dígito par, tanto en la pantalla como con Rnd. Con FIX 0, `2.5` pasa a 2 y `3.5` pasa a 4. Otras calculadoras pueden redondear las mitades hacia arriba.",
+    "roundExample": "El ejemplo usa FIX 3. PCT trabaja con hasta 34 dígitos detrás de la pantalla. Por eso, sin Rnd, `× 3` da `10.000` aunque la pantalla muestre `3.333`. Rnd elimina los dígitos ocultos y no se pueden recuperar. Redondea al final del cálculo, salvo que una norma lo pida antes.",
+    "roundLines": "Después de una lista, una respuesta compleja o una orden como Simp o Factor, Rnd se rechaza. Al corregir una línea anterior, las líneas Rnd que la siguen conservan el redondeo con el que se calcularon. Para usar un ajuste nuevo, abre la línea y ejecútala otra vez.",
     "test": "Abre {angle} y elige DEG. Calcula el seno de 30. Debe dar {decimal}. En RAD, el mismo número representa 30 radianes. Restablece tu unidad anterior tras la prueba.",
     "wake": "Pulsa {shift} y después {ac} para apagar la pantalla. Aparece brevemente el logotipo de PCT con los colores de la calculadora. Las teclas aún se mueven y pueden sonar, pero solo ON ejecuta una orden. Pulsa ON en cualquier momento para abrir la pantalla de inicio elegida. Cambiar de espacio de trabajo conserva tu trabajo.",
     "check": "Prueba FIX 2 con {third}. Verás dos decimales. Con SCI 2 verás dos cifras significativas. ENG usa exponentes de diez en pasos de tres. Vuelve a NORM 1 al terminar.",

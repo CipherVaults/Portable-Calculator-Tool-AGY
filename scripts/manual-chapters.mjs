@@ -260,6 +260,12 @@ export function renderBook(ctx) {
           table("1 ÷ 3", [u.control, u.displayValue], [
             ["FIX 2", "0.33"], ["SCI 2", "3.3 × 10⁻¹"], ["ENG", "333.333… × 10⁻³"],
           ].map(row => row.map(math))) +
+          h("rounding", "Rnd · RndFix") + p(c.roundLast, { format: app("sci.decimalMode") }) + p(c.roundTies) +
+          p(c.roundExample) + table("FIX 3", [u.key, u.displayValue], [
+            [key("10 ÷ 3 SHIFT EXE"), math("3.333")],
+            [key("CATALOG 3 4 EXE"), math("3.333")],
+            [key("× 3 SHIFT EXE"), math("9.999")],
+          ]) + p(c.roundLines) +
           h("display", app("lcd.display")) + p(app("lcd.displayManual")) +
           table(app("lcd.display"), [u.control, u.validRange, u.defaults], [
             [esc(app("lcd.typeface")), appList(["lcd.classic","lcd.book","lcd.mono"]), esc(app("lcd.classic"))],

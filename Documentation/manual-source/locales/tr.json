@@ -156,6 +156,10 @@
   },
   "instrument-settings": {
     "title": "Hesap makinesi ayarları",
+    "roundLast": "Rnd son yanıtı {format} ayarına göre yuvarlar. Böylece sonraki adım ekranda gördüğünüz basamakları kullanır. FIX ayarlanan sayıda ondalık basamağı, SCI ayarlanan sayıda anlamlı basamağı korur. NORM veya ENG seçiliyken Rnd on anlamlı basamağı korur. `RndFix(x,m)` ayar ne olursa olsun `m` ondalık basamağı (0–9) korur. `m` yazılmazsa `RndFix(x)` ayara uyar. FORMAT ile başka bir görünüm seçmek yuvarlamayı değiştirmez.",
+    "roundTies": "Tam ortada kalan bir değer hem ekranda hem de Rnd ile çift basamağa yuvarlanır. FIX 0 ile `2.5` sayısı 2, `3.5` sayısı 4 olur. Başka hesap makineleri yarımları yukarı yuvarlayabilir.",
+    "roundExample": "Örnek FIX 3 kullanır. PCT ekranın arkasında en çok 34 basamakla çalışır. Bu yüzden Rnd kullanılmazsa ekranda `3.333` görünse de `× 3` işlemi `10.000` verir. Rnd gizli basamakları atar ve bunlar geri getirilemez. Bir kural daha önce istemiyorsa hesabın sonunda yuvarlayın.",
+    "roundLines": "Bir listeden, karmaşık bir yanıttan veya Simp ya da Factor gibi bir komuttan sonra Rnd reddedilir. Önceki bir satırı düzelttiğinizde alttaki Rnd satırları hesaplandıkları yuvarlamayı korur. Yeni ayarı kullanmak için satırı açıp yeniden çalıştırın.",
     "test": "{angle} bölümünü açıp DEG seçin. 30 sayısının sinüsünü hesaplayın. Sonuç {decimal} olmalı. RAD modunda aynı sayı 30 radyanı gösterir. Denemeden sonra eski biriminize dönün.",
     "wake": "Ekranı kapatmak için önce {shift}, sonra {ac} tuşuna basın. PCT logosu kısa süreliğine hesap makinesinin renkleriyle görünür. Tuşlar hareket etmeye ve ses çıkarmaya devam edebilir ancak yalnızca ON komut çalıştırır. Seçtiğiniz başlangıç ekranını istediğiniz zaman ON ile açabilirsiniz. Çalışma alanlarını değiştirdiğinizde çalışmanız korunur.",
     "check": "{third} için FIX 2 iki ondalık basamak, SCI 2 iki anlamlı basamak gösterir. ENG, on kuvvetlerini üçer adımla gruplar. Normal gösterim için NORM 1 seçilir.",

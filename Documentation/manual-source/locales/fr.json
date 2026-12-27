@@ -156,6 +156,10 @@
   },
   "instrument-settings": {
     "title": "Réglages de la calculatrice",
+    "roundLast": "Rnd arrondit la dernière réponse selon le réglage {format}. L’étape suivante utilise alors les chiffres affichés. FIX garde ce nombre de décimales et SCI ce nombre de chiffres significatifs. Avec NORM ou ENG, Rnd garde dix chiffres significatifs. `RndFix(x,m)` garde `m` décimales, de 0 à 9, quel que soit le réglage. Sans `m`, `RndFix(x)` suit le réglage. Choisir un autre affichage avec FORMAT ne change pas l’arrondi.",
+    "roundTies": "Une valeur située exactement au milieu va au chiffre pair, à l’écran comme avec Rnd. Avec FIX 0, `2.5` devient 2 et `3.5` devient 4. D’autres calculatrices peuvent arrondir les milieux vers le haut.",
+    "roundExample": "L’exemple utilise FIX 3. PCT calcule avec jusqu’à 34 chiffres derrière l’écran. Sans Rnd, `× 3` donne donc `10.000` alors que l’écran affiche `3.333`. Rnd supprime les chiffres cachés et ils ne peuvent pas être récupérés. Arrondissez à la fin du calcul, sauf si une règle le demande plus tôt.",
+    "roundLines": "Après une liste, une réponse complexe ou une commande comme Simp ou Factor, Rnd est refusé. Lorsque vous corrigez une ligne précédente, les lignes Rnd suivantes gardent l’arrondi avec lequel elles ont été calculées. Pour appliquer un nouveau réglage, ouvrez la ligne et relancez-la.",
     "test": "Ouvrez {angle} et choisissez DEG. Calculez le sinus de 30. Vous devez lire {decimal}. En mode RAD, ce même nombre représente 30 radians. Rétablissez votre unité après cet essai.",
     "wake": "Appuyez sur {shift} puis sur {ac} pour éteindre l’écran. Le logo PCT apparaît brièvement aux couleurs de la calculatrice. Les touches bougent encore et peuvent émettre un son, mais seule la touche ON exécute une commande. ON ouvre à tout moment l’écran de démarrage choisi. Votre travail est conservé quand vous changez d’espace de travail.",
     "check": "Essayez FIX 2 avec {third}. Vous voyez deux décimales. SCI 2 affiche deux chiffres significatifs. ENG utilise des puissances de dix par pas de trois. Revenez à NORM 1 après l’essai.",

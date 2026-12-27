@@ -156,6 +156,10 @@
   },
   "instrument-settings": {
     "title": "Ajustes da calculadora",
+    "roundLast": "Rnd arredonda a última resposta conforme o ajuste {format}, então o passo seguinte usa os dígitos que você vê. FIX mantém esse número de casas decimais, e SCI mantém esse número de algarismos significativos. Com NORM ou ENG, Rnd mantém dez algarismos significativos. `RndFix(x,m)` mantém `m` casas decimais, de 0 a 9, qualquer que seja o ajuste. Sem `m`, `RndFix(x)` segue o ajuste. Escolher outra exibição com FORMAT não muda o arredondamento.",
+    "roundTies": "Um valor exatamente no meio vai para o dígito par, tanto na tela quanto com Rnd. Com FIX 0, `2.5` vira 2 e `3.5` vira 4. Outras calculadoras podem arredondar as metades para cima.",
+    "roundExample": "O exemplo usa FIX 3. O PCT trabalha com até 34 dígitos por trás da tela. Por isso, sem Rnd, `× 3` dá `10.000` embora a tela mostre `3.333`. Rnd descarta os dígitos ocultos, e eles não podem ser recuperados. Arredonde no fim do cálculo, a menos que uma regra peça antes.",
+    "roundLines": "Depois de uma lista, de uma resposta complexa ou de um comando como Simp ou Factor, Rnd é recusado. Ao corrigir uma linha anterior, as linhas Rnd seguintes mantêm o arredondamento com que foram calculadas. Para usar um ajuste novo, abra a linha e execute-a de novo.",
     "test": "Abra {angle} e escolha DEG. Calcule o seno de 30. O resultado deve ser {decimal}. Em RAD, o mesmo número indica 30 radianos. Restaure a unidade que estava usando.",
     "wake": "Pressione {shift} e depois {ac} para apagar a tela. O logotipo do PCT aparece por um instante nas cores da calculadora. As teclas ainda se movem e podem emitir sons, mas apenas ON executa um comando. Pressione ON a qualquer momento para abrir a tela inicial escolhida. Seu trabalho é preservado ao mudar de espaço de trabalho.",
     "check": "Teste FIX 2 com {third}. Você verá duas casas decimais. SCI 2 mostra dois algarismos significativos. ENG usa potências de dez em passos de três. Volte a NORM 1 ao terminar.",
