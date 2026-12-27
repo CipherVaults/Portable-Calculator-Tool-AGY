@@ -290,7 +290,7 @@ export function renderBook(ctx) {
         body = withPicture(p(c.first) + p(c.body), shoot("answer", "1/3 + 1/6 = 1/2")) + p(c.tip) +
           h("next", app("modal.settings.afterResult")) + p(c.nextKeys, { settings: mapped.settingsApp }) +
           worked(afterResultExamples, steps => steps.map(math).join(" <br>")) + p(c.correction) +
-          h("edit", u.continueWork) + p(c.edit) + p(c.ansChain) + p(c.resources) +
+          h("edit", u.continueWork) + p(c.replaceLine) + p(c.edit) + p(c.ansChain) + p(c.resources) +
           h("reuse-answer", app("sci.copyAnswer")) +
           p(c.reuseValue, { historyTab: app("label.history") }) +
           p(c.insertValue, { insertResult: app("sci.insertExactResult") }) +
