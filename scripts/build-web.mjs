@@ -58,6 +58,7 @@ const JS_BUNDLE_ORDER = [
   "src/dom.js",
   "src/desktop-session.js",
   "src/history-dock.js",
+  "src/tools/distribution-functions.js",
   "src/tools/distribution-data.js",
   "src/tools/catalog-history.js",
   "src/tools/instrument-directory.js",
