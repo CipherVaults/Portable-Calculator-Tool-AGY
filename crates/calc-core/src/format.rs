@@ -1,6 +1,6 @@
 //! Structured expression entry and precision-aware representations of scalar results.
 use crate::formula::{self, invalid, Expr, Result};
-use crate::scientific::{scientific_eval, SciEvalResult};
+use crate::scientific::{scientific_eval, Rounding, SciEvalResult};
 use calc_num::{AngleUnit, Dec, FormatOptions};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -498,6 +498,9 @@ pub struct Document {
     #[serde(default)]
     angle_unit: AngleUnit,
     requested_representation: Option<Representation>,
+    /// The display setting for `Rnd(x)` and `RndFix(x)`. Without this field
+    /// `Rnd` keeps ten significant digits and `RndFix` needs its places.
+    rounding: Option<Rounding>,
 }
 #[derive(Serialize)]
 pub struct Rendered {
@@ -514,6 +517,11 @@ pub fn document(req: Document) -> Result<Rendered> {
     {
         return Err(invalid("Invalid document version or bindings."));
     }
+    if req.rounding.is_some_and(|rounding| !rounding.is_valid()) {
+        return Err(invalid(
+            "FIX takes 0 to 9 decimal places. SCI takes 1 to 10 digits.",
+        ));
+    }
     let mut source = String::new();
     emit(&req.root, &req.bindings, &mut source, 0, &mut 256)?;
     let result = crate::scientific::scientific_eval_bound(
@@ -524,6 +532,7 @@ pub fn document(req: Document) -> Result<Rendered> {
             .map(|v| v.to_canonical_string())
             .as_deref(),
         &req.bindings,
+        req.rounding,
     )
     .map_err(|e| invalid(&e.message))?;
     let repr = req
