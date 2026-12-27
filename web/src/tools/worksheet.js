@@ -318,6 +318,34 @@ function worksheetSplit(input) {
   return sum !== -1 ? sum : product !== -1 ? product : power;
 }
 
+// Parse a single literal fraction. The fraction key writes ((n)/(d)).
+// Only peel balanced wrappers that own the whole value. In particular,
+// never repair unmatched input or discard an operator on either side.
+export function fractionTerms(source) {
+  if (typeof source !== "string" || source.length > 4096) return null;
+  const integer = term => {
+    const s = term.trim();
+    const digits = /^([+−-]?\d+)$/.exec(s) ?? /^\(\s*([+−-]?\d+)\s*\)$/.exec(s);
+    return digits ? digits[1].replace("−", "-") : null;
+  };
+  let text = source.trim();
+  for (let depth = 0; depth <= 48; depth++) {
+    const parts = text.split(/[/÷]/);
+    if (parts.length !== 2) return null;
+    const terms = parts.map(integer);
+    if (terms.every(v => v !== null)) return terms;
+    if (!text.startsWith("(") || !text.endsWith(")")) return null;
+    let level = 0;
+    for (let i = 0; i < text.length - 1; i++) {
+      if (text[i] === "(") level++;
+      if (text[i] === ")" && --level <= 0) return null;
+    }
+    if (level !== 1) return null;
+    text = text.slice(1, -1).trim();
+  }
+  return null;
+}
+
 export async function worksheetCommand(source, { lists, seed, series = null, angleUnit, bindings = {}, registers, exact }) {
   const text = source.trim();
   const listNumber = (s) => {
@@ -502,7 +530,7 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
     let request,
       endpoint = "calc.worksheet";
     const call = /^(Seq|Cuml|Percent|ΔList|DeltaList|RanSamp#|RanInt#|RanNorm#|NormAvg#|RanBin#|RanList#|Ran#|Pol|Rec|SolveN|Factor)\s*\((.*)\)$/i.exec(input);
-    const simplify = /^\(?(-?\d+)\)?\s*\/\s*\(?(-?\d+)\)?\s*(?:▶Simp|Simp)\s*(\d+)?$/i.exec(input);
+    const simplify = /(?:▶Simp|Simp)\s*(\d+)?$/i.exec(input);
     if (call) {
       const args = worksheetArguments(call[2]);
       const name = call[1].toLowerCase();
@@ -602,19 +630,16 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
           values: await readList(args[0]),
         };
     } else if (simplify) {
-      if (
-        !simplify
-          .slice(1)
-          .filter(Boolean)
-          .every((v) => Number.isSafeInteger(Number(v)))
-      )
-        throw Error(t("sci.invalid"));
-      request = {
-        action: "simplify",
-        numerator: Number(simplify[1]),
-        denominator: Number(simplify[2]),
-        divisor: simplify[3] ? Number(simplify[3]) : null,
-      };
+      const terms = fractionTerms(input.slice(0, simplify.index));
+      if (!terms) throw Error(t("sci.simplifyFraction"));
+      const [numerator, denominator] = terms.map(Number);
+      const divisor = simplify[1] ? Number(simplify[1]) : null;
+      if (!Number.isSafeInteger(numerator) || !Number.isSafeInteger(denominator) || !denominator)
+        throw Error(t("sci.simplifyFraction"));
+      if (divisor !== null && (!Number.isSafeInteger(divisor) || divisor < 2 ||
+          numerator % divisor || denominator % divisor))
+        throw Error(t("sci.simplifyDivisor"));
+      request = { action: "simplify", numerator, denominator, divisor };
     } else if (/^Ran#$/i.test(input)) request = { action: "random", seed: nextSeed };
     else if (depth && !listExpression) {
       if (worksheetDecimal.test(input)) return { value: input };
