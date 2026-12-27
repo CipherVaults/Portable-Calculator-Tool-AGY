@@ -415,20 +415,23 @@ export function createProbSimApp({ changeTab, listBook, changed }) {
         }
       });
     }
-    const progress = caption("trials") + " · " + localizeDigits(String(visibleTrials) + " / " + result.count);
+    const progress = localizeDigits(String(visibleTrials) + " / " + result.count);
     if (existing) {
       const count = existing.querySelector("[data-prob-progress]");
       count.dataset.probProgress = String(visibleTrials);
-      count.textContent = progress;
+      count.querySelector("bdo").textContent = progress;
       return existing;
     }
     panel.append(
       el("div", { className: "prob-heading" }, [
         el("strong", { text: title, attrs: { dir: "auto" } }),
+        // Keep the translated label in its native direction. Arabic-Indic
+        // counts on either side of the slash must stay in completed / total order.
         el("output", {
           attrs: { "data-prob-progress": String(visibleTrials), dir: "auto", "aria-live": "off" },
-          text: progress,
-        }),
+        }, [caption("trials") + " · ", el("bdi", { attrs:{ dir:"ltr" } }, [
+          el("bdo", { text:progress, attrs:{ dir:"ltr" } }),
+        ])]),
       ]),
       canvas,
     );
