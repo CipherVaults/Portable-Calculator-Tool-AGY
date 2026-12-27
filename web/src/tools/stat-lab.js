@@ -132,7 +132,7 @@ function statBatch(raw, locale) {
   return values;
 }
 
-export function createStatLab({ listBook, changed, changeTab, saveFunction, publishVariable, angle, recordStatResult,
+export function createStatLab({ listBook, changed, changeTab, focusDeckField, saveFunction, publishVariable, angle, recordStatResult,
     refreshBar, formatSummary = String, quartiles = () => "standard", setQuartiles }) {
   const defaults = {
     setupStage: "menu",
@@ -1231,7 +1231,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       caption: statCaption(statKinds[c.kind]),
     };
   }
-  async function calculate(record = true) {
+  async function calculate(record = true, origin = lcd) {
     const task = ++generation;
     message = "";
     error = false;
@@ -1290,7 +1290,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
         return;
       }
       // Check the method before publishing to a register or saving to History.
-      if (quartilesOutdated(next.summary ? [next.summary] : next.layers ?? [], quartiles())) return calculate(record);
+      if (quartilesOutdated(next.summary ? [next.summary] : next.layers ?? [], quartiles())) return calculate(record, origin);
       if (record && next.summary) publishVariable("Xbar", (next.summary.x ?? next.summary).mean);
       if (next.model?.rSquared != null) publishVariable("R2", next.model.rSquared);
       selectedSeries = null;
@@ -1347,6 +1347,16 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
         refresh();
         if (tab === "lists") focusCell(true);
         if (tab === "setup" && lcd) lcd.scrollTop = 0;
+        // The refreshed form has replaced the rejected input. Keep a
+        // correction on that field, even when σ is the first editable value.
+        if (tab === "intervals") {
+          const level = origin?.querySelector('[data-stat-field="level"][aria-invalid]');
+          if (level && origin === lcd && focusDeckField) focusDeckField(level);
+          else if (level) {
+            level.focus({ preventScroll:true });
+            level.select();
+          }
+        }
       }
     }
   }
@@ -1795,7 +1805,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       root.append(notice);
     }
     if (tab !== "lists" && tab !== "setup") {
-      nodes.push(listButton("run", t("action.calculate"), calculate));
+      nodes.push(listButton("run", t("action.calculate"), () => calculate(true, companion ? pane : lcd)));
       if (result) root.append(group(t("lcd.parameters"), ...nodes));
       else root.append(...nodes);
     } else root.append(...nodes);
