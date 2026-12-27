@@ -298,3 +298,72 @@ fn coordinate_and_slope_locks_project_drag_to_allowed_axis() {
     near(&s["values"][1], 3.);
     near(&s["values"][2], 2.);
 }
+
+/// An edge tangent to the circle at its midpoint bounds a sector, not a
+/// triangle. Expected values are closed forms (disk inside the polygon touching
+/// its edges: pi r^2; disk outside touching an edge: 0), independent of PCT.
+#[test]
+fn polygon_disk_overlap_with_edges_tangent_at_their_midpoints() {
+    let disk_and_polygon = |poly: &[(f64, f64)], cx: f64, cy: f64, r: f64| {
+        let mut o = Vec::new();
+        let mut refs = Vec::new();
+        for (i, &(x, y)) in poly.iter().enumerate() {
+            o.push(point(&format!("P{i}"), x, y));
+            refs.push(format!("P{i}"));
+        }
+        let refs: Vec<&str> = refs.iter().map(String::as_str).collect();
+        o.push(obj("S", "polygon", &refs));
+        o.push(point("O", cx, cy));
+        o.push(point("R", cx + r, cy));
+        o.push(obj("K", "circle", &["O", "R"]));
+        let s = ok(
+            "geometry.scene",
+            json!({"objects":o,"measures":[measure("intersectionArea",&["K","S"]),measure("intersectionArea",&["S","K"])]}),
+        );
+        (s["values"][0].clone(), s["values"][1].clone())
+    };
+    let pi = std::f64::consts::PI;
+    let square = [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)];
+    let (a, b) = disk_and_polygon(&square, 0., 0., 1.);
+    near(&a, pi); // was 4 (the square's area)
+    near(&b, pi);
+    let strip = [(0., 0.), (10., 0.), (10., 2.), (0., 2.)];
+    let (a, _) = disk_and_polygon(&strip, 5., 1., 1.);
+    near(&a, pi); // was 10.39
+    let (a, _) = disk_and_polygon(&[(0., 0.), (2., 0.), (2., 2.), (0., 2.)], 1., -1., 1.);
+    near(&a, 0.); // touching from outside, was 0.2146
+    let hexagon: Vec<(f64, f64)> = (0..6)
+        .map(|k| {
+            let t = f64::from(k) * pi / 3.;
+            (t.cos(), t.sin())
+        })
+        .collect();
+    let (a, _) = disk_and_polygon(&hexagon, 0., 0., 3_f64.sqrt() / 2.);
+    near(&a, 0.75 * pi); // was 2.4368
+                         // Rotated, mirrored and translated copies of the strip: rounding moves
+                         // the touch point slightly inside the circle (17 degrees gave 6.768).
+    for (degrees, mirror, dx, dy) in [
+        (17., 1., 0., 0.),
+        (123., 1., 0., 0.),
+        (17., -1., 0., 0.),
+        (30., 1., 1234.5, -987.25),
+        (200., -1., 1234.5, -987.25),
+    ] {
+        {
+            let t = f64::to_radians(degrees);
+            let (c, s) = (t.cos(), t.sin());
+            let place = |x: f64, y: f64| {
+                let x = mirror * x;
+                (x * c - y * s + dx, x * s + y * c + dy)
+            };
+            let strip: Vec<(f64, f64)> = [(0., 0.), (10., 0.), (10., 2.), (0., 2.)]
+                .iter()
+                .map(|&(x, y)| place(x, y))
+                .collect();
+            let (cx, cy) = place(5., 1.);
+            let (a, b) = disk_and_polygon(&strip, cx, cy, 1.);
+            near(&a, pi);
+            near(&b, pi);
+        }
+    }
+}

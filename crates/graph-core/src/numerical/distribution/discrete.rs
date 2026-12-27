@@ -35,23 +35,6 @@ pub(super) fn geometric_interval(p: f64, lo: f64, hi: f64) -> f64 {
     libm::exp(log_s) * fraction
 }
 
-// Cancel k*ln(k) analytically, including on the ordinary PMF path. Using
-// log1p near the mode keeps the residual accurate even for large rates.
-pub(super) fn poisson_log_mass(lambda: f64, k: f64) -> f64 {
-    if k < LOG_BETA_STIRLING_MIN {
-        return k * libm::log(lambda) - lambda - libm::lgamma(k + 1.0);
-    }
-    let d = (lambda - k) / k;
-    let exponent = if d.abs() < 0.5 {
-        k * (libm::log1p(d) - d)
-    } else if lambda < k * f64::MIN_POSITIVE {
-        k * (libm::log(lambda) - libm::log(k)) + (k - lambda)
-    } else {
-        k * libm::log(lambda / k) + (k - lambda)
-    };
-    exponent - 0.5 * libm::log(core::f64::consts::TAU * k) - stirling_delta(k)
-}
-
 // A small error in ln(lambda / k) is amplified by k. Keep two limbs
 // through this product and the final comparison with 10^-9999.
 fn rare_poisson_mass(lambda: f64, k: f64) -> Pair {

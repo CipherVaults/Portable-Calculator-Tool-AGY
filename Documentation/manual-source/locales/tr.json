@@ -251,6 +251,7 @@
   "inequalities": {
     "title": "Eşitsizlikler",
     "first": "{smaller} için polinom modelini seçin. 1, −5, 6 girip eşitlik içermeyen küçüktür işaretini seçin. Çarpanlara ayırınca {closeRoots} elde edilir. {halfWay} noktasında biri pozitif, diğeri negatiftir.",
+    "window": "Aralık araması, seçilen aralıktaki bazı noktaları sınar. Sonuç boş olsa da tek bir noktadaki çözüm gözden kaçmış olabilir. Örneğin x² − x + 0,25 ≤ 0 yalnızca x = 0,5 için doğrudur. Polinom modelinde 1, −1 ve 0,25 katsayılarını girerek denetleyin. Arama tamamlanamadıysa aralığı daraltıp tekrar arayın.",
     "test": "Çözüm {between} olur. ≤ ile tekrarlayın. Çarpım uçlarda sıfır olduğu için iki uç da çözüme katılır. Genel ifadeler için aralık modelini seçip sınırları kontrol edin."
   },
   "matrices": {

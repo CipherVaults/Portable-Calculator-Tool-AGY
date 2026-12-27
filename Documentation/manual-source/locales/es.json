@@ -251,6 +251,7 @@
   "inequalities": {
     "title": "Inecuaciones",
     "first": "Para {smaller}, elige el modelo polinómico, introduce 1, −5, 6 y selecciona el signo menor estricto. Al factorizar se obtiene {closeRoots}. En {halfWay} un factor es positivo y otro negativo.",
+    "window": "La búsqueda por intervalos examina puntos del rango elegido. Un resultado vacío puede pasar por alto una solución aislada. Por ejemplo, x² − x + 0,25 ≤ 0 solo se cumple en x = 0,5. Compruébalo con el modelo polinómico y los coeficientes 1, −1 y 0,25. Si aparece un aviso de búsqueda incompleta, reduce el rango y repite la búsqueda.",
     "test": "La solución es {between}. Cambia a ≤ y repite. Los extremos ahora se incluyen porque el producto se anula en ellos. Para una expresión general, elige el modelo por intervalo y verifica los límites."
   },
   "matrices": {
