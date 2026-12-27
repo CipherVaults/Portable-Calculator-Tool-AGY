@@ -3,7 +3,21 @@ import assert from "node:assert/strict";
 import { ALPHA_REGISTERS, worksheetStore, worksheetReplay, worksheetOverrides, worksheetDecimalInput } from "../web/src/tools/worksheet.js";
 import { decimalNames, exactAnswers } from "../web/src/tools/exact-answers.js";
 import { substituteScientificBindings } from "../web/src/tools/scientific-catalog.js";
-import { mathDocument } from "../web/src/tools/math-document.js";
+import { mathDocument, registerEntry } from "../web/src/tools/math-document.js";
+
+test("keyed registers do not silently become an exponent or another identifier", () => {
+  for (const before of ["2", "١٫٥", "2.5", "2E-3", "A", "x", "r", "Ans"])
+    assert.equal(registerEntry(before, before.length, before.length, "E"), " E");
+  assert.equal(registerEntry("2+3", 1, 1, "A"), "A");
+  assert.equal(registerEntry("AB", 1, 1, "x"), " x ");
+  assert.equal(registerEntry("A→B", 2, 3, "E"), "E");
+  assert.equal(registerEntry("π", 1, 1, "A"), "A");
+  assert.equal(registerEntry("A", 1, 1, "B"), " B");
+  assert.equal(registerEntry("1", 1, 1, "E+3"), "E+3");
+  assert.equal(mathDocument("2 E+3").left.right.id, "E");
+  assert.equal(mathDocument("-2^2").operand.kind, "power");
+  assert.equal(mathDocument("πA^2").right.base.id, "A");
+});
 
 test("one formula can address any inclusive sequence of the 28 scalar registers", () => {
   assert.equal(ALPHA_REGISTERS.length, 28);
