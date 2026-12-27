@@ -291,6 +291,9 @@ export function renderBook(ctx) {
           h("next", app("modal.settings.afterResult")) + p(c.nextKeys, { settings: mapped.settingsApp }) +
           worked(afterResultExamples, steps => steps.map(math).join(" <br>")) + p(c.correction) +
           h("edit", u.continueWork) + p(c.edit) + p(c.ansChain) + p(c.resources) +
+          h("reuse-answer", app("sci.copyAnswer")) +
+          p(c.reuseValue, { historyTab: app("label.history") }) +
+          p(c.insertValue, { insertResult: app("sci.insertExactResult") }) +
           h("function-values", mapped.functions + " · Y1–Y20") +
           withPicture(p(c.recall) + p(c.point), shoot("function-value", "Y1(10) ≈ 30")) +
           table(u.example + " · Y1 = 3x", [u.input, u.output], [
