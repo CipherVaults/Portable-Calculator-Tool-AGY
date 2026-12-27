@@ -190,6 +190,32 @@ export function initScientificTool({
   const entryNotice = el("div", { id: "sciEntryNotice", attrs: { role: "alert", dir: "auto", hidden: "" } });
   sheet.append(exactDisplay, moreDigits, graphSource, latestAns, entryNotice);
   const content = el("div", { className: "lcd-content" });
+  // Keypad navigation must focus the real field so a second arrow moves on.
+  // Suppress the mobile keyboard only while the deck owns that field. A
+  // direct tap, external key or blur restores its original native behavior.
+  const deckModes = new WeakMap();
+  function restoreFieldMode({ target }) {
+    if (!deckModes.has(target)) return;
+    const mode = deckModes.get(target);
+    deckModes.delete(target);
+    if (mode === null) target.removeAttribute("inputmode");
+    else target.setAttribute("inputmode", mode);
+  }
+  for (const type of ["pointerdown", "keydown", "focusout"])
+    content.addEventListener(type, restoreFieldMode, true);
+  function focusDeckField(node) {
+    if (!node?.isConnected || node.disabled) return;
+    const text = node.matches("input, textarea") && !node.readOnly;
+    if (text && isTouchHandheld() && node.inputMode !== "none") {
+      deckModes.set(node, node.getAttribute("inputmode"));
+      node.inputMode = "none";
+    }
+    node.focus({ preventScroll:true });
+    if (text && node.selectionStart !== null) node.setSelectionRange(0, node.value.length);
+    const bounds = content.getBoundingClientRect(), box = node.getBoundingClientRect();
+    if (box.top < bounds.top) content.scrollTop -= Math.ceil(bounds.top - box.top);
+    else if (box.bottom > bounds.bottom) content.scrollTop += Math.ceil(box.bottom - bounds.bottom);
+  }
   viewport.replaceChildren(content);
   const graph = createInstrumentGraph({
     t,
@@ -327,7 +353,7 @@ export function initScientificTool({
   function dataLab() {
     if (!statLab) {
       statLab = createStatLab({
-        listBook, changeTab, changed: () => session.schedule(), angle: () => angleUnit,
+        listBook, changeTab, focusDeckField, changed: () => session.schedule(), angle: () => angleUnit,
         formatSummary: value => textbookDecimal(value, numberFormat, { ...displayPolicy, normDigits: 10 }),
         refreshBar: () => { if (app === "stat" && tab === "setup") drawChrome(); },
         recordStatResult: (expression, numbers, details, inputs, outcome) => {
@@ -2974,12 +3000,12 @@ export function initScientificTool({
     ev.preventDefault();
     openChoices(ev.target);
   });
-  function changeFocus(key) {
+  function changeFocus(key, from) {
     const nodes = inStatLab() ? Array.from(content.querySelectorAll("input, textarea, select, button, summary"))
       .filter(node => !node.disabled && node.getClientRects().length) : focusableWithin(content);
     if (!nodes.length) return;
-    const idx = nodes.indexOf(document.activeElement);
-    focusWithoutSoftKeyboard(nodes[Math.max(0, Math.min(nodes.length - 1, idx + (key === "up" ? -1 : 1)))]);
+    const idx = nodes.indexOf(from);
+    focusDeckField(nodes[Math.max(0, Math.min(nodes.length - 1, idx + (key === "up" ? -1 : 1)))]);
   }
   // The typeset expression, editable source and spoken version describe
   // one line. Copy it once in the syntax accepted by the calculator.
@@ -3058,6 +3084,7 @@ export function initScientificTool({
     clearArmedUntil = 0;
     if (key !== "on" && lcdScreenStack.at(-1)?.kind === "sleep") return;
     lastDeckInputWasTouch = Boolean(meta?.touch);
+    const beforeKey = document.activeElement;
     blurSoftKeyboardIfNeeded();
     if (browseWorksheet(key)) return;
     if (!["tools", "up", "down", "page-up", "page-down"].includes(key) && !lcdScreenStack.length) lcdRows.release();
@@ -3278,7 +3305,7 @@ export function initScientificTool({
          (app === "matrix" && tab === "parameters")) &&
         (app === "inequality" ? aux : forms).get(app)?.advanceCoefficient(activeField(), key, node => {
           if (node.tagName === "INPUT") lastField = node;
-          focusWithoutSoftKeyboard(node);
+          focusDeckField(node);
         })) return;
     if (inStatLab() && statLab.move(key)) return;
     if (extraApps.has(app) && aux.get(app)?.move?.(key)) return;
@@ -3317,7 +3344,7 @@ export function initScientificTool({
         f.setSelectionRange(pos, pos + (f.value[pos] === "□" ? 1 : 0));
         return;
       }
-      changeFocus(key === "up" || key === "page-up" ? "up" : "down");
+      changeFocus(key === "up" || key === "page-up" ? "up" : "down", beforeKey);
       return;
     }
     const focused = document.activeElement;

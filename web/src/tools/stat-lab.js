@@ -131,7 +131,7 @@ function statBatch(raw, locale) {
   return values;
 }
 
-export function createStatLab({ listBook, changed, changeTab, saveFunction, publishVariable, angle, recordStatResult, refreshBar, formatSummary = String }) {
+export function createStatLab({ listBook, changed, changeTab, focusDeckField, saveFunction, publishVariable, angle, recordStatResult, refreshBar, formatSummary = String }) {
   const defaults = {
     setupStage: "menu",
     summaryKind: "summary",
@@ -1227,7 +1227,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       caption: statCaption(statKinds[c.kind]),
     };
   }
-  async function calculate() {
+  async function calculate(origin = lcd) {
     const task = ++generation;
     message = "";
     error = false;
@@ -1341,6 +1341,16 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
         refresh();
         if (tab === "lists") focusCell(true);
         if (tab === "setup" && lcd) lcd.scrollTop = 0;
+        // The refreshed form has replaced the rejected input. Keep a
+        // correction on that field, even when σ is the first editable value.
+        if (tab === "intervals") {
+          const level = origin?.querySelector('[data-stat-field="level"][aria-invalid]');
+          if (level && origin === lcd && focusDeckField) focusDeckField(level);
+          else if (level) {
+            level.focus({ preventScroll:true });
+            level.select();
+          }
+        }
       }
     }
   }
@@ -1786,7 +1796,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       root.append(notice);
     }
     if (tab !== "lists" && tab !== "setup") {
-      nodes.push(listButton("run", t("action.calculate"), calculate));
+      nodes.push(listButton("run", t("action.calculate"), () => calculate(companion ? pane : lcd)));
       if (result) root.append(group(t("lcd.parameters"), ...nodes));
       else root.append(...nodes);
     } else root.append(...nodes);
