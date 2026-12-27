@@ -451,7 +451,9 @@ export function initScientificTool({
       calculator: {
         expression: expression.value,
         ...normalOrderTag(expression.value),
-        ...(worksheetRows[index] ? { correction: { index, source: worksheetRows[index].source } } : {}),
+        ...(worksheetRows[index] ? { correction: {
+          index, source: worksheetRows[index].source, ...(inlineCorrection ? { inline: true } : {}),
+        } } : {}),
         start: expression.selectionStart || 0,
         end: expression.selectionEnd || 0,
         ans,
@@ -2249,6 +2251,11 @@ export function initScientificTool({
         refreshWorksheet();
         return;
       }
+      if (app === "calculate" && tab === "worksheet" && inlineCorrection && editingRow !== null &&
+          !waitingForAnswer()) {
+        clearWorksheetEntry(true);
+        return;
+      }
       if (app === "graph" && graph.traceBack()) return;
       if (inStatLab() && statLab.back()) return;
       if (aux.get(app)?.back?.()) return;
@@ -3172,6 +3179,27 @@ export function initScientificTool({
   // Only a second consecutive AC can clear it. TOOLS also offers confirmation.
   let clearArmedUntil = 0;
 
+  function clearWorksheetEntry(cancel = false) {
+    // On the LCD the user is replacing an existing row. Clearing its text
+    // must not silently move the next EXE to the end of the worksheet.
+    // Back or a second AC in the empty slot cancels without committing.
+    // History's separate editor keeps AC as its one-step cancel.
+    const inRow = inlineCorrection && editingRow !== null;
+    if (!inRow || cancel || !expression.value || waitingForAnswer()) {
+      inlineCorrection = false;
+      editingRow = null;
+    }
+    wrapNext = false;
+    expression.value = "";
+    expression.dispatchEvent(new Event("input", { bubbles: true }));
+    canonical = "0";
+    exact = null;
+    refreshTitle();
+    paintValue();
+    // Cancelling a row must never arm a clear of the entire worksheet.
+    if (!inRow && worksheetRows.length) clearArmedUntil = performance.now() + 2000;
+  }
+
   // Ordinary editing only. SHIFT+DEL is INS, ALPHA has its own keys, and menus, dialogs,
   // result lists, a list cell or a pending EXE get one action per press.
   function eraseTarget() {
@@ -3498,20 +3526,13 @@ export function initScientificTool({
       if (f === expression) {
         if (repeatClear && !f.value && !f.selectionStart && editingRow === null && worksheetRows.length && !awaitingResult)
           return discardRows(true);
-        inlineCorrection = false;
-        editingRow = null;
-        refreshTitle();
+        clearWorksheetEntry();
+        return;
       }
       wrapNext = false;
       if (f) {
         f.value = "";
         f.dispatchEvent(new Event("input", { bubbles: true }));
-      }
-      if (f === expression) {
-        canonical = "0";
-        exact = null;
-        paintValue();
-        if (worksheetRows.length) clearArmedUntil = performance.now() + 2000;
       }
       return;
     }
@@ -4190,7 +4211,7 @@ export function initScientificTool({
     // of the worksheet. Match the actual result as well as its source.
     const original = evaluated && worksheetRows.slice().reverse().find(row =>
       row.source === expression.value && row.value === canonical && (row.special || "") === worksheetText);
-    inlineCorrection = false;
+    inlineCorrection = editingRow !== null && target?.inline === true;
     displayedRow = evaluated ? worksheetRows[editIndex()] || original || null : null;
     showResultNotes(original?.capsule ?? (evaluated && normalSignature(expression.value)
       ? { warnings: [normalTailLimit] } : null));

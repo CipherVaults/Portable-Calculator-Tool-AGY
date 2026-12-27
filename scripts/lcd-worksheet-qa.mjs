@@ -626,6 +626,62 @@ async function runCase(browser, server, task, options = {}) {
   }
 }
 
+async function replaceInline({ page, tap, expr, sheet, committed, expectSelected, state }) {
+  await tap("2", "exe");
+  await committed(1, "2");
+  await tap("times", "3", "exe");
+  await committed(2, "Ans*3");
+  await tap("plus", "1", "exe");
+  const original = await committed(3, "Ans+1");
+  const selectFirst = async () => {
+    await tap("up", "up", "up", "up", "up", "up");
+    await expectSelected(1, "source");
+    await tap("left");
+    assert.equal(await expr.inputValue(), "2");
+  };
+  async function verifyDraft(value, editing) {
+    await page.waitForFunction(([text, active]) => {
+      const d = JSON.parse(localStorage.getItem("pcalc:instrument:main")).document;
+      return document.documentElement.dataset.sessionState === "saved" && d.calculator.expression === text &&
+        (active ? d.calculator.correction?.index === 0 : !d.calculator.correction);
+    }, [value, editing]);
+    const latest = await state();
+    assert.deepEqual(latest.worksheet, original.worksheet);
+    assert.equal(latest.calculator.ans, "7");
+    assert.equal(await expr.inputValue(), value);
+  }
+  await selectFirst();
+  await tap("ac", "ac");
+  await verifyDraft("", false);
+  await tap("ac");
+  await verifyDraft("", false);
+  await selectFirst();
+  await tap("ac", "8", "back");
+  await verifyDraft("", false);
+  await selectFirst();
+  await tap("ac");
+  await verifyDraft("", true);
+  await page.reload();
+  await page.locator("html[data-engine-ready=true]").waitFor({ state: "attached" });
+  await verifyDraft("", true);
+  assert.equal((await state()).calculator.correction.inline, true);
+  await tap("5", "exe");
+  await page.waitForFunction(() => {
+    const d = JSON.parse(localStorage.getItem("pcalc:instrument:main")).document;
+    return document.documentElement.dataset.sessionState === "saved" && d.calculator.ans === "16";
+  });
+  const after = await state();
+  assert.deepEqual(after.worksheet.map(r => r.value), ["5", "15", "16"]);
+  assert.equal(after.calculator.expression, "Ans+1");
+  assert.equal(after.calculator.correction, undefined);
+  await checkSheet(sheet, [1, 2, 3]);
+}
+
+export async function verifyInlineReplacement(browser, server) {
+  await runCase(browser, server, replaceInline);
+  await runCase(browser, server, replaceInline, { phone: true, edit: true, lang: "ar", theme: "retro" });
+}
+
 export async function verifyAlphaRegisterKeys(browser, server) {
   await runCase(browser, server, alphaRegisterKeys, { phone: true });
 }
@@ -637,6 +693,7 @@ export async function verifyLcdWorksheet(browser, server) {
       () => runCase(browser, server, task, { phone: true, edit: true }),
     ]),
     () => verifyAlphaRegisterKeys(browser, server),
+    () => verifyInlineReplacement(browser, server),
     () => runCase(browser, server, ansAndEngineering, { phone: true }),
     () => runCase(browser, server, formatAndPrecision),
     () => runCase(browser, server, deleteRows),
