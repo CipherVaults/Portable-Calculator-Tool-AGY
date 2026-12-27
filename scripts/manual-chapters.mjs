@@ -7,12 +7,23 @@ import {
 import { LCD_APPS, LCD_NAMES, LCD_TABS, LCD_TAB_NAMES, LCD_OPTION_KEYS, conicTemplates } from "../web/src/tools/instrument-directory.js";
 import { SCIENTIFIC_CATALOG, CATALOG_SYMBOLS } from "../web/src/tools/catalog-history.js";
 import { DISTRIBUTION_NAMES } from "../web/src/tools/distribution-data.js";
+import { DISTRIBUTION_FUNCTIONS } from "../web/src/tools/distribution-functions.js";
 import { standards, thresholds, strd, checks, books } from "./manual-reference.mjs";
 import { operationTable, errorRows, sheetExamples, conicExamples, financeRows } from "./manual-operations.mjs";
 import { figure, pictures } from "./manual-figures.mjs";
 import { getLocaleMeta } from "../web/src/i18n.js";
 
 assert.equal(new Set(chapterOrder).size, chapterOrder.length);
+
+// What each distribution function returns, from the rules it runs on.
+const wholeOutcomes = new Set(["binomial", "poisson", "geometric", "hypergeometric"]);
+const distributionMeaning = ({ family, asks }) => ({
+  density: [wholeOutcomes.has(family) ? "P(X = x)" : "f(x)"],
+  interval: ["P(Lower ≤ X ≤ Upper)"],
+  inverse: ["min k: P(X ≤ k) ≥ p"],
+  inverseSurvival: ["P(X ≥ x) = p"],
+  tail: ["L: P(X ≤ x) = p", "C: P(x₁ ≤ X ≤ x₂) = p", "R: P(X ≥ x) = p"],
+})[asks];
 assert.deepEqual(Object.keys(conicExamples), Object.keys(conicTemplates));
 assert.deepEqual(Object.keys(homeGuide), LCD_APPS.map(([id]) => id), "Every HOME entry needs a chapter");
 assert.deepEqual(Object.keys(functionExamples), SCIENTIFIC_CATALOG.flatMap(([, group]) => group),
@@ -620,7 +631,11 @@ export function renderBook(ctx) {
             [math("normalPdf(40,0,1)"), math("≈ " + n("1.46327") + " × 10⁻³⁴⁸")],
             [math("binomialPmf(2000,0,0.5)"), math("≈ " + n("8.70981") + " × 10⁻⁶⁰³")],
             [math("Ans*10^603"), math("≈ " + n("8.70981"))],
-          ]) + appendices();
+          ]) +
+          h("calls", c.callsTitle) + p(c.callsIntro, { distribution: app("sci.distribution") }) +
+          table(app("sci.distribution"), [u.input, u.output], Object.values(DISTRIBUTION_FUNCTIONS).map(rule =>
+            [math(rule.use), distributionMeaning(rule).map(math).join("<br>")])) +
+          p(c.callsTail) + p(c.callsNear) + p(c.callsLists) + p(c.callsRefuse) + p(c.callsLimits) + appendices();
         break;
       }
       case "probability":
