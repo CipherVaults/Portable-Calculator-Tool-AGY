@@ -224,3 +224,16 @@ export function vectorExactAnswer(answer, { vectorExact: exact, value }, decimal
     ]),
   };
 }
+
+/** The text of a screen for copying. A drawn fraction would come out as two
+ * lines, so an exact form is read as it is spoken, such as 3π/4. */
+export function vectorScreenText(screen) {
+  const drawn = [...screen.querySelectorAll(".vector-exact")].map(form => {
+    const line = el("div", { text: form.getAttribute("aria-label") });
+    form.replaceWith(line);
+    return [form, line];
+  });
+  const text = screen.innerText;
+  for (const [form, line] of drawn) line.replaceWith(form);
+  return text;
+}

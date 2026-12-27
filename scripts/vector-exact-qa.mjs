@@ -219,6 +219,26 @@ export const vectorExactCases = {
     await s.press("exe");
     assert.equal((await s.answer()).exact, "√10");
   },
+  // The screen copy, SHIFT and ×10ˣ, keeps a fraction on one line.
+  async copied(open) {
+    const s = await open({ unit: "RAD" });
+    await s.page.evaluate(() => {
+      window.copied = [];
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async text => window.copied.push(text) } });
+    });
+    const copy = async (...problem) => {
+      await s.solve(...problem);
+      const drawn = await s.lcd.innerHTML();
+      await s.press("shift exp10");
+      await s.page.waitForFunction(() => window.copied.length);
+      assert.equal(await s.lcd.innerHTML(), drawn);
+      return (await s.page.evaluate(() => window.copied.splice(0))).join("").split("\n").filter(Boolean);
+    };
+    const angle = await copy("angle", ["1", "0"], ["-1", "1"]);
+    assert.equal(angle[0], "3π/4");
+    assert.match(angle[1], /^2\.35619/);
+    assert.equal((await copy("unit", ["5", "5"]))[0], "[√2/2, √2/2]");
+  },
   async reload(open) {
     const s = await open();
     await s.solve("unit", ["5", "5"]);

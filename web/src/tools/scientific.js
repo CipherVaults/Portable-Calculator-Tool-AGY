@@ -23,6 +23,7 @@ import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides,
 import { createStatLists } from "./stat-lists.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
+import { vectorScreenText } from "./vector-exact.js";
 import { functionOptions, graphInputs, graphSourceLabel, hasFunctionVariable, recallPoints, savedFunctionGraph } from "./function-recall.js";
 import { renderWorksheet } from "./worksheet-view.js";
 import { mixedTemplate, textbookResult, textbookDecimal, textbookMixed } from "./textbook.js";
@@ -2394,7 +2395,7 @@ export function initScientificTool({
       ].filter(Boolean).join("\n");
     } else {
       // A menu covers the previous worksheet. Never copy through it.
-      text = byId("sciScreenText")?.value ?? (overlay || content).innerText;
+      text = byId("sciScreenText")?.value ?? vectorScreenText(overlay || content);
     }
     snapshot = text.length <= 4096 ? text : text.slice(0, 4095).replace(/[\uD800-\uDBFF]$/, "") + "…";
     // Pasting the screen's consecutive lines into one field could join
