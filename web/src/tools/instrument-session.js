@@ -222,6 +222,39 @@ export function isInstrumentSessionDocument(s) {
   );
 }
 
+// A backup contains a bare document. The local limit covers the entire
+// compact UTF-8 envelope, including the destination's next revision.
+export function planInstrumentSession(doc, revision = 1) {
+  const invalid = { ok: false, code: "invalid_scientific_session", part: "session",
+    message: "Scientific session payload is invalid." };
+  if (!Number.isSafeInteger(revision) || revision < 1) return invalid;
+  try {
+    if (!isInstrumentSessionDocument(doc)) return invalid;
+    const raw = JSON.stringify({ version: 1, revision, document: doc });
+    const bytes = new TextEncoder().encode(raw).byteLength;
+    if (bytes > INSTRUMENT_SESSION_LIMIT) {
+      return { ok: false, code: "session_too_large", part: "session", bytes,
+        message: "Scientific session exceeds the 1 MiB local storage limit." };
+    }
+    return { ok: true, raw, bytes };
+  } catch {
+    // A text file can parse but still be too deeply nested to serialize.
+    return invalid;
+  }
+}
+
+// Session, list, figure and memory envelopes are independently versioned.
+// A matching session version says nothing about a companion document.
+export function newerLocalVersion(raw) {
+  if (raw === null) return null;
+  try {
+    const version = JSON.parse(raw)?.version;
+    return typeof version === "number" && version > 1 ? version : null;
+  } catch {
+    return null;
+  }
+}
+
 export function openInstrumentSession(surface, { storageOverride = null } = {}) {
   const named = /^pcalc-mini-([1-9]\d?)$/.exec(typeof window !== "undefined" ? window.name || "" : "");
   const slotParam =
@@ -250,6 +283,7 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
       reason: persistReason,
       bytes: lastBytes,
       limit: INSTRUMENT_SESSION_LIMIT,
+      nextRevision: revision + 1,
       readOnly,
       key,
       updatedAt: lastUpdatedAt,
@@ -339,21 +373,24 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
       setPersistState("unsaved", "capture_failed");
       return false;
     }
-    if (!isInstrumentSessionDocument(doc)) {
+    let serialized;
+    try {
+      serialized = JSON.stringify(doc);
+    } catch {
       setPersistState("unsaved", "invalid_document");
       return false;
     }
-    const serialized = JSON.stringify(doc);
     if (serialized === previous) {
       setPersistState("saved", null);
       return true;
     }
-    const next = JSON.stringify({ version: 1, revision: revision + 1, document: doc });
-    const byteLen = new TextEncoder().encode(next).byteLength;
-    if (next.length > INSTRUMENT_SESSION_LIMIT || byteLen > INSTRUMENT_SESSION_LIMIT) {
-      setPersistState("quota-error", "oversize", byteLen);
+    const plan = planInstrumentSession(doc, revision + 1);
+    if (!plan.ok) {
+      if (plan.code === "session_too_large") setPersistState("quota-error", "oversize", plan.bytes);
+      else setPersistState("unsaved", "invalid_document");
       return false;
     }
+    const { raw: next, bytes: byteLen } = plan;
     try {
       // Another live window can acquire the same storage namespace during
       // reload or restore. Its newer document wins over our stale generation.
@@ -376,6 +413,20 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
       setPersistState("quota-error", reason, byteLen);
       return false;
     }
+  }
+
+  function listChanges(files) {
+    const changes = [];
+    for (let i = 1; i <= 6; i++) {
+      const file = files?.[i];
+      if (file === undefined) continue;
+      const name = key + ":lists:" + i;
+      const before = storage.getItem(name);
+      if (newerLocalVersion(before) !== null) throw Error();
+      const after = file === null ? null : JSON.stringify(file);
+      if (after !== before) changes.push({ name, before, after });
+    }
+    return changes;
   }
 
   const api = {
@@ -479,29 +530,51 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
     protectsNewerData() {
       return readOnly && (persistReason === "newer_schema" || persistState === "conflict");
     },
-    importAllListFiles(listFiles) {
-      if (!storage || !listFiles || typeof listFiles !== "object") return true;
-      if (api.protectsNewerData()) return false;
+    // A second window can replace the envelope after this one opened, even
+    // if this window has nothing to autosave. Check again at the write.
+    canImport() {
+      if (!storage || api.protectsNewerData()) return false;
       try {
-        for (let i = 1; i <= 6; i++) {
-          const k = key + ":lists:" + i;
-          const fileDoc = listFiles[String(i)];
-          if (fileDoc === undefined) continue;
-          if (fileDoc === null) storage.removeItem(k);
-          else storage.setItem(k, JSON.stringify(fileDoc));
+        if (storage.getItem(key) === raw) return true;
+      } catch {
+        return false;
+      }
+      readOnly = true;
+      setPersistState("conflict", "generation_conflict");
+      return false;
+    },
+    importAllListFiles(listFiles) {
+      if (!listFiles || typeof listFiles !== "object" || !Object.keys(listFiles).length) return true;
+      return api.importProject({ statListFiles: listFiles });
+    },
+    importProject({ scientificSession, statListFiles } = {}) {
+      if (scientificSession == null && !Object.keys(statListFiles ?? {}).length) return true;
+      if (scientificSession != null && !planInstrumentSession(scientificSession, revision + 1).ok) return false;
+      if (!api.canImport()) return false;
+      const put = (name, value) => value === null ? storage.removeItem(name) : storage.setItem(name, value);
+      const written = [];
+      try {
+        // Read every affected value before writing. Refuse a late change to
+        // any slot and keep a record only of the writes that completed.
+        for (const change of listChanges(statListFiles)) {
+          const { name, before, after } = change;
+          if (storage.getItem(name) !== before) throw Error();
+          put(name, after);
+          written.push(change);
         }
+        if (scientificSession == null ? !api.canImport() : !api.replaceDocument(scientificSession)) throw Error();
         return true;
       } catch {
+        for (const { name, before, after } of written.reverse()) {
+          try {
+            if (storage.getItem(name) === after) put(name, before);
+          } catch { /* Keep restoring other slots. The outer import also has its recovery record. */ }
+        }
         return false;
       }
     },
     importForReload(parts) {
-      if (!storage || readOnly || storage.getItem(key) !== raw) return false;
-      const oldLists = api.snapshotRawListFiles();
-      if (!api.importAllListFiles(parts.statListFiles) || !api.replaceDocument(parts.scientificSession)) {
-        api.restoreRawListFiles(oldLists);
-        return false;
-      }
+      if (readOnly || !parts?.scientificSession || !api.importProject(parts)) return false;
       // The replacement owns this generation. Keep pagehide and pending
       // debounce callbacks from writing the departing instrument over it.
       clearTimeout(timer);
@@ -509,13 +582,13 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
       return true;
     },
     replaceDocument(doc) {
-      if (!storage || !isInstrumentSessionDocument(doc) || api.protectsNewerData()) return false;
-      const next = JSON.stringify({ version: 1, revision: revision + 1, document: doc });
-      const byteLen = new TextEncoder().encode(next).byteLength;
-      if (next.length > INSTRUMENT_SESSION_LIMIT || byteLen > INSTRUMENT_SESSION_LIMIT) {
-        setPersistState("quota-error", "oversize", byteLen);
+      if (!api.canImport()) return false;
+      const plan = planInstrumentSession(doc, revision + 1);
+      if (!plan.ok) {
+        if (plan.code === "session_too_large") setPersistState("quota-error", "oversize", plan.bytes);
         return false;
       }
+      const { raw: next, bytes: byteLen } = plan;
       try {
         storage.setItem(key, next);
         revision++;
@@ -532,16 +605,12 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
     snapshotRawEnvelope() {
       return raw;
     },
-    restoreRawEnvelope(prevRaw) {
-      if (!storage) return false;
+    // After an undone import, continue from the envelope that is stored again.
+    // Any other value belongs to another window and still counts as a conflict.
+    envelopeRestored(prevRaw) {
       try {
-        if (prevRaw === null || prevRaw === undefined) storage.removeItem(key);
-        else storage.setItem(key, prevRaw);
-        raw = prevRaw ?? null;
-        return true;
-      } catch {
-        return false;
-      }
+        if (storage?.getItem(key) === prevRaw) raw = prevRaw;
+      } catch { /* The next save reports it. */ }
     },
     attach(read, element) {
       // A save can already be queued when composition starts. Freeze the

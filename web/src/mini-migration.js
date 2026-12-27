@@ -2,7 +2,7 @@ import { byId, el } from "./dom.js";
 import { t } from "./i18n.js";
 import { readLegacyMiniDocs } from "./storage.js";
 import { validateStatListFilesPart } from "./storage-core.js";
-import { INSTRUMENT_SESSION_LIMIT, isInstrumentSessionDocument } from "./tools/instrument-session.js";
+import { INSTRUMENT_SESSION_LIMIT, isInstrumentSessionDocument, planInstrumentSession } from "./tools/instrument-session.js";
 
 // Earlier pop-outs shared the normal IndexedDB for settings and history.
 // Only their instrument envelopes and companion list files had a private key.
@@ -71,6 +71,11 @@ export async function offerMiniMigration(instrument, showScientific) {
                 (Object.keys(active).length && !miniImportParts(activeKey, active))) throw Error();
           } catch {
             status.textContent = t("platform.miniConflict"); return;
+          }
+          const plan = planInstrumentSession(parts.scientificSession, instrument.getPersistState().nextRevision);
+          if (!plan.ok) {
+            status.textContent = t(plan.code === "session_too_large" ? "import.sessionLimit" : "platform.miniConflict");
+            return;
           }
           if (!window.confirm(t("platform.miniConfirm"))) return;
           let latest;

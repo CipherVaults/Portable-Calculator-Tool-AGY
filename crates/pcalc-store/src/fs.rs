@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+pub(crate) static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Distinguishes missing files from oversized files and other unreadable errors.
 #[derive(Debug)]
@@ -98,9 +98,7 @@ pub fn write_atomic_private(path: &Path, data: &[u8]) -> Result<(), String> {
     }
 
     let pid = std::process::id();
-    let seq = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
     let stem = path.file_name().and_then(|n| n.to_str()).unwrap_or("data");
-    let tmp_path = parent.join(format!("{stem}.{pid}.{seq}.tmp"));
 
     let mut opts = OpenOptions::new();
     opts.write(true).create_new(true);
@@ -110,9 +108,20 @@ pub fn write_atomic_private(path: &Path, data: &[u8]) -> Result<(), String> {
         opts.mode(0o600);
     }
 
-    let mut file = opts
-        .open(&tmp_path)
-        .map_err(|err| format!("failed to create temporary file: {err}"))?;
+    // A killed save leaves its temporary file behind, and a later process can get
+    // the same id. That name is then taken, so move on to the next one.
+    let mut attempts = 0;
+    let (mut file, tmp_path) = loop {
+        let seq = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let tmp_path = parent.join(format!("{stem}.{pid}.{seq}.tmp"));
+        match opts.open(&tmp_path) {
+            Ok(file) => break (file, tmp_path),
+            Err(err) if err.kind() == io::ErrorKind::AlreadyExists && attempts < 100 => {
+                attempts += 1;
+            }
+            Err(err) => return Err(format!("failed to create temporary file: {err}")),
+        }
+    };
 
     let write_res = (|| -> Result<(), String> {
         file.write_all(data)
@@ -132,7 +141,39 @@ pub fn write_atomic_private(path: &Path, data: &[u8]) -> Result<(), String> {
         let _ = std::fs::remove_file(&tmp_path);
         return Err(format!("failed to commit file: {err}"));
     }
+    // The rename itself must reach the disk too. Without this a power cut can
+    // bring the old file back after the app reported the new one saved.
+    #[cfg(unix)]
+    let _ = File::open(parent).and_then(|dir| dir.sync_all());
     Ok(())
+}
+
+/// Removes temporary files that killed saves of `path` left behind.
+/// The caller must hold the lock that every writer of `path` takes.
+pub(crate) fn remove_leftover_temps(path: &Path) {
+    let (Some(parent), Some(name)) = (path.parent(), path.file_name().and_then(|n| n.to_str()))
+    else {
+        return;
+    };
+    let Ok(entries) = std::fs::read_dir(parent) else {
+        return;
+    };
+    let number = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    for entry in entries.filter_map(Result::ok) {
+        let file_name = entry.file_name();
+        let leftover = file_name
+            .to_str()
+            .and_then(|f| {
+                f.strip_prefix(name)?
+                    .strip_prefix('.')?
+                    .strip_suffix(".tmp")
+            })
+            .and_then(|ids| ids.split_once('.'))
+            .is_some_and(|(pid, seq)| number(pid) && number(seq));
+        if leftover && entry.file_type().is_ok_and(|kind| kind.is_file()) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
 }
 
 /// Acquires an exclusive cross-process OS lock on `lock_path`.

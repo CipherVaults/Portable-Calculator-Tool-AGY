@@ -18,6 +18,7 @@ import { connectDesktop } from "./desktop-session.js";
 import { byId, copyToClipboard, downloadTextFile, el, installCompositionHandling, percentageText, trapTabKey } from "./dom.js";
 import { platformCapabilities, observePlatform, unsupportedPlatform } from "./platform-capabilities.js";
 import { offerMiniMigration } from "./mini-migration.js";
+import { planInstrumentSession } from "./tools/instrument-session.js";
 import { fitMiniTabs, fitScientificMini, isFittedScientificMini } from "./mini-windows.js";
 import {
   LOCALE_META,
@@ -35,6 +36,7 @@ import {
 } from "./i18n.js";
 import { applyTheme, initThemeSystem, normalizeThemePreference, onThemeChange } from "./theme.js";
 import { initSpecimenView } from "./specimen.js";
+import { ImportRefusal, importFailedText, importRefusedText } from "./import-reasons.js";
 import {
   MAX_BUNDLE_IMPORT_BYTES,
   MAX_COUNTDOWNS,
@@ -42,7 +44,9 @@ import {
   MAX_HISTORY_UNPROTECTED,
   buildExportBundle,
   buildHistoryCsv,
+  gaveNoVerdict,
   isProtectedEntry,
+  normalizeRetentionDays,
   preflightExportBundle,
   pruneHistoryByRetention,
   validateImportBundle,
@@ -53,30 +57,37 @@ import {
   DEFAULT_SETTINGS,
   DEFAULT_STATE,
   clearCorruptDoc,
-  deleteHistoryEntriesBatch,
-  deleteHistoryEntry,
-  deleteNote,
+  deleteHistoryRowsChecked,
+  restoreDeletedHistory,
   exportGeometryFigures,
   getAllStoreStatuses,
   getLastHistoryError,
   getStoreStatus,
+  importNeedsUndo,
+  importCountdowns,
   importGeometryFigures,
   initializePortableSettings,
   loadAllNotesMap,
+  projectLocalValues,
+  readStoredCountdowns,
+  readStoredSettings,
+  recoverInterruptedImport,
+  runImport,
   loadDoc,
   loadHistoryEntries,
   loadMemoryBank,
   loadNote,
   patchHistoryEntry,
+  pruneExpiredHistoryEntries,
   putHistoryEntriesBatch,
   putHistoryEntry,
   readChangedHistory,
-  restoreRawGeometryFigures,
+  readHistoryIds,
   saveDoc,
   saveMemoryBank,
   saveSettings,
   saveNote,
-  snapshotRawGeometryFigures,
+  saveNotes,
 } from "./storage.js";
 import { getMarkMeta } from "./marks.js";
 import { createShortcutRegistry, isEditableTarget } from "./shortcuts.js";
@@ -753,6 +764,7 @@ async function boot() {
   }
 
   opening?.advance(4);
+  const importRecovery = await recoverInterruptedImport();
   let [settings, state, countdownsDoc, histLoad] = await Promise.all([
     initializePortableSettings(readContrastMirror()),
     loadDoc("state", DEFAULT_STATE),
@@ -829,11 +841,25 @@ async function boot() {
   }
 
   // Apply retention policy on boot (only unprotected entries; never if read-only)
-  if (!getStoreStatus("history").readOnly && settings.historyRetentionDays) {
-    const pruned = pruneHistoryByRetention(historyEntries, settings.historyRetentionDays);
+  // Not while an unfinished import still waits to be undone, here or in another
+  // window. The period stored now can be the shorter one of that import.
+  // Only a period that Settings offers prunes; any other stored value keeps history ("Forever").
+  const retentionDays = normalizeRetentionDays(settings.historyRetentionDays);
+  // The rows deleted here. Other windows are told once the sync channel below is open.
+  let cleanedAtStartup = [];
+  if (!getStoreStatus("history").readOnly && retentionDays && importRecovery !== "busy" && importRecovery !== "pending" && importRecovery !== "unknown") {
+    const pruned = pruneHistoryByRetention(historyEntries, retentionDays);
     if (pruned.prunedIds.length > 0) {
-      historyEntries = pruned.kept;
-      await deleteHistoryEntriesBatch(pruned.prunedIds);
+      // Another window may keep, change or remove one of these rows first. Delete only rows
+      // that still qualify when the write commits, then show what storage holds.
+      const { deletedIds } = await pruneExpiredHistoryEntries(pruned.prunedIds, retentionDays);
+      cleanedAtStartup = deletedIds;
+      const reloaded = await loadHistoryEntries().catch(() => null);
+      const removed = new Set(deletedIds);
+      // A failed read must not empty the list: keep the rows read before, less those removed.
+      historyEntries = !reloaded || reloaded.status.status === "unreadable"
+        ? historyEntries.filter((row) => !removed.has(row.id))
+        : reloaded.entries;
     }
   }
 
@@ -859,7 +885,9 @@ async function boot() {
     }
     renderHistory(true);
   }
-  async function refreshHistory(ids) {
+  // removedIds: rows this window has just deleted, which stay out of the list even when the
+  // read fails (as after the clean-up at start-up).
+  async function refreshHistory(ids, removedIds = []) {
     if (ids && !window.__TAURI__ && !getStoreStatus("history").readOnly) {
       try {
         mergeChangedRows(ids, await readChangedHistory(ids));
@@ -868,12 +896,66 @@ async function boot() {
         // Recheck store status with the normal load path after a failed read.
       }
     }
+    const wasReadOnly = getStoreStatus("history").readOnly;
     const reloaded = await loadHistoryEntries();
+    // Redraw the banner also when a read succeeds again, so that it stops saying otherwise.
+    if (reloaded.status.readOnly || wasReadOnly) renderStoreSafetyBanner();
+    // One failed read must not empty the list, or a backup made from it.
+    if (reloaded.status.status === "unreadable" && historyEntries.length > 0) {
+      if (removedIds?.length > 0) {
+        const removed = new Set(removedIds);
+        historyEntries = historyEntries.filter((row) => !removed.has(row.id));
+        renderHistory();
+      }
+      return;
+    }
     historyEntries = reloaded.entries;
     renderHistory();
   }
-  function reloadSharedHistory(ids) {
-    historyRefresh = historyRefresh.then(() => refreshHistory(ids), () => refreshHistory(ids));
+  function reloadSharedHistory(ids, removedIds = []) {
+    historyRefresh = historyRefresh.then(() => refreshHistory(ids, removedIds), () => refreshHistory(ids, removedIds));
+    return historyRefresh;
+  }
+  // Read History again before deleting from it by hand. A failed read deletes nothing and says so.
+  async function freshHistoryList() {
+    await reloadSharedHistory();
+    if (!getStoreStatus("history").readOnly) return true;
+    showImportStatus(t("store.historyWriteFailed"), true);
+    return false;
+  }
+  // A delete by hand that wrote nothing: a note that cannot be read says so; then show storage.
+  function deleteRefused(unconfirmedRows = [], kind = "delete") {
+    // The save's answer was lost and History couldn't be read back: the rows may be gone. Offer
+    // Undo for them (it puts back only what a finished read shows missing); no count, no notice
+    // to other windows.
+    if (unconfirmedRows?.length) {
+      showImportStatus(t("store.historyWriteFailed"), true);
+      showUndoToast({ kind, entries: unconfirmedRows, notes: [], label: t("store.historyWriteFailed") });
+      return reloadSharedHistory();
+    }
+    if (getLastHistoryError() === "note_read_only") showImportStatus(t("note.errorReadOnly"), true);
+    // A save whose answer was lost and could not be read back: say that it may not have worked.
+    else if (getLastHistoryError() === "unconfirmed") showImportStatus(t("store.historyWriteFailed"), true);
+    return reloadSharedHistory();
+  }
+  // A browser window can miss a change message: it has no BroadcastChannel, or its tab was
+  // frozen. When it is shown or focused again, compare the stored row ids with the list (a read
+  // of the keys only) and read everything again only if they differ or the last read failed.
+  async function checkStoredHistory() {
+    const status = getStoreStatus("history");
+    if (status.status === "unreadable") return refreshHistory();
+    if (status.readOnly) return;
+    let storedIds;
+    try {
+      storedIds = await readHistoryIds();
+    } catch {
+      return refreshHistory();
+    }
+    const shown = new Set(historyEntries.map((row) => row.id));
+    if (storedIds.length !== historyEntries.length || storedIds.some((id) => !shown.has(id))) await refreshHistory();
+  }
+  function catchUpHistory() {
+    historyRefresh = historyRefresh.then(checkStoredHistory, checkStoredHistory);
     return historyRefresh;
   }
   if (typeof BroadcastChannel === "function") {
@@ -910,12 +992,22 @@ async function boot() {
       // ignore
     }
   }
+  // The clean-up at start-up ran before the channel was open.
+  if (cleanedAtStartup.length > 0) notifyHistorySync(cleanedAtStartup);
 
   // Reload on focus as well, including if the other desktop window closed before broadcasting.
   if (window.__TAURI__) {
     window.addEventListener("focus", async () => {
       await reloadSharedHistory();
     });
+  }
+  // A browser window catches up when it is shown or focused again (see checkStoredHistory).
+  if (!window.__TAURI__) {
+    const catchUpWhenShown = () => {
+      if (document.visibilityState !== "hidden") catchUpHistory();
+    };
+    window.addEventListener("focus", catchUpWhenShown);
+    document.addEventListener("visibilitychange", catchUpWhenShown);
   }
 
   // Always-visible precision terminal App Footer
@@ -932,10 +1024,11 @@ async function boot() {
 
   // Store safety banner (read-only-on-doubt / newer schema / corrupt recovery)
   const storeBanner = byId("storeSafetyBanner");
+  let importNotice = { undone: "import.interrupted", pending: "import.undoPending", unknown: "import.storageUnavailable" }[importRecovery];
   function renderStoreSafetyBanner() {
     if (!storeBanner) return;
     const issues = getAllStoreStatuses().filter((s) => s.readOnly);
-    if (issues.length === 0) {
+    if (issues.length === 0 && !importNotice) {
       storeBanner.classList.add("hidden");
       storeBanner.replaceChildren();
       return;
@@ -944,7 +1037,9 @@ async function boot() {
       const text =
         st.status === "newer"
           ? t("store.newerNotice", { name: st.name, version: String(st.schemaVersion || "?") })
-          : t("store.corruptNotice", { name: st.name, backup: st.backup || "backup" });
+          : st.backup
+            ? t("store.corruptNotice", { name: st.name, backup: st.backup })
+            : t("store.unreadableNotice", { name: st.name });
       const rowChildren = [el("span", { className: "store-banner-text", text })];
       if (st.status === "corrupt") {
         const freshBtn = el("button", {
@@ -956,8 +1051,7 @@ async function boot() {
           const res = await clearCorruptDoc(st.name);
           if (res.ok) {
             if (st.name === "history") {
-              historyEntries = [];
-              renderHistory();
+              await reloadSharedHistory();
             } else if (st.name === "countdowns") {
               countdownsDoc = structuredClone(DEFAULT_COUNTDOWNS);
               dateTool.onCountdownsReplaced();
@@ -969,6 +1063,16 @@ async function boot() {
       }
       return el("div", { className: "store-banner-row" }, rowChildren);
     });
+    if (importNotice) {
+      const closeBtn = el("button", { type: "button", className: "calc-btn", text: t("window.close") });
+      closeBtn.addEventListener("click", () => {
+        importNotice = null;
+        renderStoreSafetyBanner();
+      });
+      items.unshift(el("div", { className: "store-banner-row" }, [
+        el("span", { className: "store-banner-text", text: t(importNotice) }), closeBtn,
+      ]));
+    }
     storeBanner.replaceChildren(...items);
     storeBanner.classList.remove("hidden");
   }
@@ -1002,18 +1106,25 @@ async function boot() {
     if (!pendingUndo) return false;
     const snap = pendingUndo;
     hideUndoToast();
-    if (getStoreStatus("history").readOnly) return false;
-
-    for (const noteDoc of snap.notes || []) {
-      if (!(await saveNote(noteDoc)).ok) {
-        showImportStatus(t("note.errorSaveFailed"), true);
-        showUndoToast(snap);
-        return false;
-      }
-    }
-    if (!await putHistoryEntriesBatch(snap.entries || [])) {
-      showImportStatus(t("store.historyWriteFailed"), true);
+    // History may be unreadable only for now: read it again, and keep the offer if it still is.
+    if (getStoreStatus("history").readOnly) await reloadSharedHistory();
+    if (getStoreStatus("history").readOnly) {
       showUndoToast(snap);
+      return false;
+    }
+
+    // Puts back only what is still missing: an entry brought back meanwhile (an import) keeps its
+    // own row and note. Pressing Undo again after a failure is safe.
+    const result = await restoreDeletedHistory(snap.entries || [], snap.notes || []);
+    if (!result.ok) {
+      showImportStatus(t("store.historyWriteFailed"), true);
+      // Only what is still missing stays on offer.
+      const left = new Set(result.leftIds ?? (snap.entries || []).map((entry) => entry.id));
+      showUndoToast({
+        ...snap,
+        entries: (snap.entries || []).filter((entry) => left.has(entry.id)),
+        notes: (snap.notes || []).filter((noteDoc) => left.has(noteDoc.id)),
+      });
       await reloadSharedHistory();
       return false;
     }
@@ -1508,21 +1619,20 @@ async function boot() {
     });
     delBtn.addEventListener("click", async () => {
       if (getStoreStatus("history").readOnly) return;
-      const notesSnap = [];
-      if (entry.note) {
-        const fullNote = await loadNote(entry.id);
-        if (fullNote?._readOnly) return showImportStatus(t("note.errorReadOnly"), true);
-        if (fullNote) notesSnap.push(fullNote);
-      }
-      historyEntries = historyEntries.filter((x) => x.id !== entry.id);
+      // The row as storage holds it now: another window may have noted, marked or pinned it.
+      const fresh = await freshHistoryList();
+      if (!fresh) return;
+      if (!historyEntries.some((x) => x.id === entry.id)) return;
+      // The row and its note go together; Undo gets them exactly as they were removed.
+      const { ok, rows, notes: notesSnap, unconfirmedRows } = await deleteHistoryRowsChecked([entry.id]);
+      if (!ok) return deleteRefused(unconfirmedRows, "delete");
       expandedWorkingIds.delete(entry.id);
-      if (!await deleteHistoryEntry(entry.id)) return reloadSharedHistory();
-      if (entry.note) await deleteNote(entry.id);
-      renderHistory();
+      await reloadSharedHistory(null, rows.map((row) => row.id));
+      if (rows.length === 0) return;
       notifyHistorySync();
       showUndoToast({
         kind: "delete",
-        entries: [entry],
+        entries: rows,
         notes: notesSnap,
         label: notesSnap.length > 0 ? t("undo.deletedWithNote") : t("undo.deletedEntry"),
       });
@@ -1624,6 +1734,11 @@ async function boot() {
   }
 
   function prependNewHistoryEntry(entry) {
+    // A refresh that ran while this row was being saved may already show it.
+    if (historyEntries.some((row) => row.id === entry.id)) {
+      mergeChangedRows([entry.id], [entry]);
+      return;
+    }
     const filter = currentHistoryFilter();
     const filterStable =
       historyRenderedFilter &&
@@ -1897,6 +2012,19 @@ async function boot() {
     }
   }
 
+  // Stands where the result of an import will appear, until that is known.
+  function showImportRunning() {
+    const lines = [historyImportStatus, byId("settingsImportStatus")].filter(Boolean).map((status) => {
+      status.classList.add("hidden");
+      const line = el("div", { className: status.className, attrs: { role: "status" } });
+      line.classList.remove("hidden", "is-error");
+      status.before(line);
+      line.textContent = t("import.running");
+      return line;
+    });
+    return () => lines.forEach((line) => line.remove());
+  }
+
   const sessionPersistBanner = byId("sessionPersistBanner");
   const sessionPersistText = byId("sessionPersistText");
   const sessionPersistExportBtn = byId("sessionPersistExportBtn");
@@ -1910,7 +2038,9 @@ async function boot() {
     if (lastSessionPersistInfo.state === "quota-error" && (next.state === "unsaved" || next.state === "saving")) return;
     lastSessionPersistInfo = next;
     if (!sessionPersistBanner || !sessionPersistText) return;
-    const degraded = ["quota-error", "conflict", "read-only"].includes(lastSessionPersistInfo.state);
+    // "unsaved" is normal while a save waits, but not when the session cannot be stored at all.
+    const degraded = ["quota-error", "conflict", "read-only"].includes(lastSessionPersistInfo.state) ||
+      ["invalid_document", "capture_failed"].includes(lastSessionPersistInfo.reason);
     sessionPersistBanner.dataset.state = lastSessionPersistInfo.state;
     sessionPersistBanner.classList.toggle("hidden", !degraded);
     if (!degraded) {
@@ -1929,25 +2059,48 @@ async function boot() {
   }
   sessionPersistExportBtn?.addEventListener("click", () => handleExportJson());
 
+  // Names the parts a backup could not include, in the reader's language.
+  function missingFromBackup(notes, figures, countdowns, storedSettings, listFiles) {
+    const locked = (name) => getStoreStatus(name).readOnly;
+    const storedLists = Object.entries(scientificTool?.snapshotProjectStorage?.().rawLists ?? {});
+    const session = scientificTool?.getPersistState?.();
+    return [
+      !storedSettings && t("action.settings"),
+      locked("history") && t("nav.history"),
+      (locked("countdowns") || !countdowns) && t("nav.countdown"),
+      notes.unreadable > 0 && t("note.modalTitle"),
+      figures.unreadable > 0 && t("geo.app"),
+      session?.readOnly && ["corrupt", "newer_schema"].includes(session.reason) && t("tool.scientific"),
+      storedLists.some(([number, raw]) => raw !== null && !listFiles[number]) && t("lab.lists"),
+    ].filter(Boolean).join(", ");
+  }
+
   async function handleExportJson() {
-    const notesMap = await loadAllNotesMap();
+    // Another window may have saved since this one last read the stores.
+    await reloadSharedHistory();
+    const [notes, storedCountdowns, storedSettings] = await Promise.all([
+      loadAllNotesMap(), readStoredCountdowns(), readStoredSettings().catch(() => null),
+    ]);
+    const figures = exportGeometryFigures();
     const project = {
       projectVersion: 1,
       memoryBank: { slots: sharedMemoryBank.slots.map((s) => ({ ...s })) },
       scientificSession: scientificTool?.captureProjectSession?.() ?? null,
       statListFiles: scientificTool?.exportStatListFiles?.() ?? {},
-      geometryFigures: exportGeometryFigures(),
+      geometryFigures: figures.figures,
     };
     const bundle = buildExportBundle({
       appVersion: meta?.app || FALLBACK_APP_VERSION,
-      settings,
-      countdowns: countdownsDoc,
+      // Defaults in place of an unreadable record would replace good settings
+      // when this backup is imported.
+      settings: storedSettings,
+      countdowns: storedCountdowns || countdownsDoc,
       historyEntries,
-      notes: [...notesMap.values()],
+      notes: [...notes.map.values()],
       project,
     });
-    const preflight = preflightExportBundle(bundle);
-    if (!preflight.ok) {
+    const preflight = preflightExportBundle(bundle, MAX_BUNDLE_IMPORT_BYTES, scientificTool?.getPersistState?.().nextRevision);
+    if (!preflight.ok && !preflight.recoveryOnly) {
       showImportStatus(
         t("export.errorTooLarge", {
           maxMb: Math.round(preflight.maxBytes / (1024 * 1024)),
@@ -1958,10 +2111,17 @@ async function boot() {
     }
     const stamp = new Date().toISOString().slice(0, 10);
     downloadTextFile(
-      "portable-calculator-bundle-" + stamp + ".json",
+      (preflight.recoveryOnly ? "portable-calculator-recovery-" : "portable-calculator-bundle-") + stamp + ".json",
       preflight.json,
       "application/json;charset=utf-8"
     );
+    const missing = missingFromBackup(notes, figures, storedCountdowns, storedSettings, project.statListFiles);
+    if (preflight.recoveryOnly) {
+      const warning = t("export.sessionRecovery");
+      if (sessionPersistText && !sessionPersistBanner?.classList.contains("hidden")) sessionPersistText.textContent = warning;
+      return showImportStatus(missing ? warning + " " + t("export.incomplete", { names: missing }) : warning, true);
+    }
+    if (missing) return showImportStatus(t("export.incomplete", { names: missing }), true);
     showImportStatus(
       t("export.jsonDone", {
         history: bundle.counts.history,
@@ -1972,11 +2132,16 @@ async function boot() {
   }
 
   async function handleExportCsv() {
-    const notesMap = await loadAllNotesMap();
-    const csv = buildHistoryCsv(historyEntries, notesMap, getEngineMeta().historySnapshotField);
+    await reloadSharedHistory();
+    const notes = await loadAllNotesMap();
+    const csv = buildHistoryCsv(historyEntries, notes.map, getEngineMeta().historySnapshotField);
     const stamp = new Date().toISOString().slice(0, 10);
     downloadTextFile("portable-calculator-history-" + stamp + ".csv", csv, "text/csv;charset=utf-8");
-    showImportStatus(t("export.csvDone", { count: historyEntries.length }));
+    const missing = [
+      getStoreStatus("history").readOnly && t("nav.history"),
+      notes.unreadable > 0 && t("note.modalTitle"),
+    ].filter(Boolean).join(", ");
+    showImportStatus(missing ? t("export.incomplete", { names: missing }) : t("export.csvDone", { count: historyEntries.length }), Boolean(missing));
   }
 
   function triggerImportJson() {
@@ -1989,14 +2154,28 @@ async function boot() {
   importFileInput?.addEventListener("change", async () => {
     const file = importFileInput.files?.[0];
     if (!file) return;
+    const finished = showImportRunning();
+    try {
+      await importBundleFile(file);
+    } finally {
+      finished();
+    }
+  });
+
+  async function importBundleFile(file) {
     if (file.size > MAX_BUNDLE_IMPORT_BYTES) {
       showImportStatus(t("import.errorTooLarge"), true);
       return;
     }
-    const text = await file.text();
-    const validated = await validateImportBundle(text, engineCall);
+    let validated;
+    try {
+      validated = await validateImportBundle(await file.text(), engineCall, scientificTool?.getPersistState?.().nextRevision);
+    } catch {
+      // The file can no longer be read, or the engine is gone.
+      validated = { ok: false, unchecked: true };
+    }
     if (!validated.ok) {
-      showImportStatus(t("import.errorFailed", { reason: validated.message }), true);
+      showImportStatus(importRefusedText(validated), true);
       return;
     }
     const b = validated.bundle;
@@ -2016,7 +2195,7 @@ async function boot() {
           : { ...b.settings };
       const settingsCheck = await engineCall("settings.validate", nextSettings);
       if (settingsCheck.ok !== "true") {
-        showImportStatus(t("import.errorFailed", { reason: settingsCheck.error?.message || t("action.settings") }), true);
+        showImportStatus(importRefusedText({ part: "settings", unchecked: gaveNoVerdict(settingsCheck) }), true);
         return;
       }
       nextSettings = settingsCheck.result.doc;
@@ -2037,22 +2216,10 @@ async function boot() {
       }
       const cdCheck = await engineCall("countdowns.validate", nextCountdowns);
       if (cdCheck.ok !== "true") {
-        showImportStatus(t("import.errorFailed", { reason: cdCheck.error?.message || t("nav.countdown") }), true);
+        showImportStatus(importRefusedText({ part: "countdowns", unchecked: gaveNoVerdict(cdCheck) }), true);
         return;
       }
       nextCountdowns = cdCheck.result.doc;
-    }
-
-    const prevNotesSnapshot = new Map();
-    if (b.notes.length > 0) {
-      for (const noteDoc of b.notes) {
-        const existing = await loadNote(noteDoc.id);
-        if (existing?._readOnly) {
-          showImportStatus(t("import.errorFailed", { reason: t("note.errorReadOnly") }), true);
-          return;
-        }
-        prevNotesSnapshot.set(noteDoc.id, existing);
-      }
     }
 
     if (b.historyEntries.length > 0) {
@@ -2070,121 +2237,82 @@ async function boot() {
       }
     }
 
+    // A pending autosave must not land during the import. Saving it first also
+    // shows below whether another window holds a newer session.
+    scientificTool?.flushSession?.();
     // SA3-07: a Scientific session saved by a newer app version (or a newer
     // generation from another window) stays read-only; never overwrite it.
     const touchesSession =
       Boolean(b.project?.scientificSession) || Object.keys(b.project?.statListFiles || {}).length > 0;
     if (touchesSession) {
       const sessionState = scientificTool?.getPersistState?.();
-      if (sessionState?.readOnly && (sessionState.reason === "newer_schema" || sessionState.state === "conflict")) {
-        const reasonKey = sessionState.reason === "newer_schema" ? "persist.newerSchema" : "persist.conflict";
+      // Awaited checks or a pending autosave can advance the revision.
+      if (b.project.scientificSession) {
+        const plan = planInstrumentSession(b.project.scientificSession, sessionState?.nextRevision);
+        if (!plan.ok) {
+          showImportStatus(importRefusedText(plan), true);
+          return;
+        }
+      }
+      if (!scientificTool?.canImportProject?.()) {
+        const current = scientificTool?.getPersistState?.();
+        const reasonKey = current?.reason === "newer_schema" ? "persist.newerSchema"
+          : current?.state === "conflict" ? "persist.conflict" : "persist.readOnly";
         showImportStatus(t("import.errorFailed", { reason: t(reasonKey) }), true);
         return;
       }
     }
 
     // -----------------------------------------------------------------------
-    // Atomic staged commit with full rollback stack on ANY stage failure
+    // Staged commit. runImport stores what each touched item held first, and
+    // puts it back after any failure or at the next start after a crash.
     // -----------------------------------------------------------------------
-    const prevSettingsSnap = structuredClone(settings);
-    const prevCountdownsSnap = structuredClone(countdownsDoc);
-    const prevMemorySnap = structuredClone(sharedMemoryBank);
     const prevProjectSnap = scientificTool?.snapshotProjectStorage?.() || null;
-    const prevGeoSnap = snapshotRawGeometryFigures();
-    const prevHistoryById = new Map(historyEntries.map((row) => [row.id, row]));
-    const rollbackStack = [];
-
-    async function rollbackAll() {
-      for (let i = rollbackStack.length - 1; i >= 0; i--) {
-        try {
-          await rollbackStack[i]();
-        } catch {
-          // best-effort rollback of prior stages
-        }
+    const outcome = await runImport({
+      settings: nextSettings,
+      countdowns: nextCountdowns ? b.countdowns.items : [],
+      notes: b.notes,
+      history: b.historyEntries,
+      local: projectLocalValues(b.project, prevProjectSnap?.key),
+    }, async (history) => {
+      if (nextSettings && !await saveDoc("settings", nextSettings, { replace: true })) {
+        throw new ImportRefusal(t("action.settings"));
       }
-    }
-
-    try {
-      if (nextSettings) {
-        if (!await saveDoc("settings", nextSettings, { replace: true })) {
-          throw Error(t("action.settings"));
-        }
-        rollbackStack.push(() => saveDoc("settings", prevSettingsSnap, { replace: true }));
-      }
-
       if (nextCountdowns) {
-        if (!await saveDoc("countdowns", nextCountdowns)) {
-          throw Error(t("nav.countdown"));
-        }
-        rollbackStack.push(() => saveDoc("countdowns", prevCountdownsSnap));
+        const saved = await importCountdowns(b.countdowns.items);
+        if (!saved.document) throw new ImportRefusal(t("nav.countdown"));
+        nextCountdowns = saved.document;
       }
-
-      if (b.notes.length > 0) {
-        const committedNoteIds = [];
-        rollbackStack.push(async () => {
-          for (const id of committedNoteIds.reverse()) {
-            const prior = prevNotesSnapshot.get(id);
-            if (prior) await saveNote(prior);
-            else await deleteNote(id);
-          }
-        });
-        for (const noteDoc of b.notes) {
-          if (!(await saveNote(noteDoc)).ok) {
-            throw Error(t("note.errorSaveFailed"));
-          }
-          committedNoteIds.push(noteDoc.id);
-        }
+      if (!await saveNotes(b.notes)) throw new ImportRefusal(t("note.errorSaveFailed"));
+      if (history.length > 0 && !await putHistoryEntriesBatch(history, [], b.notes)) {
+        throw new ImportRefusal(
+          getLastHistoryError() === "protected_cap_reached"
+            ? t("history.protectedCapReached", { max: MAX_HISTORY_PROTECTED })
+            : t("store.historyWriteFailed"),
+        );
       }
-
-      if (b.historyEntries.length > 0) {
-        const saved = await putHistoryEntriesBatch(b.historyEntries);
-        if (!saved) {
-          throw Error(
-            getLastHistoryError() === "protected_cap_reached"
-              ? t("history.protectedCapReached", { max: MAX_HISTORY_PROTECTED })
-              : t("store.historyWriteFailed"),
-          );
-        }
-        const addedIds = b.historyEntries.filter((e) => !prevHistoryById.has(e.id)).map((e) => e.id);
-        const overwrittenRows = b.historyEntries.map((e) => prevHistoryById.get(e.id)).filter(Boolean);
-        rollbackStack.push(async () => {
-          if (addedIds.length > 0) await deleteHistoryEntriesBatch(addedIds);
-          if (overwrittenRows.length > 0) await putHistoryEntriesBatch(overwrittenRows);
-          await reloadSharedHistory();
-        });
-      }
-
-      // SA3-07: register each project stage's rollback BEFORE it runs. These stages
-      // write several localStorage keys one by one, so a quota or write failure in
-      // the middle of a stage must still restore the keys that stage already wrote.
       if (b.project) {
-        if (b.project.geometryFigures) {
-          rollbackStack.push(() => restoreRawGeometryFigures(prevGeoSnap));
-          if (!importGeometryFigures(b.project.geometryFigures)) {
-            throw Error(t("geo.app"));
-          }
+        if (b.project.geometryFigures && !importGeometryFigures(b.project.geometryFigures)) {
+          throw new ImportRefusal(t("geo.app"));
         }
-        if (b.project.memoryBank) {
-          rollbackStack.push(() => saveMemoryBank(prevMemorySnap));
-          if (!saveMemoryBank(b.project.memoryBank)) {
-            throw Error(t("rail.memoryStatus"));
-          }
+        if (b.project.memoryBank && !saveMemoryBank(b.project.memoryBank)) {
+          throw new ImportRefusal(t("rail.memoryStatus"));
         }
         if (b.project.scientificSession || b.project.statListFiles) {
-          rollbackStack.push(() => scientificTool?.restoreProjectStorage?.(prevProjectSnap));
           const okProj = scientificTool?.applyImportedProject?.({
             scientificSession: b.project.scientificSession,
             statListFiles: b.project.statListFiles,
           });
-          if (okProj === false) {
-            throw Error(t("tool.scientific"));
-          }
+          if (okProj === false) throw new ImportRefusal(t("tool.scientific"));
         }
       }
-    } catch (err) {
-      await rollbackAll();
+    });
+    if (!outcome.ok) {
+      scientificTool?.sessionRestored?.(prevProjectSnap);
+      // Storage may not answer now. Say so first.
+      if (!outcome.undone) showImportStatus(t("import.undoPending"), true);
       await reloadSharedHistory();
-      showImportStatus(t("import.errorFailed", { reason: err?.message || t("sci.invalid") }), true);
+      if (outcome.undone) showImportStatus(importFailedText(outcome.error), true);
       return;
     }
 
@@ -2212,14 +2340,14 @@ async function boot() {
       await reloadSharedHistory();
       notifyHistorySync();
     }
-    showImportStatus(
-      t("import.done", {
-        history: validated.counts.history,
-        countdowns: validated.counts.countdowns,
-        notes: validated.counts.notes,
-      })
-    );
-  });
+    const done = t("import.done", {
+      history: validated.counts.history - outcome.leftOut,
+      countdowns: validated.counts.countdowns,
+      notes: validated.counts.notes,
+    });
+    if (outcome.leftOut === 0) return showImportStatus(done);
+    showImportStatus(done + " " + t("import.historyFull", { count: outcome.leftOut, max: MAX_HISTORY_UNPROTECTED }), true);
+  }
 
   byId("exportJsonBtn")?.addEventListener("click", handleExportJson);
   byId("exportCsvBtn")?.addEventListener("click", handleExportCsv);
@@ -2241,33 +2369,30 @@ async function boot() {
     clearHistoryBtn.classList.remove("hidden");
     if (getStoreStatus("history").readOnly) return;
 
+    // The rows are those this window showed under its filter when the user confirmed; an entry
+    // they could not see is never deleted. Another window may have pinned, noted or removed one
+    // since, so read History again: it can only take rows off this list (pinned since, gone, or no
+    // longer in the filter), and it supplies the copies and notes for Undo. A row pinned after
+    // this read still stays: the write checks it again.
     const pinnedScope = historyModeFilter.value === "pinned";
-    const targets = matchingHistoryEntries.filter((entry) => pinnedScope || !entry.pinned);
+    const shown = new Set(matchingHistoryEntries.filter((entry) => pinnedScope || !entry.pinned).map((entry) => entry.id));
+    if (shown.size === 0) return;
+    if (!await freshHistoryList()) return;
+    const targets = matchingHistoryEntries.filter((entry) => shown.has(entry.id) && (pinnedScope || !entry.pinned));
 
     if (targets.length === 0) return;
 
-    const notesSnap = [];
-    for (const e of targets) {
-      if (e.note) {
-        const fullNote = await loadNote(e.id);
-        if (fullNote?._readOnly) return showImportStatus(t("note.errorReadOnly"), true);
-        if (fullNote) notesSnap.push(fullNote);
-      }
-    }
-    const dropSet = new Set(targets.map((e) => e.id));
-    historyEntries = historyEntries.filter((e) => !dropSet.has(e.id));
-    if (!await deleteHistoryEntriesBatch([...dropSet])) return reloadSharedHistory();
-    for (const e of targets) {
-      if (e.note) await deleteNote(e.id);
-    }
-    renderHistory();
+    const { ok, rows, notes: notesSnap, unconfirmedRows } = await deleteHistoryRowsChecked(targets.map((e) => e.id), { keepPinned: !pinnedScope });
+    if (!ok) return deleteRefused(unconfirmedRows, "clear");
+    await reloadSharedHistory(null, rows.map((row) => row.id));
+    if (rows.length === 0) return;
     notifyHistorySync();
 
     showUndoToast({
       kind: "clear",
-      entries: targets,
+      entries: rows,
       notes: notesSnap,
-      label: t("undo.clearedCount", { count: targets.length, notes: notesSnap.length }),
+      label: t("undo.clearedCount", { count: rows.length, notes: notesSnap.length }),
     });
   });
 
@@ -3139,18 +3264,28 @@ async function boot() {
       syncMiniModeSegButtons();
       syncConfirmCdCheckbox();
       historyDock?.resetOverride();
+      // The next start cleans up by the new period, once that import is undone.
+      if (prevRetention !== settings.historyRetentionDays && await importNeedsUndo()) {
+        dateTool.onSettingsChanged();
+        return true;
+      }
+      const nextRetention = normalizeRetentionDays(settings.historyRetentionDays);
+      let cleaned = [];
       if (
         prevRetention !== settings.historyRetentionDays &&
-        settings.historyRetentionDays &&
+        nextRetention &&
         !getStoreStatus("history").readOnly
       ) {
-        const pruned = pruneHistoryByRetention(historyEntries, settings.historyRetentionDays);
+        const pruned = pruneHistoryByRetention(historyEntries, nextRetention);
         if (pruned.prunedIds.length > 0) {
-          historyEntries = pruned.kept;
-          await deleteHistoryEntriesBatch(pruned.prunedIds);
-          renderHistory();
+          // Delete only rows that still qualify when the write commits, then show what storage
+          // holds. If that read fails, the deleted rows still leave the list, as at start-up.
+          cleaned = (await pruneExpiredHistoryEntries(pruned.prunedIds, nextRetention)).deletedIds;
+          await reloadSharedHistory(null, cleaned);
         }
       }
+      // Other windows drop these rows too.
+      if (cleaned.length > 0) notifyHistorySync(cleaned);
       dateTool.onSettingsChanged();
       return true;
     },

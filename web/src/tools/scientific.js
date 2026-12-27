@@ -3980,26 +3980,21 @@ export function initScientificTool({
     importForReload: parts => session.importForReload(parts),
     exportStatListFiles: () => session.exportAllListFiles(),
     snapshotProjectStorage: () => ({
+      key: session.key,
       rawEnvelope: session.snapshotRawEnvelope(),
       rawLists: session.snapshotRawListFiles(),
     }),
-    restoreProjectStorage: (snap) => {
-      if (!snap) return;
-      session.restoreRawListFiles(snap.rawLists);
-      session.restoreRawEnvelope(snap.rawEnvelope);
-    },
+    sessionRestored: (snap) => session.envelopeRestored(snap?.rawEnvelope ?? null),
     applyImportedProject: ({ scientificSession, statListFiles } = {}) => {
-      if (statListFiles && typeof statListFiles === "object") {
-        if (!session.importAllListFiles(statListFiles)) return false;
-      }
+      if (!session.importProject({ scientificSession, statListFiles })) return false;
       if (scientificSession) {
-        if (!session.replaceDocument(scientificSession)) return false;
         started = true;
         applySessionDocument(scientificSession);
       }
       render();
       return true;
     },
+    canImportProject: () => session.canImport(),
     getPersistState: () => session.getState(),
     onDeactivated: () => graph.stop(),
     onActivated: () => {
