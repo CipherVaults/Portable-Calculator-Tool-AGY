@@ -64,6 +64,11 @@ export async function verifyGraphTableWindow(browser, server, languages = ["en",
       assert.equal(await split.count(), 0);
       await toggle(true);
       await blank();
+      await key("7");
+      await editor.waitFor();
+      assert.ok(await split.locator(".ig-draw-table").isDisabled());
+      await key("back");
+      assert.ok(await split.locator(".ig-draw-table").isEnabled());
 
       await switchWindow();
       await mode("graph");

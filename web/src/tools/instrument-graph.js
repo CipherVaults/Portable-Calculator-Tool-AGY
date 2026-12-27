@@ -1039,7 +1039,7 @@ export function createInstrumentGraph({
   }
   function activateWindow(next) {
     const d = getDoc();
-    if (!splitTable() || traceEditor || tableJobs.size || (next !== "table" && !canDrawTable(d))) return;
+    if (!splitTable() || traceEditor || (next !== "table" && (tableJobs.size || !canDrawTable(d)))) return;
     if (next === "link" && !tablePlotDrawn) return;
     tableWindow = next;
     if (next === "graph") tablePlotDrawn = true;
@@ -1310,6 +1310,8 @@ export function createInstrumentGraph({
     const { form, input, error } = numberEntry(tableDomain(d), t("db.edit"), "tableX");
     form.classList.add("ig-table-entry");
     (lcd.querySelector(".ig-link[data-window], .ig-link-plot .ig-plot") || lcd).append(form);
+    const draw = lcd.querySelector(".ig-draw-table");
+    if (draw) draw.disabled = true;
     const refuse = () => {
       input.setAttribute("aria-invalid", "true");
       error.textContent = t("error.invalidNumber");
@@ -2984,6 +2986,7 @@ export function createInstrumentGraph({
           else if (canDrawTable(d)) {
             const draw = igElement("button", "ig-draw-table", t("graph.switchWindow"));
             draw.type = "button";
+            draw.disabled = tableJobs.size > 0;
             draw.addEventListener("click", () => activateWindow("graph"));
             plot.append(draw);
           }

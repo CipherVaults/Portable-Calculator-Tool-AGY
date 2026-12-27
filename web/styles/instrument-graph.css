@@ -40,6 +40,10 @@
   display: grid;
   place-items: center;
 }
+#sciLcdViewport .ig-draw-table:disabled {
+  opacity: .6;
+  cursor: default;
+}
 #sciLcdViewport .ig-draw-table {
   max-inline-size: 95%;
   min-block-size: 44px;
