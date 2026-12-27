@@ -831,6 +831,7 @@
   "sci.invalid": "Check the values for this operation.",
   "sci.previousRows": "Earlier calculations",
   "sci.newLine": "Start a new calculation",
+  "sci.singleFormula": "Enter one calculation at a time, up to {{max}} characters. The formula is unchanged.",
   "sci.noScalar": "This result cannot be pasted into a formula.",
   "sci.valueCopied": "Result copied. Press SHIFT then the decimal point to paste.",
   "sci.deleteRow": "Delete row {{row}}",

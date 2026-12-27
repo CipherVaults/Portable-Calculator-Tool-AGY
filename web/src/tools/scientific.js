@@ -187,7 +187,8 @@ export function initScientificTool({
     paintValue();
     focusWithoutSoftKeyboard(expression);
   });
-  sheet.append(exactDisplay, moreDigits, graphSource, latestAns);
+  const entryNotice = el("div", { id: "sciEntryNotice", attrs: { role: "alert", dir: "auto", hidden: "" } });
+  sheet.append(exactDisplay, moreDigits, graphSource, latestAns, entryNotice);
   const content = el("div", { className: "lcd-content" });
   viewport.replaceChildren(content);
   const graph = createInstrumentGraph({
@@ -1141,18 +1142,81 @@ export function initScientificTool({
     editFormula();
     leaveReview();
   }, true);
-  // Focused keyboard input normally bypasses deck dispatch. Intercept just
-  // the first typed character and let native paste, IME and undo run normally.
+  // A text input may remove line endings or truncate at maxLength before
+  // emitting input. Never let a pasted column become one different number.
+  function refuseEntry() {
+    entryNotice.textContent = t("sci.singleFormula", { max: localizeDigits(String(expression.maxLength)) });
+    entryNotice.hidden = false;
+    revealWorksheetLine(entryNotice);
+  }
+  function invalidEntry(raw, remaining = 0) {
+    return /[\r\n\u2028\u2029]/.test(raw.trim()) || remaining + raw.length > expression.maxLength;
+  }
+  function bulkEntry(event, raw) {
+    if (!raw || event.defaultPrevented || !event.cancelable) return;
+    const fresh = followsAnswer() || waitingForAnswer();
+    const remaining = fresh ? 0 : expression.value.length - (expression.selectionEnd - expression.selectionStart);
+    if (invalidEntry(raw, remaining)) {
+      event.preventDefault();
+      refuseEntry();
+      return;
+    }
+    // Preserve native selection replacement, IME and undo in a draft.
+    if (!fresh) return;
+    event.preventDefault();
+    enterCommitted(raw);
+  }
+  function enterCommitted(raw) {
+    const text = raw.trim();
+    if (!text) return;
+    // A leading sign on a whole pasted value belongs to that value.
+    // Fold full-width operators while retaining the entered digit shapes.
+    const lead = normalizeExpressionNumbers(text[0]);
+    const signed = text.length > 1 && /^[+-]/.test(lead);
+    const chain = !signed && operator.test(lead);
+    if (chain && text.length + chainAnswer().length > expression.maxLength) return refuseEntry();
+    const token = chain ? lead + text.slice(1) : text;
+    if (insert(token, false, signed ? "paste" : null) === false) refuseEntry();
+  }
+  expression.addEventListener("paste", ev => bulkEntry(ev, ev.clipboardData?.getData("text/plain")));
   expression.addEventListener("beforeinput", ev => {
-    if (!ev.cancelable || ev.defaultPrevented || ev.isComposing || ev.inputType !== "insertText" ||
-        ev.data?.length !== 1) return;
+    if (!ev.cancelable || ev.defaultPrevented || ev.isComposing) return;
+    if (ev.inputType === "insertFromPaste" || (ev.inputType === "insertText" && ev.data?.length > 1))
+      return bulkEntry(ev, ev.data ?? ev.dataTransfer?.getData("text/plain"));
+    if (ev.inputType !== "insertText" || ev.data?.length !== 1) return;
     // A typed leading hyphen still enters a negative literal. The keypad
     // and numeric pad have distinct subtraction keys.
     if (!followsAnswer() && !waitingForAnswer() && (ev.data === "-" || !startsCalculation(ev.data))) return;
     ev.preventDefault();
     insert(ev.data);
   }, true);
+  // The shared IME handler publishes one committed input, possibly after
+  // EXE finishes. Keep the original selection while the candidate changes.
+  let composition = null;
+  expression.addEventListener("compositionstart", () => {
+    composition = { source: expression.value, start: expression.selectionStart, end: expression.selectionEnd,
+      direction: expression.selectionDirection, fresh: followsAnswer() || waitingForAnswer(), ticket: exprRevision };
+  });
+  expression.addEventListener("compositionend", ev => {
+    if (!ev.data) composition = null;
+    else if (composition) composition.text = ev.data;
+  });
   expression.addEventListener("input", () => {
+    const edit = composition;
+    composition = null;
+    if (edit?.text && edit.ticket === exprRevision && activeField() === expression) {
+      const { source, start, end, direction, text, fresh } = edit;
+      const reject = invalidEntry(text, fresh ? 0 : source.length - (end - start));
+      if (reject || (fresh && expression.value === source.slice(0, start) + text + source.slice(end))) {
+        expression.value = source;
+        expression.setSelectionRange(start, end, direction);
+        if (fresh && evaluated) resultCaret = start;
+        if (reject) refuseEntry();
+        else enterCommitted(text);
+        return;
+      }
+    }
+    entryNotice.hidden = true;
     clearArmedUntil = 0;
     rejectedInput = null;
     lcdRows.release();
@@ -1541,6 +1605,7 @@ export function initScientificTool({
     }
   }
   function evaluate(save = true, previousAns = null, approximate = false) {
+    entryNotice.hidden = true;
     if (save && waitingForAnswer()) {
       const queue = awaitingResult.queue;
       if (queue.length && !queue.at(-1).submit && queue.length < expression.maxLength)
@@ -1741,6 +1806,7 @@ export function initScientificTool({
     if (answer?.details) content.append(answer.details);
   }
   function render(refreshPlot = true, languageChange = false) {
+    if (languageChange && !entryNotice.hidden) refuseEntry();
     if (languageChange && resultNotes && !error.classList.contains("hidden")) showResultNotes(resultNotes);
     if (!graphApp()) graph.unmount();
     if (app === "calculate") {
@@ -2913,6 +2979,7 @@ export function initScientificTool({
   // Only a second consecutive AC can clear it. TOOLS also offers confirmation.
   let clearArmedUntil = 0;
   function dispatch(key, meta = null) {
+    entryNotice.hidden = true;
     const repeatClear = key === "ac" && performance.now() < clearArmedUntil;
     clearArmedUntil = 0;
     if (key !== "on" && lcdScreenStack.at(-1)?.kind === "sleep") return;
