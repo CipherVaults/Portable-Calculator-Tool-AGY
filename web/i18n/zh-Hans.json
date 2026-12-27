@@ -677,6 +677,8 @@
   "graph.tableGenerate": "更新数值表",
   "graph.tableCopyCsv": "复制 CSV",
   "graph.tableEmpty": "请至少启用一个函数以生成数值表。",
+  "graph.xListInUse": "当前使用这些 x 值，而不是起始值和步长。清除它们可使用新范围，按 EXE 则保留。",
+  "graph.xListOlder": "表格中的 x 值比此列表更新。按 EXE 使用此列表，按“返回”保留表格。",
   "graph.rowChanged": "编辑时 {{name}} 已更改。",
   "graph.keepEdit": "保留我的修改",
   "graph.useCurrent": "使用当前行",

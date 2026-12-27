@@ -677,6 +677,8 @@
   "graph.tableGenerate": "数表を更新",
   "graph.tableCopyCsv": "CSVコピー",
   "graph.tableEmpty": "有効な関数を1つ以上入力すると数表が表示されます。",
+  "graph.xListInUse": "開始値と刻み幅の代わりに、これらの x の値を使用しています。新しい範囲を使うには値を消去してください。残すには EXE を押してください。",
+  "graph.xListOlder": "表の x の値は、このリストより新しいものです。このリストを使うには EXE、表を残すには「戻る」を押してください。",
   "graph.rowChanged": "編集中に {{name}} が変更されました。",
   "graph.keepEdit": "自分の編集を残す",
   "graph.useCurrent": "現在の行を使う",

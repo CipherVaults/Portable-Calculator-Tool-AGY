@@ -606,7 +606,7 @@ export function initScientificTool({
         lastField = null;
       }
     }
-    const trace = !erase && app === "graph" && tab === "graph" && !lcdScreenStack.length &&
+    const trace = !erase && app === "graph" && !lcdScreenStack.length &&
       graph.startTraceEntry(text);
     const field = trace || (inStatLab() && statLab.editSelectedCell(lastField, text)) || activeField({ text, erase });
     if (!field || !["text", "search", "textarea"].includes(field.type)) return;
@@ -2088,7 +2088,7 @@ export function initScientificTool({
         refreshWorksheet();
         return;
       }
-      if (app === "graph" && tab === "graph" && graph.traceBack()) return;
+      if (app === "graph" && graph.traceBack()) return;
       if (inStatLab() && statLab.back()) return;
       if (aux.get(app)?.back?.()) return;
       if (app === "calculate" && tab === "history") {
@@ -3274,6 +3274,7 @@ export function initScientificTool({
       return;
     }
     if (key === "ac") {
+      if (app === "graph" && graph.cancelTableEntry()) return;
       const f = activeField();
       if (f === expression) {
         if (repeatClear && !f.value && !f.selectionStart && editingRow === null && worksheetRows.length && !awaitingResult)
@@ -3416,7 +3417,7 @@ export function initScientificTool({
       hw.flash("decimal", ev);
       return;
     }
-    if (!inField && !lcdScreenStack.length && app === "graph" && tab === "graph" &&
+    if (!inField && !lcdScreenStack.length && app === "graph" && ["graph", "table", "link"].includes(tab) &&
         /^[٠-٩۰-۹٫]$/.test(ev.key)) {
       ev.preventDefault();
       insert(ev.key);
