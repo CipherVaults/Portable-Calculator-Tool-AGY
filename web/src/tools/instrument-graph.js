@@ -14,7 +14,7 @@ import { escapeCsvRow } from "../storage-core.js";
 import { normalizeAsciiDigits, localizeDigits, getCurrentLocale, getLocaleMeta, normalizeLocale } from "../i18n.js";
 import { normalizeExpressionNumbers, parseLocalizedFiniteNumber, formatLocaleScalarInput, translateNumberDraft } from "../locale-number.js";
 import { parseCoefficient, resolveCoefficient, translateCoefficient } from "./scientific-coefficients.js";
-import { placeSketch, bindSketch, sketchGeometry, sketchModes } from "./graph-sketch.js";
+import { placeSketch, bindSketch, derivativeLine, sketchGeometry, sketchModes } from "./graph-sketch.js";
 import { bindPlotGesture, createRegionZoom, paintRegionZoom, zoomCoordinates, zoomEqualUnits, validZoomView } from "./graph-zoom.js";
 import { paintTraceLabels, paintCurveLabels, paintPlotTicks } from "./trace-labels.js";
 import { readGraphPalette } from "./graphing.js";
@@ -421,10 +421,33 @@ function igPaint(canvas, doc, compact, allocation, picking = null, options = plo
     }
     ctx.restore();
   }
+  const tangent = doc.sketchMode === "tangent" && !allocation ? doc.tangentPreview : null;
+  if (tangent && !doc.sketches.includes(tangent)) {
+    ctx.save();
+    ctx.setLineDash([4, 3]);
+    for (const path of sketchGeometry(tangent, view)) {
+      paths.push(path);
+      stroke(path, p.gold, 1.6);
+    }
+    ctx.restore();
+  }
+  const pins = [];
   for(const item of doc.sketches) {
     for (const path of sketchGeometry(item,view)) {
       paths.push(path);
       stroke(path,p.gold,1.6);
+    }
+    if (item.kind === "tangent") {
+      if (options.coordinates) pins.push({
+        point:item.point, label:"(" + item.point.map(igNumber).join(", ") + ")",
+      });
+      else {
+        keepPoint(item.point);
+        ctx.beginPath();
+        ctx.arc(px(item.point[0]), py(item.point[1]), 3.5, 0, 2*Math.PI);
+        ctx.fillStyle = p.gold;
+        ctx.fill();
+      }
     }
     if (item.kind === "point") keepPoint(item.point);
     if (item.kind === "text") avoid.push({
@@ -441,8 +464,9 @@ function igPaint(canvas, doc, compact, allocation, picking = null, options = plo
     if (sample && !doc.loading) canvas.removeAttribute("aria-busy");
     return true;
   }
-  if(doc.sketchMode && doc.sketchCursor) {
-    const [x,y]=doc.sketchCursor;
+  const cursor = doc.sketchMode === "tangent" ? tangent?.point : doc.sketchMode && doc.sketchCursor;
+  if (cursor) {
+    const [x,y] = cursor;
     ctx.strokeStyle=p.crosshair;ctx.lineWidth=1;ctx.beginPath();
     ctx.moveTo(px(x)-5,py(y));ctx.lineTo(px(x)+5,py(y));ctx.moveTo(px(x),py(y)-5);ctx.lineTo(px(x),py(y)+5);ctx.stroke();
   }
@@ -476,7 +500,10 @@ function igPaint(canvas, doc, compact, allocation, picking = null, options = plo
     ctx.arc(px(x), py(y), compact ? 2.4 : 3.5, 0, 2 * Math.PI);
     ctx.fill();
   }
-  const pins = traceVisible && doc.tracePins?.length;
+  if (traceVisible) for (const {point, curve} of doc.tracePins) pins.push({
+    point, label:"(" + point.map(igNumber).join(", ") + ")",
+    color:doc.functions[curve]?.color ?? curve % 6,
+  });
   const output = canvas.parentElement?.querySelector(":scope > .ig-readout");
   const readout = output && !output.hidden && {
     x:output.offsetLeft, y:output.offsetTop, width:output.offsetWidth, height:output.offsetHeight,
@@ -487,8 +514,8 @@ function igPaint(canvas, doc, compact, allocation, picking = null, options = plo
     x:control.offsetLeft, y:control.offsetTop, width:control.offsetWidth, height:control.offsetHeight,
   });
   if ((traceVisible || solve?.points?.length) && point?.every(Number.isFinite)) keepPoint(point);
-  if (pins) for (const pin of doc.tracePins) keepPoint(pin.point);
-  if (doc.sketchMode && doc.sketchCursor) keepPoint(doc.sketchCursor, 6);
+  for (const pin of pins) keepPoint(pin.point);
+  if (cursor) keepPoint(cursor, 6);
   const scene = { paths, avoid, width, height, textSize, palette:p, px, py };
   const firstTick = avoid.length;
   paintPlotTicks(ctx, scene, ticks);
@@ -504,17 +531,13 @@ function igPaint(canvas, doc, compact, allocation, picking = null, options = plo
     const room = bands.length ? { ...scene, paths:paths.filter(path => !bandEdges.has(path)) } : scene;
     formulas = paintCurveLabels(ctx, room, [...bands, ...labels].slice(0,3));
   }
-  if (pins) {
+  if (pins.length) {
     paintTraceLabels(ctx, {
-      pins: doc.tracePins.map(({point,curve}) => ({
-        point, label:"(" + point.map(igNumber).join(", ") + ")",
-        color:doc.functions[curve]?.color ?? curve % 6,
-      })),
-      active: point, width, height, px, py, textSize, palette:p,
+      pins, active:cursor || point, width, height, px, py, textSize, palette:p,
       readout, formulas, ticks:avoid.slice(firstTick),
     });
   }
-  if (sample && !doc.loading) canvas.removeAttribute("aria-busy");
+  if (sample && !doc.loading && canvas.dataset.tangent !== "pending") canvas.removeAttribute("aria-busy");
   return true;
 }
 
@@ -693,6 +716,7 @@ export function createInstrumentGraph({
       const peer = docs.get(peerId);
       if (!peer) continue;
       if (!submitting || peerId !== sourceApp) protectDraft(peer, peerId, previous);
+      stopTangent(peer);
       clearTracePins(peer);
       if (peerId === "dynamic") {
         stop();
@@ -838,6 +862,7 @@ export function createInstrumentGraph({
       token = ++pending,
       active = app;
     if (active === "graph" && needsPair(d.action)) reconcileSelection(d);
+    stopTangent(d);
     d.revision++;
     d.error = "";
     d.issue = null;
@@ -1204,6 +1229,80 @@ export function createInstrumentGraph({
     }
     return true;
   }
+  function stopTangent(d) {
+    if (d.sketchMode !== "tangent") return;
+    d.tangentJob = d.tangentPreview = null;
+    d.sketchMode = d.sketchNotice = "";
+  }
+  // Preview belongs to one cursor and one graph revision. Only OK or a click
+  // copies the confirmed line into sketches. A late worker reply cannot draw
+  // on a different curve or revive a preview closed with Back.
+  async function requestTangent(d, at, place = false) {
+    if (d !== getDoc() || d.sketchMode !== "tangent" || app !== "graph" || tab !== "graph") return;
+    const { revision, selected, window:view } = d;
+    const [lo, hi] = igTraceRange(d);
+    const trace = Math.max(lo, Math.min(hi, at));
+    const current = d.tangentJob;
+    if (current && current.trace === trace && current.revision === revision &&
+        current.selected === selected && current.view === view) {
+      if (place) {
+        current.place = true;
+        if (d.tangentPreview) confirmTangent(d);
+      }
+      return;
+    }
+    const job = { trace, revision, selected, view, place };
+    d.tangentAt = trace;
+    d.tangentJob = job;
+    d.tangentPreview = null;
+    d.sketchNotice = "";
+    render();
+    const result = await call("graph.explore", exploreRequest(d, trace)).catch(() => null);
+    if (!lcd?.isConnected || !isToolActive() || app !== "graph" || tab !== "graph" ||
+        d !== getDoc() || d.sketchMode !== "tangent" || job !== d.tangentJob ||
+        d.revision !== revision || d.selected !== selected || d.window !== view) return;
+    d.tangentPreview = derivativeLine("tangent", result);
+    if (!d.tangentPreview) {
+      d.sketchNotice = "unresolved";
+      d.tangentJob = null;
+    } else if (job.place) return confirmTangent(d);
+    render();
+  }
+  function confirmTangent(d) {
+    const line = d.tangentPreview;
+    const same = d.sketches.find(item => item.kind === "tangent" && item.slope === line.slope &&
+      item.vertical === line.vertical && item.point.every((n, i) => n === line.point[i]));
+    if (same) {
+      d.tangentPreview = same;
+      render();
+      return;
+    }
+    if (d.sketches.length >= 80) d.sketchNotice = "full";
+    else {
+      d.sketches.push(line);
+      d.sketchNotice = "";
+    }
+    render();
+  }
+  function beginTangent(d) {
+    d.traceActive = d.showSolution = false;
+    d.action = "";
+    clearTracePins(d);
+    reconcileSelection(d);
+    switchTab("graph");
+    const [lo, hi] = igTraceRange(d);
+    requestTangent(d, lo < 0 && hi > 0 ? 0 : (lo + hi) / 2);
+  }
+  function tangentKey(d, key) {
+    const [lo, hi] = igTraceRange(d);
+    const at = d.tangentAt;
+    if (key === "ok" || key === "exe") requestTangent(d, at, true);
+    else {
+      const step = { left:-1, right:1, up:1, down:-1 }[key];
+      if (step) requestTangent(d, at + step * (hi - lo) / 40);
+    }
+    return true;
+  }
   function traceBack() {
     if (regionZoom) {
       regionZoom.back();
@@ -1214,6 +1313,11 @@ export function createInstrumentGraph({
       return true;
     }
     const d = getDoc();
+    if (d.sketchMode === "tangent") {
+      stopTangent(d);
+      render();
+      return true;
+    }
     if (graphLinked() || (plotActive() && !tracing(d))) {
       activateWindow("table");
       return true;
@@ -1528,6 +1632,7 @@ export function createInstrumentGraph({
     closeTraceEditor(false);
     const d = getDoc();
     d.modify = false;
+    stopTangent(d);
     clearTracePins(d);
     // On the way to Calculate, let the latest matching table finish.
     // Switching graph documents or clearing data invalidates its token.
@@ -1551,6 +1656,7 @@ export function createInstrumentGraph({
 
   function switchTab(next) {
     if (next !== "graph") {
+      stopTangent(getDoc());
       stop();
       regionZoom = null;
     }
@@ -1663,7 +1769,15 @@ export function createInstrumentGraph({
       return;
     }
     const onSketchUpdate = () => (activeDoc.sketchNotice ? render() : repaint());
-    if(["graph","conic"].includes(app)) bindSketch(canvas,activeDoc,trace=>call("graph.explore",exploreRequest(activeDoc,trace)),onSketchUpdate);
+    if (["graph","conic"].includes(app)) bindSketch(canvas, activeDoc,
+      trace => call("graph.explore", exploreRequest(activeDoc, trace)), onSketchUpdate, ([x, y]) => {
+        if (!canvas.isConnected || lcd?.inert || (!compact && browseOnly)) return;
+        const axis = igTraceAxis(activeDoc);
+        const [lo, hi] = igTraceRange(activeDoc);
+        const { xMin, xMax } = activeDoc.window;
+        const at = axis === "x" ? x : axis === "y" ? y : lo + (hi - lo) * (x - xMin) / (xMax - xMin);
+        requestTangent(activeDoc, at, true);
+      });
     bindPlotGesture(canvas, {
       active: () => canvas.isConnected && !lcd?.inert && !traceEditor && !regionZoom &&
         (!splitTable() || plotActive()) &&
@@ -1701,7 +1815,17 @@ export function createInstrumentGraph({
       sol = d.action ? d.result?.solution : null;
     const point = d.action ? sol?.points?.[d.solutionIndex] : d.result?.tracePoint;
     let readout = "", coordinate = false, answer = "";
-    if (d.sketchNotice) readout = t(d.sketchNotice === "dense" ? "graph.waveRange" : "graph.noTangent");
+    if (d.sketchMode === "tangent") {
+      const placed = d.tangentPreview && d.sketches.includes(d.tangentPreview);
+      canvas.dataset.tangent = d.sketchNotice ? "invalid" : placed ? "placed" :
+        d.tangentPreview ? "preview" : "pending";
+      if (d.sketchNotice) readout = t(d.sketchNotice === "full" ? "graph.pinLimit" : "graph.noTangent");
+      else {
+        readout = t("bundle.tangent");
+        if (placed) answer = pointLabel(d.tangentPreview.point);
+      }
+    }
+    else if (d.sketchNotice) readout = t(d.sketchNotice === "dense" ? "graph.waveRange" : "graph.noTangent");
     else if (d.sketchMode) readout = t("bundle." + d.sketchMode);
     else if (modifying(d)) coefficientStrip(wrap, d, compact);
     else if (sol?.error) readout = sol.error;
@@ -1726,11 +1850,20 @@ export function createInstrumentGraph({
     else if ((tracing(d) || graphLinked()) && !d.loading && d.result) readout = t("graph.traceUndefined");
     if (readout) {
       const output = igElement("output", "ig-readout", readout);
+      if (d.sketchMode === "tangent" && compact) {
+        output.id = "igTangentReadout";
+        output.setAttribute("aria-live", "polite");
+        canvas.setAttribute("aria-describedby", output.id);
+      }
       if (answer) {
         const value = igElement("bdi", "ig-answer", answer);
         value.dir = "ltr";
         output.append("  ", value);
-        if (sol.truncated) output.title = t("graph.truncated");
+        if (sol?.truncated) output.title = t("graph.truncated");
+        if (d.sketchMode === "tangent") {
+          value.dataset.plotLabel = "coordinates";
+          value.hidden = !plotStyle().coordinates;
+        }
       }
       if (sol?.integral != null && d.showSolution) output.dir = "ltr";
       if (d.result?.frames) {
@@ -3355,12 +3488,18 @@ export function createInstrumentGraph({
       } else entries.push(action(t("bundle.modify"),()=>edit("conic")));
       entries.push({label:t("bundle.sketch"),items:[
         ...sketchModes.filter(mode=> id === "graph" || !["tangent","normal","inverse"].includes(mode)).map(mode=>action(t("bundle."+mode),()=>{
+          stopTangent(d);
           d.sketchStart=null;d.keyboardPen=null;d.modify=false;d.sketchMode=mode;d.sketchNotice="";
+          if (mode === "tangent") return beginTangent(d);
           d.sketchCursor=[(d.window.xMin+d.window.xMax)/2,(d.window.yMin+d.window.yMax)/2];
           if(mode==="text") edit("sketchText"); else switchTab("graph");
         })),
-        action("✓",()=>{d.sketchMode="";d.sketchNotice="";d.sketchStart=null;render();}),
-        action("↶",()=>{d.sketches.pop();render();})
+        action("✓",()=>{stopTangent(d);d.sketchMode="";d.sketchNotice="";d.sketchStart=null;render();}),
+        action("↶",()=>{
+          d.sketches.pop();
+          if (d.sketchNotice === "full") d.sketchNotice = "";
+          render();
+        })
       ]});
     }
     if (recordHistory) entries.push(action(t("graph.saveHistory"), saveHistory));
@@ -3453,7 +3592,10 @@ export function createInstrumentGraph({
     }
     for(const item of d.sketches) {
       for(const path of sketchGeometry(item,win))make("polyline",{points:coordinates(path),fill:"none",stroke:p.gold,"stroke-width":2});
-      if(item.kind==="point")make("circle",{cx:px(item.point[0]),cy:py(item.point[1]),r:3,fill:p.gold});
+      if (item.kind === "point" || item.kind === "tangent") {
+        make("circle",{cx:px(item.point[0]),cy:py(item.point[1]),r:3,fill:p.gold,
+          "aria-label":pointLabel(item.point)});
+      }
       if(item.kind==="text"){const text=document.createElementNS(SVG_NS,"text");text.setAttribute("x",String(px(item.point[0])));text.setAttribute("y",String(py(item.point[1])));text.setAttribute("fill",p.gold);text.textContent=item.text;svg.append(text);}
     }
     // Match the scale labels on the PNG. Only measure widths with canvas.
@@ -3611,6 +3753,7 @@ export function createInstrumentGraph({
       return true;
     }
     if(["graph","conic"].includes(app) && d.sketchMode && tab==="graph") {
+      if (d.sketchMode === "tangent") return tangentKey(d, key);
       if(key==="ok"||key==="exe") {
         placeSketch(d,d.sketchCursor,trace=>call("graph.explore",exploreRequest(d,trace)),() => (d.sketchNotice ? render() : repaint()));
       }else if(["left","right","up","down"].includes(key)) {
@@ -4024,6 +4167,7 @@ export function createInstrumentGraph({
       }
       if (id !== app) leavePlot();
       else if (next !== "graph") {
+        stopTangent(getDoc());
         stop();
         regionZoom = null;
         // A repaint of the same table keeps a number that is being typed.

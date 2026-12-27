@@ -50,6 +50,21 @@ export function sketchGeometry(item, win) {
   ];
 }
 
+// A missing slope is never a horizontal line. Only the engine's explicit
+// vertical status permits a null slope. A corner or a pole has no unique line.
+export function derivativeLine(kind, result) {
+  const point = result?.tracePoint;
+  if (!Array.isArray(point) || point.length !== 2 ||
+      !Number.isFinite(point[0]) || !Number.isFinite(point[1])) return null;
+  const status = result.derivativeStatus ?? "finite";
+  if (status !== "vertical" && (status !== "finite" || !Number.isFinite(result.slope))) return null;
+  const normal = kind === "normal";
+  const vertical = normal ? status === "finite" && result.slope === 0 : status === "vertical";
+  const slope = vertical ? null : !normal ? result.slope : status === "vertical" ? 0 : -1 / result.slope;
+  if (!vertical && !Number.isFinite(slope)) return null;
+  return { kind, point:point.slice(), slope, vertical };
+}
+
 export async function placeSketch(doc, p, explore, repaint) {
   const kind = doc.sketchMode;
   const append = (item) => {
@@ -85,38 +100,21 @@ export async function placeSketch(doc, p, explore, repaint) {
     if (paths.length) append({ kind, point: p, paths });
   } else if (kind === "tangent" || kind === "normal") {
     const horizontal = /^\s*x\s*(?:=|<|>|≤|≥)/i.test(doc.functions[doc.selected]?.expression || "");
+    const { revision, selected } = doc;
     const result = await explore(horizontal ? p[1] : p[0]).catch(() => null);
-    if (doc.sketchMode !== kind || !result?.tracePoint) return;
-    const status = result.derivativeStatus || (Number.isFinite(result.slope) ? "finite" : "unresolved");
-    if (status === "cusp" || status === "domain_error" || status === "unresolved") {
-      doc.sketchNotice = status;
+    if (doc.sketchMode !== kind || doc.revision !== revision || doc.selected !== selected) return;
+    const line = derivativeLine(kind, result);
+    if (!line) {
+      const status = result?.derivativeStatus;
+      doc.sketchNotice = ["cusp", "domain_error"].includes(status) ? status : "unresolved";
       repaint();
-      return { rejected: true, status };
+      return { rejected: true, status: doc.sketchNotice };
     }
     doc.sketchNotice = "";
-    if (status === "vertical") {
-      if (kind === "tangent") {
-        append({ kind, point: result.tracePoint, slope: null, vertical: true });
-      } else {
-        append({ kind, point: result.tracePoint, slope: 0, vertical: false });
-      }
-      return;
-    }
-    if (!Number.isFinite(result.slope)) {
-      doc.sketchNotice = "unresolved";
-      repaint();
-      return { rejected: true, status: "unresolved" };
-    }
-    if (kind === "tangent") {
-      append({ kind, point: result.tracePoint, slope: result.slope, vertical: false });
-    } else if (result.slope === 0) {
-      append({ kind, point: result.tracePoint, slope: null, vertical: true });
-    } else {
-      append({ kind, point: result.tracePoint, slope: -1 / result.slope, vertical: false });
-    }
+    append(line);
   } else append({ kind, point: p, text: kind === "text" ? doc.sketchText : "" });
 }
-export function bindSketch(canvas, doc, explore, repaint) {
+export function bindSketch(canvas, doc, explore, repaint, onTangent) {
   let pen = null;
   const point = (e) => {
     const box = canvas.getBoundingClientRect(),
@@ -141,7 +139,8 @@ export function bindSketch(canvas, doc, explore, repaint) {
       canvas.setPointerCapture(e.pointerId);
       pen = { kind, point: p, paths: [[p]] };
       append(pen);
-    } else await placeSketch(doc, p, explore, repaint);
+    } else if (kind === "tangent" && onTangent) onTangent(p);
+    else await placeSketch(doc, p, explore, repaint);
   });
   canvas.addEventListener("pointermove", (e) => {
     if (!pen || pen.paths[0].length >= 512) return;

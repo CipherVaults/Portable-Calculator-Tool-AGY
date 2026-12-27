@@ -506,6 +506,7 @@ export function renderBook(ctx) {
         break;
       case "graph-sketch":
         body = p(c.input) + p(c.check) + h("trace", "Trace · G-Solv") + p(c.trace) +
+          h("tangent", app("bundle.tangent")) + p(c.tangent, { sketch:app("bundle.sketch"), tangent:app("bundle.tangent") }) +
           h("modify", app("bundle.modify")) +
           withPicture(p(c.coefficients, { modify:app("bundle.modify") }) + p(c.adjust),
             shoot("graph-modify", "A = 2 · B = 0.5 · C = −0.25 · Δ = 0.25")) +
