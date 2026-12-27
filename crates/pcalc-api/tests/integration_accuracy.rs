@@ -451,3 +451,53 @@ fn true_zero_is_available_but_underflow_cannot_certify_a_zero_area() {
         assert_eq!(out["error"]["code"], "domain_error", "{f}: {out}");
     }
 }
+
+#[test]
+fn removable_points_integrate_while_hidden_poles_stay_unconverged() {
+    // Expected values: mpmath 1.4.1 at 40 digits, split at the removable
+    // point, and closed forms where they exist (Si(1)+Si(2); 2ln2-3/4;
+    // 4sin(1); the integral of x+1).
+    let si = 2.551_496_047_169_878;
+    for (expr, a, b, expected) in [
+        ("sin(x)/x", -1., 2., si),
+        ("sin(x-1)/(x-1)", 0., 3., si),
+        ("sin(x-1234.5)/(x-1234.5)", 1233.5, 1236.5, si),
+        ("(1-cos(x))/x^2", -1., 2., 1.383_724_934_764_446_5),
+        ("x/(exp(x)-1)", -1., 2., 2.491_399_203_331_868_6),
+        ("x*ln(abs(x))", -1., 2., 0.636_294_361_119_890_6),
+        ("sin(2x)/sin(x)", -1., 1., 4.0 * 1.0_f64.sin()),
+        ("(x^2-1)/(x-1)", 0., 3., 7.5),
+    ] {
+        check(expr, a, b, expected);
+        check(expr, b, a, -expected);
+        let out = open_interval(expr, a, b);
+        let r = &out["result"];
+        assert_eq!(r["status"], "converged", "{expr}: {out}");
+        let v = r["value"].as_f64().unwrap();
+        assert!(
+            (v - expected).abs() <= 1e-10 * (1.0 + expected.abs()),
+            "{expr}: {out}"
+        );
+    }
+    // A pole under an added constant is not removable, and neither is a
+    // log singularity: neither may come back as a converged value.
+    for expr in [
+        "1+1e-30/(x-0.3)^2",
+        "x+1e-20/(x-1/3)^2",
+        "1e-300/(x-0.5)",
+        "ln(abs(x-1/3))",
+        "sin(x)/x^2",
+    ] {
+        let req = json!({"action":"integral","a":0,"b":1,"expression":expr,"angleUnit":"rad"});
+        let out: Value = serde_json::from_str(&call("calc.calculus", &req.to_string())).unwrap();
+        assert!(
+            out["ok"] != "true" || out["result"]["status"] != "converged",
+            "{expr}: {out}"
+        );
+        let out = open_interval(expr, 0., 1.);
+        assert!(
+            out["ok"] != "true" || out["result"]["status"] != "converged",
+            "{expr}: {out}"
+        );
+    }
+}

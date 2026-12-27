@@ -98,6 +98,31 @@ fn panel(eval: &impl Fn(f64, f64) -> f64, left: f64, right: f64) -> Result<Panel
     })
 }
 
+/// Removable points of `p` among `candidates`: no value there, but a limit
+/// (see `CompiledProgram::removable_at`).
+fn removable_points(p: &CompiledProgram, candidates: impl IntoIterator<Item = f64>) -> Vec<f64> {
+    candidates
+        .into_iter()
+        .filter(|&x| !p.eval(x).is_finite() && p.removable_at(x))
+        .collect()
+}
+
+/// At or next to a removable point the 0/0 form can round to a non-finite
+/// value. Use the value 2^-24 away on the same side instead; anywhere else
+/// a non-finite value is returned unchanged and refused as before.
+fn near_removable(p: &CompiledProgram, removable: &[f64], x: f64, v: f64) -> f64 {
+    if v.is_finite() {
+        return v;
+    }
+    removable
+        .iter()
+        .find(|&&r| (x - r).abs() <= 1e-6 * r.abs().max(1.0))
+        .map_or(v, |&r| {
+            let side = if x < r { -1.0 } else { 1.0 };
+            p.eval(r + side * libm::scalbn(r.abs().max(1.0), -24))
+        })
+}
+
 pub(super) fn compiled(
     p: &CompiledProgram,
     a: f64,
@@ -113,8 +138,9 @@ pub(super) fn compiled(
         && a != b
         && (b - a).is_finite()
         && target.is_none_or(|t| t.is_finite() && t > 0.0);
+    let removable = removable_points(p, points.iter().chain(&breaks).copied().chain([a, b]));
     let out = adaptive(
-        &|x, low| integrand.eval_pair(x, low),
+        &|x, low| near_removable(p, &removable, x, integrand.eval_pair(x, low)),
         a,
         b,
         target,
@@ -374,17 +400,22 @@ pub(super) fn improper(p: &CompiledProgram, a: f64, b: f64, target: Option<f64>)
     // singularity by treating it as two independent open endpoints.
     // The pole check examined both endpoints of the original program.
     let mut evaluations = 2usize;
+    let removable = removable_points(p, points.iter().copied());
     for &x in &points {
-        finite(p.eval(x))?;
+        // A removable point (sin(x)/x at 0) may split the interval; any
+        // other non-finite break is a singularity and stays refused.
+        if !removable.contains(&x) {
+            finite(p.eval(x))?;
+        }
         evaluations += 1;
     }
+    let integrand_eval =
+        |x: f64, low: f64| near_removable(p, &removable, x, integrand.eval_pair(x, low));
     points.insert(0, lo);
     points.push(hi);
     let mut pieces = Vec::new();
     for pair in points.windows(2) {
-        pieces.push(OpenPiece::new(pair[0], pair[1], &|x, low| {
-            integrand.eval_pair(x, low)
-        })?);
+        pieces.push(OpenPiece::new(pair[0], pair[1], &integrand_eval)?);
         evaluations += 1;
     }
     let mut stable = 0;
@@ -400,7 +431,7 @@ pub(super) fn improper(p: &CompiledProgram, a: f64, b: f64, target: Option<f64>)
         for piece in &mut pieces {
             // Compare refinements before summing. Cancellation between
             // neighbouring pieces must not conceal their separate errors.
-            error += piece.refine(divisions, &|x, low| integrand.eval_pair(x, low))?;
+            error += piece.refine(divisions, &integrand_eval)?;
             total.add(piece.value);
         }
         evaluations += increment;
