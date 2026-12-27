@@ -669,6 +669,7 @@
   "graph.pinLimit": "Rimuovi un contrassegno prima di aggiungerne un altro.",
   "graph.traceIdle": "Passa il mouse, clicca o premi ← / → per tracciare f(x) e dy/dx",
   "graph.featuresNone": "Nessuna radice o intersezione visibile nella vista attuale.",
+  "graph.listSeparators": "Controlla ogni valore. Separa i dati con il punto e virgola (;).",
   "graph.tableTitle": "Tabella dei Valori",
   "graph.tableSubtitle": "Valutazione deterministica su x = start + k·step (fino a 200 righe) con copia CSV sicura.",
   "graph.tableStart": "x iniziale",

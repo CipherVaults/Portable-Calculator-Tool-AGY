@@ -669,6 +669,7 @@
   "graph.pinLimit": "Entferne eine Markierung, bevor du einen weiteren Punkt markierst.",
   "graph.traceIdle": "Maus bewegen, klicken oder ← / → drücken für f(x) und dy/dx",
   "graph.featuresNone": "Keine sichtbaren Nullstellen oder Schnittpunkte im aktuellen Ausschnitt.",
+  "graph.listSeparators": "Prüfe jeden Wert. Trenne die Einträge mit einem Semikolon (;).",
   "graph.tableTitle": "Wertetabelle",
   "graph.tableSubtitle": "Deterministische Auswertung für x = start + k·step (bis zu 200 Zeilen) mit formelsicherem CSV-Kopieren.",
   "graph.tableStart": "x-Start",

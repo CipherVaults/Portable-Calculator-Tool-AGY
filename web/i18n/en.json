@@ -669,6 +669,7 @@
   "graph.pinLimit": "Clear a point before marking another.",
   "graph.traceIdle": "Hover, click plot, or press ← / → to trace f(x) and dy/dx",
   "graph.featuresNone": "No visible roots or intersections in current viewport.",
+  "graph.listSeparators": "Check each value. Separate entries with a semicolon (;).",
   "graph.tableTitle": "Table of Values",
   "graph.tableSubtitle": "Deterministic evaluation across x = start + k·step (up to 200 rows) with formula-safe CSV copy.",
   "graph.tableStart": "x start",

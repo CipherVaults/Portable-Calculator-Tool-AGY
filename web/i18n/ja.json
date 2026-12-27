@@ -669,6 +669,7 @@
   "graph.pinLimit": "別の点をマークするには、先にマークをひとつ消してください。",
   "graph.traceIdle": "ホバー・クリックまたは ← / → で f(x) と dy/dx を追跡",
   "graph.featuresNone": "現在の表示範囲に根または交点はありません。",
+  "graph.listSeparators": "各値を確認し、セミコロン (;) で区切ってください。",
   "graph.tableTitle": "数表",
   "graph.tableSubtitle": "x = start + k·step (最大200行) を決定論的に評価し、安全なCSVコピーに対応。",
   "graph.tableStart": "x 開始",

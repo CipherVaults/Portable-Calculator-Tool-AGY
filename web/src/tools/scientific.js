@@ -3305,6 +3305,12 @@ export function initScientificTool({
       return;
     }
     const variable = key === "var-x" && graphApp() ? activeField()?.dataset.graphVariable : null;
+    // The list key is unambiguous even when a pasted comma could be a
+    // decimal mark or a thousands separator. Leave native text input alone.
+    if (key === "comma" && graphApp() && ["xs", "params"].includes(activeField()?.dataset.graphField)) {
+      insert(";");
+      return;
+    }
     const decimal = key === "decimal" ? decimalKeyText(activeField()) : null;
     const token = variable ?? decimal ?? LCD_PRIMARY[key] ?? (/^\d$/.test(key) ? key : null);
     if (token !== null) insert(token, false, ["sin", "cos", "tan"].includes(key) ? "trig" : null);

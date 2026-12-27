@@ -669,6 +669,7 @@
   "graph.pinLimit": "Yeni bir nokta işaretlemeden önce bir işareti kaldırın.",
   "graph.traceIdle": "f(x) ve dy/dx izlemek için üzerine gelin, tıklayın veya ← / → basın",
   "graph.featuresNone": "Geçerli görünümde kök veya kesişim yok.",
+  "graph.listSeparators": "Her değeri kontrol edin. Girdileri noktalı virgülle (;) ayırın.",
   "graph.tableTitle": "Değer Tablosu",
   "graph.tableSubtitle": "x = start + k·step üzerinde deterministik değerlendirme (en fazla 200 satır) ve güvenli CSV kopyalama.",
   "graph.tableStart": "x başlangıç",
