@@ -193,6 +193,7 @@
     "signs": "`1e−3` ve `1e-3` ifadelerinde işaret üsse aittir. Her ikisinin sonucu `0.001` olur. Euler sayısından üç çıkarmak için `e − 3` yazın.",
     "implicitTitle": "Parantez önünde çarpma",
     "implicit": "{calculate}, {sheet} ve {recursion} uygulamalarında `6/2(1+2)` sonucu `1` olur. Hesap makinesi önce `2(1+2)` ifadesini gruplar. Önce bölme yapmak ve `9` sonucunu almak için `6/2*(1+2)` yazın.",
+    "nestedCursor": "{nestedRoot} tuşlarını deneyin. Ok tuşu imleci üs alanından çıkarır. Böylece `+16` kökün içinde kalır ve sonuç `5` olur. Kesir tuşuyla `1 + 7/6` girin. İmleç paydadaki `6` rakamının hemen sağındayken {wrapFraction} tuşlarına basarak yalnızca kesri karekök içine alın. Boş bir integral sınırı alanında {deleteKey} tuşuna basarsanız diğer girişler korunur.",
     "mixedEntry": "Önce {shift}, ardından {fractionName} tuşuna basın. Tam kısmı girin. Paya geçmek için {nextPart}, paydaya geçmek için {below} tuşuna basın. Kesirden çıkmak için tekrar {nextPart} tuşuna basın.",
     "grouping": "`2¼` ifadesi `2 + 1/4` anlamına gelir. Giriş satırındaki parantezler iki kısmı bir arada tutar. `6/(2/3)` yazarsanız sonuç `9` olur. Parantez olmadan `6/2/3` işleminin sonucu `1` olur.",
     "clipSelection": "Önce imleci metnin bir ucuna getirin. Seçimi {editKeys} ile genişletin. {ok} tuşuna basıp {copyAction} veya {cutAction} seçeneğini seçin. İptal etmek için {back} tuşuna basın.",

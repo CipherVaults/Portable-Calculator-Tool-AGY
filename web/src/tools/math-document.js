@@ -123,7 +123,8 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
   let updating = false,
     expected = field.value;
   const snapshot = () => ({
-    value: field.value, start: field.selectionStart, end: field.selectionEnd, result: captureResult?.(),
+    value: field.value, start: field.selectionStart, end: field.selectionEnd,
+    direction: field.selectionDirection, result: captureResult?.(),
   });
   function remember(state = snapshot()) {
     const last = undoStack.at(-1);
@@ -204,9 +205,9 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
     if (current) field.setAttribute("aria-description", t(names[current.dataset.mathSlot] || "math.argument"));
     else field.removeAttribute("aria-description");
   }
-  function select(a, b = a) {
+  function select(a, b = a, direction) {
     field.focus({ preventScroll: true });
-    field.setSelectionRange(a, b);
+    field.setSelectionRange(a, b, direction);
     highlight();
   }
   function render(showAnswer = false) {
@@ -226,6 +227,13 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
       // Each digit and decimal separator maps to one UTF-16 code unit.
       // Parse localized numbers without moving the caret or changing the source.
       visual.append(textbookExpression(parsed, true));
+      // Power on an empty line creates (□)^(□). Its base groups the
+      // future operand, but typing or deleting acts on the box alone.
+      for (const base of visual.querySelectorAll('[data-math-slot="base"]')) {
+        if (field.value.slice(start(base), end(base)) !== "(□)") continue;
+        base.dataset.slotStart = String(start(base) + 1);
+        base.dataset.slotEnd = String(end(base) - 1);
+      }
       view.append(visual, semanticExpression(parsed));
     }
     highlight();
@@ -247,7 +255,7 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
     const s = from.pop();
     to.push(snapshot());
     field.value = s.value;
-    select(s.start, s.end);
+    select(s.start, s.end, s.direction);
     changed();
     if (s.result) restoreResult?.(s.result);
     return true;
@@ -277,23 +285,62 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
     changed();
     return true;
   }
-  function insert(template, { erase = false, overwrite = false, replace = false, entry = null } = {}) {
+  const ownerOf = lane => lane.parentElement.closest("[data-math-rank]");
+  function peersOf(lane, all = slots()) {
+    return all.filter(s => s.dataset.slotGroup === lane.dataset.slotGroup)
+      .sort((a, b) => Number(a.dataset.slotOrder) - Number(b.dataset.slotOrder));
+  }
+  // Horizontal movement puts the caret beside a value. Only an empty box
+  // needs a selection for the next digit to replace it.
+  function enterLane(lane, forward) {
+    if (field.value.slice(start(lane), end(lane)) === "□") select(start(lane), end(lane));
+    else select(forward ? start(lane) : end(lane));
+  }
+  function enterAt(at, forward, all) {
+    const edge = forward ? "mathStart" : "mathEnd";
+    // The first slot in document order identifies the outermost template.
+    // Log and indexed roots have a different visual and source order.
+    const seen = new Set();
+    for (const lane of all) {
+      const group = lane.dataset.slotGroup;
+      if (seen.has(group)) continue;
+      seen.add(group);
+      if (Number(ownerOf(lane).dataset[edge]) !== at) continue;
+      const target = peersOf(lane, all).at(forward ? 0 : -1);
+      // A power and its base can start together. In (7/6)² the next
+      // visible stop still belongs to the fraction inside that base.
+      if (at === (forward ? start(target) : end(target))) continue;
+      enterLane(target, forward);
+      return true;
+    }
+    return false;
+  }
+  function insert(template, { erase = false, overwrite = false, replace = false, entry = null, beforeWrap } = {}) {
     let a = field.selectionStart,
       b = field.selectionEnd;
     if (!erase && !replace && template === "-" && signMixedNumber()) return true;
     let removingLane = false;
     if (erase) {
-      const lane = containing()[0];
+      const groups = containing(), lane = groups[0];
       if (lane && b === end(lane) && (a === start(lane) || (a === b && b - start(lane) === 1))) {
         a = start(lane);
         if (field.value.slice(a, b) !== "□") {
           template = "□";
         } else {
-          const owner = lane.parentElement.closest("[data-math-rank]");
-          const peers = slots().filter((s) => s.dataset.slotGroup === lane.dataset.slotGroup);
+          const owner = ownerOf(lane);
+          const peers = peersOf(lane);
           const whole = peers.find((s) => s.dataset.mathSlot === "whole");
           const left = whole ||
             peers.find((s) => s.dataset.mathSlot === "numerator" || s.dataset.mathSlot === "base");
+          // An empty limit, argument or box must never erase its filled
+          // siblings. Keep the established fraction and power shortcuts
+          // only when every filled part survives unwrapping.
+          const filled = peers.filter(s => field.value.slice(start(s), end(s)) !== "□");
+          if (lane !== whole && filled.some(s => s !== left)) {
+            const previous = filled.filter(s => peers.indexOf(s) < peers.indexOf(lane)).at(-1);
+            enterLane(previous || filled[0], !previous);
+            return true;
+          }
           if (owner) {
             a = Number(owner.dataset.mathStart);
             b = Number(owner.dataset.mathEnd);
@@ -310,17 +357,12 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
           }
         }
         removingLane = true;
-      } else if (a === b && a > 0 && field.value[a - 1] === ")") {
-        const owner = Array.from(view.querySelectorAll("[data-math-rank]")).find(
-          (n) => Number(n.dataset.mathEnd) === a,
-        );
-        const last = Array.from(owner?.querySelectorAll("[data-math-slot]") || []).sort(
-          (l, r) => end(r) - end(l),
-        )[0];
-        if (last) {
-          select(start(last), end(last));
-          return true;
-        }
+      } else if (a === b && a > 0) {
+        // Step into a completed template before editing its contents.
+        // Never backspace through the hidden delimiters of a slot.
+        if (field.value[a - 1] === ")" && enterAt(a, false, slots())) return true;
+        if (groups.some(s => a === start(s) && a > Number(ownerOf(s).dataset.mathStart)))
+          return move("left");
       }
     }
     if (replace) {
@@ -359,9 +401,11 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
     }
     if (!erase && a === b && overwrite && b < field.value.length)
       b += Array.from(field.value.slice(b))[0].length;
-    if (field.maxLength > 0 && field.value.length - (b - a) + text.length > field.maxLength)
+    if (field.maxLength > 0 && field.value.length - (b - a) + text.length > field.maxLength) {
+      if (beforeWrap) select(beforeWrap.start, beforeWrap.end, beforeWrap.direction);
       return false;
-    remember();
+    }
+    remember(beforeWrap);
     field.setRangeText(text, a, b, "end");
     // Preserve the source order log(value,base) and root(value,index).
     const next = entry === "base" || entry === "index" ? text.lastIndexOf("□") : text.indexOf("□");
@@ -372,28 +416,34 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
   }
   function move(direction) {
     if (!["left", "right", "up", "down"].includes(direction)) return false;
-    const groups = containing(),
-      lane = groups[0];
-    if (!lane) return false;
-    const horizontal = direction === "left" || direction === "right";
-    if (
-      horizontal &&
-      field.selectionStart === field.selectionEnd &&
-      ((direction === "right" && field.selectionEnd < end(lane)) ||
-        (direction === "left" && field.selectionStart > start(lane)))
-    ) {
-      const cursor = direction === "right" ? field.selectionEnd + 1 : field.selectionStart - 1;
-      select(cursor);
-      return true;
-    }
+    const groups = containing(), all = slots();
+    const forward = direction === "right", horizontal = forward || direction === "left";
+    const at = field.selectionStart, collapsed = at === field.selectionEnd;
+    if (horizontal && collapsed && enterAt(at, forward, all)) return true;
     for (const parent of groups) {
-      const peers = slots()
-        .filter((s) => s.dataset.slotGroup === parent.dataset.slotGroup)
-        .sort((a, b) => Number(a.dataset.slotOrder) - Number(b.dataset.slotOrder));
-      const index = peers.indexOf(parent);
-      let target;
-      if (horizontal) target = peers[index + (direction === "right" ? 1 : -1)];
-      else {
+      const peers = peersOf(parent, all);
+      if (horizontal) {
+        if (collapsed && (forward ? at < end(parent) : at > start(parent))) {
+          select(at + (forward ? 1 : -1));
+          return true;
+        }
+        const target = peers[peers.indexOf(parent) + (forward ? 1 : -1)];
+        if (target) {
+          // A mixed number uses Right from its whole part to edit the
+          // numerator, just as Down edits the denominator.
+          if (parent.dataset.mathSlot === "whole") select(start(target), end(target));
+          else enterLane(target, forward);
+          return true;
+        }
+        // Leave exactly one template. For example, moving out of ^(2)
+        // inside sqrt(3^(2)) stops before the radical's closing delimiter.
+        // A fixed square has no delimiter, so it already shares that stop.
+        const boundary = Number(ownerOf(parent).dataset[forward ? "mathEnd" : "mathStart"]);
+        if (!collapsed || at !== boundary) {
+          select(boundary);
+          return true;
+        }
+      } else {
         const up = direction === "up",
           tiers = {
             numerator: 1,
@@ -411,25 +461,16 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
             radicand: 0,
           };
         const here = tiers[parent.dataset.mathSlot] ?? 0;
-        target = peers
+        const target = peers
           .filter((s) => (up ? tiers[s.dataset.mathSlot] > here : tiers[s.dataset.mathSlot] < here))
           .sort(
             (a, b) =>
               Math.abs(tiers[a.dataset.mathSlot] - here) - Math.abs(tiers[b.dataset.mathSlot] - here),
           )[0];
-      }
-      if (target) {
-        select(start(target), end(target));
-        return true;
-      }
-    }
-    if (horizontal) {
-      const outer = groups.at(-1).parentElement.closest("[data-math-rank]");
-      if (outer) {
-        const cursor = Number(outer.dataset[direction === "right" ? "mathEnd" : "mathStart"]);
-        if (field.selectionStart === cursor && field.selectionEnd === cursor) return false;
-        select(cursor);
-        return true;
+        if (target) {
+          select(start(target), end(target));
+          return true;
+        }
       }
     }
     return false;
@@ -500,12 +541,22 @@ export function createMathEditor(field, view, { captureResult, restoreResult } =
     }
   });
   function wrapFollowing() {
-    if(field.selectionStart!==field.selectionEnd) return;
-    const at=field.selectionStart;
-    const node=[...view.querySelectorAll("[data-math-start]")].filter(n=>Number(n.dataset.mathStart)===at &&
-      Number(n.dataset.mathRank)>=25).sort((a,b)=>Number(b.dataset.mathEnd)-Number(a.dataset.mathEnd))[0];
-    const atom=/^(?:[\d.]+|[a-zA-Z]+|π)/.exec(normalizeExpressionNumbers(field.value.slice(at)));
-    select(at,node ? Number(node.dataset.mathEnd) : at+(atom?.[0].length || 0));
+    if (field.selectionStart !== field.selectionEnd) return;
+    const at = field.selectionStart;
+    const node = Array.from(view.querySelectorAll("[data-math-start]"))
+      .filter(n => Number(n.dataset.mathStart) === at && Number(n.dataset.mathRank) >= 25)
+      .sort((a, b) => Number(b.dataset.mathEnd) - Number(a.dataset.mathEnd))[0];
+    // While a larger expression is incomplete, take a single literal,
+    // including any scientific-notation exponent, or a single name.
+    const atom = /^(?:(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_][A-Za-z_0-9]*|π|θ)/u
+      .exec(normalizeExpressionNumbers(field.value.slice(at)));
+    const finish = node ? Number(node.dataset.mathEnd) : at + (atom?.[0].length || 0);
+    if (finish === at) return;
+    // The temporary selection only supplies an operand. Undo should
+    // restore the user's caret before it, never a replacement selection.
+    const before = snapshot();
+    select(at, finish);
+    return before;
   }
   return { render, insert, move, undo, wrapFollowing };
 }

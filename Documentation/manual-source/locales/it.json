@@ -193,6 +193,7 @@
     "signs": "In `1e−3` e `1e-3` il segno fa parte dell’esponente. Entrambe le forme danno `0.001`. Per sottrarre tre al numero di Eulero digita `e − 3`.",
     "implicitTitle": "Moltiplicazione prima di una parentesi",
     "implicit": "In {calculate}, {sheet} e {recursion}, `6/2(1+2)` dà `1` perché la calcolatrice raggruppa prima `2(1+2)`. Scrivi `6/2*(1+2)` per eseguire prima la divisione e ottenere `9`.",
+    "nestedCursor": "Prova {nestedRoot}. La freccia fa uscire il cursore dall’esponente, così `+16` resta sotto la radice e il risultato è `5`. Inserisci `1 + 7/6` con il tasto frazione. Con il cursore subito dopo il `6` del denominatore, premi {wrapFraction} per mettere sotto la radice quadrata solo la frazione. Se premi {deleteKey} in un estremo di integrazione vuoto, le altre voci restano invariate.",
     "mixedEntry": "Premi {shift} e poi {fractionName}. Digita la parte intera, premi {nextPart} per passare al numeratore e {below} per passare al denominatore. Premi di nuovo {nextPart} per uscire dalla frazione.",
     "grouping": "`2¼` significa `2 + 1/4`. Le parentesi tengono insieme le due parti nella riga di inserimento. Digitando `6/(2/3)` ottieni `9`. Senza le parentesi, `6/2/3` dà `1`.",
     "clipSelection": "Posiziona prima il cursore a un’estremità del testo. Estendi la selezione con {editKeys}. Premi {ok} e scegli {copyAction} o {cutAction}. Premi {back} per annullare.",
