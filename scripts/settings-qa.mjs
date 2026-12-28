@@ -51,6 +51,8 @@ import { chromium } from "playwright-core";
 import { startStaticServer } from "./serve-web.mjs";
 import { findLocalBrowser } from "./browser-boot.mjs";
 
+const suite = process.argv[2] ?? "--all";
+assert(["--all", "--settings", "--recovery"].includes(suite), "Unknown settings QA group");
 const server = await startStaticServer();
 const browser = await chromium.launch({ executablePath: findLocalBrowser() });
 const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -347,7 +349,7 @@ async function checkStartRecords() {
 // The shared profile is a single sequential task. Other groups use
 // fresh contexts. Locale-specific input checks run with Units and dates.
 async function checkBrowserContexts() {
-  await runBrowserGroups("Settings", [
+  const settings = [
     checkSharedProfile,
     () => verifyLcdSettings(browser, server),
     () => verifyHoldDelete(browser, server),
@@ -373,17 +375,6 @@ async function checkBrowserContexts() {
     () => verifyCountdownWrites(browser, server),
     () => verifyPlotOptions(browser, server, ["en", "ar", "ja"]),
     () => verifyHistoryRestore(browser, server),
-    () => verifyDateTimers(browser, server),
-    () => verifyCountdownTimer(browser, server),
-    () => verifyCountdownBusinessDays(browser, server),
-    () => verifyDateReplies(browser, server),
-    () => verifyDateParents(browser, server),
-    () => verifyCalendarKeys(browser, server),
-    () => verifyEngineMessages(browser, server),
-    () => verifyDistributionHistory(browser, server),
-    () => verifyProbabilityNotes(browser, server),
-    () => verifyHistoryRepeats(browser, server),
-    () => verifyRepeatsInEveryTool(browser, server),
     () => verifyDynamicGraph(browser, server),
     () => verifyGraphCorrection(browser, server),
     () => verifyGraphLines(browser, server),
@@ -395,10 +386,26 @@ async function checkBrowserContexts() {
     () => verifyInstrumentSize(browser, server),
     () => verifyCatalogHistory(browser, server),
     () => verifyConstants(browser, server),
-    () => verifyCsvDownloads(browser, server),
     () => verifyProgrammerQueue(browser, server),
     () => verifyThemeLogos(browser, server.url),
-  ]);
+  ];
+  const recovery = [
+    () => verifyDateTimers(browser, server),
+    () => verifyCountdownTimer(browser, server),
+    () => verifyCountdownBusinessDays(browser, server),
+    () => verifyDateReplies(browser, server),
+    () => verifyDateParents(browser, server),
+    () => verifyCalendarKeys(browser, server),
+    () => verifyEngineMessages(browser, server),
+    () => verifyDistributionHistory(browser, server),
+    () => verifyProbabilityNotes(browser, server),
+    () => verifyHistoryRepeats(browser, server),
+    () => verifyRepeatsInEveryTool(browser, server),
+    () => verifyCsvDownloads(browser, server),
+  ];
+  // CI times these groups separately. Running the script directly covers both.
+  if (suite !== "--recovery") await runBrowserGroups("Settings", settings);
+  if (suite !== "--settings") await runBrowserGroups("Recovery", recovery);
 }
 
 async function checkSharedProfile() {
@@ -616,7 +623,7 @@ async function checkSharedProfile() {
 
 try {
   await checkBrowserContexts();
-  console.log("Settings QA passed: 5 legacy migrations, durable preference and override, 3 protected documents, overlapping theme/contrast and Mini writes, failed-write controls and mirrors, 4 theme transitions, OS contrast, focus restoration, Scientific preferences in a second open window, forced colors across three finishes and 120 locale/size/scale combinations.");
+  if (suite !== "--recovery") console.log("Settings QA passed: 5 legacy migrations, durable preference and override, 3 protected documents, overlapping theme/contrast and Mini writes, failed-write controls and mirrors, 4 theme transitions, OS contrast, focus restoration, Scientific preferences in a second open window, forced colors across three finishes and 120 locale/size/scale combinations.");
 } finally {
   await browser.close();
   await server.close();

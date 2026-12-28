@@ -137,7 +137,11 @@ jobs:
 
       - name: Run Settings IDB migration & 120-combination layout QA (Ubuntu)
         timeout-minutes: 8
-        run: node scripts/settings-qa.mjs
+        run: node scripts/settings-qa.mjs --settings
+
+      - name: Check recovery, history, dates and exports (Ubuntu)
+        timeout-minutes: 8
+        run: node scripts/settings-qa.mjs --recovery
 
       - name: Run 12-locale Date and Units conversion QA (Ubuntu)
         timeout-minutes: 10
@@ -274,7 +278,11 @@ jobs:
 
       - name: Run Settings IDB migration & 120-combination layout QA (Windows)
         timeout-minutes: 8
-        run: node scripts/settings-qa.mjs
+        run: node scripts/settings-qa.mjs --settings
+
+      - name: Check recovery, history, dates and exports (Windows)
+        timeout-minutes: 8
+        run: node scripts/settings-qa.mjs --recovery
 
       - name: Run 12-locale Date and Units conversion QA (Windows)
         shell: pwsh

@@ -140,7 +140,10 @@ export async function verifyDistributionHistory(browser, server) {
       await importFile(next, backup);
       await next.waitForFunction(n => document.querySelectorAll("#historyList .history-item").length === n, names.length);
       await checkRow(next, full.get(names.at(-1)), lang + " " + width + " imported " + names.at(-1));
-      const entries = text => JSON.parse(text).parts.history.entries.map(entry => JSON.stringify(entry)).sort();
+      // Import can reorder JSON object keys. Match by ID, then compare
+      // every nested value, including the order and length of each array.
+      const entries = text => JSON.parse(text).parts.history.entries
+        .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
       assert.deepEqual(entries(await exportFile(next, "exportJsonBtn")), entries(backup), lang + " rows unchanged");
       assert.deepEqual(csvResults(await exportFile(next, "exportCsvBtn")).sort(), [...full.values()].sort());
       // A row that carries the working of another calculation keeps its own short text.
