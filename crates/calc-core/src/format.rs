@@ -1,6 +1,6 @@
 //! Structured expression entry and precision-aware representations of scalar results.
 use crate::formula::{self, invalid, Expr, Result};
-use crate::scientific::{scientific_eval, SciEvalResult};
+use crate::scientific::{scientific_eval, ExactClaim, Operand, SciEvalResult};
 use calc_num::{AngleUnit, Dec, FormatOptions};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -398,11 +398,12 @@ fn emit(
             "π" => dst.push_str("pi"),
             "pi" | "e" => dst.push_str(id),
             _ => {
-                let v = bindings
-                    .get(id)
-                    .ok_or_else(|| invalid(&format!("Unbound symbol {id}.")))?;
+                if !bindings.contains_key(id) {
+                    return Err(invalid(&format!("Unbound symbol {id}.")));
+                }
+                // Name the binding so that its exact value travels with it.
                 dst.push('(');
-                dst.push_str(&v.to_canonical_string());
+                dst.push_str(id);
                 dst.push(')');
             }
         },
@@ -495,6 +496,10 @@ pub struct Document {
     root: Node,
     #[serde(default)]
     bindings: BTreeMap<String, Dec>,
+    /// The `exact` text that came with a bound answer, by name. Without this
+    /// field every binding is a typed decimal. With it, a name that is missing,
+    /// unreadable or in conflict with its decimal is a rounded decimal.
+    exact: Option<BTreeMap<String, ExactClaim>>,
     #[serde(default)]
     angle_unit: AngleUnit,
     requested_representation: Option<Representation>,
@@ -516,16 +521,24 @@ pub fn document(req: Document) -> Result<Rendered> {
     }
     let mut source = String::new();
     emit(&req.root, &req.bindings, &mut source, 0, &mut 256)?;
-    let result = crate::scientific::scientific_eval_bound(
-        &source,
-        req.angle_unit,
-        req.bindings
-            .get("Ans")
-            .map(|v| v.to_canonical_string())
-            .as_deref(),
-        &req.bindings,
-    )
-    .map_err(|e| invalid(&e.message))?;
+    let operand = |name: &str, dec: Dec| match &req.exact {
+        None => Operand::typed(dec),
+        Some(claims) => {
+            let unproven = ExactClaim::Unproven(serde::de::IgnoredAny);
+            Operand::answer(dec, claims.get(name).unwrap_or(&unproven))
+        }
+    };
+    let bindings: BTreeMap<String, Operand> = req
+        .bindings
+        .iter()
+        .map(|(name, dec)| (name.clone(), operand(name, *dec)))
+        .collect();
+    let ans = bindings
+        .get("Ans")
+        .cloned()
+        .unwrap_or_else(|| Operand::typed(Dec::ZERO));
+    let result = crate::scientific::scientific_eval_bound(&source, req.angle_unit, ans, &bindings)
+        .map_err(|e| invalid(&e.message))?;
     let repr = req
         .requested_representation
         .unwrap_or(if result.exact.is_some() {

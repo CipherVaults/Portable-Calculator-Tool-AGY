@@ -865,6 +865,23 @@
   font-weight: 700;
   white-space: nowrap;
 }
+/* The line for a cell being typed, below the grid. Empty the rest of the time. */
+.sheet-entry .lcd-field {
+  grid-template-columns: auto minmax(0, 1fr);
+  padding: .16em .4em;
+  border-block-start: 1px solid var(--face-screen-lip);
+}
+.sheet-output .lcd-error:not(:empty) {
+  padding: .1em .4em;
+  overflow-wrap: anywhere;
+}
+/* What a copy, paste or fill is about to do, below the grid. */
+.sheet-aim {
+  border-block-start: 1px solid var(--face-screen-lip);
+}
+.sheet-lost {
+  text-align: start;
+}
 .sheet-context {
   padding: .22em .4em;
   overflow-wrap: anywhere;
@@ -1015,6 +1032,85 @@
 .financial-form select {
   min-inline-size: 0;
   inline-size: 100%;
+}
+.financial-form input[aria-invalid] { outline: 2px solid currentColor; outline-offset: -2px; }
+.financial-field {
+  display: grid;
+  gap: 0.2em;
+  align-content: start;
+}
+.financial-field:has(.financial-calendar) {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.financial-field > .financial-note { grid-column: 1 / -1; }
+:is(#sciLcdViewport, #sciWbSolverPane) .financial-form .financial-calendar {
+  display: grid;
+  place-content: center;
+  align-self: center;
+  justify-self: auto;
+  min-inline-size: 26px;
+  min-block-size: 24px;
+  margin: 0;
+  padding: 0;
+}
+/* Keep clear of a scrollbar that the browser draws over the calculator's screen. */
+#sciLcdViewport .financial-form .financial-calendar { margin-inline-end: 12px; }
+.financial-calendar svg {
+  inline-size: 1.15em;
+  block-size: 1.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+/* Rendered, because a browser opens its calendar beside this box, but never seen. */
+.financial-form .financial-calendar-source {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+@media (pointer: coarse) {
+  :is(#sciLcdViewport, #sciWbSolverPane) .financial-form .financial-calendar { min-inline-size: 34px; min-block-size: 32px; }
+}
+.financial-form { overflow-anchor: none; }
+.financial-offer {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.35em;
+  padding: 0.45em;
+  border: 1px solid currentColor;
+  font-size: 0.85em;
+}
+.financial-offer[hidden] { display: none; }
+#sciWbSolverPane .financial-offer button { justify-self: start; }
+.financial-offer p { margin: 0; }
+.financial-offer > bdi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15em 0.9em;
+}
+#sciLcdViewport .financial-offer button {
+  min-block-size: 26px;
+  padding: 0.25em 0.6em;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  font-weight: 650;
+  white-space: normal;
+}
+@media (pointer: coarse) {
+  :is(#sciLcdViewport, #sciWbSolverPane) .financial-offer button { min-block-size: 34px; }
+}
+.financial-note {
+  justify-self: end;
+  margin: 0;
+  font-size: 0.8em;
+  overflow-wrap: anywhere;
 }
 .financial-results {
   overflow: auto;

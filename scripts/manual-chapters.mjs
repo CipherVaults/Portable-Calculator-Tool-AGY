@@ -432,6 +432,7 @@ export function renderBook(ctx) {
           table(app("lcd.integral"), [u.onScreen, u.action], [
             ["sci.goalMet", "sci.limitedSamples"],
             ["sci.areaEstimate", "sci.areaLimit"],
+            ["sci.areaEstimate", "sci.areaRounding"],
             ["sci.areaUnknown", "sci.areaSplit"],
           ].map(pair => pair.map(id => esc(app(id))))) + p(c.pole) + appendices();
         break;
@@ -646,6 +647,10 @@ export function renderBook(ctx) {
         body = p(c.first) + pair("sheet-input", "C1 = A1*B1", "C1 = 12", "sheet") + p(c.check) +
           h("cells", app("lcd.formula")) + p(c.cells) +
           table("A1 = 2 · A2 = 4 · A3 = 6", [u.input, u.output], sheetExamples.map(([expr, result]) => [math(expr), math(result)])) +
+          h("copy", app("sci.keyCopy")) + p(c.copying, { copy: app("sci.keyCopy"), fill: app("lcd.fill") }) +
+          p(c.replacing, { undo: app("geo.undo") }) +
+          p(c.clearing, { paste: app("sci.keyPaste"), fill: app("lcd.fill"), formula: app("lcd.formula"), clear: app("action.clear") }) +
+          p(c.exchanging, { undo: app("geo.undo") }) +
           h("fault", c.faultTitle) + p(c.fault) +
           pair("sheet-error", "B1 = A1+2 · A1 = 1/0", "A1 = 3 · B1 = 5", "sheet-repaired") +
           p(c.repair, {

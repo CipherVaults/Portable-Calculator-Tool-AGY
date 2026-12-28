@@ -197,11 +197,18 @@ fn endpoint_singularities_and_divergent_improper_integrals() {
 
 #[test]
 fn unlocated_peak_reports_uncertainty_and_resolves_with_breakpoint() {
-    // Substitute u = (x^3+x)/2. The cubic shift is outside the automatic
-    // landmark rules. An all-zero sample still cannot establish zero area.
+    // Substitute u = (x^3+x)/2. The cubic shift changes sign, so its root
+    // is now an automatic landmark and the peak converges without help.
     let mut req = json!({"action":"integral","expression":
         "(3*x^2+1)/2*exp(-(((x^3+x)/2-0.12345)/0.00001)^2)","a":0,"b":1,"tolerance":1e-12});
-    let blind = ok("calc.calculus", req.clone());
+    let automatic = ok("calc.calculus", req.clone());
+    assert_eq!(automatic["status"], "converged");
+    close(&automatic["value"], 1.772_453_850_905_516e-5, 1e-12);
+    // A peak outside the landmark rules (a variable power of a base that
+    // only touches 1): an all-zero sample still cannot establish zero area.
+    let mut outside = req.clone();
+    outside["expression"] = json!("(1+x^4-0.6*x^2+0.09)^(-1e14*(1+x))");
+    let blind = ok("calc.calculus", outside);
     assert_eq!(blind["status"], "unresolved_narrow_feature");
     assert_eq!(blind["exactness"], "inconclusive");
     assert_eq!(blind.get("errorEstimate"), Some(&Value::Null));

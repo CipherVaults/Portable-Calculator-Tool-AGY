@@ -427,11 +427,15 @@
     "addressTitle": "Indirizzo di cella o esponente?",
     "address": "`=2A1` raddoppia il valore di `A1`. Per raddoppiare quello di `E2` inserisci `=2*E2`. Senza il segno di moltiplicazione, `=2E2` significa `2 × 10²`, cioè `200`.",
     "title": "Foglio di calcolo",
-    "first": "Nel foglio di esempio, due articoli da 6 ciascuno costano 12. C1 contiene {formula}. Per riprodurre la prima riga in un foglio vuoto, seleziona A1, digita 2 nel campo della formula e premi {exe}. Inserisci nello stesso modo 6 in B1 e la formula in C1.",
-    "check": "C1 dovrebbe mostrare 12. Cambia A1 in 3 e verifica che appaia 18. Se resta il vecchio numero, usa {recalc}. Una formula che rimanda alla propria cella, anche tramite un’altra, crea un ciclo.",
+    "first": "Nel foglio di esempio, due articoli da 6 ciascuno costano 12. C1 contiene {formula}. Un numero digitato sulla griglia va nella cella selezionata. {exe} lo salva e scende di una cella. In un nuovo documento, il primo numero sostituisce l’esempio con un foglio vuoto. Per rifare la prima riga, inserisci 2 in A1, 6 in B1 e la formula in C1.",
+    "check": "C1 dovrebbe mostrare 12. Seleziona A1, cambiala in 3 nel campo della formula e verifica che appaia 18. Se resta il vecchio numero, usa {recalc}. Una formula che rimanda alla propria cella, anche tramite un’altra, crea un ciclo.",
     "chart": "Inserisci tre coppie di numeri in A e B e traccia {range}. A fornisce x e B fornisce y. Con una sola colonna x è il numero di riga. Le righe con numeri mancanti vengono saltate.",
     "preserve": "Salva la cartella con un nome prima di importare un CSV. L’importazione sostituisce il foglio corrente. Esporta i valori per conservare i risultati o le formule per conservare i calcoli. Ordina righe intere per tenere insieme le misure abbinate.",
-    "cells": "La griglia va da A1 a Z999 e accetta 2048 celle occupate. Quando si ricopia una formula, {cell} si sposta con essa. {fixedCell} mantiene fisse entrambe le coordinate. La tabella usa 2, 4 e 6 nelle celle da A1 ad A3."
+    "cells": "La griglia va da A1 a Z999 e accetta 2048 celle occupate. Quando si ricopia una formula, {cell} si sposta con essa. {fixedCell} mantiene fisse entrambe le coordinate. La tabella usa 2, 4 e 6 nelle celle da A1 ad A3.",
+    "copying": "Sulla griglia, apri {tools} e scegli {copy}. Seleziona le celle con le frecce o con un tocco e premi {exe}. Vai alla prima cella della nuova posizione e premi di nuovo {exe}. {back} termina la copia. {fill} copia la cella selezionata in tutte le celle indicate.",
+    "replacing": "Prima di sostituire celle piene, lo schermo le elenca e attende un altro {exe}. Per ripristinare le celle dell’ultimo incolla, riempimento o svuotamento, apri {tools} e scegli {undo}. Le celle in cui hai scritto nel frattempo non cambiano. Dopo aver ricaricato la pagina, {undo} non è più disponibile. In tal caso apri una voce precedente in {history}.",
+    "clearing": "I pulsanti {paste} e {fill} in {formula} chiedono la stessa conferma. In {tools}, {clear} svuota le celle indicate, chiede prima conferma se contengono qualcosa e mantiene i colori.",
+    "exchanging": "Aprire una cartella, crearne una nuova o importare un file CSV sostituisce tutto il foglio. Eliminare una riga o una colonna ne toglie le celle. Se qualcosa andasse perso, lo schermo lo elenca prima e attende {exe}. Inserire e ordinare non fa perdere nulla, quindi non viene chiesta conferma. {undo} in {tools} annulla ognuno di questi passaggi finché non scrivi in una cella. Dopo, apri il foglio precedente in {history}."
   },
   "financial": {
     "title": "Finanza",

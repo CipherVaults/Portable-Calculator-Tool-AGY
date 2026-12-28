@@ -427,11 +427,15 @@
     "addressTitle": "Cell address or exponent?",
     "address": "`=2A1` doubles `A1`. To double `E2`, type `=2*E2`. Without the multiplication sign, `=2E2` means `2 × 10²`, or `200`.",
     "title": "Spreadsheet",
-    "first": "In the sample sheet, two items at 6 each cost 12. C1 holds the formula {formula}. To reproduce the first row on an empty sheet, select A1, type 2 in the formula field and press {exe}. Enter 6 in B1 and the formula in C1 the same way.",
-    "check": "C1 should show 12. Change A1 to 3 and expect 18. If the previous number remains, use {recalc}. A formula that points back to its own cell, even through another cell, creates a cycle.",
+    "first": "In the sample sheet, two items at 6 each cost 12. C1 holds the formula {formula}. A number typed on the grid goes into the selected cell. {exe} stores it and moves one cell down. In a new document, the first number replaces the sample with an empty sheet. To rebuild the first row there, enter 2 in A1, 6 in B1 and the formula in C1.",
+    "check": "C1 should show 12. Select A1, change it to 3 in the formula field and expect 18. If the previous number remains, use {recalc}. A formula that points back to its own cell, even through another cell, creates a cycle.",
     "chart": "Put three pairs of numbers in columns A and B, then chart {range}. A supplies x and B supplies y. With a single column the row number supplies x. Rows with a missing number are skipped.",
     "preserve": "Save the workbook under a name before importing CSV. Import replaces the current sheet. Export values to keep results, or formulas to keep calculations. Sort whole rows so that paired measurements stay together.",
-    "cells": "The grid runs from A1 to Z999 with room for 2,048 occupied cells. In a copied formula, {cell} moves with the formula. {fixedCell} keeps both coordinates fixed. The table uses 2, 4 and 6 in cells A1 to A3."
+    "cells": "The grid runs from A1 to Z999 with room for 2,048 occupied cells. In a copied formula, {cell} moves with the formula. {fixedCell} keeps both coordinates fixed. The table uses 2, 4 and 6 in cells A1 to A3.",
+    "copying": "On the grid, open {tools} and choose {copy}. Mark the cells with the arrow keys or a tap and press {exe}. Go to the first cell of the new place and press {exe} again. {back} ends the copying. {fill} copies the selected cell into all the cells you mark.",
+    "replacing": "Before filled cells are replaced, the screen lists them and waits for another {exe}. To put back the cells of the last paste, fill or clearing, open {tools} and choose {undo}. Cells you have typed into since then stay as they are. After a reload, {undo} is no longer available. Then open an earlier entry in {history}.",
+    "clearing": "The {paste} and {fill} buttons under {formula} ask in the same way. To empty the cells you mark, open {tools} and choose {clear}. It asks first if they hold anything and keeps their colors.",
+    "exchanging": "Opening or starting a workbook and importing a CSV file replace the whole sheet. Deleting a row or column removes its cells. If anything would be lost, the screen lists it first and waits for {exe}. Inserting and sorting lose nothing and don't ask. {undo} in {tools} takes back any of these steps until you type into a cell. After that, open the earlier sheet in {history}."
   },
   "financial": {
     "title": "Finance",

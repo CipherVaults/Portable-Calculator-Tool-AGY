@@ -15,6 +15,7 @@ pub mod positive;
 mod sample;
 mod transcendental;
 mod u256;
+mod wide;
 mod work;
 
 pub use dec::{group_decimal_str, Dec, FormatOptions, PRECISION, SCI_EXP_MAX, SCI_EXP_MIN};
@@ -22,6 +23,7 @@ pub use error::NumError;
 pub use sample::SampleMoments;
 pub use transcendental::AngleUnit;
 pub use u256::pow_mod_u128;
+pub use wide::Wide;
 
 /// Decoupled engine crate version reported by `meta.versions`.
 pub const ENGINE_VERSION: &str = "1.0.0";
@@ -32,6 +34,32 @@ mod tests {
 
     fn d(s: &str) -> Dec {
         Dec::parse(s).unwrap()
+    }
+
+    #[test]
+    fn log1p_and_compound_growth_keep_small_inputs() {
+        // mpmath at 60 digits, rounded to 34 significant digits.
+        assert_eq!(
+            d("1e-30").ln_1p(),
+            Ok(d("9.999999999999999999999999999995e-31"))
+        );
+        assert_eq!(
+            d("0.5").ln_1p(),
+            Ok(d("0.4054651081081643819780131154643491"))
+        );
+        assert_eq!(
+            d("1e-20").compound_growth_minus_one(d("365"), d("12")),
+            Ok(d("3.041666666666666667114045138888889e-19"))
+        );
+        assert_eq!(
+            d("1e-12").growth_and_annuity(d("360")),
+            Ok((
+                d("1.000000000360000000064620000007711"),
+                d("360.0000000646200000077113200006882")
+            ))
+        );
+        assert_eq!(Dec::ZERO.growth_and_annuity(d("7")), Ok((Dec::ONE, d("7"))));
+        assert!(d("-1").ln_1p().is_err());
     }
 
     #[test]

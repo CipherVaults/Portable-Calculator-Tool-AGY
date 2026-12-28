@@ -2,7 +2,9 @@
 #![forbid(unsafe_code)]
 
 use calc_core::memory::{MemoryAction, MemoryBank};
-use calc_core::scientific::{scientific_eval, scientific_press, SciKey, SciState};
+use calc_core::scientific::{
+    scientific_eval_reusing, scientific_press, ExactClaim, SciKey, SciState,
+};
 use calc_core::standard::{standard_eval, standard_press, StandardKey, StandardState};
 use calc_core::CalcError;
 use calc_num::AngleUnit;
@@ -34,6 +36,8 @@ struct ScientificEvalReq {
     angle_unit: AngleUnit,
     #[serde(default)]
     ans: Option<String>,
+    #[serde(default)]
+    ans_exact: ExactClaim,
 }
 
 #[derive(Debug, Deserialize)]
@@ -124,7 +128,7 @@ pub(crate) fn call_scientific_eval(req: &str) -> String {
         Ok(v) => v,
         Err(e) => return e.to_json(),
     };
-    match scientific_eval(&r.expression, r.angle_unit, r.ans.as_deref()) {
+    match scientific_eval_reusing(&r.expression, r.angle_unit, r.ans.as_deref(), &r.ans_exact) {
         Ok(res) => serialize_ok(&res),
         Err(e) => calc_error_to_api(e).to_json(),
     }

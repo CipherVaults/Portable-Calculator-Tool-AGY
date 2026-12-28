@@ -245,11 +245,15 @@ function solverFailure(result, bounded) {
 // on the companion. A grid of identical samples cannot establish zero.
 function integralAnswer(result, answer, formula, bounds) {
   const missed = result.status === "unresolved_narrow_feature";
-  const limited = result.status === "budget_exhausted";
-  const warning = missed || limited;
-  const status = t(missed ? "sci.areaUnknown" : limited ? "sci.areaEstimate" : "sci.goalMet");
+  const rounding = result.status === "rounding_limited";
+  // Only this status confirms the area. Treat one from another engine
+  // version that this screen does not know as an estimate.
+  const warning = result.status !== "converged";
+  const status = t(missed ? "sci.areaUnknown" : warning ? "sci.areaEstimate" : "sci.goalMet");
   const pole = missed && result.limitations?.some(reason => areaMessages.get(reason) === "sci.areaPole");
-  const advice = warning ? t(pole ? "sci.areaPole" : missed ? "sci.areaSplit" : "sci.areaLimit") : "";
+  const advice = !warning ? "" : t(pole ? "sci.areaPole" : missed ? "sci.areaSplit" :
+    rounding ? "sci.areaRounding" : result.status === "budget_exhausted" ? "sci.areaLimit" :
+    "sci.limitedSamples");
   const method = result.method === "tanhSinh" ? "Tanh–sinh" : t("graph.gauss");
   const rows = [
     [t("sci.method"), method],
@@ -280,7 +284,7 @@ function integralAnswer(result, answer, formula, bounds) {
       text: "∫ [" + bounds.join(", ") + "]  " + formula + " dx" }),
     node.cloneNode(true), meta.cloneNode(true), hint.cloneNode(true),
   ]);
-  return { text, node, details, companion, reviseArea: warning && !pole };
+  return { text, node, details, companion, reviseArea: warning && !pole && !rounding };
 }
 
 function discreteFamily(kind) {

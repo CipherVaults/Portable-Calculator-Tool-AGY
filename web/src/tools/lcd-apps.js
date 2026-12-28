@@ -72,6 +72,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     applyI18nToDom(inputs);
     submit.textContent = t("action.calculate");
     if (id === "sheet" && sheetCells.length) {
+      applyI18nToDom(desk);
       drawSheet();
       syncCompanion();
     }
@@ -92,9 +93,9 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   }
   let revision = 0,
     sheetCells = [],
-    selected = "C3",
+    selected = "A1",
     generation = 0;
-  const sources = new Map([
+  const sampleSheet = [
     ["A1", "2"],
     ["B1", "6"],
     ["C1", "=A1*B1"],
@@ -104,7 +105,8 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     ["A3", "4"],
     ["B3", "3"],
     ["C3", "=A3*B3"],
-  ]);
+  ];
+  const sources = new Map(sampleSheet);
   let values = new Map(),
     sheetDraft = null, sequenceRows = [], grabbing = false;
   let companion=null,activePlot=null,lcdHost=null;
@@ -121,6 +123,18 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       /^[A-Z]$/.test(name) && typeof val === "string" && !val.endsWith("i")));
     return Object.keys(vars).length ? { bindings: vars } : {};
   }
+  // Sorting loses no cell, so it asks nothing. Undo and History know the old order.
+  async function sortSheet(sort) {
+    if (!keepDraft()) return;
+    const before = { cells: new Map(sources), tags, activeBook };
+    const known = !sources.size || untouchedSample() || sheetText() === recorded;
+    const current = [capture(), sheetSummary(selected)];
+    if (!await commitSheet(sources, tags, { sort })) return;
+    if (!changedCells(before.cells).length) return;
+    if (!known) record?.("sheet", ...current);
+    fresh = false;
+    keepUndo(t(sort.ascending ? "lab.sortUp" : "lab.sortDown"), before, true);
+  }
   async function commitSheet(next, nextTags = tags, options = {}) {
     if (next.size > 2048 || nextTags.size > 2048) throw Error(t("sci.invalid"));
     const ticket = ++generation;
@@ -132,9 +146,10 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     revision++;
     sources.clear();
     tags = nextTags;
+    undo = null;
     setSheetStale(false);
     drawResult(result.result);
-    sheetSelect(selected);
+    if (!entering) sheetSelect(selected);
     syncCompanion();
     changed();
     return true;
@@ -145,12 +160,14 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     worksheetWalk(rect, address => cells.push({ address, source: sources.get(address), tag: tags.get(address) }));
     clip = { rect, cells, cut };
   }
-  async function pasteRange() {
+  // Relative references move with the copy. A $ keeps its row or column.
+  const movedSource = (source, dx, dy) => worksheetRewrite(source, (c, r, fixedC, fixedR) =>
+    [c + (fixedC ? 0 : dx), r + (fixedR ? 0 : dy)]);
+  function pastePlan() {
     if (!clip) throw Error(t("sci.invalid"));
     const origin = worksheetBounds(value("address"));
     const dx = origin.col - clip.rect.col, dy = origin.row - clip.rect.row;
     const next = new Map(sources), nextTags = new Map(tags);
-    const selection = clip;
     if (clip.cut) {
       for (const {address, source, tag} of clip.cells) {
         if (sources.get(address) !== source || tags.get(address) !== tag) throw Error(t("sci.invalid"));
@@ -161,14 +178,14 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       const {col, row} = worksheetBounds(cell.address);
       const address = worksheetAddress(col + dx, row + dy);
       if (cell.source === undefined) next.delete(address);
-      else next.set(address, worksheetRewrite(cell.source, (c, r, fixedC, fixedR) =>
-        [c + (fixedC ? 0 : dx), r + (fixedR ? 0 : dy)]));
+      else next.set(address, movedSource(cell.source, dx, dy));
       if (cell.tag === undefined) nextTags.delete(address);
       else nextTags.set(address, cell.tag);
     }
-    if (await commitSheet(next, nextTags) && selection.cut && clip === selection) clip = null;
+    return { next, nextTags };
   }
-  async function shiftSheet(axis, delta) {
+  function shiftSheet(axis, delta) {
+    if (!keepDraft()) return;
     const pivot = worksheetBounds(value("address"))[axis];
     function move(c, r) {
       const coordinate = axis === "col" ? c : r;
@@ -176,21 +193,34 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       if (coordinate < pivot) return [c, r];
       return axis === "col" ? [c + delta, r] : [c, r + delta];
     }
-    const next = new Map(), nextTags = new Map();
+    const next = new Map(), nextTags = new Map(), gone = [], broken = [];
+    const count = text => text.split("#REF!").length;
     for (const address of new Set([...sources.keys(), ...tags.keys()])) {
       const {col, row} = worksheetBounds(address);
-      const position = move(col, row);
-      if (!position) continue;
+      const position = move(col, row), source = sources.get(address);
+      if (!position) {
+        gone.push({ address, source: source ?? "" });
+        continue;
+      }
       const destination = worksheetAddress(...position);
-      if (sources.has(address)) next.set(destination, worksheetRewrite(sources.get(address), move));
       if (tags.has(address)) nextTags.set(destination, tags.get(address));
+      if (source === undefined) continue;
+      const moved = worksheetRewrite(source, move);
+      next.set(destination, moved);
+      if (count(moved) > count(source)) broken.push({ address, source });
     }
-    await commitSheet(next, nextTags);
+    const rect = axis === "col" ? { col: pivot, row: 1, width: 1, height: 999 } : { col: 0, row: pivot, width: 26, height: 1 };
+    const title = delta < 0 ? "sci.delete" : "lcd.insert";
+    // Moved cells lose nothing. Deleted ones do, and so do formulas that read them.
+    startSheet({ title, rect, next, nextTags, losing: untouchedSample() ? [] : [...gone, ...broken],
+      whole: t(title) + " " + rectText(rect), always: true });
   }
+  let sequenceRun = 0, fillDialog = null, fillRange = null;
   async function sequenceFill() {
     const rect = worksheetBounds(value("range"));
     const count = rect.width * rect.height;
-    const ticket = ++generation;
+    const ticket = ++sequenceRun;
+    const waiting = () => ticket === sequenceRun && fillDialog.open;
     const decimal = name => {
       const parsed = parseLocalizedNumber(value(name), locales.get(name));
       if (!parsed.ok || parsed.empty) throw Error(t("error.invalidNumber"));
@@ -208,17 +238,19 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     if (value("seqEnd") && await evaluate("("+decimal("seqEnd")+")-("+end+")") !== "0") throw Error(t("sci.invalid"));
     const entries=[];
     for(let first=0;first<count;first+=999) {
-      if(ticket!==generation)return;
+      if(!waiting())return;
       const last=Math.min(first+998,count-1);
       const result=await engineCall("calc.worksheet",{action:"seq", variable, expression, start:await bound(first),
         end:last===count-1?end:await bound(last),step,angleUnit:angle()});
       if(result.ok!=="true" || result.result.values.length!==last-first+1)throw Error(result.error?.message||t("sci.invalid"));
       entries.push(...result.result.values);
     }
-    if (ticket !== generation) return;
-    const next = new Map(sources);
-    worksheetWalk(rect, (address, c, r) => next.set(address, String(entries[r*rect.width+c])));
-    return commitSheet(next);
+    if (!waiting()) return;
+    fillDialog.close();
+    const filled = new Map();
+    worksheetWalk(rect, (address, c, r) => filled.set(address, String(entries[r*rect.width+c])));
+    startButton("fill", worksheetAddress(rect.col, rect.row),
+      worksheetAddress(rect.col + rect.width - 1, rect.row + rect.height - 1), filled);
   }
   function sendRange() {
     if (stale) throw Error(t("sci.stale"));
@@ -240,16 +272,17 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     const children=[el("h2",{text:title})];
     if (activePlot) children.push(worksheetPlot(activePlot.series,activePlot.title));
     if (id === "sheet") {
-      const issue = explainCell(selected);
+      const address = notedCell();
+      const issue = explainCell(address);
       if (issue) children.push(el("p", { className: "sheet-context" }, [
-        el("bdi", { text: selected, attrs: { dir: "ltr" } }), " · ", issue.help,
+        el("bdi", { text: address, attrs: { dir: "ltr" } }), " · ", issue.help,
       ]));
     }
     const data=output.querySelector("table")?.cloneNode(true);
     if(data){
       for(const cell of data.querySelectorAll("[data-address]")){
         const addr=cell.dataset.address;delete cell.dataset.address;
-        cell.addEventListener("click",()=>{sheetSelect(addr);syncCompanion();changeTab("formula");});
+        cell.addEventListener("click",()=>openCell(addr));
       }
       children.push(data);
     }
@@ -314,12 +347,12 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     if (back) revealSelection();
     else fields.get("source").focus();
   }
-  function showIssue(node, issue, editor) {
+  function showIssue(node, issue, editor, address = selected) {
     if (!node) return;
     const dirty = !sheetUnedited();
     const children = [];
     if (issue && !(editor && dirty)) {
-      children.push(el("bdi", { text: selected, attrs: { dir: "ltr" } }), " · ", issue.help);
+      children.push(el("bdi", { text: address, attrs: { dir: "ltr" } }), " · ", issue.help);
     }
     const button = (address, back) => {
       const text = back ? t("lcd.sheetBack", { cell: address }) : t("lcd.sheetGo", { cell: address });
@@ -338,7 +371,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     if (!formulaNote) return;
     const issue = explainCell(selected);
     showIssue(formulaNote, issue, true);
-    showIssue(gridNote, issue, false);
+    showIssue(gridNote, explainCell(notedCell()), false, notedCell());
     const source = fields.get("source");
     if (issue && sheetUnedited()) {
       source.setAttribute("aria-invalid", "true");
@@ -351,7 +384,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   function revealSelection() {
     if (!output.isConnected) return;
     const pane = output.querySelector(".sheet-scroll");
-    const cell = pane?.querySelector('[data-address="' + selected + '"]');
+    const cell = pane?.querySelector('[data-address="' + shownCell() + '"]');
     if (!cell) return;
     // Scroll only the grid. Keep the row and column headings in view and
     // leave the explanation and the surrounding page where they are.
@@ -369,7 +402,10 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   function sheetSelect(address) {
     if (!sheetAddress.test(address)) return;
     selected = address;
-    returnAddress = "";
+    returnAddress = lastEntry = "";
+    entering = edited = plainStart = false;
+    chosenField = null;
+    desk.replaceChildren(entryError);
     if (fields.has("range")) fields.get("range").value = address;
     fields.get("address").value = address;
     fields.get("source").value = sources.get(address) || "";
@@ -381,9 +417,9 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   function drawSheet() {
     // Keep the initial four-column grid compact. Address entry can commit a cell
     // anywhere in A1:Z999; keep that cell visible after recalculating.
-    const colCount = Math.max(4, ...[selected, ...values.keys()].map(a => a.charCodeAt(0) - 64));
+    const colCount = Math.max(4, ...[shownCell(), ...values.keys()].map(a => a.charCodeAt(0) - 64));
     const cols = Array.from({ length: Math.min(colCount, 26) }, (_, i) => String.fromCharCode(65 + i));
-    const firstRow = Math.floor((Number(selected.slice(1)) - 1) / 10) * 10 + 1;
+    const firstRow = Math.floor((Number(shownCell().slice(1)) - 1) / 10) * 10 + 1;
     const rows = Array.from({ length: 10 }, (_, r) => [
       r + firstRow,
       ...cols.map((c) => values.get(c + (r + firstRow)) ?? ""),
@@ -407,9 +443,10 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       cell.tabIndex = -1;
       cell.setAttribute("aria-selected", String(addr === selected));
       cell.addEventListener("click", (event) => {
-        if(event.shiftKey) {
+        if(event.shiftKey && !aim) {
           fields.get("chartRange").value=selected+":"+addr;
           fields.get("range").value=selected+":"+addr;
+          fillRange.value=selected+":"+addr;
           const rect = worksheetBounds(value("range"));
           output.querySelectorAll("[data-address]").forEach(item => {
             const {col,row} = worksheetBounds(item.dataset.address);
@@ -425,18 +462,494 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
           source.focus();
           return;
         }
-        sheetSelect(addr);
-        syncCompanion();
-        changeTab("formula");
+        openCell(addr);
       });
     });
     updateSheetFeedback();
     const scroll = el("div", { className: "sheet-scroll", attrs: { dir: "ltr" } }, grid);
-    output.replaceChildren(...(stale ? [el("strong", {text:t("sci.stale")})] : []), gridNote, scroll);
+    // Leave the entry line where it is, so that an answer to the last cell
+    // doesn't take the focus or the caret from the next one.
+    for (const node of [...output.children]) if (![desk, refusedNote, aimNote].includes(node)) node.remove();
+    output.prepend(...(stale ? [el("strong", {text:t("sci.stale")})] : []), gridNote, scroll);
+    showAim();
     revealSelection();
+  }
+  // Direct entry. Digits typed on the grid go into the formula field, which
+  // stands below the grid until EXE stores them and moves down one cell.
+  const desk = el("div", { className: "sheet-entry" });
+  const entryError = el("div", { className: "lcd-error", attrs: { role: "alert" } });
+  const refusedNote = el("div", { className: "lcd-error", attrs: { role: "alert" } });
+  let entering = false, edited = false, chosenField = null, lastEntry = "";
+  // Set on a new document only. An older or changed sheet belongs to the reader.
+  let fresh = true, plainStart = false;
+  let unanswered = [], accepted = null;
+  // The sheet to go back to if the engine refuses what comes next.
+  const sheetState = () => ({ cells: [...sources], tags, fresh, activeBook, unit: angle(), undo: undo && { ...undo, cells: new Map(undo.cells) } });
+  function untouchedSample() {
+    return fresh && !tags.size && !books.length && sources.size === sampleSheet.length &&
+      sampleSheet.every(([address, source]) => sources.get(address) === source);
+  }
+  // After an entry the cursor waits one cell below. Keep explaining the entry.
+  function notedCell() {
+    return !explainCell(selected) && explainCell(lastEntry) ? lastEntry : selected;
+  }
+  function openCell(address) {
+    if (aim) return aimAt(address);
+    if (entering && !storeEntry()) return;
+    refusedNote.remove();
+    sheetSelect(address);
+    syncCompanion();
+    changeTab("formula");
+  }
+  function placeSource() {
+    const label = fields.get("source").parentElement;
+    if (entering) desk.replaceChildren(label, entryError);
+    else fields.get("address").parentElement.after(label);
+  }
+  // The field that takes the next key. On the grid that is none until a key types something.
+  function activeField(typing) {
+    const source = fields.get("source");
+    if (!entering && output.isConnected) {
+      // While a cell is being picked for a formula, that formula keeps the keys.
+      if (!typing || grabbing) return null;
+      endAim();
+      sheetSelect(selected);
+      source.value = "";
+      entering = plainStart = true;
+      placeSource();
+      revealSelection();
+    }
+    if (entering && output.isConnected) return source;
+    if (!inputs.isConnected) return null;
+    if (chosenField?.isConnected) return chosenField;
+    if (typing && (!edited || !source.value)) plainStart = source.selectionStart === 0 && source.selectionEnd === source.value.length;
+    return source;
+  }
+  function cancelEntry() {
+    if (!entering || !output.isConnected) return false;
+    entryError.textContent = "";
+    sheetSelect(selected);
+    revealSelection();
+    return true;
+  }
+  function enter() {
+    if (aim) {
+      confirmAim();
+    } else if (output.isConnected && !entering) {
+      changeTab("formula");
+    } else if (edited || entering) {
+      storeEntry(1);
+    } else {
+      const address = value("address").toUpperCase();
+      if (address === selected || !sheetAddress.test(address)) return calculate();
+      // A new address alone opens that cell. It never copies the old formula there.
+      sheetSelect(address);
+      drawSheet();
+      syncCompanion();
+      changeTab("cells");
+    }
+  }
+  function storeEntry(down = 0) {
+    if (entering && !value("source")) return cancelEntry();
+    const address = value("address").toUpperCase();
+    // The ×10ˣ key types a sign that only Calculate reads. Cells take the letter e.
+    const source = value("source").replace(/ᴇ\(([+−-]?\d+)\)/g, "e$1").replace(/ᴇ/g, "e");
+    // A plain first entry starts an empty sheet instead of joining the sample.
+    // A formula that reads a cell uses the sample, so it keeps it.
+    const replace = plainStart && untouchedSample() && !/^=.*[A-Z]\$?[1-9]/i.test(source);
+    if (!sheetAddress.test(address) || new TextEncoder().encode(source).length > 1024 ||
+        (source && !replace && !sources.has(address) && sources.size >= 2048)) {
+      entryError.textContent = error.textContent = t("sci.invalid");
+      return false;
+    }
+    entryError.textContent = error.textContent = "";
+    accepted ??= sheetState();
+    unanswered.push({ address, source });
+    keepTyped(address);
+    if (replace) sources.clear();
+    if (source) sources.set(address, source); else sources.delete(address);
+    fresh = plainStart = false;
+    // Move on before the engine answers. The next key already belongs to the next cell.
+    const back = returnAddress;
+    const { col, row } = worksheetBounds(address);
+    sheetSelect(worksheetAddress(col, Math.max(1, Math.min(999, row + down))));
+    lastEntry = address;
+    if (back !== selected) returnAddress = back;
+    placeSource();
+    if (value("recalc") === "manual") {
+      // Until the reader recalculates, show what was typed.
+      // An answer that is still on its way no longer describes this sheet.
+      generation++;
+      if (replace) values.clear();
+      if (source) values.set(address, source); else values.delete(address);
+      unanswered = [];
+      accepted = null;
+      setSheetStale(true);
+    }
+    drawSheet();
+    syncCompanion();
+    changed();
+    if (!output.isConnected) changeTab("cells");
+    if (unanswered.length) recalculateEntries();
+    return true;
+  }
+  async function recalculateEntries() {
+    const ticket = ++generation;
+    let result;
+    try {
+      result = await engineCall(...request(null, true));
+    } catch (e) {
+      result = { error: { message: e.message } };
+    }
+    if (ticket !== generation) return;
+    const entries = unanswered, before = accepted;
+    if (result.ok === "true") {
+      setSheetStale(false);
+      drawResult(result.result);
+      syncCompanion();
+      const { address } = entries.at(-1);
+      const data = capture();
+      Object.assign(data.fields, { address, source: sources.get(address) || "", range: address });
+      record?.("sheet", data, sheetSummary(address), result.result);
+      recorded = sheetText();
+      return;
+    }
+    // Refused. Take back only what the engine hasn't accepted, and show its text.
+    unanswered = [];
+    accepted = null;
+    sources.clear();
+    for (const [address, source] of before.cells) sources.set(address, source);
+    tags = before.tags;
+    undo = before.undo;
+    fresh = before.fresh;
+    if (activeBook !== before.activeBook) nameBook(before.activeBook);
+    if (before.whole && angle() !== before.unit) setSheetAngle?.(before.unit);
+    aim = null;
+    const reason = result.error?.message || t("sci.invalid");
+    if (entries.length === 1 && !before.whole && !entering && !edited) {
+      sheetSelect(entries[0].address);
+      fields.get("source").value = entries[0].source;
+      edited = true;
+      entering = output.isConnected;
+      placeSource();
+      entryError.textContent = error.textContent = reason;
+    } else {
+      // The reader is already typing elsewhere. Keep the text on the screen until they move.
+      refusedNote.textContent = [before.whole, cellTexts(entries.slice(before.count ?? 0)), reason].filter(Boolean).join(" · ");
+      desk.after(refusedNote);
+      if (!output.isConnected) error.textContent = refusedNote.textContent;
+    }
+    drawSheet();
+    syncCompanion();
+    changed();
+    if (before.waiting?.length) {
+      unanswered = before.waiting;
+      accepted = before.base;
+      recalculateEntries();
+    }
+  }
+  // Copy, paste and fill from TOOLS. The arrows or a tap choose the cells, EXE
+  // goes on and BACK gives up. Filled cells are named and need one more EXE.
+  let aim = null, recorded = "";
+  const aimNote = el("div", { className: "sheet-context sheet-aim" });
+  const shownCell = () => aim?.head ?? selected;
+  const sheetText = () => JSON.stringify([...sources, ...tags]);
+  function cellTexts(entries) {
+    return entries.slice(0, 4).map(({ address, source }) => address + ": " + source).join(" · ") +
+      (entries.length > 4 ? " · … (" + entries.length + ")" : "");
+  }
+  function aimRect() {
+    if (aim.kind === "sheet") return aim.rect ?? worksheetBounds(selected);
+    if (aim.kind !== "paste") return worksheetBounds(aim.from + ":" + aim.head);
+    return { ...worksheetBounds(selected), width: clip.rect.width, height: clip.rect.height };
+  }
+  function rectText({ col, row, width, height }) {
+    const first = worksheetAddress(col, row);
+    if (width * height === 1) return first;
+    return first + ":" + worksheetAddress(Math.min(25, col + width - 1), Math.min(999, row + height - 1));
+  }
+  function showAim() {
+    if (aim?.kind === "paste" && !clip) aim = null;
+    if (!aim) return aimNote.remove();
+    const rect = aimRect();
+    const names = (aim.names ?? []).flatMap((name, i) => [i ? " → " : "", el("bdi", {
+      text: [...name].length > 24 ? [...name].slice(0, 23).join("") + "…" : name, attrs: { dir: "auto" } })]);
+    const source = aim.kind === "paste" ? rectText(clip.rect) + " → " : aim.kind === "fill" && !aim.filled ? selected + " → " : "";
+    const button = (key, run) => {
+      const node = el("button", { type: "button", text: t(key), attrs: { "data-i18n": key } });
+      node.addEventListener("click", run);
+      return node;
+    };
+    aimNote.replaceChildren(
+      aim.title ? t(aim.title) : t(aim.lost && aim.kind !== "clear" ? "sci.confirmRange" : { copy: "sci.keyCopy", paste: "sci.keyPaste", fill: "lcd.fill", clear: "action.clear" }[aim.kind]), " ",
+      el("bdi", { attrs: { dir: "ltr" } }, names.length ? names : [source + rectText(rect)]),
+      ...(aim.lost ? [el("div", { className: "sheet-lost", text: cellTexts(aim.lost), attrs: { dir: "ltr" } })] : []),
+      el("div", {}, [button("sci.keyConfirm", confirmAim), button("action.cancel", leaveAim)]),
+      el("div", { text: aim.why || "", attrs: { role: "alert" } }),
+    );
+    desk.after(aimNote);
+    for (const cell of output.querySelectorAll("[data-address]")) {
+      const { col, row } = worksheetBounds(cell.dataset.address);
+      cell.setAttribute("aria-selected", String(col >= rect.col && col < rect.col + rect.width &&
+        row >= rect.row && row < rect.row + rect.height));
+    }
+  }
+  function startAim(kind) {
+    // Finish the number being typed, as a tap on another cell does.
+    if ((entering || edited) && value("source") && !storeEntry()) return;
+    refusedNote.remove();
+    // Cells marked with SHIFT and a click, or typed as the cell range, count.
+    let from = selected, head = selected;
+    try {
+      const { col, row, width, height } = worksheetBounds(value("range"));
+      if (width * height > 1) {
+        from = worksheetAddress(col, row);
+        head = worksheetAddress(col + width - 1, row + height - 1);
+      }
+    } catch { /* The note shows the cells in use. */ }
+    changeTab("cells");
+    sheetSelect(selected);
+    aim = kind === "paste" ? { kind } : { kind, from, head };
+    drawSheet();
+  }
+  // Paste, Fill and the sequence on the Formula tab. An empty place needs no
+  // question. Otherwise the grid asks as it does for TOOLS.
+  function startButton(kind, from, head, filled) {
+    if (edited && value("source") && !storeEntry()) return;
+    const address = value("address").toUpperCase();
+    if (!sheetAddress.test(address) || (kind === "paste" && !clip)) throw Error(t("sci.invalid"));
+    if (address !== selected) sheetSelect(address);
+    aim = { kind, from, head, filled, button: true };
+    confirmAim();
+  }
+  // Workbooks, files and other actions that exchange the sheet itself.
+  function startSheet(options) {
+    aim?.cancel?.();
+    aim = { kind: "sheet", button: true, ...options };
+    confirmAim();
+  }
+  // A formula that was typed but not stored yet belongs to the sheet too.
+  const keepDraft = () => !(entering || edited) || !value("source") || storeEntry();
+  function nameBook(name) {
+    activeBook = name;
+    if (name) fields.get("bookName").value = name;
+  }
+  // What the next contents would take away from the sheet, or from a workbook
+  // that is replaced: everything that no other saved workbook holds.
+  function unsavedCells(next, nextTags, replaced) {
+    const content = ({ cells, tags }) => JSON.stringify([[...cells].sort(), [...tags].sort()]);
+    const read = book => ({ name: book.name, cells: new Map(book.cells.map(c => [c.address, c.source])), tags: new Map(Object.entries(book.tags)) });
+    const old = replaced ? read(replaced) : { cells: sources, tags };
+    const kept = books.filter(book => book !== replaced).map(read);
+    if ((!replaced && untouchedSample()) || kept.some(book => content(book) === content(old))) return [];
+    const saved = !replaced && kept.find(book => book.name === activeBook) || { cells: new Map(), tags: new Map() };
+    return [...new Set([old.cells, saved.cells, old.tags, saved.tags].flatMap(map => [...map.keys()]))].filter(address =>
+      [[old.cells, saved.cells, next], [old.tags, saved.tags, nextTags]].some(([map, base, later]) =>
+        map.get(address) !== base.get(address) && map.get(address) !== later.get(address)))
+      .map(address => ({ address, source: old.cells.get(address) ?? "" }));
+  }
+  function aimAt(address) {
+    // A sequence was made for its own cells. Moving away gives it up.
+    if (aim.filled || aim.kind === "sheet") return endAim();
+    if (aim.kind === "paste") sheetSelect(address);
+    else {
+      // The engine takes 2,048 cells. Stop the range there.
+      try { worksheetBounds(aim.from + ":" + address); } catch { return; }
+      aim.head = address;
+    }
+    aim.lost = aim.why = null;
+    if (output.querySelector('[data-address="' + address + '"]')) {
+      showAim();
+      revealSelection();
+    } else drawSheet();
+    syncCompanion();
+  }
+  function endAim() {
+    if (!aim) return false;
+    aim.cancel?.();
+    aim = null;
+    drawSheet();
+    return true;
+  }
+  // BACK steps out of the question first, then out of the operation.
+  function leaveAim() {
+    if (!aim?.lost || aim.filled || aim.kind === "sheet") return endAim();
+    aim.lost = null;
+    showAim();
+    return true;
+  }
+  const changedCells = next => [...new Set([...next.keys(), ...sources.keys()])]
+    .filter(address => next.get(address) !== sources.get(address));
+  function checkCells(next, nextTags) {
+    if (next.size > 2048 || nextTags.size > 2048 ||
+        changedCells(next).some(address => new TextEncoder().encode(next.get(address)).length > 1024)) throw Error(t("sci.invalid"));
+  }
+  // Like a typed entry, the cells change at once and their answers come later.
+  function putCells(next, nextTags, whole) {
+    const changes = changedCells(next);
+    if (changes.length) {
+      // If the engine refuses a whole sheet, entries made just before it stand.
+      if (whole) {
+        accepted = { ...sheetState(), whole, count: changes.length, waiting: unanswered, base: accepted };
+        unanswered = [];
+      } else accepted ??= sheetState();
+      unanswered.push(...changes.map(address => ({ address, source: next.get(address) ?? "" })));
+      sources.clear();
+      for (const [address, source] of next) sources.set(address, source);
+      fresh = false;
+    }
+    tags = nextTags;
+  }
+  function showCells() {
+    drawSheet();
+    syncCompanion();
+    changed();
+    if (unanswered.length) recalculateEntries();
+  }
+  // Undo for the last paste or fill, kept until the page closes. Each cell goes
+  // back on its own, and only while it still holds what the paste or fill put there.
+  let undo = null;
+  // A whole sheet goes back only if nothing was typed since. Otherwise its
+  // addresses no longer mean the same cells, and History is the way back.
+  function keepUndo(range, before, whole) {
+    const cells = new Map();
+    for (const address of new Set([...before.cells.keys(), ...sources.keys(), ...before.tags.keys(), ...tags.keys()])) {
+      const cell = { source: before.cells.get(address), tag: before.tags.get(address), nowSource: sources.get(address), nowTag: tags.get(address) };
+      if (cell.source !== cell.nowSource || cell.tag !== cell.nowTag) cells.set(address, cell);
+    }
+    if (cells.size) undo = { range, cells, ...(whole ? { whole: before } : null) };
+  }
+  function keepTyped(address) {
+    if (undo?.whole) undo = null;
+    else undo?.cells.delete(address);
+  }
+  const undoCells = () => [...undo?.cells ?? []].filter(([address, cell]) =>
+    cell.source !== cell.nowSource ? sources.get(address) === cell.nowSource : tags.get(address) === cell.nowTag);
+  function undoLast() {
+    const next = new Map(sources), nextTags = new Map(tags), cells = undoCells();
+    const { whole, book } = undo;
+    changeTab("cells");
+    if (book) {
+      // Another workbook was replaced. Put its earlier contents back.
+      books[books.indexOf(book.now)] = book.before;
+      undo = null;
+      nameBook(book.open);
+      changed();
+      return;
+    }
+    try {
+      for (const [address, { source, tag, nowTag }] of cells) {
+        if (source === undefined) next.delete(address); else next.set(address, source);
+        if (tags.get(address) !== nowTag) continue;
+        if (tag === undefined) nextTags.delete(address); else nextTags.set(address, tag);
+      }
+      checkCells(next, nextTags);
+      putCells(next, nextTags, whole && t("geo.undo"));
+      undo = null;
+      if (whole) nameBook(whole.activeBook);
+      if (whole && whole.unit !== whole.newUnit && angle() === whole.newUnit) setSheetAngle?.(whole.unit);
+      if (aim?.kind !== "paste") aim = null;
+      else aim.lost = aim.why = null;
+      if (!entering) sheetSelect(cells[0][0]);
+      showCells();
+    } catch (e) {
+      refusedNote.textContent = e.message;
+      desk.after(refusedNote);
+    }
+  }
+  function confirmAim() {
+    const now = aim, { kind, lost, button } = now;
+    try {
+      const rect = aimRect();
+      if (kind === "copy") {
+        fields.get("range").value = rectText(rect);
+        captureRange(false);
+        sheetSelect(worksheetAddress(rect.col, rect.row));
+        aim = { kind: "paste" };
+        drawSheet();
+        return;
+      }
+      let plan;
+      if (kind === "paste") plan = pastePlan();
+      else if (kind === "sheet") plan = now;
+      else if (kind === "clear") {
+        // The contents only. Colors have their own button on the Formula tab.
+        plan = { next: new Map(sources), nextTags: tags };
+        worksheetWalk(rect, address => plan.next.delete(address));
+      } else if (aim.filled) plan = { next: new Map([...sources, ...aim.filled]), nextTags: tags };
+      else {
+        const source = sources.get(selected), origin = worksheetBounds(selected);
+        if (!source) throw Error(t("sci.invalid"));
+        plan = { next: new Map(sources), nextTags: tags };
+        worksheetWalk(rect, (address, c, r) => plan.next.set(address,
+          movedSource(source, rect.col + c - origin.col, rect.row + r - origin.row)));
+      }
+      const { next, nextTags } = plan;
+      const changes = changedCells(next);
+      const leaving = new Set(kind === "paste" && clip.cut ? clip.cells.map(cell => cell.address) : []);
+      // Nobody misses the sample while it is untouched.
+      const covered = now.losing ?? (untouchedSample() ? [] : changes.filter(address => sources.has(address) && !leaving.has(address))
+        .map(address => ({ address, source: sources.get(address) })));
+      checkCells(next, nextTags);
+      if (covered.length && !lost) {
+        const asked = aim;
+        asked.lost = covered;
+        if (!output.isConnected) changeTab("cells");
+        aim = asked;
+        drawSheet();
+        return;
+      }
+      // Put the sheet as it was in History first, unless its last step is there already.
+      if ((covered.length || now.always && changes.length && !untouchedSample()) && !now.elsewhere && sheetText() !== recorded)
+        record?.("sheet", capture(), sheetSummary(selected));
+      const before = { cells: new Map(sources), tags, activeBook, unit: angle() };
+      putCells(next, nextTags, now.whole);
+      keepUndo(now.whole ?? rectText(rect), before, now.whole);
+      if (button) sheetSelect(selected);
+      if (button && kind === "fill" && !aim.filled) changeTab("cells");
+      now.finish?.();
+      before.newUnit = angle();
+      if (kind !== "paste" || clip.cut || button) aim = null;
+      else aim.lost = aim.why = null;
+      if (kind === "paste") {
+        // A single cell moves on, so that EXE again continues down the column.
+        if (!button && !clip.cut && clip.cells.length === 1 && rect.row < 999) sheetSelect(worksheetAddress(rect.col, rect.row + 1));
+        if (clip.cut) clip = null;
+      }
+      showCells();
+    } catch (e) {
+      if (!output.isConnected) {
+        aim = null;
+        throw e;
+      }
+      aim.why = e.message;
+      showAim();
+    }
+  }
+  function sheetTools() {
+    return [
+      { label: t("sci.keyCopy"), run: () => startAim("copy") },
+      { label: t("lcd.fill"), run: () => startAim("fill") },
+      ...(clip ? [{ label: t("sci.keyPaste"), run: () => startAim("paste") }] : []),
+      ...(undoCells().length || books.includes(undo?.book?.now) ? [{ label: t("geo.undo") + " " + undo.range, run: undoLast }] : []),
+      { label: t("action.clear"), run: () => startAim("clear") },
+    ];
+  }
+  function sheetSummary(address) {
+    const issue = explainCell(address);
+    const resultText = localizeDigits(String(values.get(address) ?? ""));
+    const first = issue ? address + " · " + issue.help
+      : resultText ? address + " = " + resultText : address;
+    // Read the cells one by one. The grid may be off the screen by now.
+    const grid = [...output.querySelector("table").rows].map(row => [...row.cells].map(cell => cell.textContent).join("\t"));
+    return [first, ...grid].join("\n").slice(0, 512);
   }
   function drawResult(data) {
     if (id === "sheet") {
+      // Every accepted sheet already holds the entries stored so far.
+      unanswered = [];
+      accepted = null;
+      const standing = undoCells();
       sheetCells = data.cells;
       issues.clear();
       for (const cell of sheetCells) {
@@ -444,6 +957,8 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         if (!cell.source) sources.delete(cell.address);
         else sources.set(cell.address, cell.source);
       }
+      // The engine may tidy a formula. That is still the pasted formula.
+      for (const [address, cell] of standing) if (cell.source !== cell.nowSource) cell.nowSource = sources.get(address);
       values = new Map(sheetCells.map((c) => [c.address, c.value]));
       drawSheet();
     } else if (id === "recursion") {
@@ -561,20 +1076,15 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       if (save) {
         // Keep transient navigation buttons out of the saved calculation.
         // Lead with the selected result, even when the table exceeds 512 characters.
-        let summary;
-        if (id === "sheet") {
-          const issue = explainCell(selected);
-          const resultText = localizeDigits(String(values.get(selected) ?? ""));
-          const first = issue ? selected + " · " + issue.help
-            : resultText ? selected + " = " + resultText : selected;
-          summary = first + "\n" + output.querySelector("table").innerText;
-        } else {
-          summary = output.innerText;
-        }
-        record?.(id, capture(), summary.slice(0, 512), result.result);
+        const summary = id === "sheet" ? sheetSummary(selected) : output.innerText.slice(0, 512);
+        record?.(id, capture(), summary, result.result);
+        if (id === "sheet") recorded = sheetText();
       }
     } catch (e) {
-      if (ticket === generation) error.textContent = e.message;
+      if (ticket === generation) {
+        error.textContent = e.message;
+        if (unanswered.length) recalculateEntries();
+      }
       return false;
     }
     return true;
@@ -582,13 +1092,24 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   function capture() {
     const data = { fields: Object.fromEntries([...fields].map(([k, f]) => [k, f.value])) };
     if (locales.size) data.numberLocales = Object.fromEntries(locales);
-    if (id === "sheet") Object.assign(data, {cells: serializeCells(sources), tags: Object.fromEntries(tags), books, activeBook, stale});
+    if (id === "sheet") Object.assign(data, {cells: serializeCells(sources), tags: Object.fromEntries(tags), books, activeBook, stale},
+      untouchedSample() ? { sample: true } : null);
     return data;
   }
   if (id === "sheet") {
     add("address", translated("lcd.cell"), selected);
     output.classList.add("sheet-output");
+    output.append(desk);
     const formula = add("source", translated("lcd.formula"), sources.get(selected));
+    formula.addEventListener("input", () => {
+      edited = true;
+      entryError.textContent = "";
+      // AC or DEL on the last character gives up the entry. It never empties the cell.
+      if (entering && !formula.value) cancelEntry();
+    });
+    inputs.addEventListener("focusin", (event) => {
+      if (event.target.matches("input, textarea")) chosenField = event.target;
+    });
     formulaNote = el("div", { className: "sheet-context", id: "sheetFormulaNote", attrs: { role: "status", dir: "auto", hidden: "" } });
     gridNote = el("div", { className: "sheet-context", attrs: { dir: "auto", hidden: "" } });
     inputs.append(formulaNote);
@@ -601,7 +1122,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       parent.append(button);
       button.addEventListener("click",async()=>{
         try {error.textContent="";await run();}
-        catch(e){error.textContent=e.message;}
+        catch(e){error.textContent=e.message;if(unanswered.length)recalculateEntries();}
       });
       return button;
     }
@@ -617,7 +1138,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     const editGroup = el("details",{},[el("summary",{...translated("sci.range")})]);inputs.append(editGroup);
     sheetButton(editGroup,translated("action.copy"),()=>captureRange(false));
     sheetButton(editGroup,translated("sci.cut"),()=>captureRange(true));
-    sheetButton(editGroup,translated("sci.keyPaste"),pasteRange);
+    sheetButton(editGroup,translated("sci.keyPaste"),()=>startButton("paste"));
     const color = lcdField(editGroup,translated("lab.color"),"0",["None","One","Two","Three"].map((k,i)=>[i,translated("sci.color"+k)]));
     sheetButton(editGroup,translated("lab.color"),()=>{
       const next = new Map(tags);
@@ -625,6 +1146,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         if (color.value === "0") next.delete(address);else next.set(address,Number(color.value));
       });
       if (next.size>2048) throw Error(t("sci.invalid"));
+      if (undo?.whole) undo=null;
       tags=next;drawSheet();changed();
     });
     for (const [axis,caption] of [["row",translated("lab.row")],["col",translated("sci.column")]]) {
@@ -632,9 +1154,9 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       sheetButton(editGroup,[translated("sci.delete"), caption],()=>shiftSheet(axis,-1));
     }
     const sortColumn = lcdField(editGroup,translated("sci.column"),"A");
-    for (const ascending of [true,false]) sheetButton(editGroup,translated(ascending?"lab.sortUp":"lab.sortDown"),()=>commitSheet(
-      sources, tags, {sort:{range:value("range"),column:sortColumn.value.trim().toUpperCase(),ascending}}));
-    const fillDialog=el("dialog",{className:"lcd-output",attrs:{"aria-label":t("sci.sequenceFill"),"data-i18n-aria-label":"sci.sequenceFill"}});
+    for (const ascending of [true,false]) sheetButton(editGroup,translated(ascending?"lab.sortUp":"lab.sortDown"),()=>sortSheet(
+      {range:value("range"),column:sortColumn.value.trim().toUpperCase(),ascending}));
+    fillDialog=el("dialog",{className:"lcd-output",attrs:{"aria-label":t("sci.sequenceFill"),"data-i18n-aria-label":"sci.sequenceFill"}});
     const dialogError=el("output",{attrs:{role:"alert"}});
     editGroup.append(fillDialog);
     fields.set("seq",lcdField(fillDialog,"f(x)","x"));
@@ -644,8 +1166,8 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     fields.set("seqEnd",lcdField(fillDialog,"xₙ",""));
     fillDialog.append(dialogError);
     sheetButton(fillDialog,translated("lcd.fill"),async()=>{
-      try {if(await sequenceFill())fillDialog.close();}
-      catch(e){dialogError.textContent=e.message;}
+      try {await sequenceFill();}
+      catch(e){if(!fillDialog.open)throw e;dialogError.textContent=e.message;}
     });
     sheetButton(fillDialog,translated("action.cancel"),()=>fillDialog.close());
     sheetButton(editGroup,translated("sci.sequenceFill"),()=>{dialogError.textContent="";fillDialog.showModal();});
@@ -664,46 +1186,69 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       const index=books.findIndex(b=>b.name===name);
       if ((index>=0)!==replace || (index<0 && books.length>=32)) throw Error(t("sci.invalid"));
       const book={name,cells:serializeCells(sources),tags:Object.fromEntries(tags)};
-      if(index>=0) books[index]=book;else books.push(book);
-      activeBook=name;
-      bookMenu();saved.value=name;changed();error.textContent=t("pct.saved");
+      const earlier=books[index];
+      const finish=()=>{
+        if(index>=0) books[index]=book;else books.push(book);
+        activeBook=name;
+        bookMenu();saved.value=name;changed();error.textContent=t("pct.saved");
+      };
+      // Saving the open workbook again is the usual step. Another one's contents would be lost.
+      const losing=replace && name!==activeBook ? unsavedCells(sources,tags,earlier) : [];
+      if(!losing.length)return finish();
+      startSheet({elsewhere:true,title:"sci.replaceWorkbook",names:[name],next:new Map(sources),nextTags:tags,
+        losing,finish(){
+          undo={range:t("sci.replaceWorkbook"),cells:new Map(),book:{before:earlier,now:book,open:activeBook}};
+          finish();
+        }});
+    }
+    const sheetName=()=>activeBook||t("lcd.sheet");
+    function openSheet(whole,name,next,nextTags,finish) {
+      startSheet({whole,names:[sheetName(),name],next,nextTags,losing:unsavedCells(next,nextTags),finish});
     }
     sheetButton(library,translated("db.save"),()=>saveBook(false));
-    sheetButton(library,translated("sci.newWorkbook"),async()=>{
+    sheetButton(library,translated("sci.newWorkbook"),()=>{
       const name = fields.get("bookName").value.trim();
       if (!name || name.length>64 || books.length>=32 || books.some(book=>book.name===name)) throw Error(t("sci.invalid"));
-      if (await commitSheet(new Map(),new Map())) {
+      if (!keepDraft()) return;
+      openSheet(t("sci.newWorkbook"),name,new Map(),new Map(),()=>{
         books.push({name,cells:[],tags:{}});
-        activeBook=name;
+        nameBook(name);
         bookMenu();saved.value=name;changed();
-      }
+      });
     });
     sheetButton(library,translated("sci.replaceWorkbook"),()=>saveBook(true));
-    sheetButton(library,translated("sci.open"),async()=>{
+    sheetButton(library,translated("sci.open"),()=>{
       const book=books.find(b=>b.name===saved.value);
       if(!book)throw Error(t("sci.invalid"));
-      if(await commitSheet(new Map(book.cells.map(c=>[c.address,c.source])),new Map(Object.entries(book.tags)))) {
-        activeBook=book.name;fields.get("bookName").value=book.name;changed();
-      }
+      if (!keepDraft()) return;
+      openSheet(t("sci.open"),book.name,new Map(book.cells.map(c=>[c.address,c.source])),new Map(Object.entries(book.tags)),()=>nameBook(book.name));
     });
     library.addEventListener("toggle",()=>{if(library.open)bookMenu();});
     const grab = el("button",{type:"button",...translated("bundle.grab")});
     grab.addEventListener("click",()=>{grabbing=true;changeTab("cells");});
     inputs.append(grab);
+    let reading=0;
     const csvFile=el("input",{type:"file",attrs:{accept:".csv,text/csv","aria-label":t("bundle.importCsv"),"data-i18n-aria-label":"bundle.importCsv"}});
     csvFile.addEventListener("change",async()=>{
       const file=csvFile.files[0]; if(!file)return;
-      const token=++generation;
+      const token=++reading;
       try{
+        error.textContent="";
         if(file.size>1024*1024)throw Error(t("sci.invalid"));
-        const csv = worksheetReadCsv(await file.text(), angle());
-        const response=await engineCall("calc.sheet.recalculate",{version:1,revision:revision+1,...csv,...sheetBindings()});
-        if(token!==generation)return;
-        if(response.ok!=="true")throw Error(response.error?.message||t("sci.invalid"));
-        setSheetAngle?.(csv.angleUnit);
-        sources.clear();tags.clear();revision++;selected="A1";setSheetStale(false);drawResult(response.result);sheetSelect("A1");error.textContent="";changed();
-        changeTab("cells");
-      }catch(e){if(token===generation)error.textContent=e.message;}finally{csvFile.value="";}
+        const text=await file.text();
+        if(token!==reading)return;
+        // Nothing in it, or not a text file. That is no sheet to put in place of this one.
+        if(!text.trim() || text.includes("\0"))throw Error(t("sci.invalid"));
+        if(!keepDraft())return;
+        const csv=worksheetReadCsv(text, angle());
+        openSheet(t("bundle.importCsv"),file.name,new Map(csv.cells.map(c=>[c.address,c.source])),new Map(),()=>{
+          setSheetAngle?.(csv.angleUnit);
+          // The imported cells are not the workbook that was open.
+          activeBook="";
+          sheetSelect("A1");
+          changeTab("cells");
+        });
+      }catch(e){if(token===reading)error.textContent=e.message;}finally{csvFile.value="";}
     });
     const csvExport=el("button",{type:"button",...translated("action.exportCsv")});
     const csvMode=add("csvMode",translated("lab.csvFormat"),"value",[["value",translated("lab.value")],["formula",translated("lcd.formula")]]);
@@ -716,16 +1261,10 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     add("chartRange",translated("bundle.chartRange"),"A1:B3");
     const fillGroup = el("details", {}, [el("summary", { ...translated("lcd.fill") })]);
     inputs.append(fillGroup);
-    const range = lcdField(fillGroup, "A1:D10", "C1:C10");
-    const fillBtn = el("button", { type: "button", ...translated("lcd.fill") });
-    fillGroup.append(fillBtn);
-    fillBtn.addEventListener("click", () => {
-      const [topLeft, bottomRight] = range.value.toUpperCase().trim().split(":");
-      calculate(true, true, {
-        from: value("address").toUpperCase(),
-        topLeft,
-        bottomRight: bottomRight || topLeft,
-      });
+    fillRange = lcdField(fillGroup, "A1:D10", "C1:C10");
+    sheetButton(fillGroup, translated("lcd.fill"), () => {
+      const { col, row, width, height } = worksheetBounds(fillRange.value);
+      startButton("fill", worksheetAddress(col, row), worksheetAddress(col + width - 1, row + height - 1));
     });
     fields.get("address").addEventListener("change", () => {
       sheetSelect(value("address").toUpperCase());
@@ -816,10 +1355,11 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   inputs.append(submit, error);
   inputs.addEventListener("submit", (e) => {
     e.preventDefault();
-    calculate();
+    if (id === "sheet") enter(); else calculate();
   });
   inputs.addEventListener("input", () => {
-    generation++;
+    // A stored entry still needs its answer. Typing the next one doesn't cancel it.
+    if (!unanswered.length) generation++;
     error.textContent = "";
   });
   if (id === "sheet") calculate(false, false, null, true);
@@ -874,13 +1414,26 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         draw().catch(e=>{container.textContent=e.message;});
         return;
       }
+      if (id === "sheet") {
+        // Leaving the grid ends a copy, paste or fill. Nothing has changed yet.
+        if (tab !== "cells" || !output.isConnected) endAim();
+        // Unfinished text follows the reader between the grid and the editor.
+        const source = fields.get("source");
+        if (tab !== "cells") grabbing = false;
+        entering = tab === "cells" && !grabbing && Boolean(source.value) && (entering || edited);
+        placeSource();
+      }
       host.replaceChildren(["result", "table", "cells"].includes(tab) ? output : inputs);
       if (id === "sheet") {
+        const source = fields.get("source");
+        // Select an unchanged cell's text, so the first key replaces it.
+        if (tab === "formula" && !edited && document.activeElement !== source) source.setSelectionRange(0, source.value.length);
         updateSheetFeedback();
         if (tab === "cells") revealSelection();
       }
     },
     calculate,
+    ...(id === "sheet" ? { activeField, enter, back: () => leaveAim() || cancelEntry(), tools: sheetTools } : {}),
     async storeTable(address, rows) {
       if (id !== "sheet" || !sheetAddress.test(address) || !rows.length || !rows[0].length) return false;
       const column = address.charCodeAt(0), row = Number(address.slice(1));
@@ -894,7 +1447,10 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
           next.set(String.fromCharCode(column + c) + (row + r), numeric ? String(v) : "'" + v);
         });
       }
-      if (next.size > 2048) return false;
+      if (next.size > 2048 || !keepDraft()) return false;
+      // The other app has already asked. Keep a way back.
+      const before = { cells: new Map(sources), tags }, data = capture(), summary = sheetSummary(selected);
+      const lost = !untouchedSample() && sheetText() !== recorded && changedCells(next).some(key => sources.has(key));
       const ticket = ++generation;
       const result = await engineCall("calc.sheet.recalculate", {
         version: 1, revision: revision + 1, angleUnit: angle(), ...sheetBindings(),
@@ -902,23 +1458,50 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       });
       if (ticket !== generation || result.ok !== "true") return false;
       revision++;
+      if (lost) record?.("sheet", data, summary);
+      undo = null;
+      fresh = false;
       selected = address;
       setSheetStale(false);
       drawResult(result.result);
+      keepUndo(address + ":" + String.fromCharCode(column + rows[0].length - 1) + (row + rows.length - 1), before);
       sheetSelect(address);
       syncCompanion();
       return true;
     },
     async storeCell(address,valueToStore) {
       if(id!=="sheet" || !sheetAddress.test(address)) return false;
-      fields.get("address").value=address;
-      fields.get("source").value=String(valueToStore);
+      if (!keepDraft()) return false;
+      sheetSelect(address);
+      const text = String(valueToStore);
+      if (sources.has(address) && sources.get(address) !== text && !untouchedSample()) {
+        // The other app waits for the answer. A cancel leaves its message empty.
+        return new Promise((stored, cancelled) => startSheet({ kind: "fill", from: address, head: address, filled: new Map([[address, text]]),
+          finish: () => stored(true), cancel: () => cancelled(Error("")) }));
+      }
+      keepTyped(address);
+      fields.get("source").value=text;
       return calculate(false,false);
     },
     move(key) {
       if (id !== "sheet" || !output.isConnected) return false;
-      const c = Math.max(0, Math.min(25, selected.charCodeAt(0) - 65 + ({ left: -1, right: 1 }[key] || 0)));
-      const r = Math.max(1, Math.min(999, Number(selected.slice(1)) + ({ up: -1, down: 1 }[key] || 0)));
+      if (entering) {
+        if (key === "up" || key === "down") storeEntry(key === "up" ? -1 : 1);
+        else if (key === "left" || key === "right") {
+          const source = fields.get("source");
+          const at = Math.max(0, Math.min(source.value.length, key === "left" ? source.selectionStart - 1 : source.selectionEnd + 1));
+          source.setSelectionRange(at, at + (source.value[at] === "□" ? 1 : 0));
+        }
+        return true;
+      }
+      refusedNote.remove();
+      const from = shownCell();
+      const c = Math.max(0, Math.min(25, from.charCodeAt(0) - 65 + ({ left: -1, right: 1 }[key] || 0)));
+      const r = Math.max(1, Math.min(999, Number(from.slice(1)) + ({ up: -1, down: 1 }[key] || 0)));
+      if (aim) {
+        aimAt(worksheetAddress(c, r));
+        return true;
+      }
       sheetSelect(String.fromCharCode(65 + c) + r);
       if (!output.querySelector('[aria-selected="true"]')) drawSheet();
       syncCompanion();
@@ -927,16 +1510,31 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     },
     capture,
     restore(data, commit = true) {
+      // An earlier sheet from History takes the place of this one.
+      const recalled = id === "sheet" && Array.isArray(data.cells) && data.workbench === "sheet" && !untouchedSample();
+      const before = recalled && { cells: new Map(sources), tags, activeBook };
+      const known = recalled && !entering && !edited && sheetText() === recorded;
+      const current = recalled && [capture(), sheetSummary(selected)];
+      const present = recalled ? books : [];
       if (id === "sheet" && Array.isArray(data.cells)) {
-        returnAddress = "";
+        returnAddress = lastEntry = "";
+        entering = edited = false;
+        aim = undo = null;
+        fresh = data.sample === true;
+        unanswered = [];
+        accepted = null;
         issues.clear();
         sources.clear();
         for (const cell of data.cells)
           if (cell && typeof cell.address === "string" && typeof cell.source === "string")
             sources.set(cell.address, cell.source);
         tags = new Map(Object.entries(data.tags || {}));
-        books = structuredClone(data.books || []);
+        // Workbooks saved since then stay as they are.
+        books = [...present, ...structuredClone(data.books || []).filter(book => !present.some(({ name }) => name === book.name))].slice(0, 32);
         activeBook = books.some(book=>book.name===data.activeBook) ? data.activeBook : "";
+        // A workbook that was saved again since is not the one this sheet came from.
+        const saved = present.find(book => book.name === activeBook);
+        if (saved && JSON.stringify(saved) !== JSON.stringify(data.books.find(book => book.name === activeBook))) activeBook = "";
       }
       for (const [key, v] of Object.entries(data.fields || {}))
         if (fields.has(key) && typeof v === "string") fields.get(key).value = v;
@@ -944,11 +1542,17 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       if (id === "inequality") fields.get("model").dispatchEvent(new Event("change"));
       if (id === "sheet" && sheetAddress.test(value("address").toUpperCase())) {
         selected = value("address").toUpperCase();
+        edited = value("source") !== (sources.get(selected) || "");
+      }
+      if (recalled) {
+        keepUndo(t("label.history"), before, true);
+        if (undo && !known && before.cells.size) record?.("sheet", ...current);
+        recorded = sheetText();
       }
       if (id === "sheet" && data.stale === true && value("recalc") === "manual") {
         generation++;
         setSheetStale(true);
-        values.clear();sheetCells=[];drawSheet();
+        values=new Map(sources);sheetCells=[];drawSheet();
         return Promise.resolve();
       }
       return id === "sheet"

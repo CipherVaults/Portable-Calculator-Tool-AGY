@@ -296,6 +296,9 @@ export async function bundleUiCases({ page, loc, key, menu, field, open, tab, ob
         mimeType: "text/csv",
         buffer: Buffer.from('3,4,"=CellIf(A1<B1,CellProd(A1:B1),0)"\r\n4,5,0'),
       });
+      // Earlier cases leave cells that no workbook holds, so the import asks first.
+      await loc("[data-address=C1]").waitFor();
+      if (await loc(".sheet-aim").count()) await key("exe");
       const result = await read("[data-address=C1]");
       await tab("formula");
       await field("[data-field=chartRange]", "A1:B2");

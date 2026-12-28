@@ -180,6 +180,13 @@ function igClampTrace(d) {
   const [lo, hi] = igTraceRange(d);
   d.trace = Math.max(lo, Math.min(hi, d.trace));
 }
+// A list of x-values takes the place of the start, step and row count.
+// The engine adds up a range in the same way, so both give equal numbers.
+const igTableLength = d => d.xs.length || d.count;
+const igTableInput = (d, row) => d.xs[row] ?? d.tableStart + row * d.tableStep + 0;
+function igTableInputs(d) {
+  return d.xs.length ? d.xs : Array.from({ length:d.count }, (_, i) => igTableInput(d, i));
+}
 function igDocument(app, sharedFunctions = null) {
   const rectangular = app === "graph";
   const isShared = app === "graph" || app === "dynamic";
@@ -770,9 +777,9 @@ export function createInstrumentGraph({
   }
   function exploreRequest(d,trace=d.trace) {
     return {functions:d.functions.map(functionWire),angleUnit:d.angleUnit,window:d.window,region:d.region,coefficient:d.coefficient,
-      coefficients:coefficientBindings(d),xs:d.xs.length ? d.xs : Array.from({length:d.count},(_,i)=>d.tableStart+i*d.tableStep),trace,selected:d.selected};
+      coefficients:coefficientBindings(d),xs:igTableInputs(d),trace,selected:d.selected};
   }
-  async function refresh(changingCoefficient = false, advancing = false) {
+  async function refresh(changingCoefficient = false, advancing = false, editedTable = null) {
     const d = getDoc(),
       token = ++pending,
       active = app;
@@ -806,9 +813,13 @@ export function createInstrumentGraph({
           // Keep the previous stroke as a dim preview during key repeat.
           // It is never a table, a solution, an export or a saved answer.
           d.previewCurves = changingCoefficient === true ? d.result.sample?.curves : null;
+          d.previewTable = editedTable;
           d.result = null;
           if (lcd) render();
-        } else if (changingCoefficient === true && lcd) render();
+        } else {
+          d.previewTable = editedTable;
+          if ((changingCoefficient === true || editedTable) && lcd) render();
+        }
       }
     }
     let sample,
@@ -928,6 +939,7 @@ export function createInstrumentGraph({
     }
     d.loading = 0;
     d.previewCurves = null;
+    d.previewTable = null;
     d.traceRequest = null;
     // Do not replace a moving plot under a finger or keyboard focus.
     // Only the sampled paths and coefficient change during playback.
@@ -940,8 +952,10 @@ export function createInstrumentGraph({
       lcd.querySelector(".ig-readout").textContent = sweepCaption(d);
       if (companion) renderCompanion();
       repaint();
-    } else if (lcd) render();
-    else if (companion && !companion.hidden) renderCompanion();
+    } else if (lcd) {
+      render();
+      resumeTableEntry();
+    } else if (companion && !companion.hidden) renderCompanion();
   }
   // Trace entry is a short-lived editor over the plot. Neither an unfinished
   // number nor a stale worker response may move the saved cursor.
@@ -954,9 +968,14 @@ export function createInstrumentGraph({
   const pointLabel = point => "(" + point.map(igNumber).join(", ") + ")";
   function closeTraceEditor(focus = true) {
     if (!traceEditor) return;
+    const wasTable = traceEditor.table;
+    if (wasTable && !focus) setAsideTableEntry();
     traceEditor.form.remove();
     traceEditor = null;
-    if (focus) {
+    if (focus && wasTable) {
+      render();
+      resumeTableEntry();
+    } else if (focus) {
       // A sample may have arrived while the editor held the old LCD in place.
       render();
       lcd?.querySelector(".ig-canvas")?.focus({ preventScroll: true });
@@ -1127,23 +1146,17 @@ export function createInstrumentGraph({
     onTraceChange();
     return true;
   }
-  function startTraceEntry(text, explicit = false) {
-    const d = getDoc();
-    const coefficient = modifying(d) ? d.modifyKey : "";
-    if (regionZoom || traceEditor || (!coefficient && !tracing(d))) return;
-    if (!explicit && !/^[0-9.,+−π-]$/.test(normalizeExpressionNumbers(text))) return;
-    const plot = lcd?.querySelector(".ig-plot");
-    if (!plot) return;
+  // Trace, Modify and the table all take one number over the current screen.
+  function numberEntry(axis, name, field) {
     const form = igElement("form", "ig-trace-entry");
     const input = igElement("input");
-    const axis = coefficient || igTraceAxis(d);
     input.type = "text";
     input.dir = "ltr";
     input.inputMode = "decimal";
     input.maxLength = 192;
     input.autocomplete = "off";
-    input.dataset.graphField = coefficient ? "coefficient" : "trace";
-    input.setAttribute("aria-label", t(coefficient ? "bundle.modify" : "graph.traceTitle") + " · " + axis);
+    input.dataset.graphField = field;
+    input.setAttribute("aria-label", name + " · " + axis);
     const confirm = igElement("button", null, "OK");
     confirm.type = "submit";
     const cancel = igElement("button", null, "×");
@@ -1157,6 +1170,194 @@ export function createInstrumentGraph({
     error.dir = "auto";
     form.dir = "ltr";
     form.append(igElement("span", null, axis + " ="), input, confirm, cancel, error);
+    return { form, input, error };
+  }
+  function entrySource(raw) {
+    const source = normalizeExpressionNumbers(raw).trim().replaceAll("−", "-");
+    // A deck dot always means decimal, even if the system locale groups
+    // thousands with dots. Keep commas inside function calls intact.
+    return /^[+-]?\d*,\d+(?:e[+-]?\d+)?$/i.test(source) && getLocaleMeta(getCurrentLocale()).decimal === ","
+      ? source.replace(",", ".") : source;
+  }
+  // A nonzero number can still round to zero on its way to binary64.
+  const vanishes = (value, at) => !at && /[1-9]/.test(value.split(/[eE]/)[0]);
+  async function entryNumber(source, angleUnit) {
+    if (!source) throw Error(t("error.invalidNumber"));
+    const { value } = await call("calc.scientific.document", {
+      version: 1, root: { kind:"expression", source }, angleUnit,
+      bindings: {}, requestedRepresentation:"decimal",
+    });
+    const at = value == null || String(value).trim() === "" ? NaN : Number(value);
+    return { at, vanished: vanishes(String(value), at) };
+  }
+
+  // Guide v2.20 p. 90: a number typed on the table replaces the x-value on
+  // the cursor's line. The result is an ordinary list of x-values, so the
+  // range, a saved session and History keep their present form.
+  const onTableTab = () => app === "graph" && ["table", "link"].includes(tab);
+  const canEditTable = d => lcd && onTableTab() && !d.error && !!(d.result?.table || d.loading) &&
+    igTableLength(d) >= 1 && igTableLength(d) <= 200;
+  const tableEntry = () => traceEditor?.table ? traceEditor : null;
+  // Expressions are worked out in the background, so the next number can be
+  // typed at once. A refused one waits here until it can be mended, and so
+  // does a number left unfinished for another tab or app.
+  const tableJobs = new Set();
+  let waitingEntries = [];
+  function startTableEntry(source, refused = false) {
+    const d = getDoc();
+    if (traceEditor || regionZoom || !canEditTable(d)) return;
+    const { form, input, error } = numberEntry(tableDomain(d), t("db.edit"), "tableX");
+    form.classList.add("ig-table-entry");
+    (lcd.querySelector(".ig-link-plot .ig-plot") || lcd).append(form);
+    const refuse = () => {
+      input.setAttribute("aria-invalid", "true");
+      error.textContent = t("error.invalidNumber");
+      revealTableRow();
+    };
+    traceEditor = { form, doc:d, table:true, input, refuse };
+    input.value = source;
+    input.setSelectionRange(source.length, source.length);
+    if (refused) refuse();
+    else revealTableRow();
+    input.addEventListener("input", () => {
+      error.textContent = "";
+      input.removeAttribute("aria-invalid");
+    });
+    // A keyboard's own arrow keys would otherwise stay inside the box.
+    input.addEventListener("keydown", event => {
+      const key = { ArrowUp:"up", ArrowDown:"down", PageUp:"page-up", PageDown:"page-down" }[event.key];
+      if (!key || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      move(key);
+    });
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      storeTableEntry(input.value.trim() ? d.row + 1 : d.row);
+    });
+    return input;
+  }
+  // The calculator's keys work without focus. On a touch screen it would
+  // bring up a second keyboard over them.
+  const touchScreen = () => !!window.matchMedia?.("(pointer: coarse)").matches;
+  function editTableRow(source, refused = false) {
+    const input = startTableEntry(source, refused);
+    if (!touchScreen()) input?.focus({ preventScroll:true });
+  }
+  // The box may cover the last lines of a small or enlarged screen, and
+  // Graph-Link has room for only a few of them.
+  function revealTableRow() {
+    const form = tableEntry()?.form, row = lcd?.querySelector(".ig-picked");
+    const host = lcd?.querySelector(".ig-link-table") || lcd;
+    if (!row) return;
+    const edge = form?.parentElement === host ? form.getBoundingClientRect().top : host.getBoundingClientRect().bottom;
+    host.scrollTop += Math.max(0, row.getBoundingClientRect().bottom - edge);
+  }
+  function goToTableRow(d, row, editedTable = null) {
+    d.action = "";
+    d.row = Math.max(0, Math.min(igTableLength(d) - 1, row));
+    d.trace = igTableInput(d, d.row);
+    d.traceActive = true;
+    refresh(false, false, editedTable);
+    onTraceChange();
+  }
+  // Every way on from the box stores the number first: EXE, another line
+  // and a tap. Only Back, AC and a restart of the app give it up.
+  function storeTableEntry(target) {
+    const { doc:d, input, refuse } = tableEntry();
+    const row = d.row, raw = input.value, source = entrySource(raw);
+    const plain = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(source);
+    const at = plain ? Number(source) : NaN;
+    if (plain && (!Number.isFinite(at) || vanishes(source, at))) return refuse();
+    input.value = "";
+    closeTraceEditor(false);
+    if (source) {
+      // The latest number for a line wins, whichever answer arrives first.
+      for (const job of tableJobs) if (job.row === row) tableJobs.delete(job);
+      waitingEntries = waitingEntries.filter(entry => entry.row !== row);
+    }
+    d.row = target;
+    if (plain) setTableInput(d, row, at);
+    else {
+      goToTableRow(d, target);
+      if (source) evaluateTableEntry(d, row, raw, source);
+    }
+    resumeTableEntry();
+  }
+  async function evaluateTableEntry(d, row, raw, source) {
+    const job = { row };
+    tableJobs.add(job);
+    let at = NaN;
+    try {
+      const result = await entryNumber(source, d.angleUnit);
+      if (!result.vanished) at = result.at;
+    } catch { /* The box returns with the text and a message. */ }
+    if (!tableJobs.delete(job) || d !== docs.get("graph")) return;
+    if (Number.isFinite(at)) return setTableInput(d, row, at);
+    waitingEntries.push({ d, row, raw, refused:true });
+    resumeTableEntry();
+  }
+  function setAsideTableEntry() {
+    const { doc:d, input } = tableEntry();
+    if (input.value.trim())
+      waitingEntries.push({ d, row:d.row, raw:input.value, refused:input.hasAttribute("aria-invalid") });
+  }
+  function resumeTableEntry() {
+    const d = getDoc();
+    waitingEntries = waitingEntries.filter(entry => entry.d === docs.get("graph"));
+    if (!waitingEntries.length || traceEditor || !canEditTable(d)) return;
+    const { row, raw, refused } = waitingEntries.shift();
+    goToTableRow(d, row);
+    render();
+    editTableRow(raw, refused);
+  }
+  function setTableInput(d, row, value) {
+    const xs = igTableInputs(d).slice(), at = value + 0;
+    if (row >= xs.length) return;
+    const same = xs[row] === at;
+    xs[row] = at;
+    if (!same) {
+      d.xs = xs;
+      // A list left unfinished under TOOLS is now older than the table.
+      const draft = d.drafts.get("table");
+      if (draft?.get("xs")?.trim()) draft.set("xsReview", "yes");
+      else draft?.delete("xs");
+    }
+    if (d !== getDoc()) {
+      // Answered after the person went to another app. Draw it on return.
+      if (same) return;
+      d.result = null;
+      invalidateTable();
+      return onTraceChange();
+    }
+    if (!lcd || !onTableTab()) {
+      refresh();
+      refreshForms.get(lcd?.querySelector("form.ig-table-tools"))?.();
+      return onTraceChange();
+    }
+    // Leave the other lines on the screen while this one is worked out.
+    const shown = d.result ?? (d.loading ? d.previewTable : null);
+    goToTableRow(d, d.row, same || !shown?.table ? null : { explore:shown.explore, table:{ ...shown.table,
+      rows:shown.table.rows.map((r, i) => i === row ? { ...r, x:at, pending:true } : r) } });
+  }
+  function cancelTableEntry() {
+    if (!tableEntry()) return false;
+    closeTraceEditor();
+    return true;
+  }
+  function startTraceEntry(text, explicit = false) {
+    const d = getDoc();
+    if (onTableTab()) {
+      const opens = /^(?:[0-9.,+π(-]|[a-z]\w*\()/i.test(normalizeExpressionNumbers(text));
+      return opens ? startTableEntry("") : undefined;
+    }
+    const coefficient = modifying(d) ? d.modifyKey : "";
+    if (regionZoom || traceEditor || (!coefficient && !tracing(d))) return;
+    if (!explicit && !/^[0-9.,+−π-]$/.test(normalizeExpressionNumbers(text))) return;
+    const plot = lcd?.querySelector(".ig-plot");
+    if (!plot) return;
+    const axis = coefficient || igTraceAxis(d);
+    const { form, input, error } = numberEntry(axis, t(coefficient ? "bundle.modify" : "graph.traceTitle"),
+      coefficient ? "coefficient" : "trace");
     plot.append(form);
     const editor = { form, doc:d, revision: 0, coefficient };
     traceEditor = editor;
@@ -1178,21 +1379,11 @@ export function createInstrumentGraph({
         input.focus({ preventScroll: true });
       }
       try {
-        let source = normalizeExpressionNumbers(input.value).trim().replaceAll("−", "-");
-        // A deck dot always means decimal, even if the system locale groups
-        // thousands with dots. Keep commas inside function calls intact.
-        if (/^[+-]?\d*,\d+(?:e[+-]?\d+)?$/i.test(source) && getLocaleMeta(getCurrentLocale()).decimal === ",")
-          source = source.replace(",", ".");
-        if (!source) throw Error(t("error.invalidNumber"));
-        const value = await call("calc.scientific.document", {
-          version: 1, root: { kind:"expression", source }, angleUnit:d.angleUnit,
-          bindings: {}, requestedRepresentation:"decimal",
-        });
+        const { at, vanished } = await entryNumber(entrySource(input.value), d.angleUnit);
         if (!current()) return;
-        const at = Number(value.value);
-        if (value.value == null || String(value.value).trim() === "" || !Number.isFinite(at)) throw Error(t("error.invalidNumber"));
+        if (!Number.isFinite(at)) throw Error(t("error.invalidNumber"));
         if (coefficient) {
-          if (!at && /[1-9]/.test(String(value.value).split(/[eE]/)[0])) return invalid(t("graph.modifyRange"));
+          if (vanished) return invalid(t("graph.modifyRange"));
           if (coefficient === "Δ" && at <= 0) return invalid(t("graph.modifyPositive"));
           closeTraceEditor(false);
           commitCoefficient(d, coefficient, at);
@@ -1501,15 +1692,17 @@ export function createInstrumentGraph({
       host.append(fit);
     }
   }
-  function tableColumns(d, table) {
-    const projected = app === "projected", curves = d.result?.explore?.curves;
-    const mixed = table.rows.some(row=>Array.isArray(row.xCoordinates));
+  function tableDomain(d) {
     const axes = new Set();
     d.functions.forEach((slot, i) => {
       if (slot.enabled && slot.expression.trim()) axes.add(igTraceAxis(d, i));
     });
-    const domain = ["x", "y", "t", "θ"].filter(axis => axes.has(axis)).join(" / ") || "x";
-    const cols = [{label:domain,read:r=>r.x}];
+    return ["x", "y", "t", "θ"].filter(axis => axes.has(axis)).join(" / ") || "x";
+  }
+  function tableColumns(d, table) {
+    const projected = app === "projected", curves = (d.result ?? d.previewTable)?.explore?.curves;
+    const mixed = table.rows.some(row=>Array.isArray(row.xCoordinates));
+    const cols = [{label:tableDomain(d),read:r=>r.x}];
     if (curves) curves.forEach((c,i) => {
       const slot = d.functions.find(f => f.id === c.id);
       if (mixed && slot?.plotType && slot.plotType !== "rect")
@@ -1538,7 +1731,7 @@ export function createInstrumentGraph({
   }
   function displayTable(host, compact) {
     const d = getDoc(),
-      tb = d.result?.table;
+      tb = d.result?.table ?? (d.loading ? d.previewTable?.table : null);
     if (!tb) return;
     const table = igElement("table", "ig-table"),
       thead = igElement("thead"),
@@ -1554,9 +1747,10 @@ export function createInstrumentGraph({
         tr = igElement("tr");
       tr.dataset.row = String(ri);
       tr.classList.toggle("ig-picked", d.row === ri);
-      for (const col of columns) tr.append(igElement("td", null, igNumber(col.read(r))));
+      columns.forEach((col, k) => tr.append(igElement("td", null, k && r.pending ? "" : igNumber(col.read(r)))));
       tr.tabIndex = ri === d.row ? 0 : -1;
       const select = () => {
+        if (tableEntry()) return storeTableEntry(ri);
         d.row = ri;
         d.trace = r.x;
         d.traceActive = true;
@@ -1592,6 +1786,19 @@ export function createInstrumentGraph({
     switchTab("parameters");
     lcd?.querySelector(".ig-window .ig-submit")?.focus({ preventScroll:true });
     return true;
+  }
+  function reviewTableInputs(form, input, key) {
+    form.querySelector(".ig-xs-review")?.remove();
+    const notice = igElement("div", "ig-table-notice ig-xs-review", t(key));
+    notice.setAttribute("role", "alert");
+    notice.dir = "auto";
+    input.closest(".ig-field").after(notice);
+    form.addEventListener("input", () => notice.remove(), { once:true });
+    // The next key can then clear the list (AC) or keep it (EXE).
+    input.focus({ preventScroll:true });
+    input.select();
+    if (touchScreen()) input.blur();
+    input.closest(".ig-field").scrollIntoView({ block:"start", inline:"nearest" });
   }
   function showFieldMessage(input, error) {
     const field = input.closest(".ig-field");
@@ -1653,7 +1860,8 @@ export function createInstrumentGraph({
       if (number) {
         input.dir = "ltr";
         numeric.set(key, () => {
-          if (Array.isArray(value)) return igListInput(value);
+          // The table can change its own list while this form is open.
+          if (Array.isArray(value)) return igListInput(key === "xs" ? d.xs : value);
           if (key === "fixed") return Object.entries(value)
             .map(([k,v]) => k + "=" + formatLocaleScalarInput(v)).join("; ");
           return formatLocaleScalarInput(value);
@@ -2316,6 +2524,27 @@ export function createInstrumentGraph({
         if (xs.length > 200 || !xs.every(Number.isFinite)) {
           inputs.get("xs").setCustomValidity(t("sci.tableRange")); inputs.get("xs").reportValidity(); inputs.get("xs").setCustomValidity(""); return;
         }
+        const range = [num("start"), num("step"), num("count")];
+        const newRange = [d.tableStart, d.tableStep, d.count].some((old, i) => old !== range[i]);
+        const newList = xs.length !== d.xs.length || xs.some((x, i) => x !== d.xs[i]);
+        if (draft.has("xsReview")) {
+          // This list was typed before the table's own x-values changed. EXE
+          // again uses it. Otherwise the form opens with the newer values.
+          const older = newList && val("xs");
+          for (const key of ["xsReview", "xs"]) draft.delete(key);
+          if (older) return reviewTableInputs(form, inputs.get("xs"), "graph.xListOlder");
+        }
+        // A list of x-values hides the range. Say so before a new range goes
+        // unused, and leave it to the person to clear what they typed.
+        if (xs.length && newRange && !newList && form.dataset.xsReview !== range.join(";")) {
+          form.dataset.xsReview = range.join(";");
+          return reviewTableInputs(form, inputs.get("xs"), "graph.xListInUse");
+        }
+        if (app === "graph" && (newList || !xs.length && newRange)) {
+          // This is a new table. An unfinished number belonged to the old one.
+          tableJobs.clear();
+          waitingEntries = [];
+        }
         d.xs = xs;
         d.derivatives = val("derivatives") === "yes";
         d.tableList = Number(val("list")) || 1;
@@ -2452,10 +2681,19 @@ export function createInstrumentGraph({
     const plotFocus = focused?.classList.contains("ig-canvas") &&
       [lcd, companion].find(host => host?.contains(focused));
     if (traceEditor && (!traceEditor.form.isConnected || traceEditor.doc !== d ||
-        !(traceEditor.coefficient ? modifying(d) && traceEditor.coefficient === d.modifyKey : tracing(d))))
+        !(traceEditor.table ? canEditTable(d)
+          : traceEditor.coefficient ? modifying(d) && traceEditor.coefficient === d.modifyKey : tracing(d))))
       closeTraceEditor(false);
-    if (traceEditor) observer?.observe(lcd.querySelector(".ig-canvas"));
-    if (lcd && !traceEditor) {
+    const heldPlot = traceEditor && lcd.querySelector(".ig-canvas");
+    if (heldPlot) observer?.observe(heldPlot);
+    if (tableEntry()) {
+      // Answers for earlier lines may arrive while the next is being typed.
+      const fresh = igElement("div"), old = lcd.querySelector(".ig-table");
+      displayTable(fresh, true);
+      if (old && fresh.firstChild) old.replaceWith(fresh.firstChild);
+      else if (fresh.firstChild) (lcd.querySelector(".ig-link-table") || lcd).prepend(fresh.firstChild);
+      revealTableRow();
+    } else if (lcd && !traceEditor) {
       // Retain input drafts, caret and scroll position during asynchronous sample delivery.
       const formTab = ["functions", "parameters", "type", "form"].includes(tab);
       const marker = app + ":" + tab + ":" + (currentForm || "");
@@ -2467,6 +2705,7 @@ export function createInstrumentGraph({
         else if (tab === "link") {
           const split=igElement("div","ig-link"),plot=igElement("div","ig-link-plot"),table=igElement("div","ig-link-table");
           lcd.append(split);split.append(plot,table);canvasView(plot,true);displayTable(table,true);
+          revealTableRow();
         } else if (tab === "table") displayTable(lcd, true);
         else if (tab === "features") features(lcd);
         else canvasView(lcd, true);
@@ -2653,6 +2892,11 @@ export function createInstrumentGraph({
       return run();
     } });
     const entries = [];
+    if (id === "graph" && canEditTable(getDoc()) && !tableEntry())
+      entries.push(action(t("db.edit"), () => {
+        const d = getDoc();
+        editTableRow(formatLocaleScalarInput(igTableInputs(d)[d.row]));
+      }));
     if (id === "graph") {
       entries.push(
         action(t("graph.traceTitle"), () => {
@@ -2987,6 +3231,10 @@ export function createInstrumentGraph({
       regionZoom.key(key);
       return true;
     }
+    if (tableEntry() && ["up","down","page-up","page-down"].includes(key)) {
+      storeTableEntry(d.row + delta);
+      return true;
+    }
     const form = lcd?.querySelector("form");
     if (form) {
       if (key === "ok" || key === "exe") {
@@ -3040,10 +3288,8 @@ export function createInstrumentGraph({
     }
     if (modifying(d)) return moveCoefficient(d, key, delta);
     if (tab === "table" || tab === "link") {
-      d.action="";
-      d.row = Math.max(0, Math.min(d.count - 1, d.row + delta));
-      d.trace = d.xs[d.row] ?? (d.tableStart + d.row * d.tableStep);
-      d.traceActive = true;
+      goToTableRow(d, d.row + delta);
+      return true;
     } else if (app === "dynamic") {
       if (key === "ok" || key === "exe") {
         togglePlayback(d);
@@ -3419,7 +3665,8 @@ export function createInstrumentGraph({
       else if (next !== "graph") {
         stop();
         regionZoom = null;
-        closeTraceEditor(false);
+        // A repaint of the same table keeps a number that is being typed.
+        if (next !== tab || !tableEntry()) closeTraceEditor(false);
         getDoc().modify = false;
         clearTracePins(getDoc());
       }
@@ -3433,6 +3680,7 @@ export function createInstrumentGraph({
       if (next !== "parameters") currentForm = null;
       const d = getDoc();
       render();
+      resumeTableEntry();
       if (refreshPlot && !reviewingWindow() && !d.result && !d.error && (!d.loading || d.loading !== pending))
         refresh();
     },
@@ -3473,6 +3721,7 @@ export function createInstrumentGraph({
     },
     refreshLocale,
     startTraceEntry,
+    cancelTableEntry,
     traceBack,
     tools,
     refresh,
@@ -3573,6 +3822,7 @@ export function createInstrumentGraph({
           Math.max(1, 1 + Math.floor((Number(inp.table.end) - d.tableStart) / d.tableStep)),
         );
       if(d.xs.length) d.count=d.xs.length;
+      d.row = Math.min(d.row, d.count - 1);
       d.trace = Number((d.plotType === "rect" ? inp.trace?.x : inp.trace?.parameter) ?? 0);
       d.traceActive = !!inp.trace?.active;
       if (app === "dynamic") {

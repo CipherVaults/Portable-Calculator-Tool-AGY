@@ -95,13 +95,19 @@ export function worksheetWalk(rect, visit) {
 }
 export function worksheetRewrite(source, move) {
   if (!source.startsWith("=")) return source;
-  return source.replace(/(?<![\w$])(\$?)([a-z])(\$?)([1-9]\d{0,2})(?![\w$])/gi,
-    (_, fixedC, column, fixedR, row) => {
-      const shifted = move(column.toUpperCase().charCodeAt(0) - 65, Number(row), Boolean(fixedC), Boolean(fixedR));
-      if (!shifted) return "#REF!";
-      const address = worksheetAddress(...shifted);
-      return fixedC + address[0] + fixedR + address.slice(1);
-    });
+  // Read the formula as the engine does. In =2A1 the 2 is a number and A1 a
+  // cell, while =2E1 is the number 20.
+  return source.replace(/[\d.]+(?:e[+−-]?\d+)?|[a-z_$][\w$]*/gi, (token, at) => {
+    const [, fixedC, column, fixedR, row] = /^(\$?)([a-z])(\$?)([1-9]\d{0,2})$/i.exec(token) ?? [];
+    if (!column) return token;
+    const shifted = move(column.toUpperCase().charCodeAt(0) - 65, Number(row), Boolean(fixedC), Boolean(fixedR));
+    if (!shifted) return "#REF!";
+    const address = worksheetAddress(...shifted);
+    const reference = fixedC + address[0] + fixedR + address.slice(1);
+    // After a number, a cell that moves into column E would read as a power of
+    // ten: =2D2 must not become =2E2, which is 200.
+    return /^E\d/.test(reference) && /[\d.]/.test(source[at - 1]) ? "(" + reference + ")" : reference;
+  });
 }
 export function worksheetRangePoints(cells, range) {
   const match = /^([A-Z])([1-9]\d{0,2}):([A-Z])([1-9]\d{0,2})$/i.exec(range.trim());
