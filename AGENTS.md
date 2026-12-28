@@ -25,10 +25,12 @@ This file holds persistent engineering instructions for AI and human collaborato
 
 ## 3. Git & GitHub Rhythm
 
-- **Branches:** Active development happens on `dev`. `main` stays workflow-free until release promotion via PR from `dev`.
+- **Branches:** Integrate on `dev`. Keep `main` and release tags unchanged until release promotion is authorized. Use separate `wip/<topic>`, `duet/<topic>` or `codex/<topic>` branches for parallel or unfinished work.
+- **Public checkpoints:** Push project source, tests and documentation at each coherent checkpoint and before handing off or pausing. This applies to every contributor, including temporary machines. Keep diagnostics, recordings, credentials and private reports outside Git. If a contributor cannot push, transfer a checksummed patch or bundle with the base and expected tree to the integrator for immediate publication and verification. Treat that work as pending until it is on GitHub.
 - **Commits:** One coherent step per commit; stage explicit paths (`git add ...`), inspect `git diff --cached --stat`. Plain-language subject + `Why / Changed / Checks / Remaining` bullet body. Unfinished checkpoints use `WIP:`.
 - **Check honesty:** State exact commands, counts, and tested commit/tree state. Never claim checks passed if they were skipped or only partially run.
-- **Push verification:** After every push, compare `git ls-remote origin <branch>` with `git rev-parse HEAD`. Never force-push.
+- **Push verification:** Verify the push URL points to `CipherVaults/Portable-Calculator-Tool-AGY` on GitHub. After every push, compare `git ls-remote origin refs/heads/<branch>` with `git rev-parse HEAD`. Never force-push.
+- **Hosted checks:** Confirm CI runs for the exact pushed SHA on both Ubuntu and Windows. On an older branch without the trigger, run `gh workflow run ci.yml --ref <branch>` and verify the run's head SHA. Record the branch, commit link, run link and each platform's result in the handoff. Investigate failures, preserve the original run and follow any correction through CI. Report queued, skipped, interrupted or blocked checks explicitly. Keep deployment and release approval separate.
 
 ## 4. Verification Commands (M0/M1)
 
@@ -40,6 +42,7 @@ cargo test --workspace --locked
 cargo run -p date-core --example gen_golden --locked -- --check
 node scripts/build-wasm.mjs --check-twice
 node scripts/check-wasm.mjs
+node --test scripts/*.test.mjs
 node scripts/check-unsafe.mjs
 node scripts/check-unicode.mjs
 node scripts/check-versions.mjs

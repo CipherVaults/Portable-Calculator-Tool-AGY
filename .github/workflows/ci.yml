@@ -2,7 +2,7 @@ name: CI — Rust Engine, Raw-ABI WASM, Web UI & Hygiene
 
 on:
   push:
-    branches: ["dev", "main"]
+    branches: ["dev", "main", "wip/**", "duet/**", "codex/**"]
   pull_request:
     branches: ["main", "dev"]
   workflow_dispatch:
@@ -53,6 +53,10 @@ jobs:
 
       - name: Install locked build tools
         run: npm ci --ignore-scripts --prefix scripts
+
+      - name: Test calculator interactions, saved state and number handling
+        shell: bash
+        run: node --test scripts/*.test.mjs
 
       - name: Build engine.wasm twice and verify byte-identical determinism
         run: node scripts/build-wasm.mjs --check-twice
@@ -192,6 +196,10 @@ jobs:
 
       - name: Install locked build tools
         run: npm ci --ignore-scripts --prefix scripts
+
+      - name: Test calculator interactions, saved state and number handling
+        shell: bash
+        run: node --test scripts/*.test.mjs
 
       - name: Build engine.wasm and verify determinism (Windows)
         run: node scripts/build-wasm.mjs --check-twice
