@@ -110,7 +110,11 @@ export async function verifyIntegrationLimits(browser, server, locales = ["en", 
         assert.equal(await answer.count(), 0, lang + " " + id);
         assert.equal(await prompt.evaluate(node => getComputedStyle(node).direction), lang === "ar" ? "rtl" : "ltr");
       }
+      // Restore [0, 1] after the rounding check. On [-100, 100] the
+      // singularity is inside the interval, not at the endpoint under test.
       await field("expression").fill("1/x");
+      await field("a").fill("0");
+      await field("b").fill("1");
       await field("tolerance").fill("");
       await expectIssue("areaPole");
       assert.equal(await review.count(), 0);
