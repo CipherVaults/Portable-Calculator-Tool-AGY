@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { graphAnswers, graphDiagnosticLabel, graphHistory, graphPosition,
-  originalGraphAnswers } from "../web/src/tools/graph-answers.js";
+import { fullAbscissas, graphAnswers, graphDiagnosticLabel, graphHistory, graphPosition,
+  originalGraphAnswers, visibleHeight } from "../web/src/tools/graph-answers.js";
+import { toArabicIndicDigits } from "../web/src/i18n.js";
+import { parseLocalizedFiniteNumber } from "../web/src/locale-number.js";
 
 const identity = text => text;
 const row = (data, index = 0) => graphHistory({ answers:graphAnswers(data), ...data }, index, identity, identity);
@@ -65,4 +67,72 @@ test("Arabic digits, historical labels and unknown diagnostics survive restore",
   }
   assert.equal(graphDiagnosticLabel("unknown method", identity), "unknown method");
   assert.equal(graphDiagnosticLabel("sampled_common_domain", identity), "graph.common");
+});
+
+// Independent of the engine. JS % keeps the sign of the dividend, as mod does.
+const curves = {
+  jump:[x => (x + 5.21) % 0.31, [-7.380000000000001, -7.69, -7.07]],
+  floor:[x => x - Math.floor(x / 0.1) * 0.1, [0.30000000000000004, 0.2]],
+  edge:[x => Math.sqrt(3 * x - 1), [0.33333333333333337]],
+  root:[x => x * x - 2, [Math.SQRT2, -Math.SQRT2]],
+  wave:[Math.sin, [Math.PI, -Math.PI]],
+  tiny:[x => 1e-10 * ((x + 5.21) % 0.31), [-7.380000000000001]],
+};
+const evaluateWith = (f, asked = []) => async xs => {
+  asked.push(xs);
+  return xs.map(x => [f(x)]);
+};
+async function inFull(name, height = 20) {
+  const [f, xs] = curves[name];
+  return [...await fullAbscissas(xs, evaluateWith(f), [height])];
+}
+
+test("a root beside a jump keeps the digits that name its height", async () => {
+  assert.deepEqual(await inFull("jump"), [-7.380000000000001]);
+  assert.deepEqual(await inFull("floor", 0.1), [0.30000000000000004]);
+  assert.deepEqual(await inFull("edge"), [0.33333333333333337]);
+  assert.deepEqual(await inFull("tiny", 3e-11), [-7.380000000000001]);
+  // The visible height decides. Ordinary roots stay short.
+  assert.deepEqual(await inFull("root"), []);
+  assert.deepEqual(await inFull("wave", 2), []);
+});
+
+test("without a complete reply no abscissa is shortened", async () => {
+  const xs = [0.1, Math.PI, Math.SQRT2], long = [Math.PI, Math.SQRT2];
+  for (const reply of [() => { throw new Error("engine"); }, () => [], () => null, () => [[0]], () => [[0], null, [0]]])
+    assert.deepEqual([...await fullAbscissas(xs, async () => reply(), [1])], long);
+  assert.deepEqual([...await fullAbscissas(xs, evaluateWith(Math.sin), [])], long);
+  // No request is made when nothing would be shortened.
+  const asked = [];
+  assert.equal((await fullAbscissas([0, -0.5, 1e300, NaN, Infinity], evaluateWith(Math.sin, asked), [1])).size, 0);
+  assert.equal(asked.length, 0);
+});
+
+test("a large answer is checked in requests the engine accepts", async () => {
+  const asked = [], xs = Array.from({length:329}, (_, i) => i + 1 / 3);
+  const full = await fullAbscissas([...xs, ...xs], evaluateWith(x => x, asked), [1]);
+  assert.equal(full.size, 0);
+  assert.deepEqual(asked.map(list => list.length), [200, 200, 200, 58]);
+});
+
+test("the visible height ignores what lies outside the window", () => {
+  assert.equal(visibleHeight([-50, -1, null, 0.5, 90], -2, 2), 1.5);
+  assert.equal(visibleHeight([3, 3], -10, 10), 20);
+  assert.equal(visibleHeight([40], -10, 10), 20);
+  assert.equal(visibleHeight([], -10, 10), 20);
+});
+
+test("a shown abscissa survives Copy, History and typing in each number style", async () => {
+  const points = [[-7.69, -4.440892098500626e-16], [-7.380000000000001, -8.326672684688674e-16], [Math.PI, 0.25]];
+  const full = await fullAbscissas(points.map(p => p[0]), evaluateWith(curves.jump[0]), [0.31]);
+  const answers = graphAnswers({ points }, full);
+  assert.deepEqual(answers, ["(-7.69, -4.440892e-16)", "(-7.380000000000001, -8.326673e-16)", "(3.141593, 0.25)"]);
+  for (const [locale, digits] of [["en", identity], ["de", identity], ["fr", identity], ["tr", identity],
+    ["ar", identity], ["ar", toArabicIndicDigits]]) {
+    const saved = graphHistory({ answers }, 1, digits, identity);
+    const reopened = originalGraphAnswers(saved.full, 1, []);
+    assert.equal(reopened.items.length, 3);
+    const copied = reopened.items[reopened.index].label.slice(1).split(", ")[0];
+    assert.equal(parseLocalizedFiniteNumber(copied, locale).number, -7.380000000000001, locale);
+  }
 });

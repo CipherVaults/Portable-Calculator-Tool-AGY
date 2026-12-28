@@ -24,10 +24,52 @@ function concise(value) {
   return Number.isFinite(rounded) ? rounded : value;
 }
 
+// Beside a jump, the seven digits on screen can name a different height.
+// The root of mod(x + 5.21, 0.31) at -7.380000000000001 reads 0, but -7.38
+// reads -0.31. Evaluate both numbers and return the abscissas that need
+// all their digits. Without that evidence, no abscissa may be shortened.
+export async function fullAbscissas(xs, evaluate, scales) {
+  const long = [...new Set(xs)].filter(x => Number.isFinite(x) && concise(x) !== x);
+  const full = new Set();
+  // A request holds at most 200 rows. Keep each pair in the same request.
+  for (let i = 0; i < long.length; i += 100) {
+    const part = long.slice(i, i + 100);
+    let rows = [];
+    try {
+      rows = await evaluate(part.flatMap(x => [x, concise(x)]));
+    } catch { /* Keep every digit. */ }
+    part.forEach((x, k) => {
+      const at = rows?.[2 * k], beside = rows?.[2 * k + 1];
+      if (!at || !beside || at.some((v, j) => moved(v, beside[j], scales[j]))) full.add(x);
+    });
+  }
+  return full;
+}
+
+// A thousandth of the visible height is less than a pixel on the LCD.
+// The other term is the rounding left by the evaluation itself.
+function moved(value, other, scale) {
+  const known = Number.isFinite(value);
+  if (known !== Number.isFinite(other)) return true;
+  return known && !(Math.abs(value - other) <= Math.max(scale / 1000, 1e-12 * Math.abs(value)));
+}
+
+// The part of a curve that can be seen. Use the window when the samples
+// hold no usable height, as for a constant or a curve outside the window.
+export function visibleHeight(values, lo, hi) {
+  let min = Infinity, max = -Infinity;
+  for (const value of values) if (value >= lo && value <= hi) {
+    min = Math.min(min, value);
+    max = Math.max(max, value);
+  }
+  return max - min > 1e-12 * Math.max(Math.abs(min), Math.abs(max)) ? max - min : hi - lo;
+}
+
 // Keep ordinary results compact. If rounding would merge two abscissas,
 // move a point outside the search, or put it on an excluded endpoint,
 // preserve the shortest decimal that round-trips to the returned number.
-export function graphAnswers({ points = [], domainIntervals = [], coverage = [] }) {
+// The abscissas in "full" keep it too. Their heights stay compact.
+export function graphAnswers({ points = [], domainIntervals = [], coverage = [] }, full = new Set()) {
   const [lo, hi] = coverage;
   const seen = new Map(), expand = new Set();
   for (const [x] of points) {
@@ -38,7 +80,7 @@ export function graphAnswers({ points = [], domainIntervals = [], coverage = [] 
   const labels = points.map(([x, y]) => {
     const short = concise(x);
     const precise = expand.has(short) || domainIntervals.length > 0;
-    return "(" + (precise ? x : short) + ", " + (precise ? y : concise(y)) + ")";
+    return "(" + (precise || full.has(x) ? x : short) + ", " + (precise ? y : concise(y)) + ")";
   });
   // Keep saved point indices stable by appending the intervals.
   for (const { start, end, startInclusive, endInclusive } of domainIntervals) {

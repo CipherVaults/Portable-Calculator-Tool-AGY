@@ -6,7 +6,7 @@ import { SVG_NS, buildIcon } from "../icons.js";
 import { copyToClipboard, downloadTextFile, relabelControls, trackDraftComposition, updateDraftText } from "../dom.js";
 import { coefficientValue, coefficientNames, coefficientBindings, substituteCoefficients,
   modifyRows, coefficientStep } from "./graph-coefficients.js";
-import { graphAnswers, graphDiagnosticLabel, graphHistory, graphPosition } from "./graph-answers.js";
+import { fullAbscissas, graphAnswers, graphDiagnosticLabel, graphHistory, graphPosition, visibleHeight } from "./graph-answers.js";
 import { graphPowerText } from "./graph-notation.js";
 import { createSweepPlayer, fixedBindings, rememberSweep, sweepInputError, sweepRows } from "./dynamic-graph.js";
 import { graphCorrection, graphErrorText, graphIssue, markGraphField } from "./graph-correction.js";
@@ -54,6 +54,13 @@ function igElement(tag, cls, text) {
 function igNumber(value) {
   if (!Number.isFinite(value)) return "—";
   return localizeDigits(String(Number(value.toPrecision(7))));
+}
+// Every digit of a number the user can type back. See fullAbscissas.
+const igAbscissa = (x, full) => full?.has(x) ? localizeDigits(String(x)) : igNumber(x);
+// Trace can follow x = f(y). Only the coordinate that was entered is exact.
+function igTracePoint(d, point, full, curve = d.selected) {
+  const entered = { x:0, y:1 }[igTraceAxis(d, curve)];
+  return "(" + point.map((v, i) => i === entered ? igAbscissa(v, full) : igNumber(v)).join(", ") + ")";
 }
 function igLineEquation(a, b, c) {
   let equation = "";
@@ -495,8 +502,8 @@ function igPaint(canvas, doc, compact, allocation, picking = null, options = plo
   }
   if (pins) {
     paintTraceLabels(ctx, {
-      pins: doc.tracePins.map(({point,curve}) => ({
-        point, label:"(" + point.map(igNumber).join(", ") + ")",
+      pins: doc.tracePins.map(({point,curve,full}) => ({
+        point, label:igTracePoint(doc, point, full, curve),
         color:doc.functions[curve]?.color ?? curve % 6,
       })),
       active: point, width, height, px, py, textSize, palette:p,
@@ -772,6 +779,23 @@ export function createInstrumentGraph({
     return {functions:d.functions.map(functionWire),angleUnit:d.angleUnit,window:d.window,region:d.region,coefficient:d.coefficient,
       coefficients:coefficientBindings(d),xs:d.xs.length ? d.xs : Array.from({length:d.count},(_,i)=>d.tableStart+i*d.tableStep),trace,selected:d.selected};
   }
+  // Trace, Table and the solver share this check, so that one number reads
+  // the same everywhere. Compare every curve, as they share the table.
+  async function abscissasInFull(d, base, xs, { sample, explore }, token) {
+    const { xMin, xMax, yMin, yMax } = d.window;
+    const curves = explore?.curves ?? d.functions;
+    const scales = curves.flatMap(({ id }) => {
+      const curve = sample?.curves?.find(c => c.id === id), sideways = curve?.horizontal;
+      const seen = (curve?.segments || []).flatMap(path => path.map(point => point[sideways ? 0 : 1]));
+      return [sideways ? visibleHeight(seen, xMin, xMax) : visibleHeight(seen, yMin, yMax), xMax - xMin];
+    });
+    return fullAbscissas(xs, async list => {
+      if (token !== pending) throw new Error("superseded");
+      const table = explore ? (await call("graph.explore", { ...exploreRequest(d), xs:list })).table
+        : await call("graph.table", { ...base, plotType:d.plotType, xs:list });
+      return table.rows.map(row => row.values.flatMap((y, i) => [y, row.xCoordinates?.[i]]));
+    }, scales);
+  }
   async function refresh(changingCoefficient = false, advancing = false) {
     const d = getDoc(),
       token = ++pending,
@@ -885,17 +909,22 @@ export function createInstrumentGraph({
         } else {
           try {
             const solved = await call("graph.solve", capability.request);
-            solution = { ...solved, answers: graphAnswers(solved), boundary: !!capability.boundary };
+            solution = { ...solved, boundary: !!capability.boundary };
           } catch (err) {
             solution = { error: String(err.message || err), points: [], intervals: [], polygons: [] };
           }
         }
       }
+      // Check the typed-back heights before anything is drawn or saved. A
+      // short label must never appear first and gain its digits later.
+      const full = table ? await abscissasInFull(d, base, [...(solution?.points || []).map(p => p[0]),
+        ...(tracePoint ? [at] : []), ...table.rows.map(row => row.x)], { sample, explore }, token) : null;
+      if (solution && !solution.error) solution.answers = graphAnswers(solution, full);
       // A later arrow can supersede this cursor, but its predecessor may
       // still owe the user a mark. A fresh pins array closes that session.
       if (active !== app || docs.get(active) !== d) return;
       const mark = request.mark && request.pins === d.tracePins && tracing(d);
-      if (mark) toggleTracePin(d, tracePoint, selected);
+      if (mark) toggleTracePin(d, tracePoint, selected, full);
       if (token !== pending) {
         if (mark && !d.loading) render();
         return;
@@ -903,7 +932,7 @@ export function createInstrumentGraph({
       if (active === "dynamic" && d.trailOn && d.result?.sample && d.result.frames?.frameIndex !== d.frame) {
         rememberSweep(d.trail, d.result.sample);
       }
-      d.result = { sample, table, solution, conic, frames, tracePoint, explore };
+      d.result = { sample, table, solution, conic, frames, tracePoint, explore, full };
       if (d.action) {
         const count = solution?.answers?.length ?? 0;
         let index = d.solutionIndex < count ? d.solutionIndex : 0;
@@ -952,6 +981,7 @@ export function createInstrumentGraph({
   const tracing = d => lcd && app === "graph" && tab === "graph" && d.traceActive &&
     !d.action && !d.modify && !d.sketchMode;
   const pointLabel = point => "(" + point.map(igNumber).join(", ") + ")";
+  const traceLabel = d => igTracePoint(d, d.result.tracePoint, d.result.full);
   function closeTraceEditor(focus = true) {
     if (!traceEditor) return;
     traceEditor.form.remove();
@@ -1235,14 +1265,14 @@ export function createInstrumentGraph({
       d.result = null;
     }
   }
-  function toggleTracePin(d, point, curve) {
+  function toggleTracePin(d, point, curve, full) {
     if (!point?.every(Number.isFinite)) return;
     const pins = d.tracePins;
     const index = pins.findIndex(pin => pin.curve === curve &&
       pin.point.every((v,i) => Math.abs(v - point[i]) <=
         8 * Number.EPSILON * Math.max(1, Math.abs(v), Math.abs(point[i]))));
     if (index >= 0) pins.splice(index, 1);
-    else if (pins.length < 32) pins.push({ point:point.slice(), curve });
+    else if (pins.length < 32) pins.push({ point:point.slice(), curve, full });
     else d.pinFull = true;
   }
 
@@ -1415,8 +1445,8 @@ export function createInstrumentGraph({
     else if (tracing(d) && d.pinFull) readout = t("graph.pinLimit");
     else if (d.traceActive && !d.action && point) {
       const axis = igTraceAxis(d);
-      const parameter = axis === "t" || axis === "θ" ? axis + " = " + igNumber(d.trace) + "  " : "";
-      readout = parameter + pointLabel(point);
+      const parameter = axis === "t" || axis === "θ" ? axis + " = " + igAbscissa(d.trace, d.result.full) + "  " : "";
+      readout = parameter + traceLabel(d);
       coordinate = true;
     }
     else if (tracing(d) && !d.loading && d.result) readout = t("graph.traceUndefined");
@@ -1479,7 +1509,8 @@ export function createInstrumentGraph({
       list.setAttribute("aria-label", t("graph.pinnedPoints"));
       list.setAttribute("aria-live", "polite");
       for (const pin of d.tracePins)
-        list.append(igElement("li", "ig-trace-pin", "ƒ" + igSubscript(pin.curve) + " " + pointLabel(pin.point)));
+        list.append(igElement("li", "ig-trace-pin", "ƒ" + igSubscript(pin.curve) + " " +
+          igTracePoint(d, pin.point, pin.full, pin.curve)));
       wrap.append(list);
     }
     const diagnostics = (d.action && d.result?.solution) || d.result?.conic || d.result?.frames;
@@ -1554,7 +1585,8 @@ export function createInstrumentGraph({
         tr = igElement("tr");
       tr.dataset.row = String(ri);
       tr.classList.toggle("ig-picked", d.row === ri);
-      for (const col of columns) tr.append(igElement("td", null, igNumber(col.read(r))));
+      for (const col of columns) tr.append(igElement("td", null, col === columns[0]
+        ? igAbscissa(r.x, d.result.full) : igNumber(col.read(r))));
       tr.tabIndex = ri === d.row ? 0 : -1;
       const select = () => {
         d.row = ri;
@@ -2597,7 +2629,7 @@ export function createInstrumentGraph({
       const answer = d.action && d.showSolution && d.result?.solution?.answers?.[d.solutionIndex];
       const trace = d.traceActive && !d.action && d.result?.tracePoint;
       if (!preview && !regionZoom && (answer || trace)) {
-        const value = igElement("div", "ig-coordinate", answer ? localizeDigits(answer) : pointLabel(trace));
+        const value = igElement("div", "ig-coordinate", answer ? localizeDigits(answer) : traceLabel(d));
         if (trace) {
           value.dataset.plotLabel = "coordinates";
           value.hidden = !plotStyle().coordinates;
@@ -3033,7 +3065,7 @@ export function createInstrumentGraph({
       if (d.loading && d.traceRequest) d.traceRequest.mark = !d.traceRequest.mark;
       else if (!d.loading) {
         d.pinFull = false;
-        toggleTracePin(d, d.result?.tracePoint, d.selected);
+        toggleTracePin(d, d.result?.tracePoint, d.selected, d.result?.full);
         render();
       }
       return true;
