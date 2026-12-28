@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { I18N_CATALOGS } from "../web/src/i18n-catalogs.js";
 import { formatLocaleScalarInput } from "../web/src/locale-number.js";
 
-// A smooth change of variable hides a narrow peak from automatic splitting.
-// Verify the warning, the route back to the original fields and the recovered area.
+// Mirror the two functions in scientific_contracts.rs. The cubic crosses zero
+// after its shift. The second base only touches 1, so its peak can be missed.
 export async function verifyIntegrationLimits(browser, server, locales = ["en", "ar", "ja"]) {
   for (const lang of locales) {
     const mobile = lang !== "en";
@@ -24,6 +24,7 @@ export async function verifyIntegrationLimits(browser, server, locales = ["en", 
     const details = page.locator(".lcd-content .area-details");
     const revise = page.locator("[data-area-review=breakpoints]");
     const formula = "(3*x^2+1)/2*exp(-(((x^3+x)/2-0.12345)/0.00001)^2)";
+    const hidden = "(1+x^4-0.6*x^2+0.09)^(-1e14*(1+x))";
     const check = async (status, kind, note) => {
       await key("exe");
       await answer.waitFor();
@@ -57,13 +58,24 @@ export async function verifyIntegrationLimits(browser, server, locales = ["en", 
       await field("expression").fill(formula);
       await field("a").fill("0");
       await field("b").fill("1");
+      // The engine now locates the peak. Check the known Gaussian area
+      // both without a hint and with the original split point.
+      const gaussianArea = /1[.,]77245|0[.,]0000177245/;
+      assert.match(await check("converged", "goalMet"), gaussianArea);
+      await key("prev");
+      await field("breakpoints").fill(formatLocaleScalarInput("0.23407480414425896", lang));
+      assert.match(await check("converged", "goalMet"), gaussianArea);
+      await key("prev");
+      await field("breakpoints").fill("");
+      await field("expression").fill(hidden);
       await check("unresolved_narrow_feature", "areaUnknown", "areaSplit");
       await revise.click();
       assert(await field("breakpoints").evaluate(el => document.activeElement === el));
-      assert.equal(await field("expression").inputValue(), formula);
-      await field("breakpoints").fill(formatLocaleScalarInput("0.23407480414425896", lang));
-      const recovered = await check("converged", "goalMet");
-      assert.match(recovered, /1[.,]77245|0[.,]0000177245/);
+      assert.equal(await field("expression").inputValue(), hidden);
+      // The base reaches 1 at sqrt(0.3). Supplying this point locates the
+      // feature, but cancellation still limits the accuracy of the area.
+      await field("breakpoints").fill(formatLocaleScalarInput("0.5477225575051661", lang));
+      await check("rounding_limited", "areaEstimate", "areaRounding");
       await key("prev");
       await field("breakpoints").fill("");
       await field("expression").fill("x+1e-20/(exp(x)-2)^2");
