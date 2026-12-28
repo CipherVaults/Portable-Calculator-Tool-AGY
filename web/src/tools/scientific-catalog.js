@@ -4,6 +4,7 @@ import { engineCall } from "../engine.js";
 import { scaledResultNote, scientificErrorMessage } from "./scientific-errors.js";
 import { distributionCount, distributionProbability, extendedProbability, probabilityText } from "./distribution-data.js";
 import { localizeDigits, t } from "../i18n.js";
+import { roundingFor } from "./display-rounding.js";
 
 const SCIENTIFIC_ARGUMENTS = {
   derivative: 2,
@@ -48,7 +49,7 @@ export function substituteScientificBindings(source, bindings) {
     token => typeof bindings[token] === "string" ? "(" + bindings[token] + ")" : token);
 }
 
-export async function reduceCatalogExpression(expression, angleUnit, ans, bindings = {}, details = {}) {
+export async function reduceCatalogExpression(expression, angleUnit, ans, bindings = {}, details = {}, rounding = null) {
   let reduced = expression;
   // Bound IPC fan-out independently from the engine's ordinary expression cap.
   for (let count = 0; ; count++) {
@@ -76,7 +77,7 @@ export async function reduceCatalogExpression(expression, angleUnit, ans, bindin
     const values = [];
     for (const expr of parts.slice(calculus ? 1 : 0)) {
       values.push(await catalogValue("calc.scientific.document", {version:1,root:{kind:"expression",source:expr},
-        bindings:{...bindings,Ans:ans},angleUnit,requestedRepresentation:"decimal"}));
+        bindings:{...bindings,Ans:ans},angleUnit,requestedRepresentation:"decimal",...roundingFor(expr, rounding)}));
     }
     const nums = values.map(Number);
     let value;

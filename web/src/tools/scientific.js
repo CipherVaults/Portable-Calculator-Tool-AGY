@@ -17,12 +17,15 @@ import { createFinancialApp } from "./financial.js";
 import { createProbSimApp } from "./prob-sim.js";
 import { createGraph3dApp } from "./graph3d.js";
 import { createGeometryApp } from "./geometry.js";
+import { distributionMenu, distributionOutside, distributionReplay } from "./distribution-functions.js";
 import { createStatLab } from "./stat-lab.js";
 import { drawGuide, drawSignature, normalOrderTag, normalSignature, savedWorksheetSource } from "./worksheet.js";
-import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay, worksheetListItems, worksheetHistoryRow, worksheetPreview, worksheetRelation } from "./worksheet.js";
+import { sexagesimalInput, worksheetCommand, worksheetStore, worksheetOverrides, worksheetReplay, worksheetListItems, worksheetNoSolution, worksheetHistoryRow, worksheetPreview, worksheetRelation } from "./worksheet.js";
 import { createStatLists } from "./stat-lists.js";
+import { displayRounding, roundingFor, roundLastAnswer, savedRounding, tidyRounding } from "./display-rounding.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
+import { vectorScreenText } from "./vector-exact.js";
 import { functionOptions, graphInputs, graphSourceLabel, hasFunctionVariable, recallPoints, savedFunctionGraph } from "./function-recall.js";
 import { renderWorksheet } from "./worksheet-view.js";
 import { mixedTemplate, textbookResult, textbookDecimal, textbookMixed } from "./textbook.js";
@@ -227,6 +230,7 @@ export function initScientificTool({
     showOptionNumbers = true,
     confirmGraphWindow = true;
   let ans = "0",
+    ansIsLast = true,
     canonical = "0",
     exact = null,
     approximateDisplay = false,
@@ -391,6 +395,7 @@ export function initScientificTool({
         start: expression.selectionStart || 0,
         end: expression.selectionEnd || 0,
         ans,
+        ansIsLast,
         canonical,
         exact,
         evaluated,
@@ -448,6 +453,7 @@ export function initScientificTool({
   function sameAnswer() {
     if (!worksheetText) return canonical === ans;
     const last = listBook.answer();
+    if (last?.length === 0 && worksheetNoSolution(worksheetText)) return true;
     return !!last && worksheetText === "{" + last.join(", ") + "}";
   }
   function answerReady() {
@@ -864,7 +870,7 @@ export function initScientificTool({
     if (graphApp() && ev.target.matches("select")) refreshKeyNames(false);
   });
   sheet.querySelector("#sciEvalBtn").addEventListener("click", () => evaluate());
-  async function computeRow(source, unit, previousAns, bindings, state, listData, bank, saved, position) {
+  async function computeRow(source, unit, previousAns, bindings, state, listData, bank, saved, position, round) {
     const store = worksheetStore(source);
     if (!store && /(?:→|->)\s*(?:[A-Za-z]+|[Yy][0-9]+)?\s*$/.test(source) && !/(?:→|->)\s*List\s*Ans\s*$/i.test(source))
       throw Error(t("sci.assignHint"));
@@ -875,9 +881,11 @@ export function initScientificTool({
       const numbers = Object.fromEntries(Object.entries(bindings).filter(([, v]) =>
         typeof v === "string" && !v.endsWith("i")));
       if (!previousAns.endsWith("i")) numbers.Ans = previousAns;
-      recall = await recallPoints(formula, bank, saved, unit, numbers);
+      recall = await recallPoints(formula, bank, saved, unit, numbers, round.to);
     }
-    const row = await computeValue(recall?.expression ?? formula, unit, previousAns, bindings, state, listData, position);
+    const row = await computeValue(recall?.expression ?? formula, unit, previousAns, bindings, state, listData, position, round);
+    // Replay after a correction repeats this rounding, whatever the setting is by then.
+    Object.assign(row, roundingFor(formula, round.to), { ansIsLast: round.last });
     // Store the position before each row, even across ordinary calculations.
     // A correction replays the suffix on a draft and can still roll back.
     if (position) {
@@ -892,7 +900,7 @@ export function initScientificTool({
       exactness:"approximate", arithmeticTier:"binary64", precision:null,
       method:row.method || "direct_evaluation" };
   }
-  async function computeValue(source, unit, previousAns, bindings, state, listData, position) {
+  async function computeValue(source, unit, previousAns, bindings, state, listData, position, round) {
     if (source.includes("□")) throw Error(t("sci.invalid"));
     const named = /^(FResult|RResult|SimResult|PlyResult)$/.exec(source.trim());
     if (named && Array.isArray(bindings[named[1]])) {
@@ -910,7 +918,7 @@ export function initScientificTool({
         display,
       };
     }
-    const data = distributionInput(source, bindings, t);
+    const data = distributionInput(roundLastAnswer(source, round.last), bindings, t);
     if (data.values) return {
       source, unit, prior: previousAns, bindings, seed: state, nextSeed: state, value: previousAns,
       special: data.display, display: data.display, values: data.values, exact: null,
@@ -932,6 +940,8 @@ export function initScientificTool({
       series: position,
       angleUnit: unit,
       bindings: { ...scalarBindings, Ans: previousAns.endsWith("i") ? "0" : previousAns },
+      rounding: round.to,
+      complexAns: previousAns.endsWith("i"),
     });
     if (command)
       return {
@@ -948,12 +958,12 @@ export function initScientificTool({
         nextSeries: command.series,
         destination: command.destination,
         destinationValues: command.destinationValues,
-        values: command.values,
+        values: command.values, outputs: command.outputs,
         sampled: command.sampled, warnings: command.warnings ?? [], limitations: command.limitations ?? [],
         method: command.method ?? null, arithmeticTier: command.arithmeticTier ?? null, exactness: command.exactness ?? null,
       };
     const distribution = {};
-    const reduced = await reduceCatalogExpression(indexed, unit, previousAns, scalarBindings, distribution);
+    const reduced = await reduceCatalogExpression(indexed, unit, previousAns, scalarBindings, distribution, round.to);
     const root = mathDocument(reduced);
     const complexAns = previousAns.endsWith("i");
     const complexSource = substituteScientificBindings(reduced, bindings);
@@ -973,6 +983,7 @@ export function initScientificTool({
         },
         angleUnit: unit,
         requestedRepresentation: "decimal",
+        ...roundingFor(reduced, round.to),
       });
       if (r.ok !== "true" && allowComplexExtension) {
         const complexReply = await evaluateComplex();
@@ -1033,15 +1044,17 @@ export function initScientificTool({
       const listEdit = listBook.beginWorksheet();
       const draftLists = listEdit.lists;
       const replay = worksheetReplay();
+      const answers = distributionReplay(worksheetRows, idx, variableData);
       const liveSymbols = Object.fromEntries(symbols);
       const bindings = {
-        ...referencedResults(source, variableData),
-        ...(edited ? edited.bindings : liveSymbols),
+        ...referencedResults(source, answers.values()),
+        ...(edited ? answers.kept(edited, source) : liveSymbols),
       };
       let row = await computeRow(source, unit, edited?.prior ?? previousAns, bindings, edited?.seed ?? seed, {
         ...draftLists,
         ...edited?.readLists,
-      }, request.functions, edited?.functionGraph, edited ? edited.series ?? null : series);
+      }, request.functions, edited?.functionGraph, edited ? edited.series ?? null : series,
+        { to: request.rounding, last: edited ? edited.ansIsLast ?? !worksheetRows[idx - 1]?.special : ansIsLast });
       const reads = (line, sourceLists) =>
         Object.fromEntries(
           [...line.matchAll(/List\s*(2[0-6]|1\d|[1-9]|Ans)\b/gi)]
@@ -1063,13 +1076,16 @@ export function initScientificTool({
       const advance = index => replay.advance(row, worksheetRows[index], writesAfter[index],
         worksheetRows[index + 1]?.bindings ?? liveSymbols);
       advance(edited ? idx : worksheetRows.length);
+      answers.advance(row, edited ? idx : worksheetRows.length);
       if (edited) {
         for (let i = idx + 1; i < worksheetRows.length; i++) {
-          const later = worksheetRows[i];
+          const later = answers.reading(worksheetRows[i], i);
           const atRow = { ...draftLists, ...later.readLists, ...changedLists };
           row = await computeRow(later.source, later.unit, row.value, replay.bindingsAt(later.bindings),
-            row.nextSeed, atRow, null, later.functionGraph, row.nextSeries ?? null);
+            row.nextSeed, atRow, null, later.functionGraph, row.nextSeries ?? null,
+            { to: savedRounding(later), last: !row.special });
           advance(i);
+          answers.advance(row, i);
           row.capsule = makeCapsule(row);
           row.readLists = reads(later.source, atRow);
           replacements.push(row);
@@ -1081,6 +1097,7 @@ export function initScientificTool({
         if (request.revision !== manualRevision) throw Error(t("sci.replayConflict"));
         listEdit.apply(changedLists);
         replay.commit(symbols);
+        answers.commit(variableData);
         if (!edited) writesAfter = [...writesAfter, ""].slice(-30);
         const updated = (edited ? worksheetRows.slice(0, idx) : worksheetRows).concat(replacements.map(worksheetHistoryRow));
         worksheetStart += Math.max(0, updated.length - 30);
@@ -1093,6 +1110,7 @@ export function initScientificTool({
         series = row.nextSeries ?? null;
       }
       ans = row.value;
+      ansIsLast = !row.special;
       // An intervening Undo may have restored a previous answer. An older
       // request can advance Ans, but cannot make that selection answer-ready.
       if (ticket !== exprRevision && !sameAnswer()) resultCaret = null;
@@ -1172,7 +1190,10 @@ export function initScientificTool({
       return pending;
     }
     editFormula();
-    const source = normalizeExpressionNumbers(expression.value),
+    const written = tidyRounding(expression.value);
+    // Show the line as it is worked out, so that more can be typed after it.
+    if (save && written !== expression.value) mathEditor.insert(written, { replace: true });
+    const source = normalizeExpressionNumbers(written),
       unit = angleUnit,
       ticket = ++exprRevision;
     if (!source.trim()) return Promise.resolve();
@@ -1180,7 +1201,8 @@ export function initScientificTool({
     // calculations finish so queued expressions can still build on one another.
     const request = { ticket, save, approximate, target: save ? editingRow : null,
       functions:hasFunctionVariable(source) ? graph.functionBank() : null,
-      epoch: worksheetEpoch, revision: manualRevision };
+      epoch: worksheetEpoch, revision: manualRevision,
+      rounding: displayRounding(numberFormat, displayPolicy) };
     if (save && expression.selectionStart === expression.selectionEnd) {
       // Keep a following keystroke inside the formula, never after the
       // destination letter. Set the caret before queuing even a rapid EXE.
@@ -1245,6 +1267,41 @@ export function initScientificTool({
     else if (mode === "table") setApp("graph", "table");
     else setApp(mode, mode === "graph" ? "graph" : undefined);
   }
+  // The answer of a form, unless it was worked out in another angle unit than
+  // the one on the status line. Then its inputs are worked out again.
+  function currentAnswer(kind) {
+    const form = forms.get(kind), unit = form.answerUnit();
+    if (!results.has(kind) || !unit || unit === angleUnit) return results.get(kind);
+    results.delete(kind);
+    form.refreshUnit();
+    followAnswer(kind);
+    return null;
+  }
+  // Wait for the latest calculation of a form, whoever started it. Without an
+  // answer, the inputs open with the reason.
+  function followAnswer(kind) {
+    const form = forms.get(kind), latest = form.latest();
+    latest.then(() => {
+      if (form.latest() !== latest) return followAnswer(kind);
+      if (!results.has(kind) && app === kind && tab === "result") changeTab(LCD_TABS[kind][0]);
+      else if (!results.has(kind) && app !== kind && lastTabs.get(kind) === "result") lastTabs.set(kind, LCD_TABS[kind][0]);
+      if (companionTab === kind) drawCompanionList();
+    });
+  }
+  // Call this after every change of angleUnit in the settings.
+  function refreshAnswerUnits() {
+    const form = forms.get(app), lost = Boolean(form?.lostAnswer());
+    if (lost) lastTabs.set(app, tab = "result");
+    if (form && tab === "result") {
+      if (!results.has(app)) {
+        form.refreshUnit();
+        followAnswer(app);
+      }
+      if (lost) render();
+      else showForm(app);
+    }
+    if (forms.has(companionTab)) drawCompanionList();
+  }
   function showForm(kind) {
     if (!forms.has(kind)) {
       const host = el("div", { className: "lcd-form-host" });
@@ -1274,6 +1331,8 @@ export function initScientificTool({
                   if (value === null) delete variableData[name];
                   else variableData[name] = value;
                 }
+                distributionOutside(worksheetRows, values);
+                noteManualWrite("");
                 session.schedule();
               }
               result.outputs = values;
@@ -1307,7 +1366,7 @@ export function initScientificTool({
       );
     }
     recoverForm(kind, forms.get(kind));
-    const answer = tab === "result" && results.get(kind);
+    const answer = tab === "result" && currentAnswer(kind);
     if (tab === "result" && !answer && forms.get(kind).restoring()) {
       content.replaceChildren(el("div", { text: t("lcd.result") + " …", attrs: { role: "status" } }));
       return;
@@ -1859,7 +1918,7 @@ export function initScientificTool({
       // Start a list of settings at the top. Only a group of alternatives
       // should open on the current value, never on an unrelated toggle.
       const chosen = settingsIndex() >= 0 && item.items.every(it => typeof it.pressed === "boolean")
-        ? item.items.findIndex(it => it.pressed) : -1;
+        ? item.items.findIndex(it => it.pressed) : item.items.findIndex(it => it.present);
       frame(item.section ?? "menu", item.label, item.items, true, Math.max(0, chosen));
       return;
     }
@@ -2288,6 +2347,7 @@ export function initScientificTool({
             const items = tokens.map(catalogChoice);
             if (k === "lcd.variableData")
               return { label: t(k), section: "catalog", items: [distributionVariables(true), ...items] };
+            if (k === "sci.distribution") return { label: t(k), items: distributionMenu(tokens, catalogChoice) };
             return { label: t(k), items };
           }),
           {
@@ -2347,13 +2407,15 @@ export function initScientificTool({
     }
   }
   function openChoices(control) {
+    const options = [...control.options].filter((o) => !o.disabled);
+    const present = control.selectedOptions[0];
     frame(
       "menu",
       control.closest("label")?.querySelector("span")?.textContent || t("sci.operation"),
-      [...control.options]
-        .filter((o) => !o.disabled)
+      options
         .map((o) => ({
           label: o.textContent,
+          present: o === present,
           run: () => {
             control.value = o.value;
             control.dispatchEvent(new Event("change", { bubbles: true }));
@@ -2361,6 +2423,9 @@ export function initScientificTool({
             focusWithoutSoftKeyboard(control);
           },
         })),
+      true,
+      // Open on the present choice, so that a second OK keeps it. Long lists end in "…".
+      Math.max(0, options.length > LCD_OPTION_KEYS.length ? Math.min(20, options.indexOf(present)) : options.indexOf(present)),
     );
   }
   content.addEventListener("mousedown", (ev) => {
@@ -2394,7 +2459,7 @@ export function initScientificTool({
       ].filter(Boolean).join("\n");
     } else {
       // A menu covers the previous worksheet. Never copy through it.
-      text = byId("sciScreenText")?.value ?? (overlay || content).innerText;
+      text = byId("sciScreenText")?.value ?? vectorScreenText(overlay || content);
     }
     snapshot = text.length <= 4096 ? text : text.slice(0, 4095).replace(/[\uD800-\uDBFF]$/, "") + "…";
     // Pasting the screen's consecutive lines into one field could join
@@ -2943,7 +3008,9 @@ export function initScientificTool({
     if (directory) return showHomeDirectory(host);
     if (companionTab === "calculate") return worksheetView(host);
     if (forms.has(companionTab) && companionTab !== "stat") {
-      const answer = results.get(companionTab);
+      const answer = currentAnswer(companionTab);
+      if (!answer && forms.get(companionTab).restoring())
+        return host.replaceChildren(el("p", { className: "companion-note", text: t("lcd.result") + " …" }));
       if (answer?.companion) {
         host.replaceChildren(answer.companion);
         return;
@@ -3272,12 +3339,15 @@ export function initScientificTool({
         resultInputs = resultGraph ? graphInputs(data.expression, data.angleUnit, data.ans, data.capsule?.bindingsSnapshot) : null;
         const savedAnswer = historySnapshot(entry)?.result;
         worksheetText = data.special ?? (worksheetListItems(savedAnswer) ? savedAnswer : "");
+        ansIsLast = !worksheetText;
         seed = data.capsule.seed ?? seed;
         series = validNumberedSeries(data.capsule.series) ? data.capsule.series ?? null : null;
         readPolicy(data.capsule.displayPolicy);
         for (const [key, value] of Object.entries(data.capsule.bindingsSnapshot || {}))
-          if (!/^[A-Z]$/.test(key) && (!DISTRIBUTION_NAMES.includes(key) || isDistributionValue(value)))
+          if (!/^[A-Z]$/.test(key) && (!DISTRIBUTION_NAMES.includes(key) || isDistributionValue(value))) {
             variableData[key] = value;
+            distributionOutside(worksheetRows, { [key]: value });
+          }
         evaluated = true;
         paintValue();
         showResultNotes(data.capsule);
@@ -3351,6 +3421,7 @@ export function initScientificTool({
     editFormula();
     expression.setSelectionRange(c.start, c.end);
     ans = c.ans;
+    ansIsLast = c.ansIsLast ?? !worksheetRows.at(-1)?.special;
     canonical = c.canonical;
     exact = c.exact;
     evaluated = c.evaluated;

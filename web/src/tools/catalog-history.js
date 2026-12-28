@@ -1,6 +1,7 @@
 /* Catalog history contains only built-in templates. Keep validation independent
  * of the UI, evaluator, worksheet contents and screen/clipboard history. */
 import { DISTRIBUTION_NAMES } from "./distribution-data.js";
+import { DISTRIBUTION_TEMPLATES } from "./distribution-functions.js";
 
 export const SCIENTIFIC_CATALOG = [
   ["sci.calculus", ["derivative(□,□)", "secondDerivative(□,□)", "integral(□,□,□)", "sum(□,□,□)", "product(□,□,□)"]],
@@ -14,7 +15,7 @@ export const SCIENTIFIC_CATALOG = [
   ["lcd.variableData", ["25.4[cm]→[in]", "List 1", "{1,2,3}→List 1", "Seq(x^2,x,1,5,1)", "Cuml(List 1)", "Percent(List 1)", "ΔList(List 1)", "Ran#", "Ran#(1)", "RanSamp#(List 1,2,1)", "SolveN(x^2-1,-2,2)", "15/60▶Simp"]],
   [
     "sci.distribution",
-    ["normalPdf(0,0,1)", "normalCdf(0,0,1)", "binomialPmf(10,5,0.5)", "binomialCdf(10,5,0.5)"],
+    ["normalPdf(0,0,1)", "normalCdf(0,0,1)", "binomialPmf(10,5,0.5)", "binomialCdf(10,5,0.5)", ...DISTRIBUTION_TEMPLATES],
   ],
 ];
 

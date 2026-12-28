@@ -7,12 +7,23 @@ import {
 import { LCD_APPS, LCD_NAMES, LCD_TABS, LCD_TAB_NAMES, LCD_OPTION_KEYS, conicTemplates } from "../web/src/tools/instrument-directory.js";
 import { SCIENTIFIC_CATALOG, CATALOG_SYMBOLS } from "../web/src/tools/catalog-history.js";
 import { DISTRIBUTION_NAMES } from "../web/src/tools/distribution-data.js";
+import { DISTRIBUTION_FUNCTIONS } from "../web/src/tools/distribution-functions.js";
 import { standards, thresholds, strd, checks, books } from "./manual-reference.mjs";
 import { operationTable, errorRows, sheetExamples, conicExamples, financeRows } from "./manual-operations.mjs";
 import { figure, pictures } from "./manual-figures.mjs";
 import { getLocaleMeta } from "../web/src/i18n.js";
 
 assert.equal(new Set(chapterOrder).size, chapterOrder.length);
+
+// What each distribution function returns, from the rules it runs on.
+const wholeOutcomes = new Set(["binomial", "poisson", "geometric", "hypergeometric"]);
+const distributionMeaning = ({ family, asks }) => ({
+  density: [wholeOutcomes.has(family) ? "P(X = x)" : "f(x)"],
+  interval: ["P(Lower ≤ X ≤ Upper)"],
+  inverse: ["min k: P(X ≤ k) ≥ p"],
+  inverseSurvival: ["P(X ≥ x) = p"],
+  tail: ["L: P(X ≤ x) = p", "C: P(x₁ ≤ X ≤ x₂) = p", "R: P(X ≥ x) = p"],
+})[asks];
 assert.deepEqual(Object.keys(conicExamples), Object.keys(conicTemplates));
 assert.deepEqual(Object.keys(homeGuide), LCD_APPS.map(([id]) => id), "Every HOME entry needs a chapter");
 assert.deepEqual(Object.keys(functionExamples), SCIENTIFIC_CATALOG.flatMap(([, group]) => group),
@@ -260,6 +271,12 @@ export function renderBook(ctx) {
           table("1 ÷ 3", [u.control, u.displayValue], [
             ["FIX 2", "0.33"], ["SCI 2", "3.3 × 10⁻¹"], ["ENG", "333.333… × 10⁻³"],
           ].map(row => row.map(math))) +
+          h("rounding", "Rnd · RndFix") + p(c.roundLast, { format: app("sci.decimalMode") }) + p(c.roundTies) +
+          p(c.roundExample) + table("FIX 3", [u.key, u.displayValue], [
+            [key("10 ÷ 3 SHIFT EXE"), math("3.333")],
+            [key("CATALOG 3 4 EXE"), math("3.333")],
+            [key("× 3 SHIFT EXE"), math("9.999")],
+          ]) + p(c.roundLines) +
           h("display", app("lcd.display")) + p(app("lcd.displayManual")) +
           table(app("lcd.display"), [u.control, u.validRange, u.defaults], [
             [esc(app("lcd.typeface")), appList(["lcd.classic","lcd.book","lcd.mono"]), esc(app("lcd.classic"))],
@@ -399,6 +416,13 @@ export function renderBook(ctx) {
             ["1.5,2 ↵ 3,4", "[1.5, 2; 3, 4]"],
           ].map(row => row.map(math))) + p(c.apply, {apply: app("sci.applyRows")}) +
           h("eigenvalues", app("sci.eigen")) + p(c.eigen) + h("vectors", "‖v‖") + p(c.vector) +
+          p(c.exactVector) +
+          table(u.example + " · RAD", [u.input, u.output], [
+            ["‖(1, 3)‖", "√10 ≈ 3.16"],
+            ["(5, 5) / ‖(5, 5)‖", "[√2/2, √2/2] ≈ [0.707, 0.707]"],
+            ["∠((1, 1), (−1, 1))", "π/2 ≈ 1.57"],
+          ].map(row => row.map(math))) +
+          p(c.exactProof) +
           h("registers", app("sci.register")) +
           withPicture(p(c.register, { name: app("db.name"), gridName: app("sci.operand"), saveTo: app("db.save") }) +
             p(c.recall, { recallFrom: app("platform.recall") }), shoot("matrix-registers", "Vct Ans → u")) +
@@ -620,7 +644,11 @@ export function renderBook(ctx) {
             [math("normalPdf(40,0,1)"), math("≈ " + n("1.46327") + " × 10⁻³⁴⁸")],
             [math("binomialPmf(2000,0,0.5)"), math("≈ " + n("8.70981") + " × 10⁻⁶⁰³")],
             [math("Ans*10^603"), math("≈ " + n("8.70981"))],
-          ]) + appendices();
+          ]) +
+          h("calls", c.callsTitle) + p(c.callsIntro, { distribution: app("sci.distribution") }) +
+          table(app("sci.distribution"), [u.input, u.output], Object.values(DISTRIBUTION_FUNCTIONS).map(rule =>
+            [math(rule.use), distributionMeaning(rule).map(math).join("<br>")])) +
+          p(c.callsTail) + p(c.callsNear) + p(c.callsLists) + p(c.callsRefuse) + p(c.callsLimits) + appendices();
         break;
       }
       case "probability":
@@ -678,7 +706,7 @@ export function renderBook(ctx) {
       case "database":
         body = p(c.body) + p(c.test) + pair("database", app("db.elements"), "79 · Au", "gold") +
           h("constants", app("db.constants")) + p(c.precision) +
-          h("drawer", app("db.drawer")) + p(c.tip) + p(c.check) + h("sheet", app("lcd.sheet")) + p(c.details) + appendices();
+          h("drawer", app("db.drawer")) + p(c.tip) + p(c.keys, { cellStore: app("db.toCell") }) + p(c.check) + h("sheet", app("lcd.sheet")) + p(c.details) + appendices();
         break;
       case "history":
         body = p(c.history) + p(c.find) + h("record", app("modal.settings.historyMode")) +

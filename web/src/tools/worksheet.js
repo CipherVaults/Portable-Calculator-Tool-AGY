@@ -1,7 +1,12 @@
+import { roundingFor } from "./display-rounding.js";
 import { engineCall } from "../engine.js";
+import { hasDistributionCall, reduceDistributionCalls } from "./distribution-functions.js";
+import { reduceCatalogExpression } from "./scientific-catalog.js";
 import { boundedDecimalInteger } from "../locale-number.js";
 import { scientificErrorMessage } from "./scientific-errors.js";
 import { localizeDigits, t } from "../i18n.js";
+import { I18N_CATALOGS } from "../i18n-catalogs.js";
+import { solveN, SolveNError } from "./solve-n.js";
 
 // The repeated ° key delimits degrees, minutes and seconds (guide p. 289).
 // Keep the user's source for editing and replay. Only the engine evaluates
@@ -99,6 +104,11 @@ export function worksheetReplay() {
 const worksheetDecimal = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 // Only canonical numeric list results use this representation. Do not
 // reinterpret complex pairs, other worksheet output or untrusted history.
+// SolveN's empty answer in any language, because the language can change while
+// the answer is still on the screen.
+export const worksheetNoSolution = text => Object.values(I18N_CATALOGS).some(texts =>
+  text === texts["sci.solveNone"] || text === texts["graph.noSolution"]);
+
 export function worksheetListItems(text) {
   if (typeof text !== "string" || !text.startsWith("{") || !text.endsWith("}")) return null;
   const items = text.slice(1, -1).split(", ");
@@ -263,7 +273,7 @@ function worksheetSplit(input) {
   return sum !== -1 ? sum : product !== -1 ? product : power;
 }
 
-export async function worksheetCommand(source, { lists, seed, series = null, angleUnit, bindings = {} }) {
+export async function worksheetCommand(source, { lists, seed, series = null, angleUnit, bindings = {}, rounding = null, complexAns = false }) {
   const text = source.trim();
   const listNumber = (s) => {
     const id = /^List\s*(2[0-6]|1\d|[1-9]|Ans)$/i.exec(s)?.[1];
@@ -488,22 +498,19 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
         };
       } else if (name === "factor") request = { action: "factor", value: worksheetInteger(args[0], 2, 999999999999) };
       else if (name === "solven") {
-        endpoint = "calc.equation";
-        let expression = args[0];
-        if (args.length === 2 || args.length === 4) {
-          if (!/^[a-z]$/i.test(args[1])) throw Error(t("sci.invalid"));
-          expression = expression.replace(/[a-zA-Z_][a-zA-Z_0-9]*/g, (id) =>
-            id.toLowerCase() === args[1].toLowerCase() ? "x" : id,
-          );
-        }
-        const sides = expression.split("=");
-        if (sides.length === 2) expression = "(" + sides[0] + ")-(" + sides[1] + ")";
-        request = {
-          action: "solveN",
-          expression,
-          angleUnit,
-          ...(args.length >= 3 ? { a: Number(args.at(-2)), b: Number(args.at(-1)) } : {}),
-        };
+        // SolveN works with real numbers. A complex Ans must not count as 0 here.
+        if (complexAns && args.some(arg => /(?<![a-z_])ans(?![a-z_0-9])/i.test(arg)))
+          throw Error(t("sci.solveReal"));
+        const value = async text => (await child(text))?.value;
+        const found = await solveN(args, { ask: engineCall, value, bindings, angleUnit }).catch(error => {
+          if (!(error instanceof SolveNError)) throw error;
+          throw Error(error.key ? t(error.key, error.vars) : scientificErrorMessage(error.cause));
+        });
+        sampled = sampled || found.sampled;
+        for (const key of ["method", "exactness", "arithmeticTier"]) provenance[key] = found[key];
+        // An empty list says in words whether that is proved or only a search.
+        return found.values.length ? { values: found.values }
+          : { values: [], none: t(found.sampled ? "graph.noSolution" : "sci.solveNone") };
       } else
         request = {
           action: "list",
@@ -532,6 +539,7 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
         root: { kind: "expression", source: input },
         angleUnit,
         bindings,
+        ...roundingFor(input, rounding),
       });
     } else if (listExpression) throw Error(t("sci.invalid"));
     else return null;
@@ -545,7 +553,19 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
   // the ordinary seed intact. The caller commits only completed rows.
   if (!assignment && /^Ran#\s*0$/i.test(input))
     return { display: t("sci.seriesReset"), seed, series: null, method: "series_reset" };
-  const r = await resolve(input, assignment?.[3] ? 1 : 0);
+  // A value or list takes the place of each distribution function. The rest
+  // of the line is then an ordinary one.
+  const evaluate = async line => await resolve(line, 0) ?? calculate("calc.scientific.document", {
+    version: 1, angleUnit, bindings, requestedRepresentation: "decimal",
+    root: { kind: "expression", source: await reduceCatalogExpression(line, angleUnit, bindings.Ans, bindings) },
+  });
+  const distribution = hasDistributionCall(input)
+    ? await reduceDistributionCalls(input, { evaluate, ask: engineCall, complexAns }) : null;
+  const r = await (distribution ? evaluate(distribution.expression) : resolve(input, assignment?.[3] ? 1 : 0));
+  if (distribution) {
+    for (const key of ["method", "exactness", "arithmeticTier"]) provenance[key] = distribution[key];
+    for (const note of distribution.notes) warnings.add(note);
+  }
   if (!r) return null;
   let destinationValues = r.values;
   if (assignment?.[3]) {
@@ -556,7 +576,8 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
     destinationValues[index] = String(r.value);
   }
   let display;
-  if (r.values) display = "{" + r.values.join(", ") + "}";
+  if (r.none) display = r.none;
+  else if (r.values) display = "{" + r.values.join(", ") + "}";
   else if (r.factors) display = r.factors.map(([p, n]) => p + (n > 1 ? "^" + n : "")).join(" × ");
   else if (r.divisor !== undefined) display = r.numerator + "/" + r.denominator;
   else display = r.value;
@@ -570,6 +591,7 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
     destinationValues,
     values: r.values,
     sampled,
+    outputs: distribution?.outputs,
     ...provenance, warnings:[...warnings], limitations:[...limitations],
   };
 }
