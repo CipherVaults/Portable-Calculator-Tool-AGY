@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { LCD_APPS } from "../web/src/tools/instrument-directory.js";
 
 // Moving focus along the tab strip must not navigate the instrument or
 // change an answer. Enter or Space activates a panel explicitly.
@@ -130,7 +131,11 @@ export async function verifyCompanionNavigation(browser, server) {
       await page.locator("#sciWbGraphPane table tr").first().waitFor();
       await press("Home", "app", "table");
       await press("Enter", "app");
-      assert.equal(await page.locator("[data-launch-app]").count(), 18);
+      // Returning from Graph and Table must restore every shortcut in order.
+      const shortcuts = await page.locator("[data-launch-app]").evaluateAll(
+        buttons => buttons.map(button => button.dataset.launchApp),
+      );
+      assert.deepEqual(shortcuts, LCD_APPS.map(([id]) => id), lang);
       await page.click("[data-launch-app=calculate]");
       await page.waitForFunction(() => !history.state?.companion);
       await input.waitFor();
