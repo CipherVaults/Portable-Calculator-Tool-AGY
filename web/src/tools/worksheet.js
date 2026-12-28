@@ -558,6 +558,7 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
   const evaluate = async line => await resolve(line, 0) ?? calculate("calc.scientific.document", {
     version: 1, angleUnit, bindings, requestedRepresentation: "decimal",
     root: { kind: "expression", source: await reduceCatalogExpression(line, angleUnit, bindings.Ans, bindings) },
+    ...roundingFor(line, rounding),
   });
   const distribution = hasDistributionCall(input)
     ? await reduceDistributionCalls(input, { evaluate, ask: engineCall, complexAns }) : null;
