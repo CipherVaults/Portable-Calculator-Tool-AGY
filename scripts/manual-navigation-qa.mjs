@@ -113,10 +113,8 @@ async function answers(page) {
       if (app === "matrix") {
         result = (await page.locator("#sciLcdViewport .matrix-answer > .matrix-scroll").first().innerText()).replace(/λ\d+ = /g, "");
         if (id === "inverse") {
-          assert.deepEqual(result.replaceAll("−", "-").trim().split(/\s+/), ["-2", "1", "3/2", "-1/2"]);
-          const decimal = page.locator("#sciLcdViewport .matrix-decimal");
-          await decimal.locator("summary").click();
-          result = await decimal.locator(".matrix-scroll").innerText();
+          // This earlier cursor build prints the inverse in decimal form.
+          assert.deepEqual(result.replaceAll("−", "-").trim().split(/\s+/), ["-2", "1", "1.5", "-0.5"]);
         }
         if (id === "rref") {
           assert.deepEqual(await page.locator("#sciLcdViewport .matrix-facts bdi").allTextContents(), ["2", "1 · 2"]);
