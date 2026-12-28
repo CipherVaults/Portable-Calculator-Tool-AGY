@@ -8,6 +8,9 @@ use crate::{AngleUnit, FunctionSpec, GraphError, SampleRequest, SampleResult, Tr
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+mod enclosure;
+mod isolate;
+
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Window {
@@ -327,9 +330,11 @@ pub struct SolveResult {
     work: u32,
 }
 
-/// Search the finite window, refining crossings and local minima of the residual.
-/// An interval around a pole can change sign; its candidate must still satisfy the residual.
-fn zeros(eval: &impl Fn(f64) -> f64, a: f64, b: f64, integral_cuts: bool) -> (Vec<f64>, u32, bool) {
+/// Places to split an area: sampled crossings and local minima of the difference.
+/// An interval around a pole can change sign; its candidate must still satisfy the
+/// residual. A false or missing cut moves a boundary between panels, not the integrand.
+/// Roots and intersections are found by `isolate` instead.
+fn area_cuts(eval: &impl Fn(f64) -> f64, a: f64, b: f64) -> (Vec<f64>, u32, bool) {
     const N: u32 = SEARCH_INTERVALS;
     let step = (b - a) / f64::from(N);
     let mut roots = Vec::new();
@@ -415,7 +420,7 @@ fn zeros(eval: &impl Fn(f64) -> f64, a: f64, b: f64, integral_cuts: bool) -> (Ve
         before = prev;
         prev = (x, v);
     }
-    if integral_cuts && sampled_zero {
+    if sampled_zero {
         // The quadrature still samples the integrand independently, including
         // the interior of intervals whose endpoints both vanish.
         roots.clear();
@@ -498,8 +503,8 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
         ),
         Root | XCal | Intersection => (
             "sampled_residual_search",
-            ROOT_TOLERANCE,
-            "scaled_crossing_residual",
+            f64::EPSILON,
+            "evaluation_rounding_bound",
         ),
         Integral | AbsoluteIntegral | AreaBetween => (
             "adaptive_gauss_kronrod",
@@ -587,25 +592,22 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
                     res.assurance.method = "sampled_common_domain";
                     res.tolerance = COINCIDENCE_TOLERANCE;
                     res.tolerance_kind = "scaled_coincidence_check";
+                    let (dom_intervals, extra) = without_gaps(&f, g, win, dom_intervals);
                     res.intervals = dom_intervals.iter().map(|iv| [iv.start, iv.end]).collect();
                     res.domain_intervals = dom_intervals;
                     res.points = isolated_pts;
-                    res.work = work;
-                } else {
-                    res.search_intervals += SEARCH_INTERVALS;
-                    let (xs, work, truncated) = zeros(&diff, win.x_min, win.x_max, false);
-                    res.truncated = truncated;
-                    res.points = xs.into_iter().map(|x| [x, f.eval(x)]).collect();
-                    res.work = work;
+                    res.work = work + extra;
+                    return Ok(res);
                 }
-            } else {
-                let input = req.input.unwrap_or(0.0);
-                let (xs, work, truncated) =
-                    zeros(&|x| diff(x) - input, win.x_min, win.x_max, false);
-                res.truncated = truncated;
-                res.points = xs.into_iter().map(|x| [x, f.eval(x)]).collect();
-                res.work = work;
+                res.search_intervals += SEARCH_INTERVALS;
             }
+            let curve = isolate::Curve::new(&f, other.as_ref(), req.input.unwrap_or(0.0));
+            let found = isolate::solve(&curve, win.x_min, win.x_max, SEARCH_INTERVALS);
+            res.truncated = found.truncated;
+            res.points = found.points.into_iter().map(|x| [x, f.eval(x)]).collect();
+            res.intervals = found.flats.iter().map(|iv| [iv.start, iv.end]).collect();
+            res.domain_intervals = found.flats;
+            res.work = found.work;
         }
         Integral | AbsoluteIntegral | AreaBetween => {
             let [a, b] = req
@@ -640,7 +642,7 @@ pub fn solve(req: SolveRequest) -> Result<SolveResult, GraphError> {
                 return Ok(res);
             }
             let mut cuts = vec![lo];
-            let (crossings, work, truncated) = zeros(&diff, lo, hi, true);
+            let (crossings, work, truncated) = area_cuts(&diff, lo, hi);
             res.search_intervals = SEARCH_INTERVALS;
             res.truncated = truncated;
             res.work = work;
@@ -708,6 +710,34 @@ fn clean_zero_coord(v: f64) -> f64 {
     } else {
         v
     }
+}
+
+/// Split intervals of agreement at single numbers where a curve has no value, as at
+/// 0 for x/x = 1. The samples can step over them.
+fn without_gaps(
+    f: &crate::CompiledProgram,
+    g: &crate::CompiledProgram,
+    win: Window,
+    mut intervals: Vec<DomainInterval>,
+) -> (Vec<DomainInterval>, u32) {
+    let curve = isolate::Curve::new(f, Some(g), 0.0);
+    isolate::settle_ends(&curve, [win.x_min, win.x_max], &mut intervals);
+    let mut out = Vec::with_capacity(intervals.len());
+    for mut rest in intervals {
+        for x in curve.gaps(rest.start, rest.end) {
+            if x > rest.start && x < rest.end {
+                out.push(DomainInterval {
+                    end: x,
+                    end_inclusive: false,
+                    ..rest
+                });
+                rest.start = x;
+                rest.start_inclusive = false;
+            }
+        }
+        out.push(rest);
+    }
+    (out, curve.work())
 }
 
 /// Detect whether `f` and `g` coincide on their common real domain inside `win`,
@@ -785,6 +815,15 @@ fn coincident_common_domain(
 
     if !exact || (!identical_ops && (defined_count + probe_defined) < 16) {
         return None;
+    }
+    // Rounded values can agree at every sample although the curves differ, as
+    // when both underflow to zero or a large offset hides a slope.
+    if !identical_ops {
+        let curve = isolate::Curve::new(f, Some(g), 0.0);
+        let apart = |i: usize| curve.separates(xs[i], xs[i + 1], COINCIDENCE_TOLERANCE);
+        if (0..N).any(|i| defined[i] && defined[i + 1] && apart(i)) {
+            return None;
+        }
     }
 
     if defined_count == 0 && probe_defined == 0 {
