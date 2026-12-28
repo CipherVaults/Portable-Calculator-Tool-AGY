@@ -431,6 +431,7 @@ export function renderBook(ctx) {
           table(app("lcd.integral"), [u.onScreen, u.action], [
             ["sci.goalMet", "sci.limitedSamples"],
             ["sci.areaEstimate", "sci.areaLimit"],
+            ["sci.areaEstimate", "sci.areaRounding"],
             ["sci.areaUnknown", "sci.areaSplit"],
           ].map(pair => pair.map(id => esc(app(id))))) + p(c.pole) + appendices();
         break;
