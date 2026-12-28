@@ -1,3 +1,5 @@
+import { withinKeptLimits } from "./matrix-kept.js";
+import { SCI_OPERATIONS } from "./instrument-directory.js";
 import { acceptsRectangle, operandSize } from "./matrix-shape.js";
 import { validFunctionRecall, validGraphInputs } from "./function-recall.js";
 import { validPlotOptions } from "./plot-preferences.js";
@@ -108,6 +110,41 @@ function instrumentMatrixShapes(state) {
       const [rows, cols] = operandSize(op, parts[1], shape);
       const row = Number(parts[2] ?? parts[4]), col = Number(parts[3] ?? parts[5]);
       return (row >= 10 || col >= 10) === name.includes("_") && (row >= rows || col >= cols);
+    });
+  });
+}
+
+// Waiting problems are standalone editor snapshots. Never admit nested
+// queues or a replacement register bank through a saved editing shortcut.
+function instrumentKeptProblems(entries) {
+  if (!withinKeptLimits(entries)) return false;
+  const side = value => typeof value === "string" && /^(?:[1-9]|1[0-6])$/.test(value);
+  return entries.every(entry => {
+    if (!instrumentSessionOwn(entry) ||
+        !Object.keys(entry).every(k => ["op", "size", "fields", "numberLocales", "matrixShapes"].includes(k)) ||
+        !SCI_OPERATIONS.matrix.some(([op]) => op === entry.op) ||
+        !instrumentSessionFields(entry.fields, 530) || !instrumentNumberLocales(entry)) return false;
+    const { op, size, fields: f, matrixShapes } = entry;
+    const rect = acceptsRectangle(op), pair = ["add", "sub", "mul", "augment"].includes(op);
+    const vector = ["vAdd", "vSub", "vScale", "dot", "cross", "norm", "unit", "angle"].includes(op);
+    if (!side(size) && !(rect && size === "")) return false;
+    if ((rect || op === "rref") && (!side(f.rows) || !side(f.cols))) return false;
+    if (["mul", "augment"].includes(op) && !side(f.colsB)) return false;
+    if (matrixShapes !== undefined) {
+      if (!rect || !instrumentMatrixShapes(matrixShapes)) return false;
+      for (const [name, view] of Object.entries(matrixShapes.views)) {
+        if (op !== name || ["rows", "cols", "colsB"].some(k => f[k] !== view.fields[k])) return false;
+      }
+    }
+    const shape = { rows: Number(f.rows), cols: Number(f.cols), colsB: Number(f.colsB) };
+    return Object.keys(f).every(key => {
+      const cell = /^([ABuv])(?:(\d)(\d)|(\d|1[0-5])_(\d|1[0-5]))$/.exec(key);
+      if (!cell) return ["matrixMode", "rows", "cols", "colsB", "rowText", "rowSyntax", "rowA", "rowB",
+        "scalar", "exponent", "register", "operand", "column", "list"].includes(key);
+      if (!(vector ? "uv" : pair ? "AB" : "A").includes(cell[1])) return false;
+      const [rows, cols] = rect || op === "rref" ? operandSize(op, cell[1], shape) : [vector ? 1 : Number(size), Number(size)];
+      const row = Number(cell[2] ?? cell[4]), col = Number(cell[3] ?? cell[5]);
+      return row < rows && col < cols && (row >= 10 || col >= 10) === key.includes("_");
     });
   });
 }
@@ -273,6 +310,9 @@ export function isInstrumentSessionDocument(s) {
       (data.books === undefined || (id === "sheet" && instrumentWorkbooks(data.books))) &&
       (data.activeBook === undefined || (id === "sheet" && instrumentSessionText(data.activeBook,64) &&
         (data.activeBook === "" || data.books?.some(book => book.name === data.activeBook)))) &&
+      (data.unsolved === undefined || (id === "matrix" && typeof data.unsolved === "boolean")) &&
+      (data.resumed === undefined || (id === "matrix" && typeof data.resumed === "boolean")) &&
+      (data.kept === undefined || (id === "matrix" && instrumentKeptProblems(data.kept))) &&
       (data.matrixShapes === undefined || (id === "matrix" && instrumentMatrixShapes(data.matrixShapes))) &&
       (data.operandDrafts === undefined || (id === "matrix" && instrumentOperandDrafts(data.operandDrafts))) &&
       (data.bank === undefined || (id === "matrix" && instrumentRegisterBank(data.bank))),

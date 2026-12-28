@@ -510,11 +510,11 @@ export function initScientificTool({
     if (forms.get(id) === controller && resultView) {
       // Restoring a saved answer may finish after the user has returned to
       // the inputs. Cache it without navigating or rewriting variables.
-      controller.restore(saved, true, true).then(() => {
+      controller.restore(saved, true, true, true).then(() => {
         if (app === id && tab === "result" && !controller.restoring() && !results.has(id))
           changeTab(id === "equation" ? "coefficients" : "parameters");
       });
-    } else controller.restore(saved, resultView);
+    } else controller.restore(saved, resultView, false, true);
   }
   function canAssign() {
     return app === "calculate" && tab === "worksheet" && !lcdScreenStack.length;
@@ -4140,8 +4140,14 @@ export function initScientificTool({
     expression.value = source;
   }
   async function restoreEntry(entry, recalculate = false) {
-    editFormula();
     let data = historySnapshot(entry)?.inputs || entry.inputs || {};
+    if (data.workbench === "matrix") {
+      // Mount deferred sessions first. A refusal belongs beside the draft,
+      // even when History was opened from another app or a saved result.
+      setApp("matrix", "parameters");
+      if (!forms.get("matrix").prepareMatrixHistory(data)) return false;
+    }
+    editFormula();
     if (data.expression) data = { ...data, expression: savedWorksheetSource(data.expression, data) };
     if (recalculate && data.expression) {
       replaceFormula(data.expression);

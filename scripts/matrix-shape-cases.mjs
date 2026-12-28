@@ -754,6 +754,248 @@ export function matrixShapeCases(page) {
         [["A · Rows", "A · Columns", "B · Columns"], ["A · Lignes", "A · Colonnes", "B · Colonnes"], ["A · 2 × 3", "B · 3 × 1"], ["1,5", "2", "3"]]);
     }],
   };
+  // Typed numbers without an answer, and an older answer opened over them.
+  const rows = 'document.querySelectorAll("#historyList .history-item").length';
+  const solve = async (op, A) => {
+    const before = await evaluate(rows);
+    await sized(op, A.length, A[0].length);
+    await fill("A", A);
+    await exe();
+    await settle(rows + " > " + before);
+    await back();
+  };
+  // Opening an answer adds a row of its own, so rows are found by their text.
+  const history = async text => {
+    const row = `[...document.querySelectorAll("#historyList .history-item")].find(e => e.textContent.includes(${js(text)}))`;
+    await settle("!!" + row);
+    await evaluate(`(document.querySelectorAll(".sci-saved-answer").forEach(e => { e.dataset.seen = "1"; }), ${row}.querySelector(".hcard-replay-btn").click(), 1)`);
+    await settle(`!!document.querySelector("${LCD}.sci-saved-answer:not([data-seen])")`);
+    await back();
+  };
+  const waiting = () => evaluate(`(b => b && !b.hidden ? b.textContent : "")(document.querySelector("#sci-matrix-kept"))`);
+  const resume = async () => { if (await waiting()) await click("#sci-matrix-kept"); };
+  const old = count(1, 3, 2), typed = count(11, 3, 2);
+  Object.assign(cases, {
+    "draft-same-size": ["Opening an answer of the same size keeps the numbers typed over it, and nothing is asked", "en", async () => {
+      await solve("transpose", old);
+      await fill("A", typed);
+      await history("3 × 2");
+      const opened = [await boxes("A"), await waiting()];
+      await resume();
+      const again = [await boxes("A"), await waiting()];
+      const answer = await exe();
+      return equal([opened, again, answer], [[old, "Keep editing · Aᵀ 3 × 2"], [typed, ""], [["11", "13", "15"], ["12", "14", "16"]]]);
+    }],
+    "draft-other-size": ["Numbers typed at another size come back at that size", "en", async () => {
+      await solve("transpose", old);
+      await sized("transpose", 2, 4);
+      await fill("A", count(21, 2, 4));
+      await history("3 × 2");
+      const opened = await boxes("A");
+      await resume();
+      return equal([opened, await boxes("A"), await legend()], [old, count(21, 2, 4), ["A · 2 × 4"]]);
+    }],
+    "draft-half-filled": ["A half-filled grid comes back with its gaps", "en", async () => {
+      await solve("transpose", old);
+      const half = [["9", ""], ["", "8"], ["", ""]];
+      await fill("A", half);
+      await history("3 × 2");
+      await resume();
+      return equal(await boxes("A"), half);
+    }],
+    "draft-two-answers": ["Two answers opened in turn keep the same draft, and a changed answer waits behind it", "en", async () => {
+      await solve("transpose", count(31, 3, 2));
+      await solve("transpose", old);
+      await fill("A", typed);
+      await history("[1, 3, 5]");
+      await history("[31, 33, 35]");
+      const second = await boxes("A");
+      await resume();
+      const first = await boxes("A");
+      await history("[1, 3, 5]");
+      await type("A00", 77);
+      await history("[31, 33, 35]");
+      const seen = [];
+      for (let i = 0; i < 3; i++) { await resume(); seen.push((await boxes("A"))[0][0]); }
+      return equal([second, first, seen], [count(31, 3, 2), typed, ["77", "11", "77"]]);
+    }],
+    "draft-reload": ["The draft still waits after the page is opened again, also when History comes first", "en", async () => {
+      await solve("transpose", old);
+      await fill("A", typed);
+      await saved();
+      await open("en", true);
+      await history("3 × 2");
+      const opened = await boxes("A");
+      await saved();
+      await open("en", true);
+      await app();
+      await back();
+      await resume();
+      return equal([opened, await boxes("A")], [old, typed]);
+    }],
+    "draft-operation": ["A draft of another operation is offered too, and choosing that operation takes it back", "en", async () => {
+      await solve("transpose", old);
+      await sized("mul", 1, 2, 1);
+      await fill("A", [["3", "4"]]);
+      await fill("B", [["5"], ["6"]]);
+      await history("3 × 2");
+      const offer = await waiting();
+      await choose("action", "mul");
+      const back1 = [await boxes("A"), await boxes("B"), await waiting()];
+      await history("3 × 2");
+      await resume();
+      return equal([offer, back1, await boxes("B"), await waiting(), await exe()],
+        ["Keep editing · A × B 1 × 2, 2 × 1", [[["3", "4"]], [["5"], ["6"]], ""], [["5"], ["6"]], "", [["39"]]]);
+    }],
+    "draft-hidden-operation": ["A draft left in the operation that the answer opens is kept as well", "en", async () => {
+      await solve("transpose", old);
+      await fill("A", typed);
+      await choose("action", "det");
+      await history("3 × 2");
+      const opened = await boxes("A");
+      await resume();
+      return equal([opened, await boxes("A")], [old, typed]);
+    }],
+    ...Object.fromEntries([["det", "A00"], ["norm", "u00"], ["rref", "A00"]].map(([op, first]) =>
+      ["draft-" + op, [op + " keeps its draft too", "en", async () => {
+        const value = () => evaluate(`document.querySelector("${id(first)}").value`);
+        await start(op);
+        if (op !== "rref") await click(id("example"));
+        await put({ [first]: "3" });
+        await exe("ok");
+        await back();
+        await put({ [first]: "7" });
+        await history("");
+        const opened = await value();
+        await resume();
+        return equal([opened, await value()], ["3", "7"]);
+      }]])),
+    "draft-none": ["Nothing waits when the numbers have their answer or were never typed", "en", async () => {
+      await solve("transpose", old);
+      await history("3 × 2");
+      const solved = await waiting();
+      await choose("action", "scale");
+      await choose("cols", 4);
+      await history("3 × 2");
+      return equal([await boxes("A"), solved, await waiting()], [old, "", ""]);
+    }],
+    "draft-language": ["The button changes its language with the app", "en", async () => {
+      await solve("transpose", old);
+      await start("eigen");
+      await put({ A00: "7" });
+      await history("3 × 2");
+      const text = lang => words(lang, "note.keepEditing", {}) + " · " + words(lang, "sci.eigen", {}) + " 2 × 2";
+      const first = await waiting();
+      await evaluate(`(() => { const s = document.getElementById("settingsLangSelect"); s.value = "fr"; s.dispatchEvent(new Event("change", { bubbles: true })); return 1; })()`);
+      await settle('document.documentElement.lang === "fr"');
+      await settle(`document.querySelector("#sci-matrix-kept")?.textContent === ${js(text("fr"))}`, 1500);
+      return equal([first, await waiting()], [text("en"), text("fr")]);
+    }],
+    "draft-german": ["Decimal commas and the button text follow the language", "de", async () => {
+      await solve("transpose", [["1", "2"]]);
+      await fill("A", [["1,5", "2,5"]]);
+      await history("1 × 2");
+      const offer = await waiting();
+      await resume();
+      return equal([offer, await boxes("A"), (await exe()).map(row => row.map(v => v.replace(",", ".")))],
+        ["Weiter bearbeiten · Aᵀ 1 × 2", [["1,5", "2,5"]], [["1.5"], ["2.5"]]]);
+    }],
+  });
+  const storedEdits = async () => {
+    const state = await saved();
+    return [state.fields.A00, ...(state.kept ?? []).map(p => p.fields.A00)];
+  };
+  const retryFull = async (recalculate = false) => {
+    await evaluate('(document.querySelector("#historyList .history-item").querySelectorAll(".hcard-replay-btn")[' + Number(recalculate) + '].click(), 1)');
+    await settle('!!document.querySelector("#sci-matrix-full:not(:empty)")');
+  };
+  Object.assign(cases, {
+    "draft-sixth": ["Five waiting drafts cannot displace a sixth from another app. Switching and confirmed discard free a place", "en", async () => {
+      await solve("transpose", [["1", "2"]]);
+      for (let n = 11; n <= 15; n++) {
+        await put({ A00: String(n) });
+        await history("1 × 2");
+      }
+      await put({ A00: "16" });
+      await keys("home 2");
+      await retryFull();
+      const held = await storedEdits();
+      const warning = await evaluate('document.querySelector("#sci-matrix-full")?.textContent');
+      await choose("action", "inverse");
+      const refusedFresh = await evaluate('document.querySelector("#sci-matrix-action")?.value');
+      await keys("home 2");
+      await retryFull(true);
+      const stillHere = await storedEdits();
+      await resume();
+      const rotated = await storedEdits();
+      await choose("action", "det");
+      const refused = await evaluate('[document.querySelector("#sci-matrix-action")?.value, !!document.querySelector("#sci-matrix-full:not(:empty)")]');
+      await click(id("drop"));
+      await click(id("drop-no"));
+      const cancel = await storedEdits();
+      await click(id("drop"));
+      await click(id("drop-yes"));
+      await resume();
+      return equal([held, warning, refusedFresh, stillHere, rotated, refused, cancel, await storedEdits()], [
+        ["16", "15", "14", "13", "12", "11"], words("en", "sci.draftsFull", {}),
+        "transpose", ["16", "15", "14", "13", "12", "11"],
+        ["15", "14", "13", "12", "11", "16"], ["transpose", true],
+        ["15", "14", "13", "12", "11", "16"], ["14", "13", "12", "11", "16"],
+      ]);
+    }],
+    "draft-cropped": ["A valid visible result cannot erase its unfinished third column on replay, reload or language change", "en", async () => {
+      await solve("transpose", [["1", "2"]]);
+      await choose("cols", 3);
+      await put({ A02: "sqrt(", A00: "4.125" });
+      await choose("cols", 2);
+      await exe("ok");
+      await back();
+      await history("1 × 2");
+      const state = await saved(), pending = state.kept?.[0];
+      await open("en", true);
+      await app();
+      await back();
+      await evaluate('(() => { const s = document.getElementById("settingsLangSelect"); s.value = "de"; s.dispatchEvent(new Event("change", { bubbles: true })); return 1; })()');
+      await settle('document.documentElement.lang === "de"');
+      await resume();
+      await choose("cols", 3);
+      return equal([pending?.matrixShapes?.views?.transpose?.fields?.A02, pending?.bank, await boxes("A")],
+        ["sqrt(", undefined, [["4,125", "2", "sqrt("]]]);
+    }],
+    "draft-return-navigation": ["A resumed problem survives leaving its operation and reopening the calculator", "en", async () => {
+      await solve("transpose", old);
+      await put({ A00: "-", A01: "1/" });
+      await history("3 × 2");
+      await resume();
+      await choose("action", "det");
+      const savedBefore = await saved();
+      await open("en", true);
+      await app();
+      await back();
+      await choose("action", "transpose");
+      return equal([savedBefore.kept?.[0].fields.A00, (await boxes("A"))[0], await waiting()], ["-", ["-", "1/"], ""]);
+    }],
+    "draft-rref-paste": ["An unfinished RREF paste stays editable, including its row syntax", "en", async () => {
+      await solve("transpose", old);
+      await start("rref");
+      await click(id("paste"));
+      await choose("rowSyntax", "comma");
+      await put({ rowText: "1,5 2;3 -" });
+      await history("3 × 2");
+      await resume();
+      return equal(await evaluate('["rowText","rowSyntax"].map(k=>document.querySelector("#sci-matrix-"+k)?.value)'),
+        ["1,5 2;3 -", "comma"]);
+    }],
+    "draft-bank": ["Going back to a draft does not roll back a register saved after opening History", "en", async () => {
+      await solve("transpose", old);
+      await fill("A", typed);
+      await history("3 × 2");
+      await register("store", "J");
+      await resume();
+      const state = await saved();
+      return equal([await boxes("A"), state.bank?.mat?.J, state.kept], [typed, old, undefined]);
+    }],
+  });
   for (const lang of ["ar", "es", "fr", "de", "pt-BR", "it", "ru", "tr", "zh-Hans", "ja", "ko"])
     cases["refusals-" + lang] = ["Both refusals are complete sentences in " + lang, lang, async () => {
       await store("P", count(1, 2, 12));

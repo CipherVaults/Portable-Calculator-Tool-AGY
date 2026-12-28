@@ -858,6 +858,27 @@
 }
 #sciLcdViewport .matrix-entry [hidden],
 #sciLcdViewport .sci-workform button[hidden] { display: none; }
+#sciLcdViewport .matrix-waiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .2em .55em;
+  overflow-wrap: anywhere;
+}
+#sciLcdViewport .matrix-waiting[hidden],
+#sciLcdViewport .matrix-waiting [hidden],
+#sciLcdViewport #sci-matrix-full:empty { display: none; }
+#sciLcdViewport .matrix-waiting button {
+  min-block-size: 2em;
+  padding-inline: .3em;
+  text-decoration: underline;
+  color: var(--hw-lcd-accent);
+}
+#sciLcdViewport #sci-matrix-full {
+  flex: 1 0 100%;
+  padding: .25em;
+  font-weight: 600;
+}
 #sciLcdViewport .matrix-shape {
   display: flex;
   flex-wrap: wrap;
