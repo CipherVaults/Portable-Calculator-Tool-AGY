@@ -2919,7 +2919,9 @@ export function createInstrumentGraph({
         d.modify = false;
         d.sketchMode = "";
       } else if (kind === "table") {
-        const xs = await numbers("xs", 200);
+        // An empty x list uses the range. Commit it before a following
+        // TOOLS or HOME key can replace this form in the same turn.
+        const xs = val("xs") ? await numbers("xs", 200) : [];
         if (!current()) return;
         if (!xs) return rangeIssue("xs", "graph.listSeparators");
         const range = [num("start"), num("step"), num("count")];
