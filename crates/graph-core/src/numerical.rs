@@ -546,12 +546,59 @@ fn checked_integral(result: Number, require_resolved: bool) -> Result<f64> {
     }
 }
 
+/// A 0 that the function returns at `x` is a zero of the function unless it
+/// only exists because a product, quotient, exponential or power rounded to
+/// 0 (or a denominator overflowed) and the function does not change sign at
+/// any of the distances `steps` on either side of `x`: exp(x) at -750 is
+/// spurious; x - 40 + exp(-x^2) at 40 is a root up to rounding;
+/// (x - 30)*(1 + exp(-x^2)) at 30 is exactly a root.
+pub(crate) fn spurious_zero(
+    p: &crate::CompiledProgram,
+    x: f64,
+    steps: impl IntoIterator<Item = f64>,
+) -> bool {
+    if !p.zero_depends_on_underflow(x) {
+        return false;
+    }
+    !steps.into_iter().any(|step| {
+        let (left, right) = (p.eval(x - step), p.eval(x + step));
+        left.is_finite()
+            && right.is_finite()
+            && left != 0.0
+            && right != 0.0
+            && left.is_sign_negative() != right.is_sign_negative()
+    })
+}
+
+/// Four floating-point spacings of `scale`, the reach of rounding.
+pub(crate) fn rounding_steps(scale: f64) -> impl Iterator<Item = f64> {
+    let spacing = libm::nextafter(scale.abs(), f64::INFINITY) - scale.abs();
+    (1..=4).map(move |j| f64::from(j) * spacing)
+}
+
 pub fn root(expression: &str, x0: f64, unit: AngleUnit) -> Result<Number> {
     let p = compile(expression, unit)?;
+    let no_root = || domain("No convergent root near this starting value.");
+    // A stored 0 is a root unless it only comes from an underflowed
+    // exponential or power: exp(x) below about -745 is 0 but never zero.
+    let underflow = || {
+        domain("The function underflows to zero near this starting value, so a root cannot be determined.")
+    };
+    // Newton accepts a root within 1e-12(1 + |x|), so a sign change within
+    // that distance makes a stored 0 a root: 1e-300*x*exp(-x^2) reaches a 0
+    // near 1e-24 that only rounding made exact, with the true root at 0.
+    let true_zero = |x: f64| {
+        let reach = 1e-12 * (1.0 + x.abs());
+        let wider = (0..=12).map(|k| reach * libm::pow(10.0, -f64::from(k)));
+        !spurious_zero(&p, x, rounding_steps(x).chain(wider))
+    };
     let mut x = x0;
     for _ in 0..96 {
         let y = finite(p.eval(x))?;
         if y == 0.0 {
+            if !true_zero(x) {
+                return Err(underflow());
+            }
             return Ok(Number::binary64(x, "newton"));
         }
         let slope = p.classify_derivative(x).value.unwrap_or_else(|| {
@@ -564,12 +611,20 @@ pub fn root(expression: &str, x0: f64, unit: AngleUnit) -> Result<Number> {
         let delta = y / slope;
         let next = finite(x - delta)?;
         let residual = finite(p.eval(next))?;
-        if delta.abs() <= 1e-12 * (1.0 + next.abs()) && residual.abs() <= 1e-11 {
+        // The residual is judged against the slope, so multiplying the whole
+        // equation by a constant changes nothing: |f| <= |f'| * 4e-12(1 + |x|)
+        // puts a root within that distance. A stored 0 must be a true zero.
+        let near =
+            residual.abs() <= 1e-11 || residual.abs() <= 4e-12 * slope.abs() * (1.0 + next.abs());
+        if delta.abs() <= 1e-12 * (1.0 + next.abs()) && near {
+            if residual == 0.0 && !true_zero(next) {
+                return Err(underflow());
+            }
             return Ok(Number::binary64(next, "newton"));
         }
         x = next;
     }
-    Err(domain("No convergent root near this starting value."))
+    Err(no_root())
 }
 
 /// Quartile calculation convention (OS 2.20 Q1Q3 Type).

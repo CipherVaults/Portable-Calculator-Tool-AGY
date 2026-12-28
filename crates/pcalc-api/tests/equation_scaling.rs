@@ -1,0 +1,493 @@
+//! ALG-12: equation roots and inequality signs must not depend on the scale of
+//! the function, must refuse a sign or root that only exists because a value
+//! underflowed to zero, and must never refuse a real zero. Expected values are
+//! from mpmath at 30 digits
+//! (cbrt 5 = 1.70997594667669698935...), rounded to the nearest double.
+use pcalc_api::call;
+use serde_json::{json, Value};
+
+const ROOT_UNDERFLOW: &str =
+    "The function underflows to zero near this starting value, so a root cannot be determined.";
+const SIGN_UNDERFLOW: &str =
+    "The function underflows to zero in this interval, so its sign cannot be determined.";
+
+fn run(op: &str, req: Value) -> Value {
+    serde_json::from_str(&call(op, &req.to_string())).unwrap()
+}
+
+fn root(expression: &str, x0: f64) -> Value {
+    run(
+        "calc.equation",
+        json!({"action":"root","expression":expression,"x0":x0,"angleUnit":"rad"}),
+    )
+}
+
+fn solve(expression: &str, lo: f64, hi: f64, relation: &str) -> Value {
+    run(
+        "calc.inequality.solve",
+        json!({"expression":expression,"xMin":lo,"xMax":hi,"relation":relation,"angleUnit":"rad"}),
+    )
+}
+
+fn root_value(expression: &str, x0: f64) -> f64 {
+    let out = root(expression, x0);
+    assert_eq!(out["ok"], "true", "{expression} from {x0}: {out}");
+    out["result"]["value"].as_f64().unwrap()
+}
+
+fn refused_with(out: &Value, message: &str) {
+    assert_eq!(out["ok"], "false", "{out}");
+    assert_eq!(out["error"]["code"], "domain_error", "{out}");
+    assert_eq!(out["error"]["message"], message, "{out}");
+}
+
+type Set = (Vec<(f64, f64, bool, bool)>, Vec<f64>);
+
+/// The solution set as (intervals, points), each interval as (lo, hi, lo_closed, hi_closed).
+fn set(out: &Value) -> Set {
+    assert_eq!(out["ok"], "true", "{out}");
+    let r = &out["result"];
+    let intervals = r["intervals"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| {
+            (
+                i["lo"].as_f64().unwrap(),
+                i["hi"].as_f64().unwrap(),
+                i["loClosed"].as_bool().unwrap(),
+                i["hiClosed"].as_bool().unwrap(),
+            )
+        })
+        .collect();
+    let points = r["points"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p.as_f64().unwrap())
+        .collect();
+    (intervals, points)
+}
+
+fn contains(s: &Set, x: f64) -> bool {
+    s.1.contains(&x)
+        || s.0
+            .iter()
+            .any(|&(lo, hi, lc, hc)| (lo < x && x < hi) || (x == lo && lc) || (x == hi && hc))
+}
+
+/// `x` moved by `k` floating-point steps (x > 0).
+fn steps(x: f64, k: i64) -> f64 {
+    f64::from_bits(x.to_bits().checked_add_signed(k).unwrap())
+}
+
+#[test]
+fn roots_do_not_depend_on_the_scale_of_the_equation() {
+    let cases = [
+        ("x^3-5", 1.5, 1.709_975_946_676_697),
+        ("exp(x)-2", 0.3, std::f64::consts::LN_2),
+        ("sin(x)-0.5", 0.4, std::f64::consts::FRAC_PI_6),
+    ];
+    for (f, x0, expected) in cases {
+        for scale in ["1e-300", "1e-30", "1", "1e6", "1e30", "1e300"] {
+            let expression = format!("{scale}*({f})");
+            let got = root_value(&expression, x0);
+            assert!(
+                (got - expected).abs() <= 1e-12 * (1.0 + expected.abs()),
+                "{expression}: {got} != {expected}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_zero_that_only_comes_from_underflow_is_refused() {
+    refused_with(&root("exp(x)", -750.0), ROOT_UNDERFLOW);
+    refused_with(&root("exp(-x^2)", 28.0), ROOT_UNDERFLOW);
+    refused_with(&root("2^(-x^2)", 40.0), ROOT_UNDERFLOW);
+    refused_with(&solve("exp(x)", -800.0, -740.0, "le"), SIGN_UNDERFLOW);
+    refused_with(&solve("exp(-x^2)", 30.0, 40.0, "gt"), SIGN_UNDERFLOW);
+}
+
+#[test]
+fn real_zeros_are_never_refused_by_the_underflow_rule() {
+    assert_eq!(root_value("x*exp(-x^2)", 0.0), 0.0);
+    assert!(root_value("x*exp(-x^2)", 0.2).abs() <= 1e-12);
+    // Subnormal but nonzero away from 3, exactly zero at 3.
+    assert_eq!(root_value("1e-320*(x-3)", 3.5), 3.0);
+    // Exactly zero over a whole stretch, with no underflow anywhere.
+    assert!(root_value("max(0,x)", -2.0) <= 0.0);
+    let le = set(&solve("max(0,x)", -2.0, 1.0, "le"));
+    assert_eq!(le.0, vec![(-2.0, 0.0, true, true)], "{le:?}");
+    let ge = set(&solve("x*exp(-x^2)", -1.0, 0.0, "ge"));
+    assert!(contains(&ge, 0.0), "{ge:?}");
+}
+
+#[test]
+fn a_zero_stretch_ends_where_the_function_leaves_zero() {
+    // The edge used to be the last sample point, 0.298828125.
+    let le = set(&solve("max(0,x-0.3)", -1.0, 1.0, "le"));
+    assert_eq!(le.0, vec![(-1.0, 0.3, true, true)], "{le:?}");
+    let gt = set(&solve("max(0,x-0.3)", -1.0, 1.0, "gt"));
+    assert_eq!(gt.0, vec![(0.3, 1.0, false, true)], "{gt:?}");
+}
+
+#[test]
+fn an_endpoint_is_a_zero_only_within_the_rounding_allowance() {
+    // sin(4*pi*x) is exactly zero at 3.75; pi's rounding leaves 1.8e-15.
+    let ge = set(&solve("sin(4*pi*x)", -3.123, 3.75, "ge"));
+    assert!(contains(&ge, 3.75), "{ge:?}");
+    let gt = set(&solve("sin(4*pi*x)", -3.123, 3.75, "gt"));
+    assert!(!contains(&gt, 3.75), "{gt:?}");
+    // A root 3 floats beyond either end counts as that end's zero; 6 floats
+    // beyond does not, because the value there is small but real. (The
+    // spacing is that of the larger end, the same as these ends' own.)
+    for (k, counted) in [(3, true), (6, false)] {
+        let beyond_right = steps(3.75, k);
+        let ge = set(&solve(&format!("x-{beyond_right:?}"), 0.0, 3.75, "ge"));
+        assert_eq!(contains(&ge, 3.75), counted, "right, {k} floats: {ge:?}");
+        let beyond_left = steps(0.75, -k);
+        let le = set(&solve(&format!("x-{beyond_left:?}"), 0.75, 0.9, "le"));
+        assert_eq!(contains(&le, 0.75), counted, "left, {k} floats: {le:?}");
+    }
+}
+
+#[test]
+fn a_crossing_on_a_sample_point_is_found_and_poles_stay_refused() {
+    let le = set(&solve("sin(4*pi*x)", 0.2, 0.3, "le"));
+    assert_eq!(le.0, vec![(0.25, 0.3, true, true)], "{le:?}");
+    assert_eq!(solve("tan(x)", 1.0, 2.0, "le")["ok"], "false");
+}
+
+#[test]
+fn complementary_relations_cover_the_window_exactly_once() {
+    let cases = [
+        ("sin(4*pi*x)", -3.123, 3.75),
+        ("1e300*(x^2-4)", -2.0, 3.0),
+        ("1e-300*(x^2-4)", 1.0, 2.0),
+        ("x^3-x", -1.0, 1.0),
+        ("max(0,x-0.3)", -1.0, 1.0),
+        ("cos(x)", 0.0, std::f64::consts::FRAC_PI_2),
+    ];
+    for (f, lo, hi) in cases {
+        let [le, lt, gt, ge] = ["le", "lt", "gt", "ge"].map(|r| set(&solve(f, lo, hi, r)));
+        for k in 0..=200 {
+            let x = if k == 200 {
+                hi
+            } else {
+                lo + (hi - lo) * f64::from(k) / 200.0
+            };
+            assert_ne!(contains(&le, x), contains(&gt, x), "{f} at {x}: le/gt");
+            assert_ne!(contains(&lt, x), contains(&ge, x), "{f} at {x}: lt/ge");
+        }
+    }
+}
+
+#[test]
+fn an_underflowed_term_that_does_not_decide_the_zero_keeps_the_root() {
+    // Multiplied: the zero is exact. Added: the true root is within rounding
+    // of the integer, and the sign changes there. All found on f5507f0.
+    let roots = [
+        ("(x-30)*(1+exp(-x^2))", 29.0, 30.0),
+        ("(x-30)*(1+exp(-x^2))", 30.0, 30.0),
+        ("x-40+exp(-x^2)", 39.0, 40.0),
+        ("x-40+exp(-x^2)", 40.0, 40.0),
+        ("(x-3)/(1+exp(-1000*x))", 2.0, 3.0),
+        ("ln(x/30)+exp(-x^2)", 29.0, 30.0),
+        ("(x-800)*(2+exp(-x))", 790.0, 800.0),
+        ("(x-800)*(2+exp(-x))", 800.0, 800.0),
+        ("(x-5)*2^(-x^2)+(x-5)", 4.0, 5.0),
+    ];
+    for (f, x0, expected) in roots {
+        assert_eq!(root_value(f, x0), expected, "{f} from {x0}");
+    }
+    let sets = [
+        ("(x-30)*(1+exp(-x^2))", 28.0, 32.0, 30.0),
+        ("(x-800)*(2+exp(-x))", 790.0, 810.0, 800.0),
+        ("x-40+exp(-x^2)", 30.0, 50.0, 40.0),
+    ];
+    for (f, lo, hi, at) in sets {
+        let le = set(&solve(f, lo, hi, "le"));
+        assert_eq!(le.0, vec![(lo, at, true, true)], "{f} le: {le:?}");
+        let gt = set(&solve(f, lo, hi, "gt"));
+        assert_eq!(gt.0, vec![(at, hi, false, true)], "{f} gt: {gt:?}");
+    }
+    let le = set(&solve("(x-800)*(2+exp(-x))", 800.0, 810.0, "le"));
+    assert_eq!(le, (vec![], vec![800.0]));
+}
+
+#[test]
+fn zeros_of_powers_stay_where_they_are() {
+    // x^2, x^3 and 1e-200*x^3 underflow next to 0; the zero stays at 0.
+    let le = set(&solve("x^2", -1.0, 1.0, "le"));
+    assert_eq!(le, (vec![], vec![0.0]));
+    let gt = set(&solve("x^2", -1.0, 1.0, "gt"));
+    assert_eq!(
+        gt.0,
+        vec![(-1.0, 0.0, true, false), (0.0, 1.0, false, true)],
+        "{gt:?}"
+    );
+    for f in ["x^3", "1e-200*x^3"] {
+        let le = set(&solve(f, -1.0, 1.0, "le"));
+        assert_eq!(le.0, vec![(-1.0, 0.0, true, true)], "{f}: {le:?}");
+        let gt = set(&solve(f, -1.0, 1.0, "gt"));
+        assert_eq!(gt.0, vec![(0.0, 1.0, false, true)], "{f}: {gt:?}");
+    }
+}
+
+#[test]
+fn a_jump_closes_where_its_own_value_says() {
+    // floor(x) - 1 is 0 on [1, 2) and 1 at 2: the set is [0.5, 2).
+    let le = set(&solve("floor(x)-1", 0.5, 2.5, "le"));
+    assert_eq!(le.0, vec![(0.5, 2.0, true, false)], "{le:?}");
+    let gt = set(&solve("floor(x)-1", 0.5, 2.5, "gt"));
+    assert_eq!(gt.0, vec![(2.0, 2.5, true, true)], "{gt:?}");
+}
+
+#[test]
+fn an_end_next_to_a_pole_is_not_a_zero() {
+    // The pole is 2 floats past 1; the function is about -2.25e15 at 1 and
+    // negative on the whole window, so >= 0 holds nowhere.
+    let ge = set(&solve("1/(x-1.0000000000000004)", 0.0, 1.0, "ge"));
+    assert_eq!(ge, (vec![], vec![]));
+    let lt = set(&solve("1/(x-1.0000000000000004)", 0.0, 1.0, "lt"));
+    assert_eq!(lt.0, vec![(0.0, 1.0, true, true)], "{lt:?}");
+}
+
+#[test]
+fn an_end_at_zero_uses_the_window_spacing() {
+    // sin(8*pi*(x+0.375)) is exactly 0 at 0 (sin(3*pi)); the rounded pi
+    // leaves 3.7e-16. On [-0.59375, 0] it is positive on (-0.125, 0).
+    let gt = set(&solve("sin(8*pi*(x-(-0.375)))", -0.59375, 0.0, "gt"));
+    assert!(!contains(&gt, 0.0), "{gt:?}");
+    assert!(contains(&gt, -0.0625), "{gt:?}");
+    let ge = set(&solve("sin(8*pi*(x-(-0.375)))", -0.59375, 0.0, "ge"));
+    assert!(contains(&ge, 0.0), "{ge:?}");
+}
+
+#[test]
+fn an_underflowed_product_is_not_a_root() {
+    // -exp(-745) is the smallest negative number; times 1/(1+x^2) it rounds
+    // to 0, but the function is negative everywhere.
+    refused_with(&root("-1*exp(-745)*(1/(1+x^2))", -1.5), ROOT_UNDERFLOW);
+    // exp(-x^2) is positive; times 1e-300 it rounds to 0 far from x0.
+    refused_with(&root("1e-300*(exp(-x^2))", 2.0), ROOT_UNDERFLOW);
+    // Its sign on the window rests on rounded-away values: no answer.
+    refused_with(
+        &solve("-1*exp(-745)*(1/(1+x^2))", -1.75, 2.25, "lt"),
+        SIGN_UNDERFLOW,
+    );
+    // An exact factor of zero still makes a root, and so does a 0 that only
+    // rounding made exact when the sign changes within Newton's tolerance.
+    assert_eq!(root_value("1e-300*x*exp(-x^2)", 0.0), 0.0);
+    assert!(root_value("1e-300*(x*exp(-x^2))", 0.3).abs() <= 1e-12);
+}
+
+#[test]
+fn a_reciprocal_of_an_overflowed_denominator_is_not_a_root() {
+    // These are positive for every finite x; the denominator overflows.
+    refused_with(&root("1/(1+exp(-x))", -700.0), ROOT_UNDERFLOW);
+    refused_with(&root("1/(1+exp(-x))", -900.0), ROOT_UNDERFLOW);
+    refused_with(&root("1/(1+exp(x*x))", 28.0), ROOT_UNDERFLOW);
+    // A real zero over a large denominator stays found.
+    assert_eq!(root_value("(x-3)/(1+exp(x*x))", 2.9), 3.0);
+}
+
+#[test]
+fn roots_of_powers_keep_their_true_boundaries() {
+    // Each expected set is the exact one; 9.999999999999999e-11 is the
+    // largest double whose square is at most 1e-20 (the double nearest
+    // 1e-10 is slightly larger than 1e-10).
+    let edge = 9.999_999_999_999_999e-11;
+    let cases: [(&str, f64, f64, Set, Set); 7] = [
+        (
+            "x^3*(x-1)",
+            -1.0,
+            2.0,
+            (vec![(0.0, 1.0, true, true)], vec![]),
+            (
+                vec![(-1.0, 0.0, true, false), (1.0, 2.0, false, true)],
+                vec![],
+            ),
+        ),
+        (
+            "x^2-1e-20",
+            -1.0,
+            1.0,
+            (vec![(-edge, edge, true, true)], vec![]),
+            (
+                vec![(-1.0, -edge, true, false), (edge, 1.0, false, true)],
+                vec![],
+            ),
+        ),
+        (
+            "x^4",
+            -1.0,
+            1.0,
+            (vec![], vec![0.0]),
+            (
+                vec![(-1.0, 0.0, true, false), (0.0, 1.0, false, true)],
+                vec![],
+            ),
+        ),
+        (
+            "x^20",
+            -1.0,
+            1.0,
+            (vec![], vec![0.0]),
+            (
+                vec![(-1.0, 0.0, true, false), (0.0, 1.0, false, true)],
+                vec![],
+            ),
+        ),
+        (
+            "(x-0.5)^3",
+            0.0,
+            1.0,
+            (vec![(0.0, 0.5, true, true)], vec![]),
+            (vec![(0.5, 1.0, false, true)], vec![]),
+        ),
+        (
+            "x*abs(x)",
+            -1.0,
+            1.0,
+            (vec![(-1.0, 0.0, true, true)], vec![]),
+            (vec![(0.0, 1.0, false, true)], vec![]),
+        ),
+        // ceil(x) - 1 is 0 at 1 and 1 just above: the set is [0.5, 1].
+        (
+            "ceil(x)-1",
+            0.5,
+            2.5,
+            (vec![(0.5, 1.0, true, true)], vec![]),
+            (vec![(1.0, 2.5, false, true)], vec![]),
+        ),
+    ];
+    for (f, lo, hi, le, gt) in cases {
+        assert_eq!(set(&solve(f, lo, hi, "le")), le, "{f} le");
+        assert_eq!(set(&solve(f, lo, hi, "gt")), gt, "{f} gt");
+    }
+}
+
+#[test]
+fn a_touching_root_between_samples_is_kept() {
+    // x^2*(x+1) <= 0 on [-2, 1] is [-2, -1] and the point 0; no sample is
+    // 0, and the midpoint of (-1, 1) is that touching root.
+    let le = set(&solve("x^2*(x+1)", -2.0, 1.0, "le"));
+    assert_eq!(le, (vec![(-2.0, -1.0, true, true)], vec![0.0]));
+    let gt = set(&solve("x^2*(x+1)", -2.0, 1.0, "gt"));
+    assert_eq!(
+        gt.0,
+        vec![(-1.0, 0.0, false, false), (0.0, 1.0, false, true)],
+        "{gt:?}"
+    );
+}
+
+#[test]
+fn a_narrow_range_between_samples_is_kept() {
+    // (x - 0.7)^2 < 1e-8 between 0.6999 and 0.7001; the samples are 1/256
+    // apart, so none falls inside. The offset reaches down to 1e-14.
+    for (offset, half) in [("1e-8", 1e-4), ("1e-12", 1e-6), ("1e-14", 1e-7)] {
+        for flip in [false, true] {
+            let sign = if flip { "-1*" } else { "" };
+            let f = format!("{sign}((x-0.7)^2-{offset})*(x+1)");
+            for relation in ["lt", "le", "gt", "ge"] {
+                let s = set(&solve(&f, -2.0, 2.0, relation));
+                let closed = relation.ends_with('e');
+                let inside = relation.starts_with('l') != flip;
+                let cuts = if inside {
+                    assert_eq!(s.0.len(), 2, "{f} {relation}: {s:?}");
+                    assert_eq!(s.0[0], (-2.0, -1.0, true, closed), "{f} {relation}");
+                    assert_eq!((s.0[1].2, s.0[1].3), (closed, closed), "{f} {relation}");
+                    (s.0[1].0, s.0[1].1)
+                } else {
+                    assert_eq!(s.0.len(), 2, "{f} {relation}: {s:?}");
+                    assert_eq!((s.0[0].0, s.0[0].2, s.0[0].3), (-1.0, closed, closed));
+                    assert_eq!((s.0[1].1, s.0[1].2, s.0[1].3), (2.0, closed, true));
+                    (s.0[0].1, s.0[1].0)
+                };
+                assert!((cuts.0 - (0.7 - half)).abs() < 1e-14, "{f}: {cuts:?}");
+                assert!((cuts.1 - (0.7 + half)).abs() < 1e-14, "{f}: {cuts:?}");
+                assert!(s.1.is_empty(), "{f} {relation}: {s:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_touching_root_at_a_typed_decimal_is_kept() {
+    for z in [
+        "0.7",
+        "0.1",
+        "1.625",
+        "0.0078125",
+        "0.123456",
+        "1.23456789012",
+    ] {
+        let x: f64 = z.parse().unwrap();
+        for power in ["2", "4"] {
+            let f = format!("(x-{z})^{power}*(x+1)");
+            for (lo, hi) in [(-2.0, 2.0), (-2.25, 3.75)] {
+                let le = set(&solve(&f, lo, hi, "le"));
+                assert_eq!(le, (vec![(lo, -1.0, true, true)], vec![x]), "{f}");
+                let gt = set(&solve(&f, lo, hi, "gt"));
+                assert_eq!(
+                    gt,
+                    (vec![(-1.0, x, false, false), (x, hi, false, true)], vec![]),
+                    "{f}"
+                );
+                let lt = set(&solve(&f, lo, hi, "lt"));
+                assert_eq!(lt, (vec![(lo, -1.0, true, false)], vec![]), "{f}");
+                let ge = set(&solve(&f, lo, hi, "ge"));
+                assert_eq!(ge, (vec![(-1.0, hi, true, true)], vec![]), "{f}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_small_positive_minimum_or_rounding_noise_is_not_a_zero() {
+    for f in [
+        "((x-0.7)^2+1e-8)*(x+1)",
+        "((x-0.7)^2+1e-14)*(x+1)",
+        "((x-0.7)^2+1e-300)*(x+1)",
+        // Positive, but it rounds to 0 on a stretch around 0.7.
+        "((1+(x-0.7)^2+1e-17)-1)*(x+1)",
+        "(sqrt(1+(x-0.7)^2+1e-17)-1)*(x+1)",
+        "(1-cos(x-0.7)+1e-18)*(x+1)",
+        // The minimum underflows to 0.
+        "((x-0.7)^2+1e-200*1e-200)*(x+1)",
+        // Expanded form of (x-0.7)^2: values near 0.7 are rounding noise
+        // of both signs, so no range may appear there.
+        "(x^2-1.4*x+0.49)*(x+1)",
+    ] {
+        let lt = set(&solve(f, -2.0, 2.0, "lt"));
+        assert_eq!(lt, (vec![(-2.0, -1.0, true, false)], vec![]), "{f}");
+        let le = set(&solve(f, -2.0, 2.0, "le"));
+        assert_eq!(le, (vec![(-2.0, -1.0, true, true)], vec![]), "{f}");
+    }
+}
+
+#[test]
+fn a_dip_halfway_between_samples_has_its_mirror() {
+    // On [-2, 2] the samples are 1/256 apart. A dip halfway between two of
+    // them gives equal samples: in the last step, the first one and inside.
+    for centre in [1.998046875, 0.7010498046875, 0.001953125, 1.330078125] {
+        for sign in ["", "-1*"] {
+            for relation in ["lt", "le", "gt", "ge"] {
+                let ask = |x: &str| {
+                    let f = format!("{sign}(({x}-{centre})^2-1e-8)");
+                    set(&solve(&f, -2.0, 2.0, relation))
+                };
+                let (right, left) = (ask("x"), ask("(-x)"));
+                let mut mirrored: Vec<_> = left.0.iter().map(|i| (-i.1, -i.0, i.3, i.2)).collect();
+                mirrored.reverse();
+                assert_eq!(right.0, mirrored, "{sign} {centre} {relation}");
+                let inside = relation.starts_with('l') == sign.is_empty();
+                assert_eq!(right.0.len(), if inside { 1 } else { 2 }, "{right:?}");
+                assert_eq!(contains(&right, centre), inside, "{centre} {relation}");
+                assert!(right.1.is_empty() && left.1.is_empty());
+            }
+        }
+    }
+}
