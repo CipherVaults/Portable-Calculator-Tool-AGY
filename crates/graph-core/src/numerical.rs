@@ -10,8 +10,10 @@ pub mod regression;
 mod scaled_probability;
 mod student_cutoff;
 mod student_tail;
+pub mod typed_decimal;
 use crate::{compile, AngleUnit, CompiledProgram, GraphError};
 use serde::{Deserialize, Serialize};
+use typed_decimal::TypedValues;
 
 type Result<T> = core::result::Result<T, GraphError>;
 pub(crate) fn domain(message: &str) -> GraphError {
@@ -617,6 +619,9 @@ pub struct Summary {
     pub(crate) mode_count: usize,
     pub(crate) mode_frequency: f64,
     pub(crate) quartile_mode: QuartileMode,
+    /// The observations behind Q1 and Q3, for exact box-plot limits.
+    #[serde(skip)]
+    pub(crate) quartile_rows: [typed_decimal::Middle; 2],
     #[serde(flatten)]
     assurance: crate::assurance::Assurance,
 }
@@ -725,33 +730,54 @@ fn value_at_integer_rank(grouped: &[(f64, f64)], cumulative: &[f64], rank: u64) 
     grouped[idx.min(grouped.len() - 1)].0
 }
 
-fn median_of_integer_range(grouped: &[(f64, f64)], cumulative: &[f64], lo: u64, hi: u64) -> f64 {
+fn median_of_integer_range(
+    grouped: &[(f64, f64)],
+    cumulative: &[f64],
+    lo: u64,
+    hi: u64,
+) -> typed_decimal::Middle {
     let count = hi - lo + 1;
+    let b = value_at_integer_rank(grouped, cumulative, lo + count / 2);
     if count % 2 == 1 {
-        value_at_integer_rank(grouped, cumulative, lo + count / 2)
+        (b, b)
     } else {
         let a = value_at_integer_rank(grouped, cumulative, lo + count / 2 - 1);
-        let b = value_at_integer_rank(grouped, cumulative, lo + count / 2);
-        a * 0.5 + b * 0.5
+        (a, b)
     }
 }
 
-fn weighted_quantile_continuous(grouped: &[(f64, f64)], cumulative: &[f64], target: f64) -> f64 {
+fn weighted_quantile_continuous(
+    grouped: &[(f64, f64)],
+    cumulative: &[f64],
+    target: f64,
+) -> typed_decimal::Middle {
     let idx = cumulative.partition_point(|&c| c < target);
     if idx >= grouped.len() {
-        return grouped[grouped.len() - 1].0;
+        let last = grouped[grouped.len() - 1].0;
+        return (last, last);
     }
-    if (cumulative[idx] - target).abs() <= 1e-12 * target.max(1.0) && idx + 1 < grouped.len() {
-        grouped[idx].0 * 0.5 + grouped[idx + 1].0 * 0.5
+    let next = if (cumulative[idx] - target).abs() <= 1e-12 * target.max(1.0) {
+        (idx + 1).min(grouped.len() - 1)
     } else {
-        grouped[idx].0
-    }
+        idx
+    };
+    (grouped[idx].0, grouped[next].0)
 }
 
 pub(crate) fn summary_weighted(
     values: &[f64],
     frequency: Option<&[f64]>,
     quartile_mode: QuartileMode,
+) -> Result<(Summary, ShiftedMoments)> {
+    summary_typed(values, frequency, quartile_mode, &TypedValues::default())
+}
+
+/// As above. The median and quartiles average the typed decimals.
+pub(crate) fn summary_typed(
+    values: &[f64],
+    frequency: Option<&[f64]>,
+    quartile_mode: QuartileMode,
+    typed_values: &TypedValues,
 ) -> Result<(Summary, ShiftedMoments)> {
     let raw_len = values.len();
     if raw_len == 0 || raw_len > 4096 {
@@ -819,7 +845,7 @@ pub(crate) fn summary_weighted(
         match quartile_mode {
             QuartileMode::Standard => {
                 if n_int == 1 {
-                    (min, med, max)
+                    ((min, min), med, (max, max))
                 } else {
                     let half = n_int / 2;
                     let upper_start = n_int.div_ceil(2) + 1;
@@ -833,11 +859,8 @@ pub(crate) fn summary_weighted(
             QuartileMode::OnData => {
                 let r1 = n_int.div_ceil(4).max(1);
                 let r3 = (3u64.saturating_mul(n_int)).div_ceil(4).clamp(1, n_int);
-                (
-                    value_at_integer_rank(&grouped, &cumulative, r1),
-                    med,
-                    value_at_integer_rank(&grouped, &cumulative, r3),
-                )
+                let at = |rank| value_at_integer_rank(&grouped, &cumulative, rank);
+                ((at(r1), at(r1)), med, (at(r3), at(r3)))
             }
         }
     } else {
@@ -851,11 +874,8 @@ pub(crate) fn summary_weighted(
             QuartileMode::OnData => {
                 let i1 = cumulative.partition_point(|&c| c < 0.25 * w_total);
                 let i3 = cumulative.partition_point(|&c| c < 0.75 * w_total);
-                (
-                    grouped[i1.min(grouped.len() - 1)].0,
-                    med,
-                    grouped[i3.min(grouped.len() - 1)].0,
-                )
+                let at = |i: usize| grouped[i.min(grouped.len() - 1)].0;
+                ((at(i1), at(i1)), med, (at(i3), at(i3)))
             }
         }
     };
@@ -868,14 +888,15 @@ pub(crate) fn summary_weighted(
         population_std: libm::sqrt(moments.m2 / w_total),
         sample_std: (w_total > 1.0).then(|| libm::sqrt(moments.m2 / (w_total - 1.0))),
         min,
-        q1,
-        median: med,
-        q3,
+        q1: typed_values.average(q1),
+        median: typed_values.average(med),
+        q3: typed_values.average(q3),
         max,
         mode,
         mode_count,
         mode_frequency,
         quartile_mode,
+        quartile_rows: [q1, q3],
         assurance: crate::assurance::Assurance::new("shiftedWeightedMoments", &["Population variance divides by total frequency. Sample variance divides by total frequency minus one."]),
     };
     Ok((summary, moments))
@@ -890,11 +911,12 @@ pub fn centered_summary(
     restore: impl Fn(f64) -> Option<f64>,
     frequency: Option<&[f64]>,
     quartile_mode: QuartileMode,
+    typed_values: &TypedValues,
 ) -> Result<Summary> {
     if offsets.len() != values.len() {
         return Err(domain("Supply an offset for each observation."));
     }
-    let (mut summary, _) = summary_weighted(values, frequency, quartile_mode)?;
+    let (mut summary, _) = summary_typed(values, frequency, quartile_mode, typed_values)?;
     let moments = ShiftedMoments::compute(offsets, frequency)?;
     summary.mean = finite(
         restore(moments.display_mean()?)

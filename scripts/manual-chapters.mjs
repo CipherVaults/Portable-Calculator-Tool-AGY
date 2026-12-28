@@ -260,6 +260,12 @@ export function renderBook(ctx) {
           table("1 ÷ 3", [u.control, u.displayValue], [
             ["FIX 2", "0.33"], ["SCI 2", "3.3 × 10⁻¹"], ["ENG", "333.333… × 10⁻³"],
           ].map(row => row.map(math))) +
+          h("rounding", "Rnd · RndFix") + p(c.roundLast, { format: app("sci.decimalMode") }) + p(c.roundTies) +
+          p(c.roundExample) + table("FIX 3", [u.key, u.displayValue], [
+            [key("10 ÷ 3 SHIFT EXE"), math("3.333")],
+            [key("CATALOG 3 4 EXE"), math("3.333")],
+            [key("× 3 SHIFT EXE"), math("9.999")],
+          ]) + p(c.roundLines) +
           h("display", app("lcd.display")) + p(app("lcd.displayManual")) +
           table(app("lcd.display"), [u.control, u.validRange, u.defaults], [
             [esc(app("lcd.typeface")), appList(["lcd.classic","lcd.book","lcd.mono"]), esc(app("lcd.classic"))],
@@ -399,6 +405,13 @@ export function renderBook(ctx) {
             ["1.5,2 ↵ 3,4", "[1.5, 2; 3, 4]"],
           ].map(row => row.map(math))) + p(c.apply, {apply: app("sci.applyRows")}) +
           h("eigenvalues", app("sci.eigen")) + p(c.eigen) + h("vectors", "‖v‖") + p(c.vector) +
+          p(c.exactVector) +
+          table(u.example + " · RAD", [u.input, u.output], [
+            ["‖(1, 3)‖", "√10 ≈ 3.16"],
+            ["(5, 5) / ‖(5, 5)‖", "[√2/2, √2/2] ≈ [0.707, 0.707]"],
+            ["∠((1, 1), (−1, 1))", "π/2 ≈ 1.57"],
+          ].map(row => row.map(math))) +
+          p(c.exactProof) +
           h("registers", app("sci.register")) +
           withPicture(p(c.register, { name: app("db.name"), gridName: app("sci.operand"), saveTo: app("db.save") }) +
             p(c.recall, { recallFrom: app("platform.recall") }), shoot("matrix-registers", "Vct Ans → u")) +
@@ -581,6 +594,9 @@ export function renderBook(ctx) {
           math("ax+b · a+bx · Med–Med · ax²+bx+c · ax³+bx²+cx+d · ax⁴+bx³+cx²+dx+e · a+b ln(x) · aeᵇˣ · abˣ · axᵇ · a sin(bx+c)+d · c/(1+a exp(−bx))") +
           '</p>' + h("plots", app("lab.graph")) + p(c.charts) + '<p>' +
           appList(["box","histogram","broken","pie","bar","qq","density"].map(k => "lab." + k)) + '</p>' +
+          h("quartiles", app("lab.quartiles")) + p(c.quartiles, {
+            settings: app("platform.instrumentSettings"), quartiles: app("lab.quartiles"),
+          }) + p(c.quartileExample) +
           h("inference", app("lab.tests") + " / " + app("lab.intervals")) + p(c.inference) +
           list(["Z, t (" + app("lab.oneSample") + " / " + app("lab.twoSample") + ")", app("lab.prop") + " Z",
             app("lab.models") + " t", "χ² (" + app("lab.gof") + " / " + app("lab.independence") + ")",
@@ -678,7 +694,7 @@ export function renderBook(ctx) {
       case "database":
         body = p(c.body) + p(c.test) + pair("database", app("db.elements"), "79 · Au", "gold") +
           h("constants", app("db.constants")) + p(c.precision) +
-          h("drawer", app("db.drawer")) + p(c.tip) + p(c.check) + h("sheet", app("lcd.sheet")) + p(c.details) + appendices();
+          h("drawer", app("db.drawer")) + p(c.tip) + p(c.keys, { cellStore: app("db.toCell") }) + p(c.check) + h("sheet", app("lcd.sheet")) + p(c.details) + appendices();
         break;
       case "history":
         body = p(c.history) + p(c.find) + h("record", app("modal.settings.historyMode")) +

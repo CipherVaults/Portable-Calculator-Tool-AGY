@@ -6,11 +6,13 @@ import { mountMatrixEntry, matrixAnswer, matrixAnswerBank } from "./matrix-entry
 import { acceptsRectangle, forgetHiddenCells, mountMatrixShape, startShape } from "./matrix-shape.js";
 import { mountKeptProblems } from "./matrix-kept.js";
 import { SCI_OPERATIONS } from "./instrument-directory.js";
+import { vectorExact, vectorExactAnswer } from "./vector-exact.js";
 import { engineCall } from "../engine.js";
 import { el, updateDraftText, trackDraftComposition } from "../dom.js";
 import { getCurrentLocale, localizeDigits, normalizeAsciiDigits, normalizeLocale, t } from "../i18n.js";
 import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList, translateNumberDraft, formatLocaleScalarInput } from "../locale-number.js";
 import { textbookExpression, textbookMatrix } from "./textbook.js";
+import { quartileCaption, quartilesOutdated, usedQuartileMethod, withQuartileMethod } from "./quartile-method.js";
 
 const SCI_STATS = [
   ["n", "n"],
@@ -503,7 +505,7 @@ export function mountScienceForm(
   kind,
   host,
   { angleUnit, settings, complexMode, decimal, preview, publish, recordHistory, surface, bindings = () => ({}),
-    readList, storeList, changed: schedule = () => {}, capsule },
+    readList, storeList, changed: schedule = () => {}, capsule, quartiles = () => "standard" },
 ) {
   const actions = SCI_OPERATIONS[kind];
   const action = el("select", { id: "sci-" + kind + "-action" });
@@ -552,7 +554,8 @@ export function mountScienceForm(
   const drafts = new Map();
   let currentKey = "";
   let revision = 0;
-  let restoringTicket = null;
+  let restoringTicket = null,
+    runningTicket = null;
   let result = null;
   let polarResult = null;
   let curve = null;
@@ -1263,7 +1266,7 @@ export function mountScienceForm(
       return [
         "calc.stats",
         op === "paired"
-          ? { action: "paired", ...xy }
+          ? withQuartileMethod({ action: "paired", ...xy }, quartiles())
           : {
               action: "regression",
               model: op.slice(0, -3),
@@ -1277,12 +1280,22 @@ export function mountScienceForm(
       if (!split.ok || !split.values.length) throw new Error(t(split.messageKey || "error.invalidNumber"));
       if (split.values.some(x => !scienceDecimalPattern.test(x)))
         throw new Error(t("error.invalidNumber"));
-      return ["calc.stats", { action: op, decimalValues: split.values }];
+      return ["calc.stats", withQuartileMethod({ action: op, decimalValues: split.values }, quartiles())];
     }
     return [
       "calc.stats",
       { action: op, ...Object.fromEntries(Array.from(inputs.keys(), (k) => [k, numeric(k)])) },
     ];
+  }
+  // The angle unit of the answer that is shown now, or null if it needs none.
+  let answerUnit = null;
+  // An answer that was shown, and that has no value in the unit set now.
+  let lostAnswer = false;
+  let latest = Promise.resolve();
+  function unitOf(op, unit) {
+    const uses = kind === "matrix" ? op === "angle" : kind === "equation" ? ["root", "solveN", "solver"].includes(op)
+      : kind === "calculus" || kind === "complex";
+    return uses && ["deg", "rad", "grad"].includes(unit) ? unit : null;
   }
   function changed() {
     const status = fields.querySelector(".matrix-status");
@@ -1292,6 +1305,8 @@ export function mountScienceForm(
     clearMessage();
     result = null;
     polarResult = null;
+    answerUnit = null;
+    lostAnswer = false;
     curve = null;
     preview(kind, expression());
   }
@@ -1307,8 +1322,11 @@ export function mountScienceForm(
       return integralAnswer(result, answer, readField("expression"), [readField("a"), readField("b")]);
     }
     if (kind === "matrix")
-      return matrixAnswer(answer, result, scienceDiagnosticRows(result).filter(([, value]) => value !== "—"));
+      return vectorExactAnswer(matrixAnswer(answer, result,
+        scienceDiagnosticRows(result).filter(([, value]) => value !== "—")), result, decimal);
     const diagnostics = scienceDiagnosticRows(result).map(([k, v]) => k + " = " + v);
+    const method = quartileCaption(result, t);
+    if (method) diagnostics.unshift(method);
     if (diagnostics.length) {
       answer.text += " · " + diagnostics.join(" · ");
       answer.node = el("div",{className:"book-results"},[answer.node, ...diagnostics.map(text => el("small",{text}))]);
@@ -1319,6 +1337,8 @@ export function mountScienceForm(
     // EXE inside the paste editor confirms the preview. The next EXE computes.
     if (save && rectangle?.applyRows()) return;
     const ticket = ++revision;
+    let settled;
+    latest = new Promise(done => { settled = done; });
     if (restoring) restoringTicket = ticket;
     const expr = expression(),
       submittedSettings = kind === "matrix" ? settings() : null,
@@ -1327,6 +1347,7 @@ export function mountScienceForm(
       sizeKey = size.value,
       submittedAngle = angleUnit();
     clearMessage();
+    runningTicket = ticket;
     try {
       const [name, args] = request();
       const response = await engineCall(name, args);
@@ -1353,11 +1374,17 @@ export function mountScienceForm(
       if (response.error?.code === "precision_loss") throw new Error(t("sci.spreadLimit"));
       if (response.error?.code === "invalid_number") throw new Error(t("error.invalidNumber"));
       if (response.ok !== "true") throw new Error(t("sci.invalid") + " " + (response.error?.message || ""));
+      // The choice changed while this answer was on its way.
+      if (quartilesOutdated([response.result], quartiles())) return calculate(save, restoring);
+      // From here a new choice starts its own calculation, also while the History row is being written.
+      if (runningTicket === ticket) runningTicket = null;
       result = response.result;
       if (kind === "matrix" && args.aComplex && Array.isArray(result.value)) {
         if (Array.isArray(result.value[0]?.[0]) || (opKey === "det" && !Array.isArray(result.value[0])))
           result = {...result, valueComplex:result.value};
       }
+      answerUnit = unitOf(opKey, submittedAngle);
+      if (name === "calc.vector") result = { ...result, vectorExact: vectorExact(args, result.value) };
       if (Object.hasOwn(result, "re")) {
         const a = [result.re, result.im];
         if (a.every((value) => value === "0")) polarResult = ["0", "0"];
@@ -1414,6 +1441,7 @@ export function mountScienceForm(
       publish(kind, { ...answer, data: result }, args, restoring);
       if (save) {
         const saved = { workbench: kind, op: opKey, size: sizeKey, ...values, angleUnit: submittedAngle };
+        if (usedQuartileMethod(result)) saved.quartiles = usedQuartileMethod(result);
         if (capsule) saved.capsule = capsule({
           ...result, unit: submittedAngle, ...(args.bindings ? { bindings: args.bindings } : {}),
         });
@@ -1450,6 +1478,9 @@ export function mountScienceForm(
       preview(kind, expr);
     } finally {
       if (restoringTicket === ticket) restoringTicket = null;
+      if (runningTicket === ticket) runningTicket = null;
+      if (ticket === revision) lostAnswer = restoring && !result && Boolean(unitOf(opKey, submittedAngle));
+      settled();
     }
   }
   form.addEventListener("submit", (ev) => {
@@ -1475,6 +1506,10 @@ export function mountScienceForm(
     hasResult: () => Boolean(result),
     restoring: () => restoringTicket === revision,
     recalculate: (record = false) => calculate(record),
+    // A calculation on its way checks the choice itself, and keeps its History row.
+    quartilesChanged: () => {
+      if (result && runningTicket === null && quartilesOutdated([result], quartiles())) calculate(false, true);
+    },
     show,
     clear: () => {
       drafts.clear();
@@ -1487,6 +1522,12 @@ export function mountScienceForm(
       }
       changed();
     },
+    answerUnit: () => answerUnit,
+    lostAnswer: () => lostAnswer,
+    latest: () => latest,
+    // The same inputs in the angle unit that is set now. This is not a new
+    // entry in History, and it doesn't store an answer anywhere.
+    refreshUnit: () => { if (unitOf(action.value, "deg")) calculate(false, true); },
     restore: async (data, commit = true, restoring = false) => {
       if (!actions.some(([id]) => id === data.op)) return;
       // A session brings its own registers and drafts. A History row has none.
@@ -1498,6 +1539,7 @@ export function mountScienceForm(
         unsolved = data.unsolved === true;
       }
       changed();
+      answerUnit = unitOf(data.op, data.angleUnit);
       if (commit) await calculate(false, restoring);
     },
   };
