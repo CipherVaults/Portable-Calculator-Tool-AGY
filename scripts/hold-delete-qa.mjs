@@ -36,7 +36,10 @@ export async function verifyHoldDelete(browser, server) {
   });
   const down = async (id = "delete") => {
     await page.mouse.move(...await centre(id));
-    await page.evaluate(() => { window.pressed = performance.now(); });
+    await page.evaluate(() => {
+      window.addEventListener("pointerdown", () => { window.pressed = performance.now(); },
+        { capture: true, once: true });
+    });
     await page.mouse.down();
   };
   const up = () => page.mouse.up();
@@ -110,18 +113,32 @@ export async function verifyHoldDelete(browser, server) {
 
     // A long hold: first edit after 450 ms, then one every 100 ms, none on release.
     await type(source);
+    // A busy runner may send mouse-up late. Bound the original 1650 ms
+    // window separately, then check every edit until the real release.
+    const holdMs = 1650;
+    await page.evaluate(() => {
+      window.addEventListener("pointerup", () => {
+        window.released = { time: performance.now(), count: window.edits.length };
+      }, { capture: true, once: true });
+    });
     await down();
-    await pause(1650);
+    await pause(holdMs);
     await up();
     const left = await settled();
-    const { first, gaps, count } = await page.evaluate(() => ({
-      first: window.edits[0] - window.pressed, count: window.edits.length,
-      gaps: window.edits.slice(1).map((time, i) => time - window.edits[i]),
+    const { edits, pressed, released } = await page.evaluate(() => ({
+      edits: window.edits, pressed: window.pressed, released: window.released,
     }));
-    assert.equal(left, source.slice(0, -count), "one character for each edit");
-    assert.ok(first >= 445 && first < 700, "first edit after " + first);
-    assert.ok(count >= 6 && count <= 13, "edits " + count);
-    assert.ok(Math.min(...gaps) >= 95, "never faster than 100 ms: " + gaps);
+    const first = edits[0] - pressed;
+    const gaps = edits.slice(1).map((time, i) => time - edits[i]);
+    const count = edits.filter(time => time - pressed <= holdMs).length;
+    const report = JSON.stringify({ pressed, released, edits, count });
+    assert.equal(left, source.slice(0, -edits.length), "one character for each edit");
+    assert.ok(first >= 445 && first < 700, report);
+    assert.ok(count >= 6 && count <= 13, report);
+    assert.ok(Math.min(...gaps) >= 95, report);
+    assert.equal(edits.length, released.count, "no edits on or after pointer-up " + report);
+    assert.ok(edits.at(-1) <= released.time, report);
+    console.log("Hold DEL window", report);
 
     // It ends where the text ends, without touching anything else.
     await type("12");

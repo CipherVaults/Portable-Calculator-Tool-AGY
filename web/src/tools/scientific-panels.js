@@ -622,8 +622,10 @@ export function mountScienceForm(
     entries.push(currentDraft());
     return kept.exchange(entries);
   }
-  function openKept(next) {
-    if (!kept.exchange([currentDraft()], next, true)) return;
+  function openKept(next, cycling = true) {
+    // Keep editing cycles through all drafts. The operation menu should
+    // instead restore the most recent edit when the user switches back.
+    if (!kept.exchange([currentDraft()], next, cycling)) return;
     loadProblem(next, false, true);
     schedule();
     action.focus();
@@ -651,10 +653,10 @@ export function mountScienceForm(
       const next = kept.find(action.value);
       if (next) {
         action.value = current.op;
-        return openKept(next);
+        return openKept(next, false);
       }
     }
-    if ((resumed || kept.hasWaiting()) && unfinished(current) && !kept.exchange([current], null, true)) {
+    if ((resumed || kept.hasWaiting()) && unfinished(current) && !kept.exchange([current])) {
       action.value = current.op;
       size.value = current.size;
       return;
