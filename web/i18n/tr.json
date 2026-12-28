@@ -737,6 +737,7 @@
   "sci.areaTolerance": "Pozitif bir tolerans girin veya alanı boş bırakın.",
   "sci.areaConvergence": "Güvenilir sonuç yok. İntegral ıraksak olabilir.",
   "sci.areaLimit": "Fonksiyon değerlendirme sınırına ulaşıldı. Aralığı bölüp her parçayı kontrol edin.",
+  "sci.areaRounding": "Yuvarlama bu sonucu sınırlıyor. Sonuç yalnızca tahmini hata ölçüsünde güvenilirdir. Bölme noktası eklemek işe yaramaz.",
   "sci.areaError": "Tahmini hata",
   "sci.areaWork": "Fonksiyon değerlendirme sayısı",
   "sci.areaDetails": "Yöntem ve hassasiyet",

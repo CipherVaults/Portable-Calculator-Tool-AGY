@@ -737,6 +737,7 @@
   "sci.areaTolerance": "Use a positive tolerance or leave it blank.",
   "sci.areaConvergence": "No reliable result. The integral may diverge.",
   "sci.areaLimit": "The calculation reached its evaluation limit. Split the interval and check each part.",
+  "sci.areaRounding": "Rounding limits this result. Trust it only to about the estimated error. More breakpoints will not help.",
   "sci.areaError": "Estimated error",
   "sci.areaWork": "Function evaluations",
   "sci.areaDetails": "Method and precision",
