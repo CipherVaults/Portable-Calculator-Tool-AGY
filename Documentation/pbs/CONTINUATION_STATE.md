@@ -1,6 +1,15 @@
 # Continuation State — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-12-17
+**Last updated:** 2026-12-28
+
+## Development checkpoint · 28 December 2026
+
+Resume from the verified GitHub dev tip. Compare [the keypad review](KEYPAD_REVIEW_2026_12_27.md) with the current build before reusing any earlier test totals. Compare each work-in-progress branch to its own starting revision. Review the changes individually before integration. Keep the production tag and main branch separate.
+
+- Check Database actions with the keypad, including shifted keys when another workspace has pending input. Review unfinished matrix edits at capacity, reload and explicit discard.
+- Recheck advanced Calculate commands together. Verify solver bounds and refusals, Rnd precision, exact distribution steps, complex angles, decimal histogram edges and angle changes in inactive panels.
+- Repeat the large workerless WebKit import case with its original 60-second limit. The earlier run with a deliberately injected 28-second delay took just over 63 seconds. Compare the stored data separately from response time.
+- Recheck the guide in each language, current screen readers, installed mobile behavior and independent desktop packaging on the same commit. Keep accuracy claims scoped to the documented tests.
 
 ## 3.0 Beta 1 and subsequent fixes · 17 December 2026
 

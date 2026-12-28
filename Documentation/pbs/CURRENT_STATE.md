@@ -1,8 +1,14 @@
 # Current State — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-12-17
+**Last updated:** 2026-12-28
 **PBS Version:** AI PBS v1.1
 **Repository:** `https://github.com/CipherVaults/Portable-Calculator-Tool-AGY` (public)
+
+## Development after Beta 1 · 28 December 2026
+
+The reviewed application snapshot is [15d6cb2](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/commit/15d6cb2435e9303bb9a9602e40e269546c27a6be). The next commit corrects a test comment. See the [changes since Beta 1](../CHANGES_SINCE_v3.0.0-beta.1.md) and the [68-item keypad review](KEYPAD_REVIEW_2026_12_27.md). The recorded tests cover specific revisions and environments. Physical device checks, remaining input paths and release acceptance are open.
+
+Use the public development branch for integrated source and review branches for unfinished changes. After a checkpoint, compare the GitHub branch tip with the intended local commit. A second local clone cannot establish that a commit reached GitHub. Keep local diagnostics, machine paths, personal information and raw recordings out of the repository. Beta 1 remains the download and web baseline.
 
 ## 3.0 Beta 1 · 17 December 2026
 

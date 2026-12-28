@@ -2,6 +2,28 @@
 
 These changes are on the development branch. For the published build and its known limits, see [3.0 Beta 1](RELEASE_NOTES_v3.0.0-beta.1.md).
 
+## December 27 development checkpoint
+
+### Working through a calculation
+
+- Edit a previous line and reuse its result. While correcting a line, the first AC clears its input without dropping the selection. Inserting a previous value preserves what you already typed.
+- Keep exact results through Ans and variable reuse when possible. For example, calculate one third, then multiply by three. The answer stays 1. Clear the input after 7 and type + 1 to get 8.
+- Use the sign key and parentheses to distinguish −2² from (−2)². A power applies to the intended factor in πA². The letter E in a product stays distinct from the scientific exponent key.
+- Navigate nested fractions, powers and integrals with the cursor. Simplify 15/60 in steps or divide both terms by a chosen common factor.
+- Store polar variables and assign a range of registers. Choose fraction, root, π and engineering display options. The catalog lets you choose a list for a function.
+
+### Graphs, data and calculations
+
+- Compare a graph with its table on the handheld display. Change an input directly, place a tangent, or keep the selected member of a graph family when tracing or pinning a point.
+- Use expressions in more coefficient and financial fields. A supported numeric field can take 2 ÷ 3 without requiring you to substitute a rounded decimal.
+- Work with rectangular matrices where the operation allows it. Resizing keeps hidden cells. Verified inverse entries, vector lengths and copied answers can retain exact forms.
+- Choose a quartile method shared by Statistics and box plots. Decimal observations and frequencies retain their ordering in difficult boundary cases.
+- Reuse a loan payment without silently replacing a value you edited. Enter financial dates even when a native picker is unavailable.
+- Close inequality boundaries and nearly coincident roots have extra numerical checks. The calculator reports limits of finite searches. A numerical search can still miss a solution.
+- Interrupted imports keep distinct recovery records even when the clock repeats. A rollback checks which entries were written and protects unrelated edits.
+
+The [keypad review](pbs/KEYPAD_REVIEW_2026_12_27.md) separates observed behavior from incomplete proposals. The individual proposals remain under review.
+
 ## Phone layout
 
 - History measures the height of each entry on the current page. In a long list, a button could move away from a finger during a tap. This affected actions such as **Recalculate now**.
