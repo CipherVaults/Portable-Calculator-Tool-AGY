@@ -350,6 +350,12 @@ export function renderBook(ctx) {
             [key("17 CATALOG 3 9 7 EXE"), math("17 Rmdr 7"), math("3")],
             [key("3 CATALOG B 8 5 EXE"), math("3 ≤ 5"), math("1")],
           ]) + p(c.operatorOrder) +
+          h("numerical-search", c.searchTitle) + p(c.searchSolve) +
+          table(app("sci.calculus"), [u.key, u.input, u.output], [
+            [key("CATALOG 1 6") + "<br>" + key("x x² − 4 , 1 ) EXE"), math("Solve(x²−4,1)"), math("2")],
+            [key("CATALOG 1 7") + "<br>" + key("x x² , (−) 2 , 1 ) EXE"), math("FMin(x²,−2,1)"), math("{0, 0}")],
+            [key("CATALOG 1 8") + "<br>" + key("x , 0 , 1 ) EXE"), math("FMax(x,0,1)"), math("{1, 1}")],
+          ]) + p(c.searchEnds) +
           SCIENTIFIC_CATALOG.map(([name, tokens], n) => h("group-" + (n+1), app(name)) +
             table(app(name), [app("sci.catalog"), u.input, u.output], tokens.map(token => [
               math(token), ...functionExamples[token].map(math),

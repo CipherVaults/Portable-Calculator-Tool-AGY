@@ -7,7 +7,7 @@ export const INTEGER_OPERATORS = ["Int÷", "Rmdr"];
 export const RELATION_OPERATORS = ["≤", "≥", "<", ">", "≠", "="];
 
 export const SCIENTIFIC_CATALOG = [
-  ["sci.calculus", ["derivative(□,□)", "secondDerivative(□,□)", "integral(□,□,□)", "sum(□,□,□)", "product(□,□,□)"]],
+  ["sci.calculus", ["derivative(□,□)", "secondDerivative(□,□)", "integral(□,□,□)", "sum(□,□,□)", "product(□,□,□)", "Solve(", "FMin(", "FMax("]],
   ["sci.complex", ["cabs(3,4)", "carg(1,1)", "Arg(", "ReP(", "ImP(", "Conjg(", "Pol(□,□)", "Rec(□,□)"]],
   ["sci.decimalMode", ["Int(", "Intg(", "Frac(", "Rnd(", "RndFix(□,□)", "MOD(□,□)", "MOD_Exp(□,□,□)", ...INTEGER_OPERATORS]],
   ["sci.trigHyp", ["sin(", "cos(", "tan(", "asin(", "acos(", "atan(", "sinh(", "cosh(", "tanh("]],

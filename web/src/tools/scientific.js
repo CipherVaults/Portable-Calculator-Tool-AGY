@@ -41,6 +41,7 @@ import {
   reduceCatalogExpression,
   substituteScientificBindings,
 } from "./scientific-catalog.js";
+import { worksheetSearch } from "./scientific-search.js";
 
 import { quartileCaption, savedQuartileMethod } from "./quartile-method.js";
 import { LCD_APPS, LCD_NAMES, LCD_TABS, LCD_TAB_NAMES, LCD_OPTION_KEYS } from "./instrument-directory.js";
@@ -1426,7 +1427,19 @@ export function initScientificTool({
       if (!previousAns.endsWith("i")) numbers.Ans = previousAns;
       recall = await recallPoints(formula, bank, saved, unit, numbers);
     }
-    const row = await computeValue(recall?.expression ?? formula, unit, previousAns, bindings, state, listData, position, registers, exacts);
+    const entered = recall?.expression ?? formula;
+    const search = await worksheetSearch(entered, unit, bindings, previousAns, exacts);
+    const row = await computeValue(search?.expression ?? entered, unit, previousAns, bindings, state, listData, position, registers, exacts);
+    if (search) {
+      // A rounded numerical operand must never acquire an exact proof from
+      // its temporary decimal spelling, even after subsequent arithmetic.
+      row.exact = null;
+      row.exactness = "approximate";
+      row.arithmeticTier = search.direct ? "binary64" : "mixed";
+      row.precision = null;
+      row.method = search.method;
+      row.limitations = [...(row.limitations ?? []), ...search.notes];
+    }
     registers.finish(row);
     row.exacts = exacts;
     if (decimals.length) row.decimalInputs = decimals;

@@ -332,6 +332,9 @@ export const functionExamples = {
   "integral(□,□,□)": ["integral(x^2,0,1)", "≈ 0.3333333333"],
   "sum(□,□,□)": ["sum(x^2,1,3)", "14"],
   "product(□,□,□)": ["product(x,1,4)", "24"],
+  "Solve(": ["Solve(x^2-4,1)", "2"],
+  "FMin(": ["FMin(x^2,-2,1)", "{0, 0}"],
+  "FMax(": ["FMax(-(x-1)^2+3,-2,4)", "{1, 3}"],
   // sci.complex
   "cabs(3,4)": ["cabs(3,4)", "5"],
   "carg(1,1)": ["carg(1,1)", "45°"],

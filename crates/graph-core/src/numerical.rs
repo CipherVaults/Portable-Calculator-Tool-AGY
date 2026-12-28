@@ -10,6 +10,7 @@ mod quadrature;
 use quadrature::Miss;
 pub mod regression;
 mod scaled_probability;
+mod search;
 mod student_cutoff;
 mod student_tail;
 use crate::compiler::Landmarks;
@@ -33,6 +34,9 @@ fn finite(value: f64) -> Result<f64> {
 #[serde(rename_all = "camelCase")]
 pub struct Number {
     pub value: f64,
+    /// Only the inclusive function extrema also return a coordinate.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub x: Option<f64>,
     #[serde(flatten)]
     pub assurance: crate::assurance::Assurance,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -45,6 +49,7 @@ impl Number {
     pub(crate) fn binary64(value: f64, method: &'static str) -> Self {
         Self {
             value,
+            x: None,
             assurance: crate::assurance::Assurance::new(
                 method,
                 &["Finite-precision numerical evaluation."],
@@ -97,6 +102,9 @@ pub enum CalculusRequest {
     },
     Sum(Series),
     Product(Series),
+    Solve(search::Solve),
+    FMin(search::Extremum),
+    FMax(search::Extremum),
 }
 
 #[derive(Deserialize)]
@@ -127,6 +135,9 @@ impl Series {
 pub fn calculus(req: CalculusRequest) -> Result<Number> {
     use CalculusRequest::*;
     let (value, method) = match req {
+        Solve(request) => return search::solve(request),
+        FMin(request) => return search::extreme(request, false),
+        FMax(request) => return search::extreme(request, true),
         SecondDerivative {
             expression,
             x0,
