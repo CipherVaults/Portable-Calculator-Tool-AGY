@@ -6,7 +6,7 @@
 import { engineCall } from "../engine.js";
 import { byId, copyToClipboard, el, renderSingleLiveResult, renderTraceList, updateDraftText } from "../dom.js";
 import { formatLocaleNumber, getCurrentLocale, getDigitsMode, localizeDigits, t } from "../i18n.js";
-import { formatLocaleScalarInput, parseLocalizedNumber } from "../locale-number.js";
+import { formatLocaleScalarInput, parseLocalizedNumber, unambiguousDecimalText } from "../locale-number.js";
 
 export const UNIT_CATEGORY_DOTS = {
   length: "",
@@ -638,7 +638,7 @@ export function initUnitsTool({
 
   copyBtn?.addEventListener("click", () => {
     if (!lastResult) return;
-    copyToClipboard(lastResult.value, copyBtn, t("action.copy"), t("action.copied"));
+    copyToClipboard(unambiguousDecimalText(lastResult.value), copyBtn, t("action.copy"), t("action.copied"));
     runConvert("manual");
   });
 

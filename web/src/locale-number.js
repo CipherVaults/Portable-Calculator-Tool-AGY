@@ -348,6 +348,13 @@ export function formatLocaleScalarInput(canonical, locale = getCurrentLocale()) 
   return localizeDigits(localized);
 }
 
+// "1.625" also reads as one thousand six hundred twenty-five where a dot
+// groups thousands. A fourth decimal digit rules that out in every language
+// and leaves the value unchanged. Takes the engine's plain decimal text.
+export function unambiguousDecimalText(text) {
+  return /^[+-]?[1-9]\d{0,2}\.\d{3}$/.test(text) ? text + "0" : text;
+}
+
 // Preserve the meaning of an unfinished form across language changes. In
 // German "1,5" is one value. In an English or Japanese list it is two.
 // Keep the original grammar for invalid drafts until the user edits them.
