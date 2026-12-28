@@ -76,7 +76,13 @@ async function answers(page) {
     if (text === "Ans+1") assert.equal(await calculate("5"), "5");
     if (text === "List 1") await calculate("{1,2,3}→List 1");
     if (text === "Ran#1" || text === "RanList#(3,1)") await calculate("Ran#0");
-    verify(text, await calculate(text), expected);
+    // The central inverse normal prints the lower limit and saves the
+    // upper limit in x2InvN. Read it back through Calculate. The digit
+    // in the variable name is not part of either numerical answer.
+    const limits = expected.split(" · x2InvN ");
+    assert(limits.length <= 2, expected);
+    verify(text, await calculate(text), limits[0]);
+    if (limits.length === 2) verify("x2InvN", await calculate("x2InvN"), limits[1]);
     ++entries;
   }
 
