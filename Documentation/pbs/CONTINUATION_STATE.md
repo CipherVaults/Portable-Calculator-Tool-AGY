@@ -4,7 +4,7 @@
 
 ## Development checkpoint · 28 December 2026
 
-Resume from the verified GitHub dev tip. Compare [the keypad review](KEYPAD_REVIEW_2026_12_27.md) with the current build before reusing any earlier test totals. Compare each work-in-progress branch to its own starting revision. Review the changes individually before integration. Keep the production tag and main branch separate.
+Resume from the verified GitHub dev tip. Check [GitHub recovery and Actions](GITHUB_CHECKPOINT_2026_12_28.md) for the original and checked revision of each review branch. Compare [the keypad review](KEYPAD_REVIEW_2026_12_27.md) with the current build before reusing any earlier test totals. Compare each work-in-progress branch to its own starting revision. Review the changes individually before integration. Keep the production tag and main branch separate.
 
 - Check Database actions with the keypad, including shifted keys when another workspace has pending input. Review unfinished matrix edits at capacity, reload and explicit discard.
 - Recheck advanced Calculate commands together. Verify solver bounds and refusals, Rnd precision, exact distribution steps, complex angles, decimal histogram edges and angle changes in inactive panels.
