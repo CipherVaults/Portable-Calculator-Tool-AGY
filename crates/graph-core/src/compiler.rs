@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 mod exponent;
 mod integration;
+pub(crate) use integration::Landmarks;
 mod levels;
 mod offset;
 mod poles;

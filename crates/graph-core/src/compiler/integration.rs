@@ -22,6 +22,38 @@ pub(crate) struct Integrand {
     pub(crate) single: usize,
 }
 
+/// Landmarks of one or two curves for a Graph area, which is a sum of
+/// integrals between crossings. As in `for_integration`, the zeros of
+/// periodic terms come last.
+#[derive(Default)]
+pub(crate) struct Landmarks {
+    points: Vec<f64>,
+    single: usize,
+}
+
+impl Landmarks {
+    pub(crate) fn add(&mut self, curve: &CompiledProgram, bounds: [f64; 2]) -> Integrand {
+        let mut points = Vec::new();
+        let integrand = curve.for_integration(bounds, &mut points);
+        self.points.extend(points.split_off(integrand.single));
+        let count = points.len();
+        self.points.splice(self.single..self.single, points);
+        self.single += count;
+        integrand
+    }
+
+    /// Those strictly between two crossings, and how many come before the
+    /// zeros of periodic terms.
+    pub(crate) fn between(&self, a: f64, b: f64) -> (Vec<f64>, usize) {
+        let inside = |x: &&f64| a.min(b) < **x && **x < a.max(b);
+        let (single, waves) = self.points.split_at(self.single);
+        let mut points: Vec<f64> = single.iter().filter(inside).copied().collect();
+        let count = points.len();
+        points.extend(waves.iter().filter(inside));
+        (points, count)
+    }
+}
+
 /// Cells of the grid on which features are looked for.
 const GRID: u32 = 256;
 

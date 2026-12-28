@@ -142,6 +142,8 @@ struct Panel {
     /// The error estimate that rounding alone can produce: errors spread
     /// evenly up to their bounds exceed it about once in a hundred.
     floor: f64,
+    /// Integral of the absolute value.
+    size: f64,
     peak: f64,
     constant: Option<f64>,
     probed: [Probe; 2],
@@ -210,10 +212,12 @@ fn panel(
     let center = samples[7].0;
     let mut gauss = 0.417_959_183_673_469_4 * center;
     let mut kronrod = 0.209_482_141_084_727_82 * center;
+    let mut absolute = kronrod.abs();
     for (i, &(_, kw, gw)) in QUADRATURE.iter().enumerate() {
         let ((l, _), (r, _)) = (samples[i], samples[14 - i]);
         kronrod += kw * (l + r);
         gauss += gw * (l + r);
+        absolute += kw * (l.abs() + r.abs());
     }
     let value = finite(kronrod * half)?;
     let (mut min, mut max) = (center, center);
@@ -351,6 +355,7 @@ fn panel(
         noise: finite(noise)?,
         scatter,
         floor: (1.5 * half * libm::sqrt(blur)).max(noise + scatter.total()),
+        size: finite(absolute * half)?,
         peak: min.abs().max(max.abs()),
         constant: (min == max).then_some(min),
         probed,
@@ -390,7 +395,7 @@ pub(super) fn compiled(
     b: f64,
     target: Option<f64>,
     breaks: Vec<f64>,
-) -> Result<Number> {
+) -> Result<Outcome> {
     let mut points = Vec::new();
     let integrand = p.for_integration([a.min(b), a.max(b)], &mut points);
     // Only offer a change of method on an endpoint failure. Keep the
@@ -420,7 +425,7 @@ pub(super) fn compiled(
         index += 1;
         keep
     });
-    let out = adaptive_bounded(
+    let out = adaptive(
         &|x, low| {
             let r = integrand.eval_bounded(x, low);
             near_removable(&removable, x, r, r.0.is_finite(), |y| {
@@ -451,22 +456,29 @@ pub(super) fn compiled(
         }
         error
     })?;
+    let settled = |number| {
+        Ok(Outcome {
+            number,
+            miss: Miss::Other,
+        })
+    };
+    let answer = &out.number;
     if a != b && integrand.unresolved() {
         let mut uncertain = result(
-            out.value,
+            answer.value,
             "gaussKronrod15",
             None,
-            out.evaluations.unwrap_or_default(),
+            answer.evaluations.unwrap_or_default(),
             "unresolved_narrow_feature",
         )?;
         if integrand.possible_pole {
             uncertain.assurance.limitations = &[POLE, SAMPLED];
         }
-        return Ok(uncertain);
+        return settled(uncertain);
     }
     // A constant expression or a structural cancellation can establish
     // zero when a page of identical samples alone cannot.
-    if out.status == Some("unresolved_narrow_feature") && out.value == 0.0 {
+    if answer.status == Some("unresolved_narrow_feature") && answer.value == 0.0 {
         use crate::OpCode::*;
         if p.constant() == Some(0.0)
             || matches!(
@@ -474,13 +486,13 @@ pub(super) fn compiled(
                 [PushX, PushX, Sub] | [PushConst(0.0), PushX, Mul] | [PushX, PushConst(0.0), Mul]
             )
         {
-            return result(
+            return settled(result(
                 0.0,
                 "gaussKronrod15",
                 Some(0.0),
-                out.evaluations.unwrap_or_default(),
+                answer.evaluations.unwrap_or_default(),
                 "converged",
-            );
+            )?);
         }
     }
     Ok(out)
@@ -496,33 +508,28 @@ const PROBED: usize = 64;
 /// The zeros of periodic terms looked at, nine samples each.
 const WAVES: usize = 400;
 
-pub(super) fn adaptive(
-    eval: &impl Fn(f64, f64) -> f64,
-    a: f64,
-    b: f64,
-    target: Option<f64>,
-    breaks: Vec<f64>,
-    points: &[f64],
-    check_flat_tail: bool,
-) -> Result<Number> {
-    // The callers' landmarks may include the zeros of periodic terms.
-    let single = points.len().min(32);
-    adaptive_bounded(
-        &|x, low| (eval(x, low), 0.0),
-        a,
-        b,
-        target,
-        breaks,
-        (points, single, &[]),
-        check_flat_tail,
-    )
+/// How near an answer that missed its goal still came. One that may miss a
+/// feature is not `Near`, however small its error estimate.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Miss {
+    /// Converged, or not known to be near.
+    Other,
+    /// Rounding is all that is in the way, and six digits are left.
+    Rounding,
+    /// Within 1e-10, or within the rounding of the parts that cancel.
+    Near,
+}
+
+pub(super) struct Outcome {
+    pub(super) number: Number,
+    pub(super) miss: Miss,
 }
 
 /// Globally adaptive Gauss-Kronrod quadrature of an integrand that comes
 /// with a bound on its rounding error. That bound, summed over the panels,
 /// belongs to the error estimate, and a panel already down to its rounding
 /// error is not split further: closer samples would only read more noise.
-fn adaptive_bounded(
+pub(super) fn adaptive(
     eval: &impl Fn(f64, f64) -> (f64, f64),
     a: f64,
     b: f64,
@@ -530,7 +537,7 @@ fn adaptive_bounded(
     mut breaks: Vec<f64>,
     (points, single, removable): (&[f64], usize, &[f64]),
     check_flat_tail: bool,
-) -> Result<Number> {
+) -> Result<Outcome> {
     let target = tolerance(target)?;
     let (lo, hi) = (a.min(b), a.max(b));
     let width = finite(hi - lo)?;
@@ -540,7 +547,10 @@ fn adaptive_bounded(
         ));
     }
     if a == b {
-        return result(0.0, "gaussKronrod15", Some(0.0), 0, "converged");
+        return Ok(Outcome {
+            number: result(0.0, "gaussKronrod15", Some(0.0), 0, "converged")?,
+            miss: Miss::Other,
+        });
     }
     // Automatic knots are separate from the 200 explicit breakpoints.
     // A finite budget bounds both the initial panels and later refinements.
@@ -645,8 +655,10 @@ fn adaptive_bounded(
         let mut error = SumAccumulator::default();
         let mut noise = SumAccumulator::default();
         let mut scatter = Scatter::default();
+        let mut size = SumAccumulator::default();
         let mut peak: f64 = 0.0;
         for p in &panels {
+            size.add(p.size);
             sum.add(p.value);
             error.add(p.error);
             noise.add(p.noise);
@@ -693,13 +705,32 @@ fn adaptive_bounded(
             panels.push(second);
             continue;
         }
-        return result(
-            value,
-            "gaussKronrod15",
-            (peak > 0.0 && !no_variation).then_some(finite(error + noise)?),
-            evaluations,
-            status.unwrap_or("unresolved_narrow_feature"),
-        );
+        // Compare with the answer, or with the parts that cancel in it: x^3
+        // from -100 to 100 is 0 to within 1e-8, of 5e7.
+        let estimate = finite(error + noise)?;
+        let (scale, size) = (1.0 + value.abs(), size.value());
+        let rounding = split.is_none() || (error <= 4.0 * noise && noise >= 0.25 * goal);
+        let settled = status == Some("budget_exhausted")
+            || (status == Some("unresolved_narrow_feature") && rounding);
+        let miss = if peak == 0.0 || no_variation || full || !settled {
+            Miss::Other
+        } else if estimate <= (1e-10 * scale).max(1e-14 * size) {
+            Miss::Near
+        } else if rounding && estimate <= 1e-6 * scale.max(size) {
+            Miss::Rounding
+        } else {
+            Miss::Other
+        };
+        return Ok(Outcome {
+            number: result(
+                value,
+                "gaussKronrod15",
+                (peak > 0.0 && !no_variation).then_some(estimate),
+                evaluations,
+                status.unwrap_or("unresolved_narrow_feature"),
+            )?,
+            miss,
+        });
     }
 }
 
@@ -873,16 +904,17 @@ mod tests {
         let r = adaptive(
             &|x, _| {
                 count.set(count.get() + 1);
-                libm::sin(12_345.0 * x)
+                (libm::sin(12_345.0 * x), 0.0)
             },
             0.0,
             1.0,
             Some(1e-16),
             vec![],
-            &[],
+            (&[], 0, &[]),
             false,
         )
-        .unwrap();
+        .unwrap()
+        .number;
         assert_eq!(r.evaluations, Some(count.get()));
         assert!(count.get() <= BUDGET);
         assert_eq!(r.status, Some("budget_exhausted"));

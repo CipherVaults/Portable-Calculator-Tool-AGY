@@ -992,3 +992,73 @@ fn rounding_does_not_use_up_the_sample_budget() {
     assert!(r["evaluations"].as_u64().unwrap() < 1_000, "{r}");
     assert_eq!(r["convergence"], "not_converged", "{r}");
 }
+
+fn graph_area(action: &str, f: &str, g: &str, a: f64, b: f64) -> Value {
+    let mut request = json!({
+        "window":{"xMin":a.min(b),"xMax":a.max(b),"yMin":-10,"yMax":10},
+        "functions":[{"id":"f","expression":f},{"id":"g","expression":g}],
+        "selectedId":"f","bounds":[a,b],"angleUnit":"rad","action":action
+    });
+    if action == "areaBetween" {
+        request["otherId"] = json!("g");
+    }
+    result("graph.solve", request)
+}
+
+#[test]
+fn graph_areas_that_cancel_meet_the_goal_for_their_sum() {
+    // Graph cuts the interval where a curve crosses zero. The halves of a
+    // line are 400 each, and an error small for them is not for their sum.
+    let sum = "x^3-x+30000.0*((30000.0*(x-5.624))*exp(-(30000.0*(x-5.624))^2))+(2.0)*76510.0*(max(0,1-abs(76510.0*(x-5.624028634293797))))+(2.0)*586800.0*((586800.0*(x-5.624136360088482))*exp(-(586800.0*(x-5.624136360088482))^2))";
+    for (f, expected) in [
+        ("2*x-200000*max(0,1-(200000*(x+19.7936698))^2)", -4.0 / 3.0),
+        (sum, 2.0),
+        ("x^3-40.01*max(0,1-(40.01*(x+17.972))^2)", -4.0 / 3.0),
+    ] {
+        for sign in [1.0, -1.0] {
+            let r = graph_area("integral", f, "0", -20.0 * sign, 20.0 * sign);
+            let miss = (r["integral"].as_f64().unwrap() - sign * expected).abs();
+            assert!(miss <= 1e-10 * (1.0 + expected.abs()), "{f}: {miss:e} {r}");
+        }
+    }
+}
+
+#[test]
+fn graph_areas_say_when_rounding_limits_them() {
+    // Halves of 2.5e7 leave no 1e-11, and the area is still 0.
+    let r = graph_area("integral", "x^3", "0", -100.0, 100.0);
+    assert!(r["integral"].as_f64().unwrap().abs() <= 1e-8, "{r}");
+    assert_eq!(r["convergence"], "not_converged", "{r}");
+    let error = r["errorEstimate"].as_f64().unwrap();
+    assert!(error > 1e-11 && error < 1e-7, "{r}");
+    // Nothing cancels here, and nothing is said.
+    let r = graph_area("absoluteIntegral", "x^3", "0", -1.0, 1.0);
+    assert!((r["integral"].as_f64().unwrap() - 0.5).abs() <= 1e-15);
+    assert_eq!(r["errorEstimate"], Value::Null, "{r}");
+}
+
+#[test]
+fn graph_still_shades_areas_that_only_rounding_limits() {
+    let shade = |f: &str, a: f64, b: f64| -> Value {
+        serde_json::from_str(&call(
+            "graph.sample",
+            &json!({"xMin":a,"xMax":b,"yMin":-10,"yMax":10,"pixelWidth":300,"angleUnit":"rad",
+                "functions":[{"id":"f","expression":f}],"integral":{"id":"f","a":a,"b":b}})
+            .to_string(),
+        ))
+        .unwrap()
+    };
+    for (f, a, b, expected) in [
+        ("x^3", -100.0, 100.0, 0.0),
+        // (cos(603.18) - cos(1005.3))/201.06, mpmath 1.4.1, 60 digits.
+        ("sin(201.06*x)", -3.0, 5.0, 1.481_827_734_344_887_4e-7),
+    ] {
+        let r = shade(f, a, b);
+        let area = &r["result"]["curves"][0]["integral"]["value"];
+        let miss = (area.as_f64().unwrap_or(f64::NAN) - expected).abs();
+        assert!(miss <= 1e-10, "{f}: {r}");
+    }
+    // One that may hide a pole is refused as before.
+    let r = shade("1/(3*x-1)", 0.0, 1.0);
+    assert_eq!(r["error"]["code"], "domain_error", "{r}");
+}

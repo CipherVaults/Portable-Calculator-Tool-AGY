@@ -1,6 +1,7 @@
 //! Cartesian projection for polar and parametric plots. The independent variable
 //! always stays in the user's chosen unit, including trace and integral bounds.
 use super::*;
+use crate::compiler::Landmarks;
 use crate::numerical::{domain, integrate_at};
 
 pub(crate) struct Projection {
@@ -56,7 +57,7 @@ impl Projection {
 
     // The line integral y dx needs only dx/dt. Quadrature samples the
     // endpoints for a magnitude check, so take the interior limit there.
-    fn integrand(&self, t: f64, bounds: [f64; 2], amplitude: f64) -> f64 {
+    fn integrand(&self, t: f64, bounds: [f64; 2], amplitude: (f64, f64)) -> (f64, f64) {
         let [lo, hi] = bounds;
         let inside = if t == lo {
             t.next_up()
@@ -67,7 +68,7 @@ impl Projection {
         };
         let point = self.at(t);
         if !point.iter().all(|v| v.is_finite()) {
-            return f64::NAN;
+            return (f64::NAN, 0.0);
         }
         let dx = if let Some(x) = &self.x {
             x.integral_derivative(inside, bounds)
@@ -76,12 +77,20 @@ impl Projection {
                 .integral_derivative(inside, bounds)
                 .map(|dr| self.polar_tangent(inside, dr)[0])
         };
-        let y = if self.x.is_some() {
-            amplitude
+        // The rounding of dx/dt itself has no bound here: allow a few units
+        // in the last place.
+        let (y, e) = amplitude;
+        let turn = if self.x.is_some() {
+            1.0
         } else {
-            amplitude * crate::compiler::eval_sin(t, self.unit)
+            crate::compiler::eval_sin(t, self.unit)
         };
-        y * dx.unwrap_or(f64::NAN)
+        let dx = dx.unwrap_or(f64::NAN);
+        let value = y * turn * dx;
+        (
+            value,
+            (e * turn * dx).abs() + 2.0 * f64::EPSILON * value.abs(),
+        )
     }
 
     pub(crate) fn slope(&self, t: f64, bounds: [f64; 2]) -> (Option<f64>, DerivativeStatus) {
@@ -371,7 +380,7 @@ pub(super) fn sample_curve(
     curve.roots.sort_by(f64::total_cmp);
     if let Some(range) = req.integral.as_ref().filter(|r| r.id == spec.id) {
         let interval = [range.a.min(range.b), range.a.max(range.b)];
-        let mut points = Vec::new();
+        let mut landmarks = Landmarks::default();
         // Projected area uses y dx. A scale too small to affect the
         // rendered position can still hide a pole in dx/dt.
         if range.a != range.b
@@ -382,18 +391,19 @@ pub(super) fn sample_curve(
         {
             return Err(crate::numerical::unresolved_area());
         }
-        let y = proj.y.for_integration(interval, &mut points);
-        let value = integrate_at(
-            &|t, low| proj.integrand(t, interval, y.eval_pair(t, low)),
+        let y = landmarks.add(&proj.y, interval);
+        let sum = integrate_at(
+            &|t, low| proj.integrand(t, interval, y.eval_bounded(t, low)),
             range.a,
             range.b,
-            &points,
+            None,
+            &landmarks,
             proj.y.may_have_flat_tail(),
         )?;
-        if range.a != range.b && y.unresolved() {
+        if range.a != range.b && (y.unresolved() || (sum.limited && !sum.near)) {
             return Err(crate::numerical::unresolved_area());
         }
-        curve.integral = Some(area(range, value, |t| proj.at(t))?);
+        curve.integral = Some(area(range, sum.value, |t| proj.at(t))?);
     }
     Ok((curve, intervals + 1))
 }

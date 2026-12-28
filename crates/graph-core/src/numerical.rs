@@ -7,10 +7,12 @@ pub mod inference;
 pub mod models;
 mod normal_tail;
 mod quadrature;
+use quadrature::Miss;
 pub mod regression;
 mod scaled_probability;
 mod student_cutoff;
 mod student_tail;
+use crate::compiler::Landmarks;
 use crate::{compile, AngleUnit, CompiledProgram, GraphError};
 use serde::{Deserialize, Serialize};
 
@@ -157,7 +159,7 @@ pub fn calculus(req: CalculusRequest) -> Result<Number> {
         } => {
             let p = compile(&expression, angle_unit)?;
             let mut result =
-                quadrature::compiled(&p, a, b, tolerance, breakpoints.unwrap_or_default())?;
+                quadrature::compiled(&p, a, b, tolerance, breakpoints.unwrap_or_default())?.number;
             if matches!(p.ops(), [crate::OpCode::PushConst(v)] if *v == 0.0) {
                 result.assurance.exactness = "exact";
                 result.assurance.convergence = "not_applicable";
@@ -507,21 +509,99 @@ const QUADRATURE: [(f64, f64, f64); 7] = [
     (0.207_784_955_007_898_48, 0.204_432_940_075_298_89, 0.0),
 ];
 
+/// The area that Graph shades, which has no room for a caution: a near miss
+/// of the goal is shown, such as x^3 from -100 to 100, anything else refused.
 pub fn integral(p: &CompiledProgram, a: f64, b: f64) -> Result<f64> {
-    checked_integral(quadrature::compiled(p, a, b, None, Vec::new())?, true)
+    let out = quadrature::compiled(p, a, b, None, Vec::new())?;
+    if out.miss == Miss::Near {
+        return Ok(out.number.value);
+    }
+    checked_integral(out.number, true)
 }
 
+/// A Graph area, or one part of it between two crossings.
+#[derive(Clone, Copy)]
+pub(crate) struct Area {
+    pub(crate) value: f64,
+    pub(crate) error: f64,
+    /// The error is above the goal, because of rounding or, for a sum of
+    /// parts, because they cancel.
+    pub(crate) limited: bool,
+    /// It is small all the same (see `Miss::Near`).
+    pub(crate) near: bool,
+}
+
+/// `eval` returns the integrand and a bound on its rounding error.
 pub(crate) fn integrate_at(
-    eval: &impl Fn(f64, f64) -> f64,
+    eval: &impl Fn(f64, f64) -> (f64, f64),
     a: f64,
     b: f64,
-    points: &[f64],
+    tolerance: Option<f64>,
+    landmarks: &Landmarks,
     check_flat_tail: bool,
-) -> Result<f64> {
-    checked_integral(
-        quadrature::adaptive(eval, a, b, None, Vec::new(), points, check_flat_tail)?,
-        check_flat_tail,
-    )
+) -> Result<Area> {
+    let (points, single) = landmarks.between(a, b);
+    let marks = (&points[..], single, &[][..]);
+    let out = quadrature::adaptive(eval, a, b, tolerance, Vec::new(), marks, check_flat_tail)?;
+    let error = out.number.assurance.error_estimate.unwrap_or_default();
+    let limited = out.miss != Miss::Other;
+    let near = out.miss == Miss::Near;
+    let value = if limited {
+        out.number.value
+    } else {
+        checked_integral(out.number, check_flat_tail)?
+    };
+    Ok(Area {
+        value,
+        error,
+        limited,
+        near,
+    })
+}
+
+/// The sum of the integrals between neighbouring `cuts`. Each part meets
+/// the goal for its own size first. Where large parts cancel, as for a
+/// narrow pulse on 2x from -20 to 20, that is not enough for the sum: the
+/// parts are then integrated again with a share of the goal for the sum.
+pub(crate) fn integrate_between(
+    eval: &impl Fn(f64, f64) -> (f64, f64),
+    cuts: &[f64],
+    landmarks: &Landmarks,
+    check_flat_tail: bool,
+) -> Result<Area> {
+    const GOAL: f64 = 1e-11;
+    let one = |w: &[f64], goal| integrate_at(eval, w[0], w[1], goal, landmarks, check_flat_tail);
+    let mut parts = cuts
+        .windows(2)
+        .map(|w| one(w, None))
+        .collect::<Result<Vec<_>>>()?;
+    let total = |parts: &[Area]| {
+        let (mut value, mut error) = (SumAccumulator::default(), SumAccumulator::default());
+        for part in parts {
+            value.add(part.value);
+            error.add(part.error);
+        }
+        Ok::<_, GraphError>((finite(value.value())?, finite(error.value())?))
+    };
+    let (mut value, mut error) = total(&parts)?;
+    if parts.len() > 1 && error > GOAL * (1.0 + value.abs()) {
+        let share = 0.5 * GOAL * (1.0 + value.abs()) / parts.len() as f64;
+        for (part, w) in parts.iter_mut().zip(cuts.windows(2)) {
+            if part.error > share && !part.limited {
+                // Out of samples, the first answer still stands.
+                if let Ok(better) = one(w, Some(share / (1.0 + part.value.abs()))) {
+                    *part = better;
+                }
+            }
+        }
+        (value, error) = total(&parts)?;
+    }
+    Ok(Area {
+        value,
+        error,
+        limited: parts.iter().any(|p| p.limited) || error > GOAL * (1.0 + value.abs()),
+        near: parts.iter().all(|p| p.near || !p.limited),
+    })
 }
 
 pub(crate) fn unresolved_area() -> GraphError {
