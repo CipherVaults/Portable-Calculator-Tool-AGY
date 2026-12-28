@@ -81,7 +81,7 @@ async function cursorProfile(browser, server, lang, touch) {
     await keys("right 2");
     await submit("integral(2x^2,1,2)", 14 / 3);
 
-    // fx-CG100 v2.20 Basic App Operations, natural-input example.
+    // Basic App Operations, guide v2.20. Move across the slots of 1 + 7/6.
     const fraction = "1+((7)/(6))";
     await keys("ac 1 plus fraction 7 down 6");
     for (const at of [8, 5, 4, 2]) {
