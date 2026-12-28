@@ -850,6 +850,7 @@ fn an_answer_no_better_than_its_rounding_says_so() {
         let (_, r) = judged(f, a, b, expected);
         let miss = (r["value"].as_f64().unwrap() - expected).abs();
         assert_eq!(r["convergence"], "not_converged", "{r}");
+        assert_eq!(r["status"], "rounding_limited", "{r}");
         assert!(miss <= r["errorEstimate"].as_f64().unwrap(), "{r}");
         assert!(miss <= 2e-9, "{r}");
     }
@@ -991,6 +992,42 @@ fn rounding_does_not_use_up_the_sample_budget() {
     let (_, r) = judged("x^3", -100_000.0, 100_000.0, 0.0);
     assert!(r["evaluations"].as_u64().unwrap() < 1_000, "{r}");
     assert_eq!(r["convergence"], "not_converged", "{r}");
+    assert_eq!(r["status"], "rounding_limited", "{r}");
+}
+
+#[test]
+fn a_limit_of_rounding_is_not_reported_as_a_narrow_feature() {
+    for (f, a, b, expected) in [
+        ("x^3", -100.0, 100.0, 0.0),
+        ("1e8*x-5e7", 0.0, 1.0, 0.0),
+        // cos(1e6) - cos(1e6 + 1), mpmath 1.4.1, 60 digits.
+        ("sin(x)", 1e6, 1e6 + 1.0, 0.136_113_416_051_658_4),
+    ] {
+        let (right, r) = judged(f, a, b, expected);
+        assert!(right, "{f}: {r}");
+        assert_eq!(r["status"], "rounding_limited", "{f}: {r}");
+        assert_eq!(r["exactness"], "inconclusive", "{f}: {r}");
+        assert!(r["errorEstimate"].as_f64().unwrap() > 0.0, "{f}: {r}");
+    }
+    // A possible pole, a peak that no sample shows and a lack of samples
+    // keep their own status.
+    for (f, tolerance, status) in [
+        ("1/(3*x-1)", 1e-11, "unresolved_narrow_feature"),
+        ("x+1e-20/(exp(x)-2)^2", 1e-11, "unresolved_narrow_feature"),
+        (
+            "(1+x^4-0.6*x^2+0.09)^(-1e14*(1+x))",
+            1e-12,
+            "unresolved_narrow_feature",
+        ),
+        ("abs(sin(123456*x))", 1e-16, "budget_exhausted"),
+    ] {
+        let r = result(
+            "calc.calculus",
+            json!({"action":"integral","expression":f,"a":0,"b":1,
+                "tolerance":tolerance,"angleUnit":"rad"}),
+        );
+        assert_eq!(r["status"], status, "{f}: {r}");
+    }
 }
 
 fn graph_area(action: &str, f: &str, g: &str, a: f64, b: f64) -> Value {

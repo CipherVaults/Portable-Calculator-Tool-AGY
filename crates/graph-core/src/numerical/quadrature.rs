@@ -721,6 +721,12 @@ pub(super) fn adaptive(
         } else {
             Miss::Other
         };
+        // More samples or breakpoints would not help here.
+        let status = if rounding && miss != Miss::Other {
+            Some("rounding_limited")
+        } else {
+            status
+        };
         return Ok(Outcome {
             number: result(
                 value,

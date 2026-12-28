@@ -617,6 +617,9 @@ fn checked_integral(result: Number, require_resolved: bool) -> Result<f64> {
     {
         return Err(unresolved_area());
     }
+    if result.status == Some("rounding_limited") {
+        return Err(unresolved_area());
+    }
     if result.status == Some("budget_exhausted") {
         Err(domain(
             "Integration did not converge within the evaluation budget.",
