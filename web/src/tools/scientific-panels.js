@@ -8,6 +8,7 @@ import { engineCall } from "../engine.js";
 import { el, updateDraftText, trackDraftComposition } from "../dom.js";
 import { getCurrentLocale, localizeDigits, normalizeAsciiDigits, normalizeLocale, t } from "../i18n.js";
 import { parseLocalizedFiniteNumber, parseLocalizedNumber, splitLocalizedList, translateNumberDraft, formatLocaleScalarInput } from "../locale-number.js";
+import { knownErrorMessage, probabilityNotes } from "./scientific-errors.js";
 import { textbookExpression, textbookMatrix } from "./textbook.js";
 
 const SCI_STATS = [
@@ -1299,7 +1300,8 @@ export function mountScienceForm(
       }
       if (response.error?.code === "precision_loss") throw new Error(t("sci.spreadLimit"));
       if (response.error?.code === "invalid_number") throw new Error(t("error.invalidNumber"));
-      if (response.ok !== "true") throw new Error(t("sci.invalid") + " " + (response.error?.message || ""));
+      if (response.ok !== "true") throw new Error(knownErrorMessage(response.error) ??
+        t("sci.invalid") + " " + (response.error?.message || ""));
       result = response.result;
       if (kind === "matrix" && args.aComplex && Array.isArray(result.value)) {
         if (Array.isArray(result.value[0]?.[0]) || (opKey === "det" && !Array.isArray(result.value[0])))
@@ -1360,7 +1362,9 @@ export function mountScienceForm(
       if (save) {
         const saved = { workbench: kind, op: opKey, size: sizeKey, ...values, angleUnit: submittedAngle };
         if (capsule) saved.capsule = capsule({
-          ...result, unit: submittedAngle, ...(args.bindings ? { bindings: args.bindings } : {}),
+          ...result,
+          ...(kind === "distribution" ? { warnings: [...probabilityNotes(result.probabilities ?? [result]), ...(result.warnings ?? [])] } : {}),
+          unit: submittedAngle, ...(args.bindings ? { bindings: args.bindings } : {}),
         });
         if (kind === "equation" && opKey === "solver" && saved.capsule) {
           saved.capsule.solverConverged = result.converged;

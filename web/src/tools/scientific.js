@@ -1,6 +1,6 @@
 import { originalGraphAnswers } from "./graph-answers.js";
 import { plotDefaults } from "./plot-preferences.js";
-import { engineCall, fullHistoryResult, historySnapshot } from "../engine.js";
+import { engineCall, fullHistoryResult, historyPreview, historySnapshot } from "../engine.js";
 import { calculationNotice, normalTailLimit, savedWarnings, scaledResultNote, scientificErrorMessage } from "./scientific-errors.js";
 import { el, byId, focusableWithin, copyToClipboard } from "../dom.js";
 import { buildIcon } from "../icons.js";
@@ -127,7 +127,7 @@ export function initScientificTool({
   surface = "main",
 }) {
   const card = byId("card-scientific");
-  const hw = mountInstrumentHardware(card, dispatch);
+  const hw = mountInstrumentHardware(card, dispatch, eraseTarget);
   const { lcd, viewport, status, softbar } = hw;
   let lastDeckInputWasTouch = false;
   function isTouchHandheld() {
@@ -225,6 +225,7 @@ export function initScientificTool({
     complexMode = "real",
     resultFormat = "exact",
     showOptionNumbers = true,
+    holdDelete = true,
     confirmGraphWindow = true;
   let ans = "0",
     canonical = "0",
@@ -367,6 +368,7 @@ export function initScientificTool({
         complexMode,
         resultFormat,
         showOptionNumbers,
+        holdDelete,
         lcdFont: screenStyle.font,
         lcdSize: screenStyle.size,
         lcdLight: screenStyle.light,
@@ -688,7 +690,7 @@ export function initScientificTool({
         ? savedWorksheetSource(row.expression, input).replace(/\*+|\/+/g, op => op === "*" ? "×" : op === "/" ? "÷" : op)
         : row.expression;
       const relation = row.tool === "scientific" ? worksheetRelation(input?.capsule, savedFunctionGraph(input)) : " = ";
-      formula.append(localizeDigits(source) + relation, el("strong", { text: localizeDigits(row.result) }));
+      formula.append(localizeDigits(source) + relation, el("strong", { text: localizeDigits(historyPreview(row)) }));
       btn.replaceChildren(formula, el("span", { className: "companion-recall", text: t("platform.recall") }));
       const notices = savedWarnings(input?.capsule, row.result);
       if (notices.length)
@@ -731,7 +733,7 @@ export function initScientificTool({
       const input = historySnapshot(r)?.inputs || r.inputs;
       const relation = r.tool === "scientific" ? worksheetRelation(input?.capsule, savedFunctionGraph(input)) : " = ";
       const source = r.tool === "scientific" && input?.expression ? savedWorksheetSource(r.expression, input) : r.expression;
-      const b = lcdButton([source + relation + r.result, ...savedWarnings(input?.capsule, r.result)].join(" · "), () => {
+      const b = lcdButton([source + relation + historyPreview(r), ...savedWarnings(input?.capsule, r.result)].join(" · "), () => {
         recallHistory(r);
       });
       b.dataset.historyIndex = String(i);
@@ -2137,7 +2139,7 @@ export function initScientificTool({
   function screenOptions() {
     return {
       ...screenStyle,
-      numbers: showOptionNumbers,
+      numbers: showOptionNumbers, holdDelete,
       start: getStartScreen(), startError,
       angle: graphApp() ? graphAngle : angleUnit,
       number: numberFormat, policy: policyLabel(),
@@ -2227,6 +2229,7 @@ export function initScientificTool({
         });
         return;
       case "numbers": showOptionNumbers = value; break;
+      case "holdDelete": holdDelete = value; break;
       case "exponent": exponentKey = value; break;
       case "format": formatKey = value; break;
       case "window": confirmGraphWindow = value; break;
@@ -2426,6 +2429,18 @@ export function initScientificTool({
       if (field.value.slice(start, end) === selected && mathEditor.insert("")) clipboard = selected;
     } });
     frame("menu", t("sci.keyCopy"), actions);
+  }
+
+  // Ordinary editing only. SHIFT+DEL is INS, ALPHA has its own keys, and menus, dialogs,
+  // result lists, a list cell or a pending EXE get one action per press.
+  function eraseTarget() {
+    if (!holdDelete || modifier || clipAnchor !== null || lcdScreenStack.length || !isToolActive() ||
+        waitingForAnswer() || document.activeElement?.dataset.statCell ||
+        document.querySelector(".modal-backdrop:not(.hidden)")) return null;
+    if (app === "calculate" && tab !== "worksheet") return null;
+    const field = activeField();
+    return field && ["text", "search", "textarea"].includes(field.type) && !field.disabled && !field.readOnly &&
+      (field === expression || field.getClientRects().length > 0) && field.value && field.selectionEnd > 0 ? field : null;
   }
 
   function dispatch(key, meta = null) {
@@ -3232,7 +3247,7 @@ export function initScientificTool({
         await forms.get(app).restore(data, !frozen && !recalculate);
         if (recalculate) await forms.get(app).recalculate(true);
         if (frozen) {
-          const text = historySnapshot(entry)?.result ?? entry.result;
+          const text = fullHistoryResult(entry);
           const lines = [...text.split("\n"), ...savedWarnings(data.capsule).filter(w => !text.includes(w))];
           results.set(app, { text, node: el("div", { className: "sci-saved-answer" },
             lines.map(line => el("p", { text: line, attrs: { dir: "auto" } }))) });
@@ -3310,6 +3325,7 @@ export function initScientificTool({
     resultFormat = o.resultFormat;
     approximateDisplay = c.approximate === true;
     showOptionNumbers = o.showOptionNumbers ?? true;
+    holdDelete = o.holdDelete !== false;
     screenStyle = {
       font: o.lcdFont ?? displayDefaults.font,
       size: o.lcdSize ?? displayDefaults.size,
@@ -3431,7 +3447,7 @@ export function initScientificTool({
     restoreEntry,
     showOriginal(entry) {
       const snap = historySnapshot(entry);
-      const value = snap?.result || entry.result;
+      const value = fullHistoryResult(entry) || entry.result;
       const warnings = savedWarnings(snap?.inputs?.capsule, value);
       if (entry.tool === "graphing" && snap?.inputs?.solve?.mode) {
         const saved = originalGraphAnswers(value, snap.inputs.solve.index, warnings);
@@ -3448,14 +3464,11 @@ export function initScientificTool({
     importForReload: parts => session.importForReload(parts),
     exportStatListFiles: () => session.exportAllListFiles(),
     snapshotProjectStorage: () => ({
+      key: session.key,
       rawEnvelope: session.snapshotRawEnvelope(),
       rawLists: session.snapshotRawListFiles(),
     }),
-    restoreProjectStorage: (snap) => {
-      if (!snap) return;
-      session.restoreRawListFiles(snap.rawLists);
-      session.restoreRawEnvelope(snap.rawEnvelope);
-    },
+    sessionRestored: (snap) => session.envelopeRestored(snap?.rawEnvelope ?? null),
     applyImportedProject: ({ scientificSession, statListFiles } = {}) => {
       if (statListFiles && typeof statListFiles === "object") {
         if (!session.importAllListFiles(statListFiles)) return false;

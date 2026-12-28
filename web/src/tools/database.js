@@ -343,7 +343,7 @@ export function createDatabaseApp({
     return row;
   }
 
-  function periodic() {
+  function periodic(companion) {
     const scroller = el("div", { className: "db-grid-scroll" });
     const grid = el("div", {
       className: "db-grid" + (zoom ? " db-zoom" : ""),
@@ -380,7 +380,8 @@ export function createDatabaseApp({
       }
     }
     scroller.append(grid);
-    if (zoom)
+    // A redraw starts at the first column. Bring the chosen element back into view.
+    if (zoom || companion)
       queueMicrotask(() => {
         const active = grid.querySelector('[aria-pressed="true"]');
         if (active && scroller.isConnected) {
@@ -622,7 +623,7 @@ export function createDatabaseApp({
     if (companion || !detail || !r) {
       body.append(
         controls(),
-        view === "elements" && !query.trim() ? periodic() : listBox(results()),
+        view === "elements" && !query.trim() ? periodic(companion) : listBox(results()),
       );
       if (!companion && r && view === "elements" && !query.trim())
         body.append(

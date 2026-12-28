@@ -123,6 +123,16 @@ canvas:focus-visible,
   border: 0;
 }
 
+/* A control that the keyboard can reach must also be seen while it has the focus. */
+.show-on-focus:focus-within {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip-path: none;
+}
+
 .num-ltr,
 .math-ltr {
   direction: ltr;

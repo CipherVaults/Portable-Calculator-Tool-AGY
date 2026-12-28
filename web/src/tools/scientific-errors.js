@@ -2,10 +2,12 @@
  * recognized diagnostics at presentation time only. Keep new or unfamiliar
  * messages intact so a more specific explanation is never lost. */
 import { graphDiagnosticLabel } from "./graph-answers.js";
+import { extendedProbability } from "./distribution-data.js";
 import { calcErrorMessage, localizeDigits, t } from "../i18n.js";
 
 // Use the same language for the live result, History card and Copy.
 export const scaledResultNote = "A small intermediate value uses a separate exponent.";
+export const boundedResultNote = "A positive value is too small to store. Only an upper bound is known.";
 export const normalTailLimit = "Finite uniform resolution limits the sampled normal tails.";
 export const statMessages = new Map([
   [normalTailLimit, "normalTailLimit"],
@@ -31,8 +33,16 @@ export const statMessages = new Map([
 ]);
 export function statNote(message) {
   if (message === scaledResultNote) return t("sci.distScaled");
+  if (message === boundedResultNote) return t("sci.distBound");
   const key = statMessages.get(message);
   return key ? t("lab." + key) : String(message);
+}
+
+// The live answer explains a separate exponent and a bound. Save the same notes.
+export function probabilityNotes(rows) {
+  const tails = rows.map(extendedProbability);
+  return [...(tails.some(tail => tail?.decimal) ? [scaledResultNote] : []),
+    ...(tails.some(tail => tail?.upperBound) ? [boundedResultNote] : [])];
 }
 
 // Old History rows can contain a single string. The saved data stays
@@ -64,7 +74,16 @@ const scientificMessages = new Map([
   ["Factorial is undefined for negative integers.", "sci.negativeFact"],
   ["A difference needs two entries.", "sci.deltaPair"],
   ["Invalid random integer interval.", "sci.randomInterval"],
+  ["The spread is too small to measure. Rescale the observations.", "sci.spreadLimit"],
+  ["The function underflows to zero near this starting value, so a root cannot be determined.", "sci.rootUnderflow"],
+  ["The function underflows to zero in this interval, so its sign cannot be determined.", "sci.rootUnderflow"],
 ]);
+
+// A complete explanation for a recognized message, or null when only the engine's own text exists.
+export function knownErrorMessage(error) {
+  const key = scientificMessages.get(error?.message);
+  return key ? t(key) : null;
+}
 
 const tangentAngles = new Map([["90 degrees", "90°"], ["100 gradians", "100 gon"], ["pi/2", "π/2"]]);
 const logarithms = new Map([["Natural", "ln"], ["Base-10", "log"], ["Base-2", "log2"]]);

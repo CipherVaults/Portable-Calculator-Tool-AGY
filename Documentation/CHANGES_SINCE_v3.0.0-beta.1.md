@@ -12,6 +12,12 @@ These changes are on the development branch. For the published build and its kno
 - **Saved** below the countdown clock shows the number of saved events. Tap it to open one or start another with **+ New**. The empty list and the name field explain how to save. Saving the first event no longer inserts a picker above the mobile form.
 - Opening a saved countdown now closes the temporary list, brings the selected result into view and returns keyboard focus. The desktop side panel stays open. The list shows both times for a custom start, wraps long note titles and keeps the Open button in place while scrolling. Arabic text keeps the original order of a name such as “Signal Variation 42”.
 
+## Percentage
+
+- **% of total** starts with a short reading. 500 out of 7000 shows `≈ 7.14%`. The sign ≈ marks a rounded value, and results with few digits stay exact without it. Open **More digits** for the full value, up to 34 significant digits. Copy, History, the recorded steps and the transfer to Standard or Scientific keep every digit.
+- A very long result uses a power of ten, so its sign, digits and size stay on one line of a phone. 10^20 out of 1 shows `1e+22%`, and 12345678901234 out of 300 shows `≈ 4.12e+12%`.
+- A tiny result keeps its first digits instead of reading as zero. One out of 3,000,000 shows `≈ 0.000033%`.
+
 ## Web app updates
 
 - Once the update is downloaded, **Try again** can finish opening the calculator or manual even if the connection drops while you close the other tabs. It briefly rechecks for a window that is still closing. If another tab stays open, the update waits and leaves its work alone.
@@ -20,6 +26,10 @@ These changes are on the development branch. For the published build and its kno
 
 - The Date and Percentage chapters explain how to change modes on a phone, how to choose between two similar percentage formulas and how to save and reopen countdowns. The instructions use the actual button names in all 12 languages.
 - Firefox can show the bundled PCT icon while the manual opens. This prevents a blocked request for a site icon before the reader applies your chosen finish or launcher icon.
+
+## Scientific keys
+
+- Hold **DEL** to keep deleting in the text field you are editing. It starts after 450 ms and removes one item about every 100 ms. Letting go, reaching the start of the text, opening a menu, or moving the cursor, the selection or the focus stops it. A tap still deletes once, and **SHIFT** then **DEL** is still **INS**. **Hold DEL to repeat**, at the end of the calculator's own Settings, turns this off.
 
 ## Database
 
@@ -57,3 +67,8 @@ These changes are on the development branch. For the published build and its kno
 [Display and History tests](../scripts/graph-answers.test.mjs) · [Solver regression tests](../crates/pcalc-api/tests/graph_wave_1.rs) · [Native and web comparisons](../scripts/check-wasm.mjs)
 
 [Line template tests](../scripts/graph-lines-qa.mjs) · [Row and list tests](../scripts/graph-rows-qa.mjs) · [Review index](pbs/V3_REVIEW_INDEX.md)
+
+## CSV files
+
+- CSV files saved from History, Statistics and Worksheet now start with a UTF-8 signature, so Excel shows ÷, × and text in every language correctly. The text after it is unchanged, and the app still opens files with or without the signature.
+- A spreadsheet can still change percentages or round long numbers when it opens a CSV file. Import those columns as text to keep every digit, and use the JSON backup to restore your work.

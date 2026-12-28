@@ -195,7 +195,9 @@ export function installCompositionHandling(doc = document) {
 
 /** Keydown handler body for a modal: keeps Tab / Shift+Tab inside `container`. */
 export function trapTabKey(container, ev) {
-  if (ev.key !== "Tab" || ev.ctrlKey || ev.altKey || ev.metaKey) return false;
+  // On Linux, WebKitGTK reports Shift+Tab with an "Unidentified" key. Its code is still Tab.
+  const tab = ev.key === "Tab" || (ev.key === "Unidentified" && ev.code === "Tab");
+  if (!tab || ev.ctrlKey || ev.altKey || ev.metaKey) return false;
   const items = focusableWithin(container);
   if (items.length === 0) {
     ev.preventDefault();
@@ -403,8 +405,14 @@ export function toggleInputSign(inputEl) {
   inputEl.focus();
 }
 
+// Excel reads a CSV file in the computer's own code page and garbles ÷ or any
+// non-Latin text, unless the file starts with this UTF-8 signature. It belongs to
+// the saved file alone. The CSV text itself, the clipboard and other files stay as they are.
+const CSV_SIGNATURE = "\uFEFF";
+
 export function downloadTextFile(filename, content, mimeType = "application/json;charset=utf-8") {
-  const blob = new Blob([content], { type: mimeType });
+  const parts = /^text\/csv\b/.test(mimeType) ? [CSV_SIGNATURE, content] : [content];
+  const blob = new Blob(parts, { type: mimeType });
   const url = URL.createObjectURL(blob);
   const a = el("a", {
     href: url,

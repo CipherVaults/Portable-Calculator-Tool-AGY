@@ -493,19 +493,28 @@ export function historySnapshot(entry) {
   return entry?.instrumentState;
 }
 
-// The History card is a preview. Older Statistics entries kept the full
-// result as the second working line. Only join an exact, truncated pair.
+// The History card is a preview. Distribution entries and older Statistics
+// entries keep the full result as the second working line. Only join an
+// exact, truncated pair.
 export function fullHistoryResult(entry) {
   const result = historySnapshot(entry)?.result;
   if (typeof result === "string") return result;
   const preview = entry?.result;
   const lines = entry?.ref?.traceLines;
-  if (entry?.tool === "scientific" && entry.inputs?.workbench === "stat" &&
-      ["tests", "intervals", "models"].includes(entry.inputs.statTab) &&
+  const source = entry?.inputs?.workbench;
+  if (entry?.tool === "scientific" && (source === "distribution" ||
+        (source === "stat" && ["tests", "intervals", "models"].includes(entry.inputs.statTab))) &&
       typeof preview === "string" && preview.length >= 512 && Array.from(preview).length === 512 &&
       Array.isArray(lines) && lines.length === 2 && lines[0] === entry.expression &&
       typeof lines[1] === "string" && lines[1].startsWith(preview)) return lines[1];
   return preview;
+}
+
+// Mark a shortened result so its last visible number is never read as complete.
+export function historyPreview(entry) {
+  const full = fullHistoryResult(entry);
+  const text = entry.result;
+  return typeof full === "string" && full.length > text.length && full.startsWith(text) ? text + "…" : text;
 }
 
 export function getEngineMeta() {

@@ -1,6 +1,6 @@
 import { engineCall } from "../engine.js";
 import { boundedDecimalInteger } from "../locale-number.js";
-import { scientificErrorMessage } from "./scientific-errors.js";
+import { boundedResultNote, scientificErrorMessage } from "./scientific-errors.js";
 import { localizeDigits, t } from "../i18n.js";
 
 // The repeated ° key delimits degrees, minutes and seconds (guide p. 289).
@@ -105,15 +105,19 @@ export function worksheetListItems(text) {
   return items.length <= 999 && items.every(item => worksheetDecimal.test(item)) ? items : null;
 }
 
+const holdsBound = capsule => Array.isArray(capsule?.warnings) && capsule.warnings.includes(boundedResultNote);
+
 // The LCD, companion and saved History must describe the same answer.
 // A result may have many displayed digits and still be an approximation.
 export function worksheetApproximate(capsule, graph) {
   // Solver entries already carry the relation beside the target variable.
-  return Boolean(graph) || (capsule?.solverConverged == null && capsule?.exactness === "approximate");
+  // A strict bound is no approximation of the value.
+  return Boolean(graph) || (capsule?.solverConverged == null && capsule?.exactness === "approximate" &&
+    !holdsBound(capsule));
 }
 
 export function worksheetRelation(capsule, graph) {
-  if (!graph && capsule?.solverConverged != null) return " · ";
+  if (!graph && (capsule?.solverConverged != null || holdsBound(capsule))) return " · ";
   return worksheetApproximate(capsule, graph) ? " ≈ " : " = ";
 }
 

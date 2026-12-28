@@ -6,6 +6,7 @@ import { verifyOpeningScreen } from "./instrument-start-qa.mjs";
 import { verifyInstrumentFinish } from "./instrument-finish-qa.mjs";
 import { verifyInstrumentSpeech, verifySleepingKeys } from "./instrument-speech-qa.mjs";
 import { verifyConstants } from "./constants-qa.mjs";
+import { verifyCsvDownloads } from "./csv-download-qa.mjs";
 import { verifyCatalogHistory } from "./catalog-history-qa.mjs";
 import { verifyLauncherIcons } from "./launcher-icons-qa.mjs";
 import { verifyThemeLogos } from "./theme-logos-qa.mjs";
@@ -28,12 +29,21 @@ import { verifyPlotOptions } from "./plot-options-qa.mjs";
 import { verifyFinancialRoots } from "./financial-roots-qa.mjs";
 import { verifyFunctionRecall } from "./function-recall-qa.mjs";
 import { verifyCoefficientEntry } from "./coefficient-entry-qa.mjs";
+import { verifyEngineMessages } from "./engine-messages-qa.mjs";
+import { verifyDateTimers } from "./date-timer-qa.mjs";
+import { verifyCountdownBusinessDays, verifyCountdownTimer } from "./countdown-timer-qa.mjs";
+import { verifyDateReplies } from "./date-replies-qa.mjs";
+import { verifyDateParents } from "./date-parent-qa.mjs";
+import { verifyCalendarKeys } from "./calendar-keys-qa.mjs";
 import { verifyHistoryRestore } from "./history-restore-qa.mjs";
+import { verifyDistributionHistory, verifyProbabilityNotes } from "./distribution-history-qa.mjs";
+import { verifyHistoryRepeats, verifyRepeatsInEveryTool } from "./history-repeats-qa.mjs";
 import { verifyDynamicGraph } from "./dynamic-graph-qa.mjs";
 import { verifyGraphLines } from "./graph-lines-qa.mjs";
 import { verifyGraphRows } from "./graph-rows-qa.mjs";
 import { verifyGraphCorrection } from "./graph-correction-qa.mjs";
 import { verifyLcdSettings } from "./lcd-settings-qa.mjs";
+import { verifyHoldDelete } from "./hold-delete-qa.mjs";
 import { verifyCompanionModes } from "./companion-mode-qa.mjs";
 import { verifyCompanionNavigation } from "./companion-navigation-qa.mjs";
 import { verifyComposition } from "./composition-qa.mjs";
@@ -340,6 +350,7 @@ async function checkBrowserContexts() {
   await runBrowserGroups("Settings", [
     checkSharedProfile,
     () => verifyLcdSettings(browser, server),
+    () => verifyHoldDelete(browser, server),
     () => verifyFunctionRecall(browser, server),
     () => verifySurfaces(browser, server.url),
     () => verifyStartupRecovery(browser, server),
@@ -362,6 +373,17 @@ async function checkBrowserContexts() {
     () => verifyCountdownWrites(browser, server),
     () => verifyPlotOptions(browser, server, ["en", "ar", "ja"]),
     () => verifyHistoryRestore(browser, server),
+    () => verifyDateTimers(browser, server),
+    () => verifyCountdownTimer(browser, server),
+    () => verifyCountdownBusinessDays(browser, server),
+    () => verifyDateReplies(browser, server),
+    () => verifyDateParents(browser, server),
+    () => verifyCalendarKeys(browser, server),
+    () => verifyEngineMessages(browser, server),
+    () => verifyDistributionHistory(browser, server),
+    () => verifyProbabilityNotes(browser, server),
+    () => verifyHistoryRepeats(browser, server),
+    () => verifyRepeatsInEveryTool(browser, server),
     () => verifyDynamicGraph(browser, server),
     () => verifyGraphCorrection(browser, server),
     () => verifyGraphLines(browser, server),
@@ -373,6 +395,7 @@ async function checkBrowserContexts() {
     () => verifyInstrumentSize(browser, server),
     () => verifyCatalogHistory(browser, server),
     () => verifyConstants(browser, server),
+    () => verifyCsvDownloads(browser, server),
     () => verifyProgrammerQueue(browser, server),
     () => verifyThemeLogos(browser, server.url),
   ]);

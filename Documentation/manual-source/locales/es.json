@@ -108,6 +108,7 @@
     "body": "Introduce primero el valor inicial. La tasa es `(nuevo − inicial) ÷ inicial × 100`. La flecha indica la diferencia en unidades. Cada segmento de la barra equivale a diez puntos porcentuales, hasta un máximo del 100 %. Los botones de porcentaje aplican la tasa al valor inicial y rellenan el nuevo. Si dejas vacío el valor original, estos botones usan `100`.",
     "negative": "Al pasar de `−100` a `−80`, el valor aumenta en `20`. Al dividir por el valor inicial negativo se obtiene `−20%`. La calculadora muestra el signo de la tasa y explica por qué los signos son opuestos.",
     "precision": "Al pasar de `1000000` a `1000001`, la variación es del `+0,0001%`. Con dos decimales parecería cero. Abre {digits} para ver la tasa calculada con hasta 34 cifras significativas. Si el valor inicial es positivo, la sección se abre sola cuando el redondeo ocultaría la variación.",
+    "short": "En {part}, `500` de `7000` aparece como `≈ 7,14%`. El signo ≈ indica un valor redondeado. Los valores muy largos usan una potencia de diez, como `1e+22%`. Abre {digits} para ver el valor completo. {history} y {copy} conservan todas las cifras.",
     "record": "Usa {copy} para copiar la tasa con su signo. En {history}, abre `≡` junto a un cálculo de porcentajes y elige {steps} para copiar los pasos guardados. Las entradas anteriores conservan su resultado. Elige `↺` para volver a calcular con los datos guardados.",
     "tip": "Los ejemplos siguen el orden de entrada del formulario. Con un valor inicial cero la variación porcentual es indefinida. Para el recargo divide el beneficio por el coste. Para el margen divídelo por el precio de venta.",
     "check": "Una entrada pasa de 80 a 100. La subida es 20 sobre 80, un 25 %. Intercambia los precios. La bajada es 20 sobre 100, un 20 %.",
@@ -159,6 +160,7 @@
     "test": "Abre {angle} y elige DEG. Calcula el seno de 30. Debe dar {decimal}. En RAD, el mismo número representa 30 radianes. Restablece tu unidad anterior tras la prueba.",
     "wake": "Pulsa {shift} y después {ac} para apagar la pantalla. Aparece brevemente el logotipo de PCT con los colores de la calculadora. Las teclas aún se mueven y pueden sonar, pero solo ON ejecuta una orden. Pulsa ON en cualquier momento para abrir la pantalla de inicio elegida. Cambiar de espacio de trabajo conserva tu trabajo.",
     "check": "Prueba FIX 2 con {third}. Verás dos decimales. Con SCI 2 verás dos cifras significativas. ENG usa exponentes de diez en pasos de tres. Vuelve a NORM 1 al terminar.",
+    "hold": "Mantén pulsado DEL (`⌫`) para seguir borrando. Tras una breve pausa quita un elemento cada vez, hasta que sueltes la tecla o llegues al inicio del texto. Desactiva {hold} al final de los ajustes si prefieres un solo borrado por pulsación. {shift} y después DEL sigue siendo INS.",
     "options": "Activa los números de opción para aprender los atajos. Elige si {format} cambia directamente o abre un menú. Con una gráfica activa se muestran opciones para ajustar ejes, cuadrícula y etiquetas."
   },
   "worksheet-lists": {
@@ -462,7 +464,7 @@
   },
   "minis-dock": {
     "title": "Miniventanas y bandeja",
-    "body": "En la aplicación de escritorio, {mini} abre una Mini básica o científica. En Windows puedes asignar la tecla Calculadora a una nueva Mini y usar la chincheta para mantenerla en primer plano. En la web y el teléfono se trabaja en la ventana principal. Las Minis independientes y la tecla Calculadora del sistema son funciones de escritorio. Puedes abrir hasta 50 Minis a la vez.",
+    "body": "En la aplicación de escritorio, {mini} abre una Mini básica o científica. En Windows puedes asignar la tecla Calculadora a una nueva Mini y usar la chincheta para mantenerla en primer plano. En la web y el teléfono se trabaja en la ventana principal. Las Minis independientes y la tecla Calculadora del sistema son funciones de escritorio. Puedes abrir hasta 50 Minis a la vez. Si asignaste la tecla Calculadora, desactiva esa opción en los ajustes antes de desinstalar o eliminar la aplicación. Al desactivarla, la tecla recupera su función anterior. Al desinstalar, no.",
     "tip": "La básica se abre a {basic}, o {wide} con el historial, y recuerda su tamaño y el estado del panel. La científica parte de {sciSize} si cabe, incluida una cabecera de 36 píxeles. Al abrirse ocupa como máximo el 82% de la altura del monitor. Arrastra una esquina para mantener la proporción. {dock} abre el panel principal de historial y memoria.",
     "tray": "En Windows, {keepTray} deja una Mini preparada al cerrar la última ventana. Cámbialo en {settingsApp}, en {advanced}. Antes de desconectar una unidad portátil, haz clic derecho en el icono de la bandeja y elige {quit}."
   },
@@ -478,7 +480,7 @@
   },
   "backup": {
     "title": "Copias y privacidad",
-    "body": "La aplicación de CipherVaults guarda el trabajo en el dispositivo sin telemetría. La retención afecta al historial sin proteger. Se conservan las entradas fijadas, marcadas o con notas. Exporta JSON como copia de seguridad o CSV para examinar el historial. Un documento de una versión posterior no compatible se abre en modo de solo lectura.",
+    "body": "La aplicación de CipherVaults guarda el trabajo en el dispositivo sin telemetría. La retención afecta al historial sin proteger. Se conservan las entradas fijadas, marcadas o con notas. Exporta JSON como copia de seguridad o CSV para examinar el historial. Un documento de una versión posterior no compatible se abre en modo de solo lectura. Una hoja de cálculo puede interpretar los porcentajes de otra forma o redondear números largos al abrir un archivo CSV. Importa esas columnas como texto para conservar todas las cifras. Para restaurar tu trabajo, usa la copia JSON.",
     "do": "En {settingsApp}, abre {historySection} y elige {exportJson}. El archivo incluye ajustes, cuentas atrás, historial, notas, memoria, sesión científica, listas estadísticas y figuras guardadas. Guárdalo en privado.",
     "recover": "Exporta tu trabajo antes de usar {importJson}. La importación puede sustituir ajustes y datos del proyecto. Revisa después un cálculo guardado y una nota. Si aparece un aviso de almacenamiento, conserva el original y exporta una copia de recuperación si se ofrece.",
     "size": "La calculadora científica guarda hasta `1 MiB` por sesión. Si la sesión supera ese límite, elige {recovery} antes de cerrar. El archivo conserva la hoja de cálculo, pero el mismo límite se aplica al importarla. Tras exportar, pulsa {ac} para borrar el resultado confirmado de la pantalla. Si con ello liberas suficiente espacio y desaparece el aviso, vuelve a exportar."

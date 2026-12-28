@@ -68,6 +68,9 @@
 #sciLcdViewport {
   position: relative;
   overflow: hidden;
+  /* The screen is light in every theme. Without this, the dark theme's native
+     dropdowns are painted dark under the screen's dark text. */
+  color-scheme: light;
 }
 .lcd-content {
   position: absolute;
@@ -695,11 +698,11 @@
 #sciLcdViewport .sci-fields:has(#sci-matrix-register) > details:not([open]) { align-self: center; }
 #sciLcdViewport .matrix-register > summary { cursor: pointer; }
 #sciLcdViewport .matrix-register[open] > summary { margin-block-end: .2em; }
-#sciLcdViewport .matrix-register summary:has(.matrix-status:not(:empty)) > span { margin-inline-end: .65em; }
 #sciLcdViewport .matrix-register .matrix-status {
   font-weight: 650;
   overflow-wrap: anywhere;
 }
+#sciLcdViewport .matrix-register .matrix-status:not(:empty) { margin-inline: .65em; }
 #sciLcdViewport .register-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1158,6 +1161,11 @@
 .db-companion .db-grid-scroll { max-block-size: none; }
 .db-companion .db-controls, .db-companion .db-actions { margin-block-end: .6em; }
 .db-companion .db-grid button { min-block-size: 2.25em; font-size: .91em; }
+/* Never cut a symbol (Mo must not read as Mc): trim the side space first, then scroll sideways. */
+.db-companion .db-grid { grid-template-columns: 1.45em repeat(18, minmax(min-content, 1fr)); }
+@media (max-width: 75rem) {
+  #sciRightWorkbench .db-companion .db-grid button { padding-inline: .1em; }
+}
 .db-companion .db-detail { margin-block-start: .8em; border-block-start: 1px solid currentColor; padding-block-start: .7em; }
 .db-companion input, .db-companion select, .db-companion button, .db-companion summary {
   background: var(--hw-lcd-bg);
@@ -1383,6 +1391,14 @@
 .stat-data th:first-child { inline-size: 2.1em; }
 .stat-data button { inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stat-data th small { display: block; overflow-wrap: anywhere; }
+/* Share the panel evenly, but never cut a list's own heading: scroll sideways instead. */
+.stat-companion .stat-data { table-layout: auto; }
+.stat-companion .stat-data th:not(:first-child, [scope="row"]) { inline-size: 19%; }
+#sciRightWorkbench .stat-companion .stat-data th button { padding-inline: .4em; overflow: visible; }
+#sciRightWorkbench .stat-companion .stat-data td button { inline-size: 0; min-inline-size: 100%; }
+/* Leave room for a list button's focus ring, which the scrolling frame would
+   clip. Result tables have no buttons and stay inside their panel. */
+.stat-companion .stat-table-scroll:has(> .stat-data) { margin: -3px; padding: 3px; max-inline-size: calc(100% + 6px); }
 .stat-table-scroll { min-inline-size:0; max-inline-size:100%; overflow-x:auto; overscroll-behavior-inline:contain; }
 .stat-numeric :is(td,th) { text-align:end; padding:.28em .45em; overflow-wrap:normal; }
 .stat-lcd .stat-numeric :is(td,th) { padding-inline:.28em; }
@@ -1479,6 +1495,7 @@
 .geo-app { display: grid; align-content: start; min-inline-size: 0; gap: .35em; }
 .geo-companion { padding: .8em; color: var(--text-primary); gap: .65em; }
 .geo-header, .geo-panel-heading, .geo-reading { display: flex; align-items: baseline; justify-content: space-between; gap: .65em; }
+.geo-header { flex-wrap: wrap; }
 .geo-header :is(h2,strong) { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 .geo-header span, .geo-selection { font-size: .85em; }
 .geo-toolbar, .geo-options { display: flex; gap: .3em; flex-wrap: wrap; }

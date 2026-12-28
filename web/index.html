@@ -1283,6 +1283,10 @@
               <div class="result pct-hero-result" id="percentResult" role="status" aria-live="polite">
                 <div class="result-primary"><span class="result-prefix" aria-hidden="true">=</span><span class="result-value">—</span></div>
               </div>
+              <details id="percentPrecision" class="pct-precision" hidden>
+                <summary data-i18n="percent.change.digits">More digits</summary>
+                <bdi id="percentPreciseValue" class="pct-number" dir="ltr"></bdi>
+              </details>
             </div>
             <div class="pct-input-stage">
               <div class="pct-dual-inputs">
@@ -1631,6 +1635,9 @@
               <span class="history-scope-badge" id="historyScopeBadge">Date</span>
               <span class="history-count" id="historyCount">(0 · 0/2000 std · 0/2000 prot)</span>
               <span class="history-mode-badge is-auto" id="historyAutoBadge" data-i18n="history.modeAutoBadge">auto-save</span>
+            </div>
+            <!-- Hidden from sight until the keyboard gets here. Mouse and touch use the buttons above. -->
+            <div class="history-filters sr-only show-on-focus">
               <select class="history-filter" id="historyModeFilter" aria-label="Filter history by mode" data-i18n-aria-label="access.modeFilter">
                 <option value="current" data-i18n="history.scopeThisTool">This tool</option>
                 <option value="all" data-i18n="label.allTools">all tools</option>
@@ -1656,12 +1663,12 @@
                 <button class="dock-mini-link" id="exportJsonBtn" type="button" title="Export JSON bundle" data-i18n-title="access.exportJson">JSON</button>
                 <button class="dock-mini-link" id="exportCsvBtn" type="button" title="Export CSV" data-i18n-title="action.exportCsv">CSV</button>
                 <button class="dock-mini-link" id="importJsonBtn" type="button" data-i18n="action.importJson">Import JSON</button>
-                <input class="sr-only" id="importFileInput" type="file" accept=".json,application/json" aria-label="Import JSON bundle file" data-i18n-aria-label="access.importJson">
+                <input class="sr-only" id="importFileInput" type="file" tabindex="-1" accept=".json,application/json" aria-label="Import JSON bundle file" data-i18n-aria-label="access.importJson">
               </div>
             </div>
             <button class="dock-trash-btn" id="clearHistoryBtn" type="button" title="Clear history" data-i18n-title="action.clearHistory" aria-label="Clear history" data-i18n-aria-label="action.clearHistory"><span class="btn-icon-slot" id="clearHistoryTrashIcon" aria-hidden="true"></span></button>
-            <div class="confirm-group hidden" id="clearHistoryConfirm">
-              <span class="confirm-label" data-i18n="label.clearHistoryConfirm">clear matching history?</span>
+            <div class="confirm-group hidden" id="clearHistoryConfirm" role="group" aria-labelledby="clearHistoryQuestion">
+              <span class="confirm-label" id="clearHistoryQuestion" data-i18n="label.clearHistoryConfirm">clear matching history?</span>
               <button class="calc-btn" id="confirmClearHistoryBtn" type="button" data-i18n="action.yesClear">yes, clear</button>
               <button class="reset-btn" id="cancelClearHistoryBtn" type="button" data-i18n="action.cancel">cancel</button>
             </div>
@@ -1888,7 +1895,7 @@
               <span data-i18n="modal.settings.appkeyToggle">Open Mini Pop-Out with the keyboard Calculator key</span>
               <input class="settings-checkbox" type="checkbox" id="appKey18Checkbox">
             </label>
-            <p class="settings-hint" id="appKey18Status" data-i18n="modal.settings.appkeyHint">Backs up your prior Windows calculator binding and restores it when disabled or uninstalled.</p>
+            <p class="settings-hint" id="appKey18Status" data-i18n="modal.settings.appkeyHint">Backs up the key’s earlier Windows action and restores it when you turn this off. Turn it off before you uninstall or delete the app. Uninstalling does not restore it.</p>
           </div></template>
           <div class="about-box">
             <div class="about-box-title" data-i18n="modal.settings.layout">LAYOUT</div>

@@ -36,6 +36,29 @@ export async function records() {
   } finally { db.close(); }
 }
 
+// Countdown saves a finished date by itself a moment later. That row is right, but it must not
+// arrive between two snapshots. Return the first one that holds it, once it is the only new row
+// and the counts agree.
+export async function countdownSaved(page, before, label, target, ms = 8000) {
+  const known = new Set(before.rows.map(row => row.id));
+  const until = Date.now() + ms;
+  while (true) {
+    const now = await page.evaluate(records);
+    const added = now.rows.filter(row => !known.has(row.id));
+    if (added.length) {
+      assert.deepEqual(added.map(row => [row.tool, row.calculator, row.savedBy, row.inputs.label, row.inputs.targetDate]),
+        [["date", "countdown", "auto", label, target]], "one automatic countdown row");
+      assert.deepEqual(now.rows.filter(row => known.has(row.id)), before.rows, "earlier rows");
+      assert.deepEqual(now.notes, before.notes, "earlier notes");
+      assert.deepEqual(now.counts, { ...before.counts, total: before.counts.total + 1 }, "History counts");
+      assert.equal(now.counts.total, now.rows.length, "total count");
+      return now;
+    }
+    assert.ok(Date.now() < until, "the automatic countdown row was not saved");
+    await page.waitForTimeout(25);
+  }
+}
+
 export async function verifyNoteAttachments(browser, server) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 880 } });
   const errors = [];
@@ -109,7 +132,7 @@ export async function verifyNoteAttachments(browser, server) {
     await a.waitForFunction(() => !document.getElementById("cdNoteBtn").disabled);
     await a.locator("#cdNoteBtn").click();
     await fill(a, "Prepare unit conversions");
-    const initial = await a.evaluate(records);
+    const initial = await countdownSaved(a, changed, "Class", "2032-04-18");
     for (const target of ["countdowns", "notes"]) {
       await reject(target);
       await save(a, false);

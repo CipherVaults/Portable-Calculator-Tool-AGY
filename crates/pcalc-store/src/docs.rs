@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::fs::{
     acquire_exclusive_lock, ensure_private_dir, move_aside, path_is_missing,
-    read_regular_file_limited, write_atomic_private, ReadError,
+    read_regular_file_limited, remove_leftover_temps, write_atomic_private, ReadError,
 };
 
 /// Cross-process lock file inside the store directory.
@@ -247,6 +247,7 @@ impl DocStore {
         }
     }
 
+    /// Replaces a document. The caller holds `docs.lock`.
     fn write_raw(&self, rel_key: &str, data: &[u8]) -> Result<(), StoreError> {
         match &self.backend {
             Backend::Memory(map) => {
@@ -256,6 +257,7 @@ impl DocStore {
             }
             Backend::Dir(dir) => {
                 let path = dir.join(rel_key);
+                remove_leftover_temps(&path);
                 write_atomic_private(&path, data).map_err(|_| StoreError::WriteFailed)
             }
         }
@@ -611,6 +613,49 @@ impl DocStore {
         )
     }
 
+    /// Compare-and-save of `history` that also requires the stored `settings` document to be
+    /// exactly `settings`, the canonical text that [`DocStore::load`] returned for it. The
+    /// settings check, the history compare and the write happen under the same process and
+    /// cross-process locks, so a settings save from another window or process lands either
+    /// before the check (nothing is written: [`StoreError::Conflict`]) or after the write.
+    /// The automatic History clean-up reads its period from settings and saves through this,
+    /// so that it never deletes rows under a period that has just been changed elsewhere.
+    /// Settings that are missing, unreadable, too large, newer or damaged never match. Settings
+    /// is only read here: it is never written, backed up or marked read-only.
+    pub fn save_history_if_settings(
+        &self,
+        expected: Option<&str>,
+        history_json: &str,
+        settings: &str,
+    ) -> Result<String, StoreError> {
+        let _w = self.writes.lock().map_err(|_| StoreError::WriteFailed)?;
+        let _dir_lock = self.acquire_dir_lock()?;
+        if !self.stored_canonical_is(Doc::Settings, settings) {
+            return Err(StoreError::Conflict);
+        }
+        #[cfg(test)]
+        tests::between_checks();
+        self.save_locked(
+            Doc::History,
+            &Self::doc_file_name(Doc::History),
+            "",
+            Doc::History.name(),
+            history_json,
+            Some(expected),
+        )
+    }
+
+    /// True only if `doc` is stored and its canonical form is exactly `expected`. It only reads:
+    /// no backup and no read-only mark. The caller holds the locks.
+    fn stored_canonical_is(&self, doc: Doc, expected: &str) -> bool {
+        match self.read_raw(&Self::doc_file_name(doc), read_cap(doc)) {
+            Raw::Bytes(bytes) => {
+                matches!(check(doc, &bytes), Checked::Ok(canonical) if canonical == expected)
+            }
+            Raw::Missing | Raw::TooLarge | Raw::Unreadable => false,
+        }
+    }
+
     fn save_locked(
         &self,
         doc: Doc,
@@ -754,6 +799,65 @@ impl DocStore {
         let _dir_lock = self.acquire_dir_lock()?;
         let rel = Self::note_rel_key(id);
         self.save_locked(Doc::Notes, &rel, NOTES_DIR, id, json, None)
+    }
+
+    /// The canonical text of a note that a caller has read, for comparing it with the stored one.
+    fn expected_note(expected: &str) -> Result<String, StoreError> {
+        match check(Doc::Notes, expected.as_bytes()) {
+            Checked::Ok(canonical) => Ok(canonical),
+            Checked::TooLarge => Err(StoreError::TooLarge),
+            Checked::Newer(_) | Checked::Corrupt { .. } => Err(StoreError::Invalid),
+        }
+    }
+
+    /// Saves a note only if the stored one still equals `expected` as a whole, or, for `None`,
+    /// only if none is stored. The compare and the write happen under the same process and
+    /// cross-process locks, so a note that another window or process saved in the meantime is
+    /// never replaced ([`StoreError::Conflict`]). Newer, damaged, too large and unreadable notes
+    /// are refused as in [`DocStore::save_if`].
+    pub fn save_note_if(
+        &self,
+        id: &str,
+        expected: Option<&str>,
+        json: &str,
+    ) -> Result<String, StoreError> {
+        if !is_valid_id(id) {
+            return Err(StoreError::InvalidId);
+        }
+        let expected = expected.map(Self::expected_note).transpose()?;
+        let _w = self.writes.lock().map_err(|_| StoreError::WriteFailed)?;
+        let _dir_lock = self.acquire_dir_lock()?;
+        let rel = Self::note_rel_key(id);
+        self.save_locked(
+            Doc::Notes,
+            &rel,
+            NOTES_DIR,
+            id,
+            json,
+            Some(expected.as_deref()),
+        )
+    }
+
+    /// Deletes a note only if the stored one still equals `expected` as a whole, checked and
+    /// deleted under the same locks. A missing note is a [`StoreError::Conflict`] too. Unlike
+    /// [`DocStore::delete_note`], it leaves every note it cannot compare in place.
+    pub fn delete_note_if(&self, id: &str, expected: &str) -> Result<(), StoreError> {
+        if !is_valid_id(id) {
+            return Err(StoreError::InvalidId);
+        }
+        let expected = Self::expected_note(expected)?;
+        let _w = self.writes.lock().map_err(|_| StoreError::WriteFailed)?;
+        let _dir_lock = self.acquire_dir_lock()?;
+        let rel = Self::note_rel_key(id);
+        let raw = self.read_raw(&rel, read_cap(Doc::Notes));
+        let current = self.inspect_raw(Doc::Notes, &rel, NOTES_DIR, id, raw);
+        if current.read_only {
+            return Err(StoreError::ReadOnly);
+        }
+        if current.doc.as_deref() != Some(expected.as_str()) {
+            return Err(StoreError::Conflict);
+        }
+        self.remove_raw(&rel)
     }
 
     /// Deletes a note file `notes/<id>.json` under lock (refusing `Newer` notes).
@@ -1162,6 +1266,42 @@ mod tests {
     }
 
     #[test]
+    fn leftovers_of_a_killed_save_neither_block_nor_pile_up() {
+        let dir = TestDir::new("leftover-temp");
+        let pid = std::process::id();
+        let json = r#"{"schemaVersion":1,"entries":[]}"#;
+        // Every name this process could pick next is taken, as after a crash
+        // in a sandbox that hands out the same process id again.
+        let next = crate::fs::TEMP_COUNTER.load(Ordering::Relaxed);
+        for seq in next..next + 60 {
+            let taken = dir.path().join(format!("history.json.{pid}.{seq}.tmp"));
+            std::fs::write(taken, b"half a file").unwrap();
+        }
+        let other = [
+            "history.json.note.1.tmp",
+            "state.json.1.1.tmp",
+            "history.20200101-000000.bak",
+        ];
+        for name in other {
+            std::fs::write(dir.path().join(name), b"keep").unwrap();
+        }
+        crate::fs::write_atomic_private(&dir.path().join("history.json"), json.as_bytes()).unwrap();
+        let store = DocStore::in_dir(dir.path());
+        store
+            .save(Doc::History, r#"{"schemaVersion":1,"entries":[] }"#)
+            .unwrap();
+        let mut names: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        let mut expected = vec!["docs.lock", "history.json"];
+        expected.extend(other);
+        expected.sort_unstable();
+        assert_eq!(names, expected);
+    }
+
+    #[test]
     fn memory_store_supports_smoke_test_without_disk() {
         let store = DocStore::memory();
         let empty = store.load(Doc::History).unwrap();
@@ -1172,5 +1312,349 @@ mod tests {
         let loaded = store.load(Doc::History).unwrap();
         assert_eq!(loaded.status, Status::Ok);
         assert_eq!(loaded.doc.as_deref(), Some(saved.as_str()));
+    }
+
+    type BetweenChecks = Option<Box<dyn FnMut()>>;
+    thread_local! {
+        static BETWEEN_CHECKS: std::cell::RefCell<BetweenChecks> = const { std::cell::RefCell::new(None) };
+    }
+
+    /// Runs inside `save_history_if_settings`, after the settings check and before the history
+    /// compare-and-save, on the calling thread.
+    pub(super) fn between_checks() {
+        BETWEEN_CHECKS.with(|hook| {
+            if let Some(run) = hook.borrow_mut().as_mut() {
+                run();
+            }
+        });
+    }
+
+    const SETTINGS_30: &str = r#"{"schemaVersion":2,"contrast":"high","historyRetentionDays":30}"#;
+    const SETTINGS_FOREVER: &str = r#"{"schemaVersion":2,"contrast":"high"}"#;
+    const HISTORY_A: &str = r#"{"schemaVersion":1,"entries":[]}"#;
+    const HISTORY_B: &str = r#"{"schemaVersion":1,"entries":[{"id":"b","tool":"percent","calculator":"change","expression":"1 -> 2","result":"100%","timestampMs":5}]}"#;
+    const HISTORY_C: &str = r#"{"schemaVersion":1,"entries":[{"id":"c","tool":"percent","calculator":"change","expression":"2 -> 3","result":"50%","timestampMs":6}]}"#;
+
+    /// Settings and history as a window reads them: (settings, history) canonical texts.
+    fn seeded(store: &DocStore, settings: &str) -> (String, String) {
+        store.save(Doc::Settings, settings).unwrap();
+        store.save(Doc::History, HISTORY_A).unwrap();
+        (
+            store.load(Doc::Settings).unwrap().doc.unwrap(),
+            store.load(Doc::History).unwrap().doc.unwrap(),
+        )
+    }
+
+    #[test]
+    fn history_save_goes_ahead_only_while_settings_are_unchanged() {
+        let dir = TestDir::new("guard-settings");
+        let store = DocStore::in_dir(dir.path());
+        let (settings, history) = seeded(&store, SETTINGS_30);
+
+        let saved = store
+            .save_history_if_settings(Some(&history), HISTORY_B, &settings)
+            .unwrap();
+        assert_eq!(
+            store.load(Doc::History).unwrap().doc.as_deref(),
+            Some(saved.as_str())
+        );
+
+        // Another window chooses Forever. The period read before no longer holds.
+        store.save(Doc::Settings, SETTINGS_FOREVER).unwrap();
+        assert_eq!(
+            store.save_history_if_settings(Some(&saved), HISTORY_C, &settings),
+            Err(StoreError::Conflict)
+        );
+        assert_eq!(
+            store.load(Doc::History).unwrap().doc.as_deref(),
+            Some(saved.as_str())
+        );
+
+        // Read again, it goes ahead; settings themselves were never written by these calls.
+        let fresh = store.load(Doc::Settings).unwrap().doc.unwrap();
+        assert!(store
+            .save_history_if_settings(Some(&saved), HISTORY_C, &fresh)
+            .is_ok());
+        assert_eq!(store.load(Doc::Settings).unwrap().doc, Some(fresh));
+    }
+
+    #[test]
+    fn history_save_still_compares_the_history() {
+        let dir = TestDir::new("guard-history");
+        let store = DocStore::in_dir(dir.path());
+        let (settings, history) = seeded(&store, SETTINGS_30);
+        let other = store.save(Doc::History, HISTORY_B).unwrap();
+        assert_eq!(
+            store.save_history_if_settings(Some(&history), HISTORY_C, &settings),
+            Err(StoreError::Conflict)
+        );
+        assert_eq!(store.load(Doc::History).unwrap().doc, Some(other));
+    }
+
+    #[test]
+    fn history_save_never_matches_missing_newer_or_damaged_settings_and_leaves_them_alone() {
+        let dir = TestDir::new("guard-unusual");
+        let store = DocStore::in_dir(dir.path());
+        let (settings, history) = seeded(&store, SETTINGS_30);
+        let target = dir.path().join("settings.json");
+        let cases: [Option<&[u8]>; 4] = [
+            None,
+            Some(br#"{"schemaVersion":99,"futureFeature":true}"#),
+            Some(b"{bad"),
+            Some(b""),
+        ];
+        for bytes in cases {
+            match bytes {
+                None => std::fs::remove_file(&target).unwrap(),
+                Some(bytes) => std::fs::write(&target, bytes).unwrap(),
+            }
+            assert_eq!(
+                store.save_history_if_settings(Some(&history), HISTORY_B, &settings),
+                Err(StoreError::Conflict)
+            );
+            match bytes {
+                None => assert!(path_is_missing(&target)),
+                Some(bytes) => assert_eq!(std::fs::read(&target).unwrap(), bytes),
+            }
+            assert!(list_bak_files(dir.path(), "settings").is_empty());
+            assert_eq!(
+                store.load(Doc::History).unwrap().doc.as_deref(),
+                Some(history.as_str())
+            );
+        }
+        // An empty expected text matches nothing either.
+        std::fs::write(&target, SETTINGS_30).unwrap();
+        assert_eq!(
+            store.save_history_if_settings(Some(&history), HISTORY_B, ""),
+            Err(StoreError::Conflict)
+        );
+    }
+
+    #[test]
+    fn history_save_refuses_newer_history_untouched() {
+        let dir = TestDir::new("guard-newer-history");
+        let store = DocStore::in_dir(dir.path());
+        let (settings, history) = seeded(&store, SETTINGS_30);
+        let target = dir.path().join("history.json");
+        let future = br#"{"schemaVersion":99,"entries":[]}"#;
+        std::fs::write(&target, future).unwrap();
+        assert_eq!(
+            store.save_history_if_settings(Some(&history), HISTORY_B, &settings),
+            Err(StoreError::ReadOnly)
+        );
+        assert_eq!(std::fs::read(&target).unwrap(), future);
+        assert!(list_bak_files(dir.path(), "history").is_empty());
+    }
+
+    #[test]
+    fn history_save_accepts_older_settings_in_the_form_load_returns() {
+        let dir = TestDir::new("guard-older-settings");
+        let store = DocStore::in_dir(dir.path());
+        std::fs::write(
+            dir.path().join("settings.json"),
+            r#"{"schemaVersion":1,"theme":"daylight","historyRetentionDays":90}"#,
+        )
+        .unwrap();
+        store.save(Doc::History, HISTORY_A).unwrap();
+        let settings = store.load(Doc::Settings).unwrap();
+        assert_eq!(settings.status, Status::Ok);
+        let history = store.load(Doc::History).unwrap().doc.unwrap();
+        assert!(store
+            .save_history_if_settings(Some(&history), HISTORY_B, settings.doc.as_deref().unwrap())
+            .is_ok());
+    }
+
+    #[test]
+    fn history_save_holds_the_store_lock_from_the_settings_check_to_the_write() {
+        let dir = TestDir::new("guard-lock");
+        let store = DocStore::in_dir(dir.path());
+        let (settings, history) = seeded(&store, SETTINGS_30);
+        let lock_path = dir.path().join(LOCK_FILE);
+        let held = std::rc::Rc::new(std::cell::Cell::new(None));
+        let seen = held.clone();
+        BETWEEN_CHECKS.with(|hook| {
+            *hook.borrow_mut() = Some(Box::new(move || {
+                let other = File::options()
+                    .read(true)
+                    .write(true)
+                    .open(&lock_path)
+                    .unwrap();
+                seen.set(Some(other.try_lock().is_err()));
+            }));
+        });
+        let saved = store.save_history_if_settings(Some(&history), HISTORY_B, &settings);
+        BETWEEN_CHECKS.with(|hook| *hook.borrow_mut() = None);
+        assert!(saved.is_ok());
+        assert_eq!(
+            held.get(),
+            Some(true),
+            "docs.lock was free between the two checks"
+        );
+    }
+
+    #[test]
+    fn history_save_sees_a_settings_save_made_while_it_waited_for_the_lock() {
+        for change_settings in [true, false] {
+            let dir = TestDir::new("guard-wait");
+            let (settings, history) = seeded(&DocStore::in_dir(dir.path()), SETTINGS_30);
+            // Another process holds docs.lock, as during its own save.
+            let held = acquire_exclusive_lock(&dir.path().join(LOCK_FILE)).unwrap();
+            let path = dir.path().to_path_buf();
+            let waiting = std::thread::spawn(move || {
+                DocStore::in_dir(path).save_history_if_settings(
+                    Some(&history),
+                    HISTORY_B,
+                    &settings,
+                )
+            });
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            if change_settings {
+                // That process now saves a new period, still under its lock.
+                let canonical = match check(Doc::Settings, SETTINGS_FOREVER.as_bytes()) {
+                    Checked::Ok(canonical) => canonical,
+                    _ => panic!("test settings must be valid"),
+                };
+                write_atomic_private(&dir.path().join("settings.json"), canonical.as_bytes())
+                    .unwrap();
+            }
+            drop(held);
+            let outcome = waiting.join().unwrap();
+            if change_settings {
+                assert_eq!(outcome, Err(StoreError::Conflict));
+                let stored = DocStore::in_dir(dir.path()).load(Doc::History).unwrap();
+                assert_eq!(
+                    stored.doc.as_deref().map(|doc| doc.contains("\"b\"")),
+                    Some(false)
+                );
+            } else {
+                assert!(outcome.is_ok());
+            }
+        }
+    }
+
+    fn note(headline: &str, body: &str, at: u64) -> String {
+        format!(
+            r#"{{"schemaVersion":1,"id":"n1","headline":"{headline}","body":"{body}","updatedAtMs":{at}}}"#
+        )
+    }
+
+    fn stored_note(store: &DocStore) -> Option<String> {
+        store.load_note("n1").unwrap().doc
+    }
+
+    #[test]
+    fn note_compare_looks_at_the_whole_note() {
+        let dir = TestDir::new("note-if");
+        for store in [DocStore::memory(), DocStore::in_dir(dir.path())] {
+            let old = store.save_note("n1", &note("h", "old", 5)).unwrap();
+            // The same headline or date says nothing about the body, and the other way round.
+            for other in [
+                note("h", "new", 5),
+                note("x", "old", 5),
+                note("h", "old", 6),
+                note("x", "new", 6),
+            ] {
+                assert_eq!(
+                    store.delete_note_if("n1", &other),
+                    Err(StoreError::Conflict)
+                );
+                assert_eq!(
+                    store.save_note_if("n1", Some(&other), &note("mine", "mine", 7)),
+                    Err(StoreError::Conflict)
+                );
+            }
+            assert_eq!(
+                store.save_note_if("n1", None, &note("mine", "mine", 7)),
+                Err(StoreError::Conflict)
+            );
+            assert_eq!(stored_note(&store).as_deref(), Some(old.as_str()));
+
+            // Another order of the fields and other spacing is the same note.
+            let spaced = r#"{ "updatedAtMs": 5, "body": "old", "headline": "h", "id": "n1", "schemaVersion": 1 }"#;
+            let new = store
+                .save_note_if("n1", Some(spaced), &note("h", "new", 5))
+                .unwrap();
+            assert_eq!(stored_note(&store).as_deref(), Some(new.as_str()));
+            assert_eq!(store.delete_note_if("n1", &old), Err(StoreError::Conflict));
+            assert_eq!(store.delete_note_if("n1", &new), Ok(()));
+            assert_eq!(stored_note(&store), None);
+
+            // Nothing stored: a delete or a compared save has nothing to match, a first save does.
+            assert_eq!(store.delete_note_if("n1", &new), Err(StoreError::Conflict));
+            assert_eq!(
+                store.save_note_if("n1", Some(&new), &old),
+                Err(StoreError::Conflict)
+            );
+            assert!(store.save_note_if("n1", None, &old).is_ok());
+            assert_eq!(stored_note(&store).as_deref(), Some(old.as_str()));
+
+            assert_eq!(
+                store.delete_note_if("../n1", &old),
+                Err(StoreError::InvalidId)
+            );
+            assert_eq!(
+                store.save_note_if("../n1", None, &old),
+                Err(StoreError::InvalidId)
+            );
+            assert_eq!(store.delete_note_if("n1", "{}"), Err(StoreError::Invalid));
+            assert_eq!(stored_note(&store).as_deref(), Some(old.as_str()));
+        }
+    }
+
+    #[test]
+    fn note_compare_never_touches_newer_or_damaged_notes() {
+        let dir = TestDir::new("note-if-ro");
+        let store = DocStore::in_dir(dir.path());
+        store.save_note("n1", &note("h", "old", 5)).unwrap();
+        let path = dir.path().join(NOTES_DIR).join("n1.json");
+        for raw in [
+            r#"{"schemaVersion":999,"id":"n1","headline":"h","body":"old","updatedAtMs":5}"#,
+            "not json",
+        ] {
+            std::fs::write(&path, raw).unwrap();
+            assert_eq!(
+                store.delete_note_if("n1", &note("h", "old", 5)),
+                Err(StoreError::ReadOnly)
+            );
+            for expected in [None, Some(note("h", "old", 5))] {
+                assert_eq!(
+                    store.save_note_if("n1", expected.as_deref(), &note("mine", "mine", 7)),
+                    Err(StoreError::ReadOnly)
+                );
+            }
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), raw);
+        }
+    }
+
+    #[test]
+    fn note_compare_sees_what_another_process_saved_while_it_waited() {
+        for delete in [true, false] {
+            let dir = TestDir::new("note-if-wait");
+            let old = note("h", "old", 5);
+            DocStore::in_dir(dir.path()).save_note("n1", &old).unwrap();
+            // Another process holds docs.lock, as during its own save.
+            let held = acquire_exclusive_lock(&dir.path().join(LOCK_FILE)).unwrap();
+            let (path, expected) = (dir.path().to_path_buf(), old.clone());
+            let waiting = std::thread::spawn(move || {
+                let store = DocStore::in_dir(path);
+                if delete {
+                    store.delete_note_if("n1", &expected)
+                } else {
+                    store
+                        .save_note_if("n1", Some(&expected), &note("mine", "mine", 7))
+                        .map(|_| ())
+                }
+            });
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            write_atomic_private(
+                &dir.path().join(NOTES_DIR).join("n1.json"),
+                note("h", "new", 5).as_bytes(),
+            )
+            .unwrap();
+            drop(held);
+            assert_eq!(waiting.join().unwrap(), Err(StoreError::Conflict));
+            let stored = stored_note(&DocStore::in_dir(dir.path())).unwrap();
+            assert!(stored.contains(r#""body":"new""#), "{stored}");
+        }
     }
 }

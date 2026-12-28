@@ -2,6 +2,7 @@
  * Zero DOM dependencies so both browser runtime and Node safety-eval can verify identically.
  */
 
+import { fullHistoryResult } from "./engine.js";
 import { isCatalogHistory } from "./tools/catalog-history.js";
 
 export const CURRENT_SCHEMA_VERSION = 1;
@@ -27,6 +28,15 @@ export const RETENTION_OPTIONS = Object.freeze([
   { value: "365", days: 365, labelKey: "modal.settings.retention1y" },
   { value: "forever", days: null, labelKey: "modal.settings.retentionForever" },
 ]);
+
+/**
+ * Returns a retention period that Settings offers (30, 90 or 365 days), or null ("Forever")
+ * for any other value, so a stored or imported value that Settings shows as "Forever"
+ * never prunes history.
+ */
+export function normalizeRetentionDays(value) {
+  return RETENTION_OPTIONS.some((option) => option.days !== null && option.days === value) ? value : null;
+}
 
 const textEncoder = new TextEncoder();
 
@@ -141,23 +151,52 @@ export function enforceHistoryCaps(
 }
 
 /**
+ * An import must not push saved entries out of a full history. Of the imported
+ * ones that need a new place, keep the newest that fit. The rest is still in
+ * the backup file. Returns { entries, leftOut }.
+ */
+export function fitImportedHistory(saved, incoming, maxUnprotected = MAX_HISTORY_UNPROTECTED) {
+  const counts = (row) => Number(Boolean(row) && !isProtectedEntry(row));
+  const stored = new Map(saved.map((row) => [row.id, row]));
+  const imported = [...new Map(incoming.map((row) => [row.id, row])).values()];
+  const places = (row) => counts(row) - counts(stored.get(row.id));
+  let room = maxUnprotected - saved.reduce((n, row) => n + counts(row), 0)
+    + imported.filter((row) => places(row) < 0).length;
+  const dropped = new Set(
+    imported.filter((row) => places(row) > 0)
+      .sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0))
+      .filter(() => --room < 0),
+  );
+  return { entries: imported.filter((row) => !dropped.has(row)), leftOut: dropped.size };
+}
+
+/**
  * Prunes UNPROTECTED entries older than retentionDays (protected entries are never auto-pruned).
  */
 export function pruneHistoryByRetention(entries, retentionDays, nowMs = Date.now()) {
   if (!Number.isInteger(retentionDays) || retentionDays <= 0) {
     return { kept: [...entries], prunedIds: [] };
   }
-  const cutoff = nowMs - retentionDays * 86_400_000;
   const kept = [];
   const prunedIds = [];
   for (const entry of entries) {
-    if (isProtectedEntry(entry) || (entry.timestampMs || 0) >= cutoff) {
+    if (!isExpiredHistoryEntry(entry, retentionDays, nowMs)) {
       kept.push(entry);
     } else {
       prunedIds.push(entry.id);
     }
   }
   return { kept, prunedIds };
+}
+
+/**
+ * True when retention removes this entry at `nowMs`: it is unprotected and older than
+ * `retentionDays`. The selection above and the check made again when the deletion is
+ * written both use it, so they agree about an entry exactly at the cutoff.
+ */
+export function isExpiredHistoryEntry(entry, retentionDays, nowMs) {
+  const cutoff = nowMs - retentionDays * 86_400_000;
+  return !(isProtectedEntry(entry) || (entry.timestampMs || 0) >= cutoff);
 }
 
 // A complete signed decimal literal ("-2", "+0.5", "-1.5e-3") cannot carry a formula,
@@ -215,7 +254,7 @@ export function buildHistoryCsv(entries, notesById, snapshotField) {
         e.tool || "",
         e.calculator || "",
         e.expression || "",
-        e[snapshotField]?.result || e.result || "",
+        e[snapshotField]?.result || fullHistoryResult(e) || "",
         e.pinned ? "true" : "false",
         e.mark || "",
         e.savedBy || "manual",
@@ -437,6 +476,30 @@ export function preflightExportBundle(bundle, maxBytes = MAX_BUNDLE_IMPORT_BYTES
   };
 }
 
+// Some browsers need about 15 ms for every answer that is waited for, so asking
+// about one item at a time took half a minute for a full history. Ask about a
+// few items together. The caller still reads the answers one by one, in order,
+// so the limits, the first bad item and its number stay the same.
+function checkAhead(items, usable, ask, most = 32, characters = 4_000_000) {
+  let from = 0;
+  let answers = [];
+  return async (i) => {
+    if (i >= from + answers.length) {
+      const group = [items[i]];
+      let size = JSON.stringify(items[i]).length;
+      for (const item of items.slice(i + 1, i + most)) {
+        if (!usable(item) || (size += JSON.stringify(item).length) > characters) break;
+        group.push(item);
+      }
+      from = i;
+      answers = await Promise.all(group.map(ask));
+    }
+    // One item can stop the engine for its whole group. Ask again about this one alone.
+    const answer = answers[i - from];
+    return answer.ok === "true" || answers.length === 1 ? answer : ask(items[i]);
+  };
+}
+
 /**
  * Atomic pre-validation of an imported JSON bundle BEFORE touching live stores.
  * Accepts v1 (legacy) and v2 (complete project) bundles.
@@ -512,6 +575,11 @@ export async function validateImportBundle(rawText, engineValidator = null) {
     } else {
       out.settings = parts.settings;
     }
+    // Keep only a retention period that Settings offers. Any other value becomes null
+    // ("Forever"), so the Settings dialog and the next startup treat history the same way.
+    if (isPlainObj(out.settings) && Object.hasOwn(out.settings, "historyRetentionDays")) {
+      out.settings = { ...out.settings, historyRetentionDays: normalizeRetentionDays(out.settings.historyRetentionDays) };
+    }
   }
 
   if (parts.countdowns !== null && parts.countdowns !== undefined) {
@@ -541,13 +609,15 @@ export async function validateImportBundle(rawText, engineValidator = null) {
     if (sv.status !== "ok" || !Array.isArray(parts.history.entries)) {
       return { ok: false, code: "invalid_history", message: "History part is invalid." };
     }
+    const answers = engineValidator && checkAhead(parts.history.entries, (entry) => isPlainObj(entry) && Boolean(entry.id),
+      (entry) => engineValidator("history.validate_entry", entry));
     for (let i = 0; i < parts.history.entries.length; i++) {
       const entry = parts.history.entries[i];
       if (!entry || typeof entry !== "object" || !entry.id) {
         return { ok: false, code: "invalid_history_entry", message: "History entry #" + i + " is invalid." };
       }
       if (engineValidator) {
-        const check = await engineValidator("history.validate_entry", entry);
+        const check = await answers(i);
         if (check.ok !== "true") {
           return {
             ok: false,
@@ -566,6 +636,9 @@ export async function validateImportBundle(rawText, engineValidator = null) {
     if (!Array.isArray(parts.notes)) {
       return { ok: false, code: "invalid_notes", message: "Notes part must be an array." };
     }
+    const answers = engineValidator && checkAhead(parts.notes,
+      (note) => inspectRawSchemaVersion(note).status === "ok" && checkNoteLimits(note.headline, note.body).ok,
+      (note) => engineValidator("notes.validate", note));
     for (let i = 0; i < parts.notes.length; i++) {
       const note = parts.notes[i];
       const sv = inspectRawSchemaVersion(note);
@@ -580,7 +653,7 @@ export async function validateImportBundle(rawText, engineValidator = null) {
         return { ok: false, code: lim.code, message: "Note #" + i + ": " + lim.message };
       }
       if (engineValidator) {
-        const check = await engineValidator("notes.validate", note);
+        const check = await answers(i);
         if (check.ok !== "true") {
           return {
             ok: false,

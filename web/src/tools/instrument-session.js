@@ -526,16 +526,12 @@ export function openInstrumentSession(surface, { storageOverride = null } = {}) 
     snapshotRawEnvelope() {
       return raw;
     },
-    restoreRawEnvelope(prevRaw) {
-      if (!storage) return false;
+    // After an undone import, continue from the envelope that is stored again.
+    // Any other value belongs to another window and still counts as a conflict.
+    envelopeRestored(prevRaw) {
       try {
-        if (prevRaw === null || prevRaw === undefined) storage.removeItem(key);
-        else storage.setItem(key, prevRaw);
-        raw = prevRaw ?? null;
-        return true;
-      } catch {
-        return false;
-      }
+        if (storage?.getItem(key) === prevRaw) raw = prevRaw;
+      } catch { /* The next save reports it. */ }
     },
     attach(read, element) {
       // A save can already be queued when composition starts. Freeze the

@@ -478,7 +478,8 @@ const PAGE_HELPERS = `(() => {
       const db = await openDb();
       try {
         const local = {};
-        for (const k of Object.keys(localStorage).sort()) local[k] = localStorage.getItem(k);
+        // The mark of the latest import is bookkeeping, not saved work.
+        for (const k of Object.keys(localStorage).sort()) if (k !== "pcalc:v1:importDone") local[k] = localStorage.getItem(k);
         return {
           history: (await all(db, "history_entries")).sort(byId),
           notes: (await all(db, "notes")).sort(byId),

@@ -6,7 +6,7 @@ import { boundedDecimalInteger, parseLocalizedFiniteNumber, parseLocalizedNumber
 import { extendedProbability, probabilityText } from "./distribution-data.js";
 import { drawGuide, drawSignature, normalOrderTag, savedWorksheetSource } from "./worksheet.js";
 import { interactionKey, statPlot } from "./stat-plot.js";
-import { statMessages, statNote } from "./scientific-errors.js";
+import { probabilityNotes, statMessages, statNote } from "./scientific-errors.js";
 
 const statModels = {
   linearAxB: "ax + b",
@@ -504,9 +504,10 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       for (const col of columns) {
         const column = entry(col),
           saved = column.values[i - 1];
+        const shown = saved === undefined ? "" : formatLocaleScalarInput(saved);
         const b = listButton(
           "cell",
-          saved === undefined ? "·" : formatLocaleScalarInput(saved),
+          shown || "·",
           () => {
             change(() => selected(col, i));
             (companion ? pane : lcd)?.querySelector(`[data-stat-cell="${s.list},${s.row}"]`)?.focus();
@@ -514,7 +515,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
           {
             dir: "ltr",
             "aria-current": i === row && col === id,
-            "aria-label": t("bundle.list") + " " + statNo(col) + ", " + statCaption("row") + " " + statNo(i),
+            "aria-label": t("bundle.list") + " " + statNo(col) + ", " + statCaption("row") + " " + statNo(i) + (shown && ": " + shown),
           },
         );
         b.dataset.statCell = col + "," + i;
@@ -589,7 +590,7 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
           edit: (v) => selected(Number(v), 1),
         }),
       ]),
-      table,
+      companion ? el("div", { className: "stat-table-scroll" }, [table]) : table,
       el("div", { className: "stat-fields" }, [
         selectedRow,
         field("value", statCaption("value"), selection.value, {
@@ -961,7 +962,8 @@ export function createStatLab({ listBook, changed, changeTab, saveFunction, publ
       refresh();
       if (lcd?.querySelector(".stat-result")) lcd.scrollTop = 0;
       if ((next.inference || next.model) && recordStatResult) {
-        const outcome = next.inference || next.model;
+        const answer = next.inference || next.model;
+        const outcome = { ...answer, warnings: [...probabilityNotes([answer]), ...(answer.warnings ?? [])] };
         const kind = tab === "intervals" ? s.interval : s.test;
         const numbers = Object.entries({estimate:"θ̂", statistic:statSymbol(kind), p:"p", df:"df", df2:"df₂",
           lower:"L", upper:"U", se:"SE", r:"r", rSquared:"R²", mse:"MSE"}).filter(([key])=>outcome[key] != null)

@@ -108,6 +108,7 @@
     "body": "Önce başlangıç değerini girin. Yüzde değişim `(yeni − başlangıç) ÷ başlangıç × 100` ile hesaplanır. Ok, farkı birim cinsinden gösterir. Çubuğun her bölümü on yüzde puanıdır ve çubuk %100’de dolar. Yüzde düğmeleri başlangıç değerine seçilen oranı uygular ve yeni değeri doldurur. İlk değer boşsa bu düğmeler `100` değerini kullanır.",
     "negative": "`−100` değerinden `−80` değerine geçildiğinde tutar `20` artar. Negatif başlangıç değerine bölünce sonuç `−20%` olur. Hesap makinesi oranın işaretini gösterir ve işaretlerin neden ters olduğunu açıklar.",
     "precision": "`1000000` değerinden `1000001` değerine geçişte değişim `+0,0001%` olur. İki ondalık basamağa yuvarlanınca sıfır görünür. Hesaplanan oranı 34 anlamlı basamağa kadar görmek için {digits} bölümünü açın. Başlangıç değeri pozitifse ve yuvarlama değişimi gizleyecekse bu bölüm kendiliğinden açılır.",
+    "short": "{part} bölümünde `7000` içinde `500`, `≈ 7,14%` olarak görünür. ≈ işareti yuvarlanmış bir değeri gösterir. Çok uzun değerler `1e+22%` gibi onun kuvvetiyle gösterilir. Tam değeri görmek için {digits} bölümünü açın. {history} ve {copy} tüm basamakları korur.",
     "record": "Oranı işaretiyle kopyalamak için {copy} düğmesini kullanın. {history} bölümünde bir yüzde hesabının yanındaki `≡` simgesini açın ve kayıtlı adımları kopyalamak için {steps} seçeneğini kullanın. Eski kayıtların sonuçları korunur. Kayıtlı verilerle yeniden hesaplamak için `↺` simgesini seçin.",
     "tip": "Örneklerde girdiler formdaki sıradadır. İlk değer sıfırsa yüzdesel değişim tanımsızdır. Maliyet üzerine kâr oranı için kârı maliyete, kâr marjı için aynı kârı satış fiyatına bölün.",
     "check": "Bilet fiyatı 80’den 100’e çıktı. Artış 80’de 20, yani %25’tir. Fiyatları yer değiştirin. Düşüş 100’de 20, yani %20’dir.",
@@ -159,6 +160,7 @@
     "test": "{angle} bölümünü açıp DEG seçin. 30 sayısının sinüsünü hesaplayın. Sonuç {decimal} olmalı. RAD modunda aynı sayı 30 radyanı gösterir. Denemeden sonra eski biriminize dönün.",
     "wake": "Ekranı kapatmak için önce {shift}, sonra {ac} tuşuna basın. PCT logosu kısa süreliğine hesap makinesinin renkleriyle görünür. Tuşlar hareket etmeye ve ses çıkarmaya devam edebilir ancak yalnızca ON komut çalıştırır. Seçtiğiniz başlangıç ekranını istediğiniz zaman ON ile açabilirsiniz. Çalışma alanlarını değiştirdiğinizde çalışmanız korunur.",
     "check": "{third} için FIX 2 iki ondalık basamak, SCI 2 iki anlamlı basamak gösterir. ENG, on kuvvetlerini üçer adımla gruplar. Normal gösterim için NORM 1 seçilir.",
+    "hold": "Silmeyi sürdürmek için DEL (`⌫`) tuşunu basılı tutun. Kısa bir duraklamadan sonra, tuşu bırakana veya metnin başına ulaşana kadar öğeler tek tek silinir. Her basışta yalnızca bir silme istiyorsanız ayarların sonundaki {hold} seçeneğini kapatın. {shift} ve ardından DEL yine INS işlevini görür.",
     "options": "Seçenek numaraları kısayolları gösterir. {format} doğrudan geçiş yapabilir veya menü açabilir. Etkin grafiğin seçenekleri eksenleri, ızgarayı ve etiketleri düzenler."
   },
   "worksheet-lists": {
@@ -462,7 +464,7 @@
   },
   "minis-dock": {
     "title": "Mini pencereler ve bildirim alanı",
-    "body": "Masaüstü uygulamasında {mini} ile temel veya bilimsel bir Mini açılır. Windows’ta sistem hesap makinesi tuşunu yeni bir Mini açmaya atayabilir, pencereyi önde tutmak için sabitleyebilirsiniz. Tarayıcıda ve telefonda ana çalışma alanını kullanın. Bağımsız Mini pencereleri ve sistem tuşu masaüstü uygulamasına özgüdür. Aynı anda en fazla 50 Mini açılabilir.",
+    "body": "Masaüstü uygulamasında {mini} ile temel veya bilimsel bir Mini açılır. Windows’ta sistem hesap makinesi tuşunu yeni bir Mini açmaya atayabilir, pencereyi önde tutmak için sabitleyebilirsiniz. Tarayıcıda ve telefonda ana çalışma alanını kullanın. Bağımsız Mini pencereleri ve sistem tuşu masaüstü uygulamasına özgüdür. Aynı anda en fazla 50 Mini açılabilir. Hesap makinesi tuşunu atadıysanız uygulamayı kaldırmadan veya silmeden önce bu seçeneği ayarlardan kapatın. Kapattığınızda tuş önceki işlevine döner. Yalnızca uygulamayı kaldırmak bunu sağlamaz.",
     "tip": "Masaüstünde temel Mini {basic}, geçmiş açıkken {wide} boyutunda başlar. Boyutu ve panel durumu saklanır. Bilimsel Mini yeterli yer varsa 36 piksellik başlık dahil {sciSize} boyutunda açılır. İlk yükseklik ekranın %82’sini aşmaz. Oranları koruyarak boyutlandırmak için köşeden sürükleyin. Ana geçmiş ve bellek panelini {dock} ile açın.",
     "tray": "Windows’ta {keepTray} son pencere kapandığında bir Mini’yi hazır tutar. Bunu {settingsApp} içinde {advanced} altında değiştirin. Taşınabilir sürücüyü çıkarmadan önce tepsi simgesine sağ tıklayıp {quit} seçin."
   },
@@ -478,7 +480,7 @@
   },
   "backup": {
     "title": "Yedekleme ve gizlilik",
-    "body": "CipherVaults uygulaması çalışmanızı telemetri göndermeden cihazda saklar. Saklama süresi korumasız geçmişe uygulanır. Sabitlenen, işaretlenen veya not eklenen kayıtlar korunur. Yedek için JSON, geçmişi incelemek için CSV olarak dışa aktarın. Desteklenmeyen yeni sürümlü belgeler salt okunur açılır.",
+    "body": "CipherVaults uygulaması çalışmanızı telemetri göndermeden cihazda saklar. Saklama süresi korumasız geçmişe uygulanır. Sabitlenen, işaretlenen veya not eklenen kayıtlar korunur. Yedek için JSON, geçmişi incelemek için CSV olarak dışa aktarın. Desteklenmeyen yeni sürümlü belgeler salt okunur açılır. Bir hesap tablosu, CSV dosyasını açarken yüzdeleri farklı yorumlayabilir veya uzun sayıları yuvarlayabilir. Tüm basamakları korumak için bu sütunları metin olarak içe aktarın. Çalışmanızı geri yüklemek için JSON yedeğini kullanın.",
     "do": "{settingsApp} içinde {historySection} açıp {exportJson} seçin. Dosya ayarlar, geri sayımlar, geçmiş, notlar, bellek, bilimsel oturum, istatistik listeleri ve kayıtlı şekilleri içerir. Özel bir yerde saklayın.",
     "recover": "{importJson} kullanmadan önce çalışmanızı dışa aktarın. İçe aktarma ayarları ve proje verilerini değiştirebilir. Ardından kayıtlı bir hesabı ve notu denetleyin. Depolama uyarısı görürseniz asıl dosyayı saklayın ve sunulursa kurtarma kopyasını dışa aktarın.",
     "size": "Bilimsel hesap makinesi oturum başına en çok `1 MiB` kaydeder. Oturum bu sınırı aşarsa kapatmadan önce {recovery} seçeneğini kullanın. Dosya çalışma sayfasını saklar, ancak içe aktarırken aynı sınır geçerlidir. Dışa aktardıktan sonra onaylanmış sonucu {ac} ile ekrandan silmek yeterli yer açabilir. Uyarı kaybolursa tekrar dışa aktarın."

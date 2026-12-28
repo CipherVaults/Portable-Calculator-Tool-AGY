@@ -18,9 +18,12 @@ import {
   byteLengthUtf8,
   checkNoteLimits,
   enforceHistoryCaps,
+  fitImportedHistory,
   inspectRawSchemaVersion,
   isProtectedEntry,
   setOwnEntry,
+  isExpiredHistoryEntry,
+  normalizeRetentionDays,
 } from "./storage-core.js";
 
 const DB_NAME = "portable-calculator-tool-v1";
@@ -35,7 +38,17 @@ const LS_PREFIX = "pcalc:v1:";
 const LS_MEMORY_BANK_KEY = "pcalc:v1:memoryBank";
 const GEO_FIGURE_PREFIX = "pcalc:geometry:figure:";
 const MAX_BACKUPS_PER_STEM = 3;
+const IMPORT_UNDO_KEY = "import-undo";
+const IMPORT_DONE_KEY = "pcalc:v1:importDone";
+// Small mark in the docs store while an import is not finished: { id, places }. It is
+// written and removed together with the undo record, and tells every window how many
+// unprotected History rows would go again if that import is undone.
+const IMPORT_OPEN_KEY = "import_open";
+const IDB_USED_KEY = "pcalc:v1:indexedDb";
 let lastHistoryError = null;
+// What the start of this window found out about an unfinished import. See recoverInterruptedImport.
+let importState = null;
+const importIsOpen = () => importState === "pending" || importState === "unknown";
 
 export function getLastHistoryError() {
   return lastHistoryError;
@@ -174,6 +187,11 @@ function openIdb() {
         db.close();
         cachedDbPromise = null;
       };
+      // The browser can close the connection itself, for example after a disk error.
+      db.onclose = () => { cachedDbPromise = null; };
+      try {
+        if (window.localStorage.getItem(IDB_USED_KEY) === null) window.localStorage.setItem(IDB_USED_KEY, "1");
+      } catch { /* Only a hint for openDocs. */ }
       resolve(db);
     };
     req.onerror = () => {
@@ -182,6 +200,22 @@ function openIdb() {
     };
   });
   return cachedDbPromise;
+}
+
+// localStorage stands in only for a browser that has never opened IndexedDB.
+// Once the documents live there, a failed open means they cannot be read right
+// now. It throws, so nobody mistakes that for an empty store.
+async function openDocs() {
+  try {
+    return await openIdb();
+  } catch (err) {
+    let used = false;
+    try {
+      used = window.localStorage.getItem(IDB_USED_KEY) !== null;
+    } catch { /* Neither storage works. */ }
+    if (used) throw err;
+    return null;
+  }
 }
 
 function openIdbTx(db, stores, mode) {
@@ -199,6 +233,15 @@ function idbReq(request) {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
+  });
+}
+
+// One answer for many rows. A row-by-row read waits for as many answers as rows.
+function idbGetMany(store, ids) {
+  if (ids.length <= 32) return Promise.all(ids.map((id) => idbReq(store.get(id))));
+  return idbReq(store.getAll()).then((rows) => {
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return ids.map((id) => byId.get(id));
   });
 }
 
@@ -236,82 +279,81 @@ export async function readLegacyMiniDocs(preserve = false) {
   }
 }
 
+// Reads prefer IndexedDB, so a copy written to localStorage after a failed
+// IndexedDB write would never be seen again, though reported as saved.
 async function idbDocsGet(name) {
-  try {
-    const db = await openIdb();
-    const tx = db.transaction(DOCS_STORE, "readonly");
-    const res = await idbReq(tx.objectStore(DOCS_STORE).get(name));
-    return res ?? null;
-  } catch {
+  const db = await openDocs();
+  if (!db) {
     try {
       return window.localStorage.getItem(LS_PREFIX + name);
     } catch {
       return null;
     }
   }
+  const tx = db.transaction(DOCS_STORE, "readonly");
+  return (await idbReq(tx.objectStore(DOCS_STORE).get(name))) ?? null;
 }
 
-async function idbDocsSet(name, json) {
+async function idbDocsWrite(change, fallback) {
   try {
-    const db = await openIdb();
+    const db = await openDocs();
+    if (!db) {
+      fallback(window.localStorage);
+      return true;
+    }
     const tx = db.transaction(DOCS_STORE, "readwrite");
-    tx.objectStore(DOCS_STORE).put(json, name);
+    change(tx.objectStore(DOCS_STORE));
     await idbTxDone(tx);
     return true;
   } catch {
-    try {
-      window.localStorage.setItem(LS_PREFIX + name, json);
-      return true;
-    } catch {
-      return false;
-    }
+    return false;
   }
 }
 
-async function idbDocsDelete(name) {
-  try {
-    const db = await openIdb();
-    const tx = db.transaction(DOCS_STORE, "readwrite");
-    tx.objectStore(DOCS_STORE).delete(name);
-    await idbTxDone(tx);
-  } catch {
-    try {
-      window.localStorage.removeItem(LS_PREFIX + name);
-    } catch {
-      // ignore
-    }
+function idbDocsSet(name, json) {
+  return idbDocsWrite((docs) => docs.put(json, name), (local) => local.setItem(LS_PREFIX + name, json));
+}
+
+function idbDocsDelete(name) {
+  return idbDocsWrite((docs) => docs.delete(name), (local) => local.removeItem(LS_PREFIX + name));
+}
+
+// Adds a safety copy inside the caller's transaction, so the copy and whatever
+// it protects against either both happen or neither does.
+async function putWebBackup(store, stem, payload) {
+  const raw = typeof payload === "string" ? payload : JSON.stringify(payload);
+  const now = Date.now();
+  const all = await idbReq(store.getAll());
+  const sameStem = all
+    .filter((b) => b && b.stem === stem)
+    .sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
+  // Deduplicate identical corrupt payload
+  const dup = sameStem.find((b) => b.raw === raw);
+  if (dup) return dup.key;
+  // Two different copies in the same millisecond must not replace each other.
+  let key = stem + "." + now + ".bak";
+  for (let n = 1; all.some((b) => b.key === key); n++) key = stem + "." + now + "-" + n + ".bak";
+  store.put({ key, stem, createdAtMs: now, raw });
+  // Prune strictly older backups, never pruning the newly created one (FI-05)
+  let toRemove = sameStem.length + 1 - MAX_BACKUPS_PER_STEM;
+  for (const old of sameStem) {
+    if (toRemove <= 0) break;
+    store.delete(old.key);
+    toRemove -= 1;
   }
+  return key;
 }
 
 async function writeWebBackup(stem, rawPayload) {
+  let tx;
   try {
     const db = await openIdb();
-    const payloadStr = typeof rawPayload === "string" ? rawPayload : JSON.stringify(rawPayload);
-    const now = Date.now();
-    const key = stem + "." + now + ".bak";
-    const tx = db.transaction(BACKUPS_STORE, "readwrite");
-    const store = tx.objectStore(BACKUPS_STORE);
-    const existingAll = await idbReq(store.getAll());
-    const sameStem = existingAll
-      .filter((b) => b && b.stem === stem)
-      .sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
-    // Deduplicate identical corrupt payload
-    const dup = sameStem.find((b) => b.raw === payloadStr);
-    if (dup) {
-      return dup.key;
-    }
-    store.put({ key, stem, createdAtMs: now, raw: payloadStr });
-    // Prune strictly older backups, never pruning the newly created one (FI-05)
-    let toRemove = sameStem.length + 1 - MAX_BACKUPS_PER_STEM;
-    for (const old of sameStem) {
-      if (toRemove <= 0) break;
-      if (old.key === key) continue;
-      store.delete(old.key);
-      toRemove -= 1;
-    }
-    await idbTxDone(tx);
+    tx = db.transaction(BACKUPS_STORE, "readwrite");
+    const done = idbTxDone(tx);
+    const [key] = await Promise.all([putWebBackup(tx.objectStore(BACKUPS_STORE), stem, rawPayload), done]);
     return key;
   } catch {
+    abortNoteEdit(tx);
     return null;
   }
 }
@@ -321,10 +363,20 @@ export async function listCorruptBackups() {
     const db = await openIdb();
     const tx = db.transaction(BACKUPS_STORE, "readonly");
     const records = await idbReq(tx.objectStore(BACKUPS_STORE).getAll());
-    return records.filter(record => record.key !== "preserved-mini:docs");
+    return records.filter(record => record.key !== "preserved-mini:docs" && record.key !== IMPORT_UNDO_KEY);
   } catch {
     return [];
   }
+}
+
+// A stopped or busy engine sends these answers, not the validator. They say
+// nothing about the stored data, so it must not be treated as damaged.
+const NO_VERDICT = new Set(["engine_not_ready", "worker_error", "worker_crashed", "worker_restarted",
+  "timeout", "queue_full", "cancelled"]);
+async function checkStored(op, doc) {
+  const result = await engineCall(op, doc);
+  if (NO_VERDICT.has(result.error?.code)) throw new Error("The engine did not check the stored data.");
+  return result;
 }
 
 export async function loadDoc(name, fallback) {
@@ -356,7 +408,14 @@ export async function loadDoc(name, fallback) {
     return structuredClone(fallback);
   }
 
-  const raw = await idbDocsGet(name);
+  let raw;
+  try {
+    raw = await idbDocsGet(name);
+  } catch {
+    // A failed read is not an empty store. Never let defaults replace it.
+    setStoreStatus(name, { status: "unreadable", readOnly: true });
+    return structuredClone(fallback);
+  }
   if (raw === null || raw === undefined) {
     setStoreStatus(name, { status: "empty", readOnly: false, schemaVersion: CURRENT_SCHEMA_VERSION });
     return structuredClone(fallback);
@@ -374,8 +433,13 @@ export async function loadDoc(name, fallback) {
     return structuredClone(fallback);
   }
   if (name === "settings" && check.status === "ok") {
-    const valid = await engineCall("settings.validate", check.parsed);
-    if (valid.ok !== "true") check.status = "corrupt";
+    try {
+      const valid = await checkStored("settings.validate", check.parsed);
+      if (valid.ok !== "true") check.status = "corrupt";
+    } catch {
+      setStoreStatus(name, { status: "unreadable", readOnly: true });
+      return structuredClone(fallback);
+    }
   }
   if (check.status === "corrupt") {
     const backupKey = await writeWebBackup(name, raw);
@@ -410,18 +474,24 @@ async function compareSettings(expected, next, invoke, db) {
   }
   const tx = db.transaction(DOCS_STORE, "readwrite");
   const docs = tx.objectStore(DOCS_STORE);
-  const done = idbTxDone(tx);
-  const current = await idbReq(docs.get("settings"));
-  const matches = JSON.stringify(current ?? null) === JSON.stringify(expected);
-  if (matches) docs.put(json, "settings");
-  await done;
-  return matches ? "ok" : "conflict";
+  const write = async () => {
+    const current = await idbReq(docs.get("settings"));
+    const matches = JSON.stringify(current ?? null) === JSON.stringify(expected);
+    if (matches) docs.put(json, "settings");
+    return matches ? "ok" : "conflict";
+  };
+  // Wait for both together. A refused write also ends the transaction, and
+  // that second failure needs a listener too.
+  const [result] = await Promise.all([write(), idbTxDone(tx)]);
+  return result;
 }
 
 async function commitSettings(fields, { migrate = false, replace = false } = {}) {
-  if (getStoreStatus("settings").readOnly) return null;
+  // One failed read may have passed. The commit below reads and checks again.
+  const status = getStoreStatus("settings");
+  if (status.readOnly && status.status !== "unreadable") return null;
   const invoke = getStorageTauriInvoke();
-  const db = invoke ? null : await openIdb().catch(() => null);
+  const db = invoke ? null : await openDocs();
   async function commit() {
     for (let attempt = 0; attempt < 8; attempt++) {
       let expected;
@@ -540,6 +610,59 @@ export async function saveDoc(name, doc, { replace = false } = {}) {
 }
 
 export async function clearCorruptDoc(name) {
+  try {
+    return await clearCorrupt(name);
+  } catch {
+    return { ok: false, error: "clear_failed" };
+  }
+}
+
+// Returns null when another window changed the rows meanwhile, to try again.
+async function clearWebHistory(backup) {
+  const db = await openIdb();
+  const before = await idbReq(db.transaction(HISTORY_STORE, "readonly").objectStore(HISTORY_STORE).getAll());
+  const checked = await canonicalHistoryRows(before);
+  if (checked.future) return { ok: false, error: "read_only" };
+  // Every step below shares one transaction. If the safety copy cannot be
+  // stored, for example because storage is full, nothing is cleared.
+  const tx = db.transaction([HISTORY_STORE, DOCS_STORE, BACKUPS_STORE], "readwrite");
+  const rows = tx.objectStore(HISTORY_STORE);
+  const docs = tx.objectStore(DOCS_STORE);
+  const backups = tx.objectStore(BACKUPS_STORE);
+  const clear = async () => {
+    const [metaRaw, legacy, live] = await Promise.all([
+      idbReq(docs.get(HISTORY_META_KEY)), idbReq(docs.get("history")), idbReq(rows.getAll()),
+    ]);
+    const newer = (raw) => raw != null && inspectRawSchemaVersion(raw).status === "newer";
+    if (newer(metaRaw) || newer(legacy)) return { ok: false, error: "read_only" };
+    if (JSON.stringify(live) !== JSON.stringify(before)) return null;
+    let copy = backup;
+    if (legacy != null) {
+      copy = await putWebBackup(backups, "history", legacy);
+      docs.delete("history");
+    }
+    // FI-13: valid rows stay when only another record was damaged, or when
+    // another window has repaired them.
+    if (checked.corrupt) {
+      copy = await putWebBackup(backups, "history", live);
+      rows.clear();
+      docs.put({ total: 0, protected: 0 }, HISTORY_COUNTS_KEY);
+    }
+    docs.put(JSON.stringify({ schemaVersion: CURRENT_SCHEMA_VERSION }), HISTORY_META_KEY);
+    return { ok: true, backup: copy };
+  };
+  try {
+    const [result] = await Promise.all([clear(), idbTxDone(tx)]);
+    // The caller loads the store again, which finds the rows that were kept.
+    if (result?.ok) setStoreStatus("history", { status: "empty", readOnly: false, schemaVersion: CURRENT_SCHEMA_VERSION });
+    return result;
+  } catch {
+    abortNoteEdit(tx);
+    return { ok: false, error: "clear_failed" };
+  }
+}
+
+async function clearCorrupt(name) {
   const st = getStoreStatus(name);
   if (st.status === "newer") {
     return { ok: false, error: "read_only" };
@@ -560,36 +683,11 @@ export async function clearCorruptDoc(name) {
 
   // Web recovery: confirm backup exists before clearing corrupt store
   if (name === "history") {
-    const metaRaw = await idbDocsGet(HISTORY_META_KEY);
-    if (metaRaw !== null) {
-      const mv = inspectRawSchemaVersion(metaRaw);
-      if (mv.status === "newer") return { ok: false, error: "read_only" };
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const result = await clearWebHistory(st.backup);
+      if (result) return result;
     }
-    const legacyRaw = await idbDocsGet("history");
-    if (legacyRaw !== null) {
-      const lv = inspectRawSchemaVersion(legacyRaw);
-      if (lv.status === "newer") return { ok: false, error: "read_only" };
-      const bak = await writeWebBackup("history", legacyRaw);
-      if (!bak) return { ok: false, error: "backup_failed" };
-      await idbDocsDelete("history");
-    }
-    try {
-      const db = await openIdb();
-      const txRead = db.transaction(HISTORY_STORE, "readonly");
-      const allRows = await idbReq(txRead.objectStore(HISTORY_STORE).getAll());
-      if (allRows.length > 0) {
-        await writeWebBackup("history", JSON.stringify(allRows));
-      }
-      const txClear = db.transaction([HISTORY_STORE, DOCS_STORE], "readwrite");
-      txClear.objectStore(HISTORY_STORE).clear();
-      txClear.objectStore(DOCS_STORE).put({ total: 0, protected: 0 }, HISTORY_COUNTS_KEY);
-      txClear.objectStore(DOCS_STORE).put(JSON.stringify({ schemaVersion: CURRENT_SCHEMA_VERSION }), HISTORY_META_KEY);
-      await idbTxDone(txClear);
-    } catch {
-      return { ok: false, error: "clear_failed" };
-    }
-    setStoreStatus("history", { status: "empty", readOnly: false, schemaVersion: CURRENT_SCHEMA_VERSION });
-    return { ok: true, backup: st.backup };
+    return { ok: false, error: "clear_failed" };
   }
 
   const raw = await idbDocsGet(name);
@@ -597,7 +695,7 @@ export async function clearCorruptDoc(name) {
     const check = inspectRawSchemaVersion(raw, name);
     if (check.status === "newer") return { ok: false, error: "read_only" };
     if (check.status === "ok" && name === "settings") {
-      const valid = await engineCall("settings.validate", check.parsed);
+      const valid = await checkStored("settings.validate", check.parsed);
       if (valid.ok === "true") {
         setStoreStatus(name, { status: "ok", readOnly: false, schemaVersion: check.schemaVersion });
         return { ok: true, recovered: true };
@@ -605,7 +703,7 @@ export async function clearCorruptDoc(name) {
     }
     const bak = await writeWebBackup(name, raw);
     if (!bak) return { ok: false, error: "backup_failed" };
-    await idbDocsDelete(name);
+    if (!await idbDocsDelete(name)) return { ok: false, error: "clear_failed" };
   }
   setStoreStatus(name, { status: "empty", readOnly: false, schemaVersion: CURRENT_SCHEMA_VERSION });
   return { ok: true, backup: st.backup };
@@ -637,16 +735,15 @@ async function canonicalHistoryRows(rows) {
       continue;
     }
     const {schemaVersion, ...wire} = row;
-    const valid = await engineCall("history.validate_entry", wire);
+    const valid = await checkStored("history.validate_entry", wire);
     if (valid.ok !== "true") {
       // Document validation checks newer snapshot versions before shape or size
       // validation. A future profile must never be backed up or cleared.
-      const checked = await engineCall("history.validate_doc", {schemaVersion: 1, entries: [wire]});
+      const checked = await checkStored("history.validate_doc", {schemaVersion: 1, entries: [wire]});
       if (checked.error?.code === "newer_schema") {
         const futureVersion = Math.max(2, ...Object.values(wire).map((v) => Number(v?.version) || 0));
         return { future: futureVersion };
       }
-      if (checked.error?.code === "engine_not_ready") throw new Error("History engine unavailable");
       corrupt = true;
       continue;
     }
@@ -700,7 +797,7 @@ function isStructurallyValidHistoryRecord(rec) {
 
 // Mini and Main can save at the same time. Apply each row-level change to the
 // latest canonical document and let the native lock compare the exact snapshot.
-async function mutateDesktopHistory(invoke, edit) {
+async function mutateDesktopHistory(invoke, edit, uncapped = false) {
   lastHistoryError = null;
   async function compareAndSave() {
     for (let attempt = 0; attempt <= 50; attempt++) {
@@ -712,8 +809,10 @@ async function mutateDesktopHistory(invoke, edit) {
       const expected = snapshot.doc ?? null;
       const current = expected === null ? [] : JSON.parse(expected).entries;
       const prevProtected = current.reduce((n, row) => n + Number(isProtectedEntry(row)), 0);
-      const nextRaw = edit(current);
-      const capped = enforceHistoryCaps(nextRaw);
+      const nextRaw = await edit(current);
+      let capped = uncapped ? { kept: nextRaw } : enforceHistoryCaps(nextRaw);
+      // Read after the snapshot above, so a row of an unfinished import never comes without its mark.
+      if (capped.evictedIds?.length) capped = await capBesideImport(nextRaw, capped);
       if (capped.protectedCapExceeded && capped.protectedCount > prevProtected) {
         lastHistoryError = "protected_cap_reached";
         return false;
@@ -739,6 +838,15 @@ async function mutateDesktopHistory(invoke, edit) {
 }
 
 export async function loadHistoryEntries() {
+  try {
+    return await readHistoryEntries();
+  } catch {
+    setStoreStatus("history", { status: "unreadable", readOnly: true });
+    return { entries: [], status: getStoreStatus("history") };
+  }
+}
+
+async function readHistoryEntries() {
   const invoke = getStorageTauriInvoke();
   if (invoke) {
     const doc = await loadDoc("history", DEFAULT_HISTORY);
@@ -895,24 +1003,92 @@ export async function loadHistoryEntries() {
 // IndexedDB serializes overlapping readwrite transactions across the entire origin.
 // Maintain the two cap counts with the rows, then evict oldest-first ONLY for unprotected
 // entries (UX-07: NEVER silently evict pinned/marked/noted protected entries).
-async function mutateWebHistory(entries, deletedIds, evictedIds = [], patchExisting = false, note = null) {
+// deleteIf(row, { meta, settings }), when given, decides inside this transaction whether a
+// stored row named in deletedIds still goes; rows it refuses stay, with their counts.
+// removeNotes, when given (a Map), also deletes the note of each row this write deletes, in the
+// same transaction, and records each removed note there by row id. A note in a newer format or
+// damaged stops the whole write (lastHistoryError "note_read_only").
+// restore, when given ({ notes: Map, restored: [] }), is Undo of a delete: an entry in `entries`
+// that is stored again (an import) stays as it is, with its note; a missing row comes back, and
+// points to a note stored meanwhile under its id instead of writing its own copy over it; the
+// copy in restore.notes is written only where no note is stored. Ids put back go in
+// restore.restored. All in the same transaction.
+// importedNotes, when given, are notes saved just before for these entries. One that is gone by
+// now, deleted in another window with the old row, is stored again with its new row.
+async function mutateWebHistory(entries, deletedIds, evictedIds = [], patchExisting = false, note = null, uncapped = false, deleteIf = null, removeNotes = null, restore = null, importedNotes = null) {
   lastHistoryError = null;
   let tx;
   try {
     const db = await openIdb();
     // The body, its parent and both history counts must commit together.
-    tx = note ? db.transaction([HISTORY_STORE, DOCS_STORE, NOTES_STORE], "readwrite")
+    tx = (note || removeNotes || restore || importedNotes?.length) ? db.transaction([HISTORY_STORE, DOCS_STORE, NOTES_STORE], "readwrite")
       : openIdbTx(db, [HISTORY_STORE, DOCS_STORE], "readwrite");
     const store = tx.objectStore(HISTORY_STORE);
     const docs = tx.objectStore(DOCS_STORE);
     const changes = new Map(entries.map((entry) => [entry.id, entry]));
     for (const id of deletedIds) changes.set(id, null);
-    const [counts, oldRows, failure, meta] = await Promise.all([
+    const [counts, oldRows, failure, meta, storedSettings] = await Promise.all([
       idbReq(docs.get(HISTORY_COUNTS_KEY)),
-      Promise.all(Array.from(changes.keys(), (id) => idbReq(store.get(id)))),
+      idbGetMany(store, [...changes.keys()]),
       note && checkNoteSnapshot(tx, note),
-      note && idbReq(docs.get(HISTORY_META_KEY)),
+      (note || deleteIf) && idbReq(docs.get(HISTORY_META_KEY)),
+      deleteIf && idbReq(docs.get("settings")),
     ]);
+    if (deleteIf) {
+      for (const row of oldRows) if (row && !deleteIf(row, { meta, settings: storedSettings })) changes.delete(row.id);
+    }
+    if (removeNotes) {
+      const notesStore = tx.objectStore(NOTES_STORE);
+      const gone = oldRows.filter((row) => row && changes.get(row.id) === null).map((row) => row.id);
+      const records = await Promise.all(gone.map((id) => idbReq(notesStore.get(id))));
+      for (let i = 0; i < gone.length; i++) {
+        if (records[i] == null) continue;
+        const checked = inspectRawSchemaVersion(records[i]);
+        if (checked.status !== "ok") {
+          lastHistoryError = "note_read_only";
+          try {
+            tx.abort();
+          } catch {
+            // ignore abort error
+          }
+          return false;
+        }
+        removeNotes.set(gone[i], checked.parsed);
+        notesStore.delete(gone[i]);
+      }
+    }
+    if (restore) {
+      const notesStore = tx.objectStore(NOTES_STORE);
+      const ids = entries.map((entry) => entry.id);
+      const [rowsNow, notesNow] = await Promise.all([
+        Promise.all(ids.map((id) => idbReq(store.get(id)))),
+        Promise.all(ids.map((id) => idbReq(notesStore.get(id)))),
+      ]);
+      const missing = [];
+      for (let i = 0; i < ids.length; i++) {
+        if (rowsNow[i] != null) {
+          changes.delete(ids[i]);
+          continue;
+        }
+        if (notesNow[i] != null) {
+          const checked = inspectRawSchemaVersion(notesNow[i]);
+          if (checked.status === "ok") changes.set(ids[i], { ...changes.get(ids[i]), note: noteLink(checked.parsed) });
+        }
+        missing.push(i);
+      }
+      // Only as many rows as fit in the free places, counted here in the write; nothing is evicted.
+      const stored = counts ?? { total: 0, protected: 0 };
+      const fit = fitInFreePlaces(missing.map((i) => changes.get(ids[i])), stored.total - stored.protected, stored.protected);
+      for (const i of missing) {
+        if (!fit.has(ids[i])) {
+          changes.delete(ids[i]);
+          restore.left.push(ids[i]);
+          continue;
+        }
+        if (notesNow[i] == null && restore.notes.has(ids[i])) notesStore.put(restore.notes.get(ids[i]));
+        restore.restored.push(ids[i]);
+      }
+    }
     if (note) {
       const row = oldRows[0];
       if (failure) note.error = failure;
@@ -941,6 +1117,7 @@ async function mutateWebHistory(entries, deletedIds, evictedIds = [], patchExist
         }
         continue;
       }
+      if (!changes.has(row.id)) continue;
       if (patchExisting) changes.set(row.id, { ...row, ...changes.get(row.id) });
       total--;
       if (isProtectedEntry(row)) protectedCount--;
@@ -954,7 +1131,7 @@ async function mutateWebHistory(entries, deletedIds, evictedIds = [], patchExist
       }
     }
     // UX-07: Refuse adding beyond 2,000 protected entries rather than silently deleting an older protected item.
-    if (nextProtectedCount > MAX_HISTORY_PROTECTED && nextProtectedCount > prevProtectedCount) {
+    if (!uncapped && nextProtectedCount > MAX_HISTORY_PROTECTED && nextProtectedCount > prevProtectedCount) {
       lastHistoryError = "protected_cap_reached";
       try {
         tx.abort();
@@ -969,13 +1146,21 @@ async function mutateWebHistory(entries, deletedIds, evictedIds = [], patchExist
       if (entry) store.put(entry);
       else store.delete(id);
     }
-    if (total - protectedCount > MAX_HISTORY_UNPROTECTED) {
+    if (importedNotes?.length) {
+      const notesStore = tx.objectStore(NOTES_STORE);
+      const there = new Set(await idbReq(notesStore.getAllKeys()));
+      for (const saved of importedNotes) if (changes.get(saved.id) && !there.has(saved.id)) notesStore.put(canonicalNote(saved));
+    }
+    // Rows of an unfinished import still take up room. Do not remove older ones for them.
+    const limit = uncapped || total - protectedCount <= MAX_HISTORY_UNPROTECTED ? Infinity
+      : MAX_HISTORY_UNPROTECTED + (openImport(await idbReq(docs.get(IMPORT_OPEN_KEY)))?.places ?? 0);
+    if (total - protectedCount > limit) {
       const cursorRequest = store.index("by_timestamp").openCursor();
       await new Promise((resolve, reject) => {
         cursorRequest.onerror = () => reject(cursorRequest.error);
         cursorRequest.onsuccess = () => {
           const cursor = cursorRequest.result;
-          if (!cursor || total - protectedCount <= MAX_HISTORY_UNPROTECTED) {
+          if (!cursor || total - protectedCount <= limit) {
             resolve();
             return;
           }
@@ -1026,7 +1211,8 @@ export async function patchHistoryEntry(id, fields) {
   return mutateWebHistory([{ id, ...fields }], [], [], true);
 }
 
-export async function putHistoryEntriesBatch(entries, evictedIds) {
+// `importedNotes`: the notes that an import has just saved for these entries.
+export async function putHistoryEntriesBatch(entries, evictedIds, importedNotes = null) {
   if (getStoreStatus("history").readOnly) return false;
   if (!Array.isArray(entries) || entries.length === 0) return true;
   if (entries.some(needsHistoryMigration)) {
@@ -1042,7 +1228,36 @@ export async function putHistoryEntriesBatch(entries, evictedIds) {
       return [...byId.values()];
     });
   }
-  return mutateWebHistory(entries, [], evictedIds);
+  return mutateWebHistory(entries, [], evictedIds, false, null, false, null, null, null, importedNotes);
+}
+
+// Undo of an import. The rows fitted before it, so the limits do not apply.
+async function restoreHistory(items) {
+  if (items.length === 0) return true;
+  const wanted = (find) => items.filter(([id, old, imported]) => mustRestore(find(id), old, imported));
+  const invoke = getStorageTauriInvoke();
+  if (invoke) {
+    let changes = true;
+    const load = await invoke("store_load", { name: "history" });
+    if (load.status === "ok" || load.status === "empty") {
+      const rows = load.status === "ok" ? JSON.parse(load.doc).entries : [];
+      const now = new Map(rows.map((row) => [row.id, row]));
+      changes = wanted((id) => now.get(id)).length > 0;
+    }
+    return !changes || mutateDesktopHistory(invoke, (current) => {
+      const byId = new Map(current.map((row) => [row.id, row]));
+      for (const [id, old] of wanted((key) => byId.get(key))) {
+        if (old) byId.set(id, old);
+        else byId.delete(id);
+      }
+      return [...byId.values()];
+    }, true);
+  }
+  const now = new Map((await readChangedHistory(items.map(([id]) => id))).map((row) => [row.id, row]));
+  const changes = wanted((id) => now.get(id));
+  if (changes.length === 0) return true;
+  return mutateWebHistory(changes.map(([, old]) => old).filter(Boolean),
+    changes.filter(([, old]) => !old).map(([id]) => id), [], false, null, true);
 }
 
 export async function deleteHistoryEntry(id) {
@@ -1058,6 +1273,380 @@ export async function deleteHistoryEntriesBatch(ids) {
     return mutateDesktopHistory(invoke, (current) => current.filter((e) => !drop.has(e.id)));
   }
   return mutateWebHistory([], ids);
+}
+
+// Clear and single delete from the History list. Each row is checked against the stored row in
+// the write itself (the IndexedDB transaction, or every native compare-and-save attempt): with
+// keepPinned, a row that is pinned by then stays. The notes of the rows deleted go too, and the
+// result holds exactly what was removed, for Undo: { ok, rows, notes }. In a browser the notes
+// are read and deleted in the same transaction as their rows. On the desktop it all happens
+// under the note editor's lock (pcalc-note-edit, taken before the history lock, as
+// writeDesktopNote does): the stored note is read, the row deleted, then the note deleted. A
+// note that cannot be read stops the whole delete (lastHistoryError "note_read_only"); a note
+// that could not be deleted stays and is left out of `notes`. Without that lock the desktop
+// leaves the notes in place.
+export async function deleteHistoryRowsChecked(ids, { keepPinned = false } = {}) {
+  if (getStoreStatus("history").readOnly) return { ok: false, rows: [], notes: [] };
+  if (!Array.isArray(ids) || ids.length === 0) return { ok: true, rows: [], notes: [] };
+  const drop = new Set(ids);
+  const goes = (row) => drop.has(row.id) && !(keepPinned && row.pinned);
+  let rows = [];
+  // Rows of a delete whose save answer was lost and could not be read back: they may or may not be
+  // gone. Undo is offered for them; no note is touched and nothing is sent again.
+  let unconfirmedRows = [];
+  const invoke = getStorageTauriInvoke();
+  if (invoke) {
+    const deleteRows = async () => {
+      let unknown = false;
+      const ok = await mutateDesktopHistory(confirmedSaves(invoke, () => { unknown = true; }), (current) => {
+        rows = current.filter(goes);
+        return current.filter((row) => !goes(row));
+      });
+      if (ok) return true;
+      if (unknown) {
+        // The save may have happened: the rows that storage no longer holds are deleted.
+        const now = await storedHistoryIds(invoke);
+        if (now) {
+          rows = rows.filter((row) => !now.has(row.id));
+          if (rows.length > 0) {
+            lastHistoryError = null;
+            return true;
+          }
+        } else {
+          lastHistoryError = "unconfirmed";
+          unconfirmedRows = rows;
+        }
+      }
+      rows = [];
+      return false;
+    };
+    if (!navigator.locks) return { ok: await deleteRows(), rows, notes: [], unconfirmedRows };
+    return navigator.locks.request("pcalc-note-edit", async () => {
+      // Editors wait for this lock, so the notes read here are the ones this delete removes.
+      let noted = [];
+      try {
+        const snapshot = await invoke("store_load", { name: "history" });
+        if (snapshot?.status === "ok") noted = JSON.parse(snapshot.doc).entries.filter((row) => goes(row) && row.note).map((row) => row.id);
+      } catch {
+        // The delete below reads History again and fails the same way.
+      }
+      for (const id of noted) {
+        if ((await loadNote(id, true))?._readOnly) {
+          lastHistoryError = "note_read_only";
+          return { ok: false, rows: [], notes: [] };
+        }
+      }
+      const ok = await deleteRows();
+      const notes = [];
+      for (const row of rows) {
+        if (!row.note && !noted.includes(row.id)) continue;
+        const current = await loadNote(row.id, true);
+        if (!current || current._readOnly) continue;
+        // Removed only if it is still exactly the note read above (compared in the native store).
+        const removal = await deleteNoteIf(current);
+        if (removal.ok) {
+          notes.push(current);
+          continue;
+        }
+        // A certain answer: a newer note (conflict) or one that can't be changed (read_only) stays,
+        // and Undo leaves it alone.
+        if (removal.error === "conflict" || removal.error === "read_only") continue;
+        // No answer or an unknown one: read the note again, once; never send the removal again. Gone: Undo gets the copy. Still there:
+        // it stays and Undo leaves it. Can't tell: Undo keeps the copy, marked, and writes it only
+        // where a finished read finds no note.
+        const after = await loadNote(row.id, true);
+        if (after === null) notes.push(current);
+        else if (after?._status === "unreadable") notes.push({ ...current, _unconfirmed: true });
+      }
+      return { ok, rows, notes, unconfirmedRows };
+    });
+  }
+  const removed = new Map();
+  const ok = await mutateWebHistory([], [...drop], [], false, null, false, (row) => {
+    if (!goes(row)) return false;
+    rows.push(row);
+    return true;
+  }, removed);
+  return { ok, rows: ok ? rows : [], notes: ok ? [...removed.values()] : [] };
+}
+
+// For a delete or an Undo on the desktop: a store_save_if whose answer is lost or unknown is not
+// sent again (the compare-and-save loop stops), and the caller reads History back instead.
+function confirmedSaves(invoke, onUnknown) {
+  return async (cmd, args) => {
+    if (cmd !== "store_save_if") return invoke(cmd, args);
+    let result;
+    try {
+      result = await invoke(cmd, args);
+    } catch {
+      result = undefined;
+    }
+    if (result?.ok === true || GUARDED_SAVE_ERRORS.has(result?.error)) return result;
+    onUnknown();
+    return { ok: false, error: "unconfirmed" };
+  };
+}
+async function storedHistoryIds(invoke) {
+  try {
+    const snapshot = await invoke("store_load", { name: "history" });
+    if (snapshot?.status === "ok") return new Set(JSON.parse(snapshot.doc).entries.map((row) => row.id));
+    if (snapshot?.status === "empty") return new Set();
+  } catch {
+    // Unknown.
+  }
+  return null;
+}
+const noteCopy = ({ _unconfirmed, ...note }) => note;
+
+// Undo only: the missing rows that fit in the free places, newest first, each by what it will be
+// once restored (pinned, marked or with a note = protected). Already over a limit = no free place.
+// Nothing else is removed to make room.
+function fitInFreePlaces(rows, unprotectedStored, protectedStored) {
+  let freePlain = Math.max(0, MAX_HISTORY_UNPROTECTED - unprotectedStored);
+  let freeProtected = Math.max(0, MAX_HISTORY_PROTECTED - protectedStored);
+  const fit = new Set();
+  for (const row of [...rows].sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0))) {
+    if (isProtectedEntry(row)) {
+      if (freeProtected > 0) {
+        freeProtected -= 1;
+        fit.add(row.id);
+      }
+    } else if (freePlain > 0) {
+      freePlain -= 1;
+      fit.add(row.id);
+    }
+  }
+  return fit;
+}
+
+// The row's pointer to a stored note.
+function noteLink(n) {
+  return { headline: String(n.headline ?? ""), hasBody: Boolean(String(n.body ?? "").trim()) };
+}
+
+// Undo of Clear or single delete. Puts back only what is still missing, decided in the write: a
+// row stored again since (an import) stays as it is, with its note, and a note stored again
+// without its row is kept and the row points to it. Returns { ok, restoredIds, leftIds }: leftIds
+// are the entries still to put back (Undo stays on offer for them). In a browser it is one
+// IndexedDB transaction over rows and notes. On the desktop it runs under the note editor's lock
+// (pcalc-note-edit, before the history lock): History is read first (if that fails nothing is
+// written); for each missing row the stored note is read; a copy is written only where that read
+// finds no note; a note that can't be read leaves its entry on offer; then the rows still missing
+// on each compare-and-save attempt go back. A save whose answer is lost is not sent again: History
+// is read back and rows found there count as restored. A note already written makes the next
+// press safe: its row then points to it. Without that lock the same steps run unlocked.
+export async function restoreDeletedHistory(entries, notes = []) {
+  const allIds = Array.isArray(entries) ? entries.map((entry) => entry.id) : [];
+  if (getStoreStatus("history").readOnly) return { ok: false, restoredIds: [], leftIds: allIds };
+  if (!Array.isArray(entries) || entries.length === 0) return { ok: true, restoredIds: [], leftIds: [] };
+  const copies = new Map((notes || []).map((n) => [n.id, noteCopy(n)]));
+  const invoke = getStorageTauriInvoke();
+  if (invoke) {
+    const run = async () => {
+      let snapshotRows = null;
+      try {
+        const snapshot = await invoke("store_load", { name: "history" });
+        if (snapshot?.status === "ok") snapshotRows = JSON.parse(snapshot.doc).entries;
+        else if (snapshot?.status === "empty") snapshotRows = [];
+      } catch {
+        // Unknown: nothing is written.
+      }
+      if (!snapshotRows) return { ok: false, restoredIds: [], leftIds: allIds };
+      const present = new Set(snapshotRows.map((row) => row.id));
+      const stored = new Map();
+      const left = new Set();
+      // A first count of the free places, from the read above, so that no note is written for a row
+      // that can't come back. It is only a hint: the write counts again on every attempt.
+      const asRestored = (entry, n) => (n && !n._readOnly ? { ...entry, note: noteLink(n) } : entry);
+      const plainNow = snapshotRows.filter((row) => !isProtectedEntry(row)).length;
+      const noteRead = new Map();
+      for (const entry of entries) if (!present.has(entry.id)) noteRead.set(entry.id, await loadNote(entry.id, true));
+      const firstFit = fitInFreePlaces(
+        entries.filter((entry) => !present.has(entry.id)).map((entry) => {
+          const n = noteRead.get(entry.id);
+          return asRestored(entry, n && !n._readOnly ? n : (n === null ? copies.get(entry.id) : null));
+        }),
+        plainNow, snapshotRows.length - plainNow);
+      for (const entry of entries) {
+        if (present.has(entry.id)) continue;
+        let current = noteRead.get(entry.id);
+        // A note that can't be read, or a row with no free place: it stays on offer.
+        if (current?._status === "unreadable" || !firstFit.has(entry.id)) {
+          left.add(entry.id);
+          continue;
+        }
+        if (current === null && copies.has(entry.id)) {
+          // Written only if still no note is stored (compared in the native store). Otherwise, or
+          // with an unknown answer, read the note once: a note stored now (newer, or this one saved
+          // after all) is what the row points to; no note or an unreadable one keeps the row on offer.
+          if ((await saveNoteIf(copies.get(entry.id), null)).ok) current = copies.get(entry.id);
+          else {
+            current = await loadNote(entry.id, true);
+            if (current === null || current?._status === "unreadable") {
+              left.add(entry.id);
+              continue;
+            }
+          }
+        }
+        stored.set(entry.id, current);
+      }
+      const wanted = entries.filter((entry) => !present.has(entry.id) && !left.has(entry.id));
+      let restored = [];
+      let unknown = false;
+      let notFitting = [];
+      // uncapped: this write never evicts; the free places are counted again on every attempt.
+      let ok = wanted.length === 0 || await mutateDesktopHistory(confirmedSaves(invoke, () => { unknown = true; }), (current) => {
+        const now = new Set(current.map((row) => row.id));
+        const candidates = wanted.filter((entry) => !now.has(entry.id)).map((entry) => asRestored(entry, stored.get(entry.id)));
+        const plain = current.filter((row) => !isProtectedEntry(row)).length;
+        const fit = fitInFreePlaces(candidates, plain, current.length - plain);
+        const back = candidates.filter((row) => fit.has(row.id));
+        notFitting = candidates.filter((row) => !fit.has(row.id)).map((row) => row.id);
+        restored = back.map((row) => row.id);
+        return [...current, ...back];
+      }, true);
+      for (const id of notFitting) left.add(id);
+      if (!ok) {
+        const now = unknown ? await storedHistoryIds(invoke) : null;
+        restored = now ? wanted.filter((entry) => now.has(entry.id)).map((entry) => entry.id) : [];
+        for (const entry of wanted) if (!restored.includes(entry.id)) left.add(entry.id);
+      }
+      ok = left.size === 0;
+      if (ok) lastHistoryError = null;
+      return { ok, restoredIds: restored, leftIds: [...left] };
+    };
+    return navigator.locks ? navigator.locks.request("pcalc-note-edit", run) : run();
+  }
+  // uncapped: this write never evicts; the restore block counts the free places in the transaction.
+  const restore = { notes: copies, restored: [], left: [] };
+  const done = await mutateWebHistory(entries, [], [], false, null, true, null, null, restore);
+  if (!done) return { ok: false, restoredIds: [], leftIds: allIds };
+  return { ok: restore.left.length === 0, restoredIds: restore.restored, leftIds: restore.left };
+}
+
+// The answers store_save_history_if_settings can give besides success. Any other answer, or a
+// call that throws, leaves it unknown whether the save happened: the command may be missing, or
+// its answer may have been lost on the way back.
+const GUARDED_SAVE_ERRORS = new Set(["conflict", "read_only", "invalid", "too_large", "write_failed"]);
+
+// Automatic retention clean-up only (at start-up, and after a new period in Settings). The
+// caller chose `ids` from the rows it had read. Another window may since have pinned, marked,
+// noted, re-dated or removed one of them, or chosen a longer period, so each row is checked
+// again against the data that the write replaces: on every native compare-and-save attempt
+// and inside the IndexedDB transaction. A row goes only if it still exists in the current
+// format, and is unprotected and, at `nowMs`, older than both the period the caller used and
+// the period stored now. IndexedDB reads the stored period in the same transaction. On the
+// desktop it is a separate document, read again on every attempt just before the history is
+// saved, and that save goes ahead only while settings are unchanged. Explicit deletion keeps
+// deleteHistoryEntriesBatch. Returns { ok, deletedIds }: the rows this write removed, including
+// any that the history limit removed in the same write.
+async function pruneRows(ids, retentionDays, nowMs) {
+  if (getStoreStatus("history").readOnly) return { ok: false, deletedIds: [] };
+  if (normalizeRetentionDays(retentionDays) === null || !Number.isFinite(nowMs)) return { ok: false, deletedIds: [] };
+  if (!Array.isArray(ids) || ids.length === 0) return { ok: true, deletedIds: [] };
+  const chosen = new Set(ids);
+  const storedPeriod = (raw) => {
+    const checked = raw == null ? null : inspectRawSchemaVersion(raw, "settings");
+    return checked?.status === "ok" ? normalizeRetentionDays(checked.parsed.historyRetentionDays) : null;
+  };
+  const stillExpired = (row, storedDays) => chosen.has(row.id) && storedDays !== null &&
+    !needsHistoryMigration(row) &&
+    Math.max(row.schemaVersion || 0, historySnapshot(row)?.version || 0) <= CURRENT_SCHEMA_VERSION &&
+    isExpiredHistoryEntry(row, Math.max(retentionDays, storedDays), nowMs);
+  let deletedIds = [];
+  const invoke = getStorageTauriInvoke();
+  if (invoke) {
+    // While an attempt deletes rows by the stored period, its history save requires settings to
+    // still hold the text that period was read from (store_save_history_if_settings checks both
+    // under the store lock), so a period changed in another window in between makes it retry.
+    // A deletion is never saved without that check: when its answer is unknown (no such command,
+    // a failed call or an answer it does not give), the clean-up stops and deletes nothing more,
+    // and what storage holds afterwards decides what it reports.
+    let periodFrom = null;
+    let unconfirmed = null;
+    const saveWithPeriod = async (cmd, args) => {
+      if (cmd !== "store_save_if" || args?.name !== "history" || periodFrom === null) return invoke(cmd, args);
+      let result;
+      try {
+        result = await invoke("store_save_history_if_settings", { expected: args.expected, json: args.json, settings: periodFrom });
+      } catch {
+        result = undefined;
+      }
+      if (result?.ok === true || GUARDED_SAVE_ERRORS.has(result?.error)) return result;
+      unconfirmed = { json: args.json, deletedIds };
+      return { ok: false, error: "guard_unconfirmed" };
+    };
+    const ok = await mutateDesktopHistory(saveWithPeriod, async (current) => {
+      let storedDays = null;
+      periodFrom = null;
+      try {
+        const loaded = await invoke("store_load", { name: "settings" });
+        if (loaded?.status === "ok") {
+          storedDays = storedPeriod(loaded.doc);
+          periodFrom = typeof loaded.doc === "string" ? loaded.doc : null;
+        }
+      } catch {
+        // A period that cannot be read removes nothing.
+      }
+      const expired = current.filter((row) => stillExpired(row, storedDays)).map((row) => row.id);
+      if (expired.length === 0) periodFrom = null;
+      const drop = new Set(expired);
+      const next = current.filter((row) => !drop.has(row.id));
+      // mutateDesktopHistory applies the same limit to these rows before saving them.
+      deletedIds = [...expired, ...enforceHistoryCaps(next).evictedIds];
+      return next;
+    });
+    if (ok || !unconfirmed) return { ok, deletedIds: ok ? deletedIds : [] };
+    // The guarded save may or may not have happened. Rows count as deleted only when storage no
+    // longer holds them, and the clean-up succeeded only when storage holds the rows it sent.
+    try {
+      const stored = await invoke("store_load", { name: "history" });
+      if (stored?.status === "ok" || stored?.status === "empty") {
+        const doc = stored.status === "ok" ? stored.doc : null;
+        const storedIds = doc === null ? [] : JSON.parse(doc).entries.map((row) => row.id);
+        const present = new Set(storedIds);
+        const gone = unconfirmed.deletedIds.filter((id) => !present.has(id));
+        // The store keeps its own canonical text, so compare the rows it holds, in order.
+        const sentIds = JSON.parse(unconfirmed.json).entries.map((row) => row.id);
+        const written = doc !== null && sentIds.length === storedIds.length && sentIds.every((id, i) => id === storedIds[i]);
+        if (written) lastHistoryError = null;
+        return { ok: written, deletedIds: gone };
+      }
+    } catch {
+      // Unknown: report nothing as deleted. The caller reads History again.
+    }
+    return { ok: false, deletedIds: [] };
+  }
+  let storedDays;
+  const evictedIds = [];
+  const ok = await mutateWebHistory([], [...chosen], evictedIds, false, null, false, (row, { meta, settings }) => {
+    if (storedDays === undefined) {
+      // Newer or damaged history metadata keeps every row, as loading it would.
+      storedDays = (meta == null || inspectRawSchemaVersion(meta).status === "ok") ? storedPeriod(settings) : null;
+    }
+    if (!stillExpired(row, storedDays)) return false;
+    deletedIds.push(row.id);
+    return true;
+  });
+  return { ok, deletedIds: ok ? [...deletedIds, ...evictedIds] : [] };
+}
+
+// No clean-up by age while an import runs or still waits to be undone, in any window: the
+// stored period can be the shorter one of that import. An import takes the same lock first,
+// so none can start before this has finished. The next start cleans up.
+export async function pruneExpiredHistoryEntries(ids, retentionDays, nowMs = Date.now()) {
+  if (!navigator.locks) return pruneRows(ids, retentionDays, nowMs); // Then an import leaves no record either.
+  return navigator.locks.request("pcalc-import", { ifAvailable: true }, async (lock) => {
+    if (!lock || await importNeedsUndo() || await readOpenImport()) return { ok: false, deletedIds: [] };
+    return pruneRows(ids, retentionDays, nowMs);
+  });
+}
+
+// The ids of the stored History rows, without the rows themselves: a cheap check that a browser
+// window's list is still current. IndexedDB only; a desktop window reads its document on focus.
+export async function readHistoryIds() {
+  const db = await openIdb();
+  return idbReq(db.transaction(HISTORY_STORE).objectStore(HISTORY_STORE).getAllKeys());
 }
 
 /* ========================================================================= */
@@ -1188,17 +1777,19 @@ async function saveNativeCountdown(invoke, expected, json, edit, note) {
     return "changed";
   if (note && !noteMatches(await loadNote(note.id, true), note.before)) return "changed";
   const copy = note?.next;
-  if (copy && !(await saveNote(copy)).ok) return "write_failed";
+  if (copy) {
+    const { ok, error } = await replaceDesktopNote(copy.id, null, copy);
+    if (!ok) return error === "conflict" ? "changed" : error;
+  }
   try {
     // Save before removing any attached body. If the parent write fails,
     // only an unused copy made by this operation can need cleanup.
     const result = await compare(expected, json);
     if (!result.ok) {
-      if (copy && (!noteMatches(await loadNote(copy.id, true), copy) || !(await deleteNote(copy.id)).ok))
-        return "unconfirmed";
+      if (copy && !(await replaceDesktopNote(copy.id, copy, null)).ok) return "unconfirmed";
       return result.error || "write_failed";
     }
-    if (note?.before && !(await deleteNote(note.id)).ok) {
+    if (note?.before && !(await replaceDesktopNote(note.id, note.before, null)).ok) {
       if (!noteMatches(await loadNote(note.id, true), note.before) || !(await compare(result.doc ?? json, expected)).ok)
         return "unconfirmed";
       return "write_failed";
@@ -1225,7 +1816,7 @@ export async function commitCountdownEdit(edit) {
       next: { ...source.before, id: item.id, updatedAtMs: item.savedAtMs } } : null;
   try {
     const invoke = getStorageTauriInvoke();
-    const db = invoke ? null : await openIdb().catch(() => null);
+    const db = invoke ? null : await openDocs();
     const commit = async () => {
       if (note?.next && (await engineCall("notes.validate", note.next)).ok !== "true") return { error: "read_only" };
       for (let attempt = 0; attempt < 5; attempt++) {
@@ -1247,6 +1838,50 @@ export async function commitCountdownEdit(edit) {
   } catch {
     return { error: "write_failed" };
   }
+}
+
+// Put whole countdowns on the latest stored list, or remove those given as null.
+// Another window may have added a countdown since this one read the list.
+async function putCountdowns(changes) {
+  if (changes.length === 0) return { document: null };
+  const invoke = getStorageTauriInvoke();
+  let db = null;
+  const commit = async () => {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const loaded = await readCountdownsForEdit(invoke, db);
+      if (!loaded) return { error: "read_only" };
+      const items = new Map(loaded.doc.items.map((row) => [row.id, row]));
+      let changed = false;
+      for (const [id, item, imported] of changes) {
+        // An undo names what the import wrote. Anything else is newer work.
+        if (imported !== undefined && !mustRestore(items.get(id), item, imported)) continue;
+        changed = true;
+        if (item) items.set(id, item);
+        else items.delete(id);
+      }
+      if (!changed) return { document: loaded.doc };
+      if (items.size > MAX_COUNTDOWNS) return { error: "full" };
+      const next = { ...loaded.doc, items: [...items.values()] };
+      if ((await engineCall("countdowns.validate", next)).ok !== "true") return { error: "invalid" };
+      const json = JSON.stringify(next);
+      const failure = invoke ? await saveNativeCountdown(invoke, loaded.raw, json, {}, null)
+        : await saveWebCountdown(db, loaded.raw, json, {}, null);
+      if (!failure) return { document: next };
+      if (failure !== "conflict") return { error: failure };
+    }
+    return { error: "changed" };
+  };
+  try {
+    if (!invoke) db = await openDocs();
+    if (!invoke && !db && navigator.locks) return await navigator.locks.request("pcalc-note-edit", commit);
+    return await commit();
+  } catch {
+    return { error: "write_failed" };
+  }
+}
+
+export function importCountdowns(items) {
+  return putCountdowns(items.map((item) => [item.id, item]));
 }
 
 async function writeCountdownNote(change) {
@@ -1285,7 +1920,8 @@ async function writeDesktopNote(invoke, name, change) {
     const next = parentWithLink(doc, history ? "entries" : "items", change);
     if (!next) return { error: "conflict" };
     if (history) {
-      const capped = enforceHistoryCaps(next.entries);
+      let capped = enforceHistoryCaps(next.entries);
+      if (capped.evictedIds.length) capped = await capBesideImport(next.entries, capped);
       if (capped.protectedCapExceeded &&
           capped.protectedCount > doc.entries.filter(isProtectedEntry).length) return { error: "protected_cap_reached" };
       next.entries = capped.kept;
@@ -1293,14 +1929,13 @@ async function writeDesktopNote(invoke, name, change) {
     return { expected, next };
   }
 
-  const storeNote = value => value ? saveNote(value) : deleteNote(change.id);
   async function commit() {
     const current = await loadNote(change.id, true);
     if (current?._readOnly) return { ok: false, error: "read_only" };
     if (!noteMatches(current, change.before)) return { ok: false, error: "conflict" };
     let plan = await prepareLink();
     if (plan.error) return { ok: false, error: plan.error };
-    const body = await storeNote(change.next);
+    const body = await replaceDesktopNote(change.id, current, change.next);
     if (!body.ok) return { ok: false, error: body.error };
     let error = "write_failed";
     try {
@@ -1316,10 +1951,7 @@ async function writeDesktopNote(invoke, name, change) {
       // After an interrupted IPC response the commit outcome is unknown.
       return { ok: false, error: "unconfirmed" };
     }
-    const now = await loadNote(change.id, true);
-    if (!noteMatches(now, change.next) || !(await storeNote(current)).ok) {
-      return { ok: false, error: "unconfirmed" };
-    }
+    if (!(await replaceDesktopNote(change.id, change.next, current)).ok) return { ok: false, error: "unconfirmed" };
     return { ok: false, error };
   }
   return navigator.locks ? navigator.locks.request("pcalc-note-edit", commit) : commit();
@@ -1379,18 +2011,22 @@ export async function loadNote(id, editing = false) {
   }
 }
 
-export async function saveNote(noteDoc) {
-  const lim = checkNoteLimits(noteDoc.headline, noteDoc.body);
-  if (!lim.ok) {
-    return { ok: false, error: lim.code, field: lim.field, message: lim.message };
-  }
-  const canonical = {
+function canonicalNote(noteDoc) {
+  return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     id: noteDoc.id,
     headline: String(noteDoc.headline ?? ""),
     body: String(noteDoc.body ?? ""),
     updatedAtMs: Number.isFinite(noteDoc.updatedAtMs) ? Math.floor(noteDoc.updatedAtMs) : Date.now(),
   };
+}
+
+export async function saveNote(noteDoc) {
+  const lim = checkNoteLimits(noteDoc.headline, noteDoc.body);
+  if (!lim.ok) {
+    return { ok: false, error: lim.code, field: lim.field, message: lim.message };
+  }
+  const canonical = canonicalNote(noteDoc);
   const invoke = getStorageTauriInvoke();
   if (invoke) {
     try {
@@ -1413,6 +2049,92 @@ export async function saveNote(noteDoc) {
     return { ok: true, note: canonical };
   } catch {
     return { ok: false, error: "write_failed", message: "Failed to save note to local storage." };
+  }
+}
+
+// Desktop only. Save or delete a note only while the stored one is still exactly `expected`
+// (null: none is stored), compared by the native store in the write itself. After any answer
+// other than these the write may have happened ("unconfirmed"): it is never sent again, and
+// never replaced by note_save or note_delete, which do not compare.
+const NOTE_REFUSALS = new Set(["conflict", "read_only", "invalid", "too_large", "invalid_id", "write_failed"]);
+
+async function compareNote(cmd, args) {
+  try {
+    const res = await getStorageTauriInvoke()(cmd, args);
+    if (res?.ok === true) return { ok: true, error: null };
+    return { ok: false, error: NOTE_REFUSALS.has(res?.error) ? res.error : "unconfirmed" };
+  } catch {
+    return { ok: false, error: "unconfirmed" };
+  }
+}
+
+export async function saveNoteIf(noteDoc, expected) {
+  const lim = checkNoteLimits(noteDoc.headline, noteDoc.body);
+  if (!lim.ok) return { ok: false, error: lim.code };
+  const note = canonicalNote(noteDoc);
+  return compareNote("note_save_if", { id: note.id, expected: expected ? JSON.stringify(expected) : null, json: JSON.stringify(note) });
+}
+
+export async function deleteNoteIf(note) {
+  return compareNote("note_delete_if", { id: note.id, expected: JSON.stringify(note) });
+}
+
+// Replaces the note that was read with `next`, or deletes it for null. When the answer does
+// not tell what is stored, one more read does.
+async function replaceDesktopNote(id, current, next) {
+  if (!current && !next) return { ok: true, error: null };
+  const result = next ? await saveNoteIf(next, current) : await deleteNoteIf(current);
+  if (result.error !== "unconfirmed" && result.error !== "write_failed") return result;
+  const now = await loadNote(id, true);
+  if (noteMatches(now, next)) return { ok: true, error: null };
+  return { ok: false, error: noteMatches(now, current) ? "write_failed" : "unconfirmed" };
+}
+
+// Reads several notes for an import, in the order of `ids`. Any note that is not
+// simply fine goes through loadNote, which knows what to do with it.
+export async function loadNotes(ids) {
+  let rows = [];
+  if (!getStorageTauriInvoke()) {
+    try {
+      const db = await openIdb();
+      rows = await idbGetMany(db.transaction(NOTES_STORE, "readonly").objectStore(NOTES_STORE), ids);
+    } catch { /* loadNote reports the failed read below. */ }
+  }
+  const notes = [];
+  for (const [i, id] of ids.entries()) {
+    const check = rows[i] && inspectRawSchemaVersion(rows[i]);
+    if (check?.status === "ok") notes.push(check.parsed);
+    else if (rows.length && !rows[i]) notes.push(null);
+    else notes.push(await loadNote(id, true));
+  }
+  return notes;
+}
+
+// Saves the notes of an import. In the browser they share one transaction, which
+// also makes sure that no newer or damaged note is replaced.
+export async function saveNotes(noteDocs) {
+  if (getStorageTauriInvoke() || noteDocs.length < 2) {
+    for (const note of noteDocs) {
+      if (!(await saveNote(note)).ok) return false;
+    }
+    return true;
+  }
+  if (!noteDocs.every((note) => checkNoteLimits(note.headline, note.body).ok)) return false;
+  let tx;
+  try {
+    const db = await openIdb();
+    tx = db.transaction(NOTES_STORE, "readwrite");
+    const store = tx.objectStore(NOTES_STORE);
+    const write = async () => {
+      const stored = await idbGetMany(store, noteDocs.map((note) => note.id));
+      if (stored.some((row) => row && inspectRawSchemaVersion(row).status !== "ok")) throw new Error("A stored note is protected.");
+      for (const note of noteDocs) store.put(canonicalNote(note));
+    };
+    await Promise.all([write(), idbTxDone(tx)]);
+    return true;
+  } catch {
+    if (tx) abortNoteEdit(tx);
+    return false;
   }
 }
 
@@ -1462,41 +2184,446 @@ export async function listNoteIds() {
   }
 }
 
+// Reads every note and counts the ones that exist but cannot be read, so a
+// backup never claims to be complete when it is not.
 export async function loadAllNotesMap() {
   const map = new Map();
+  let unreadable = 0;
   const invoke = getStorageTauriInvoke();
-  if (invoke) {
-    const ids = await listNoteIds();
-    for (const id of ids) {
-      const note = await loadNote(id);
-      if (note && !note._readOnly) map.set(id, note);
-    }
-    return map;
-  }
   try {
-    const db = await openIdb();
-    const tx = db.transaction(NOTES_STORE, "readonly");
-    const all = await idbReq(tx.objectStore(NOTES_STORE).getAll());
-    for (const rec of all) {
-      const check = inspectRawSchemaVersion(rec);
-      if (check.status === "ok" && check.parsed.id) {
-        map.set(check.parsed.id, check.parsed);
+    if (invoke) {
+      for (const id of await invoke("note_list")) {
+        const note = await loadNote(id, true);
+        if (note && !note._readOnly) map.set(id, note);
+        else if (note) unreadable += 1;
+      }
+    } else {
+      const db = await openIdb();
+      const tx = db.transaction(NOTES_STORE, "readonly");
+      for (const rec of await idbReq(tx.objectStore(NOTES_STORE).getAll())) {
+        const check = inspectRawSchemaVersion(rec);
+        if (check.status === "ok" && check.parsed.id) map.set(check.parsed.id, check.parsed);
+        else unreadable += 1;
       }
     }
   } catch {
-    // ignore
+    unreadable += 1;
   }
-  return map;
+  return { map, unreadable };
+}
+
+// The stored settings, including edits from another window. Null when the
+// record is missing or cannot be used. Throws when it could not be read.
+export async function readStoredSettings() {
+  const invoke = getStorageTauriInvoke();
+  if (invoke) {
+    const result = await invoke("store_load", { name: "settings" });
+    if (!["ok", "empty", "newer", "corrupt"].includes(result?.status)) throw new Error("Settings could not be read.");
+    return result.status === "ok" ? JSON.parse(result.doc) : null;
+  }
+  const checked = inspectRawSchemaVersion(await idbDocsGet("settings"), "settings");
+  return checked.status === "ok" ? checked.parsed : null;
+}
+
+// The stored list, which can hold countdowns added by another window.
+export async function readStoredCountdowns() {
+  try {
+    const invoke = getStorageTauriInvoke();
+    const db = invoke ? null : await openDocs();
+    return (await readCountdownsForEdit(invoke, db))?.doc ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/* ========================================================================= */
+/* IMPORT THAT ENDS COMPLETE OR UNDONE                                       */
+/* ========================================================================= */
+
+// An import writes several documents that cannot share one transaction. Before
+// the first write, store what each touched item held and a fingerprint of what
+// the import writes there. A failure, or the next start after a crash, restores
+// an item only while it still holds the imported value. Whatever this window or
+// another one saved since then is newer work and stays.
+
+// Null, absent and key order differ between the browser and desktop stores.
+function sameForm(value) {
+  if (Array.isArray(value)) return value.map(sameForm);
+  if (value === null || typeof value !== "object") return value;
+  return Object.keys(value).sort().filter((key) => value[key] !== null && value[key] !== undefined)
+    .map((key) => [key, sameForm(value[key])]);
+}
+
+// Tells equal from changed. Short, so a large backup is not stored twice.
+function fingerprint(value) {
+  if (value === null || value === undefined) return null;
+  const text = JSON.stringify(sameForm(value));
+  let a = 0xdeadbeef;
+  let b = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 2654435761);
+    b = Math.imul(b ^ c, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return text.length + ":" + (a >>> 0).toString(36) + ":" + (b >>> 0).toString(36);
+}
+
+function mustRestore(current, old, imported) {
+  const now = fingerprint(current);
+  return now !== fingerprint(old) && now === imported;
+}
+
+// The session envelope counts its own saves. Compare what it holds.
+function localValue(raw) {
+  if (raw === null) return null;
+  try {
+    const value = JSON.parse(raw);
+    if (value === null || typeof value !== "object" || Array.isArray(value)) return [value];
+    const { revision: _saves, ...rest } = value;
+    return rest;
+  } catch {
+    return [raw];
+  }
+}
+
+async function readBeforeImport({ settings, countdowns, notes, history, local }) {
+  const before = { settings: null, countdowns: [], notes: [], history: [], local: [], places: 0 };
+  if (settings) {
+    const old = await readStoredSettings();
+    if (old) {
+      before.settings = [old, fingerprint(settings),
+        Object.fromEntries(Object.entries(settings).map(([key, value]) => [key, fingerprint(value)]))];
+    }
+  }
+  if (countdowns.length) {
+    const invoke = getStorageTauriInvoke();
+    const loaded = await readCountdownsForEdit(invoke, invoke ? null : await openDocs());
+    if (!loaded) return null;
+    const stored = new Map(loaded.doc.items.map((row) => [row.id, row]));
+    before.countdowns = countdowns.map((item) => [item.id, stored.get(item.id) ?? null, fingerprint(item)]);
+  }
+  const oldNotes = await loadNotes(notes.map((note) => note.id));
+  for (const [i, note] of notes.entries()) {
+    if (oldNotes[i]?._readOnly) return null;
+    before.notes.push([note.id, oldNotes[i], fingerprint(note)]);
+  }
+  if (history.length) {
+    const { entries, status } = await loadHistoryEntries();
+    if (status.readOnly) return null;
+    const incoming = new Map(history.map((row) => [row.id, row]));
+    const stored = new Map(entries.map((row) => [row.id, row]));
+    before.history = [...incoming].map(([id, row]) => [id, stored.get(id) ?? null, fingerprint(row)]);
+    const ordinary = (row) => Boolean(row) && !isProtectedEntry(row);
+    before.places = [...incoming].filter(([id, row]) => ordinary(row) && !ordinary(stored.get(id))).length;
+    // New rows can push the oldest ones past the history limit. Keep those too.
+    const merged = [...entries.filter((row) => !incoming.has(row.id)), ...incoming.values()];
+    const evicted = new Set(enforceHistoryCaps(merged).evictedIds);
+    const cutoff = merged.reduce((max, row) => evicted.has(row.id) ? Math.max(max, row.timestampMs) : max, -Infinity);
+    for (const row of entries) {
+      if (!incoming.has(row.id) && !isProtectedEntry(row) && row.timestampMs <= cutoff) before.history.push([row.id, row, null]);
+    }
+  }
+  before.local = local.map(([key, value]) => [key, window.localStorage.getItem(key),
+    value ? fingerprint(localValue(JSON.stringify(value))) : null]);
+  return before;
+}
+
+function restoreLocal(items) {
+  const now = new Map(items.map(([key]) => [key, window.localStorage.getItem(key)]));
+  // Shrink before growing, so that full storage cannot refuse an old value
+  // while a larger imported one still takes its place.
+  const growth = ([key, old]) => (old?.length ?? 0) - (now.get(key)?.length ?? 0);
+  let ok = true;
+  for (const [key, old, imported] of [...items].sort((a, b) => growth(a) - growth(b))) {
+    if (now.get(key) === old || !mustRestore(localValue(now.get(key)), localValue(old), imported)) continue;
+    try {
+      if (old === null) window.localStorage.removeItem(key);
+      else window.localStorage.setItem(key, old);
+    } catch {
+      ok = false;
+    }
+  }
+  return ok;
+}
+
+async function restoreNote([id, old, imported]) {
+  const now = await loadNote(id, true);
+  if (now?._status === "unreadable") return false;
+  if (now?._readOnly || !mustRestore(now, old, imported)) return true;
+  if (getStorageTauriInvoke()) {
+    const { ok, error } = await replaceDesktopNote(id, now, old);
+    return ok || error === "conflict"; // Another note is newer work.
+  }
+  return (await (old ? saveNote(old) : deleteNote(id))).ok;
+}
+
+// A setting changed since then is newer work. The others still go back, above all
+// the History period, which would otherwise remove entries at a later start.
+async function restoreSettings([old, imported, fields = {}]) {
+  const now = await readStoredSettings();
+  if (mustRestore(now, old, imported)) return saveDoc("settings", old, { replace: true });
+  if (!now) return true;
+  const back = Object.keys(fields).filter((key) => mustRestore(now[key], old[key], fields[key]));
+  if (back.length === 0) return true;
+  return saveDoc("settings", { ...now, ...Object.fromEntries(back.map((key) => [key, old[key] ?? null])) }, { replace: true });
+}
+
+// Safe to repeat after a crash or a failed step: whatever is already back, or
+// was changed since, needs no write.
+async function undoImport(before) {
+  const steps = [
+    () => restoreLocal(before.local),
+    () => restoreHistory(before.history),
+    ...before.notes.map((item) => () => restoreNote(item)),
+    async () => !(await putCountdowns(before.countdowns)).error,
+    () => !before.settings || restoreSettings(before.settings),
+  ];
+  let ok = true;
+  for (const step of steps) {
+    try {
+      if (!await step()) ok = false;
+    } catch {
+      ok = false;
+    }
+  }
+  return ok;
+}
+
+// Null only when a finished read found no record, or IndexedDB was never used here.
+async function readImportRecord() {
+  const db = await openDocs();
+  if (!db) return null;
+  return (await idbReq(db.transaction(BACKUPS_STORE, "readonly").objectStore(BACKUPS_STORE).get(IMPORT_UNDO_KEY))) ?? null;
+}
+
+// Browsers write localStorage to disk later, some of them many seconds later.
+// The mark is written last, so finding it at the next start shows that the
+// earlier writes arrived too. The record therefore stays until then. Without
+// the mark, a committed import is still complete if no item kept its old value.
+function importIsFinished({ id, committed, before }) {
+  try {
+    if (window.localStorage.getItem(IMPORT_DONE_KEY) === id) return true;
+    return Boolean(committed) && before.local.every(([key, old, imported]) => {
+      const was = fingerprint(localValue(old));
+      return was === imported || fingerprint(localValue(window.localStorage.getItem(key))) !== was;
+    });
+  } catch {
+    return false;
+  }
+}
+
+async function putImportRecord(db, record) {
+  const tx = db.transaction([BACKUPS_STORE, DOCS_STORE], "readwrite", { durability: "strict" });
+  tx.objectStore(BACKUPS_STORE).put({ key: IMPORT_UNDO_KEY, ...record });
+  if (record.committed) tx.objectStore(DOCS_STORE).delete(IMPORT_OPEN_KEY);
+  else tx.objectStore(DOCS_STORE).put({ id: record.id, places: record.before.places }, IMPORT_OPEN_KEY);
+  await idbTxDone(tx);
+}
+
+// The mark, unless that import is finished. Its places are how far History may go over its limit.
+function openImport(mark) {
+  // Without a mark, a window that found an import it could not undo or check allows for the most one can add.
+  if (!mark) return importIsOpen() ? { places: MAX_HISTORY_UNPROTECTED } : null;
+  try {
+    if (window.localStorage.getItem(IMPORT_DONE_KEY) === mark.id) return null;
+  } catch { /* Then it is not known to be finished. */ }
+  return mark;
+}
+
+async function readOpenImport() {
+  try {
+    return openImport(await idbDocsGet(IMPORT_OPEN_KEY));
+  } catch {
+    return { places: MAX_HISTORY_UNPROTECTED };
+  }
+}
+
+async function capBesideImport(rows, capped) {
+  const open = await readOpenImport();
+  return open ? enforceHistoryCaps(rows, MAX_HISTORY_UNPROTECTED + open.places) : capped;
+}
+
+async function dropImportRecord() {
+  const db = await openIdb();
+  const tx = db.transaction([BACKUPS_STORE, DOCS_STORE], "readwrite");
+  tx.objectStore(BACKUPS_STORE).delete(IMPORT_UNDO_KEY);
+  tx.objectStore(DOCS_STORE).delete(IMPORT_OPEN_KEY);
+  await idbTxDone(tx);
+}
+
+// On the desktop, rows and notes are separate files. The writes of an import, and of its undo,
+// therefore take the note editors' lock, as a delete with notes and its Undo do: comparing a
+// note cannot tell a re-imported one from the same note that is being deleted. Always after
+// "pcalc-import" and before the History lock. In a browser the transactions do this.
+function holdNotes(work) {
+  return getStorageTauriInvoke() && navigator.locks ? navigator.locks.request("pcalc-note-edit", work) : work();
+}
+
+// Returns "undone" after putting an unfinished import back, "pending" when
+// that did not fully work yet, or null when there was nothing to do.
+async function settleImport(record) {
+  if (!record) return null;
+  const invoke = getStorageTauriInvoke();
+  // A smoke test runs on an empty store in memory, beside the real records.
+  if (invoke && await invoke("is_smoke_test")) return null;
+  const finished = importIsFinished(record);
+  if (!finished && !await undoImport(record.before)) return "pending";
+  await dropImportRecord();
+  return finished ? null : "undone";
+}
+
+async function importIsRunning() {
+  try {
+    return (await navigator.locks.query()).held.some((lock) => lock.name === "pcalc-import");
+  } catch {
+    return false;
+  }
+}
+
+// A read can fail once and work right after.
+async function readImportRecordTwice() {
+  try {
+    return await readImportRecord();
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return readImportRecord();
+  }
+}
+
+// Also returns "busy" when another window is still importing or undoing, and
+// "unknown" when the record could not be read. That is not the same as no record:
+// the stored settings and History may be those of an import that never finished.
+export async function recoverInterruptedImport() {
+  importState = await checkInterruptedImport();
+  return importState;
+}
+
+async function checkInterruptedImport() {
+  if (typeof navigator === "undefined" || !navigator.locks) return null;
+  const patience = new AbortController();
+  const timer = setTimeout(() => patience.abort(), 3000);
+  let found = false;
+  try {
+    // Opening the calculator must not wait for a database that never answers.
+    const record = await Promise.race([
+      readImportRecordTwice(),
+      new Promise((_, reject) => patience.signal.addEventListener("abort", () => reject(new Error("No answer.")), { once: true })),
+    ]);
+    if (!record) return null;
+    found = true;
+    // The lock tells a crashed import from one still running in another window.
+    return await navigator.locks.request("pcalc-import", { signal: patience.signal }, async () => {
+      clearTimeout(timer);
+      return holdNotes(async () => settleImport(await readImportRecordTwice()));
+    });
+  } catch {
+    if (found) return patience.signal.aborted ? "busy" : "pending";
+    return await importIsRunning() ? "busy" : "unknown";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// True while an unfinished import waits to be undone, or while that cannot be told.
+// Nothing may be cleaned up then: the History period can be the one of that import.
+export async function importNeedsUndo() {
+  if (!importIsOpen()) return false;
+  try {
+    const record = await readImportRecord();
+    if (!record || importIsFinished(record)) importState = null;
+  } catch { /* Still unknown. */ }
+  return importIsOpen();
+}
+
+export async function runImport(plan, commit) {
+  const refused = { ok: false, error: null, undone: true };
+  async function run(recoverable) {
+    const id = String(Date.now());
+    let history = plan.history;
+    let leftOut = 0;
+    let before;
+    let db = null;
+    let reserved = false;
+    try {
+      db = recoverable ? await openDocs() : null;
+      if (db && await settleImport(await readImportRecord()) === "pending") return { ...refused, undone: false };
+      if (db) importState = null;
+      if (history.length) {
+        const saved = await loadHistoryEntries();
+        if (saved.status.readOnly) return refused;
+        ({ entries: history, leftOut } = fitImportedHistory(saved.entries, history));
+      }
+      before = await readBeforeImport({ ...plan, history });
+      if (!before) return refused;
+      if (db) await putImportRecord(db, { id, before });
+    } catch {
+      return refused;
+    }
+    try {
+      // Hold the space for the mark, so writing it later cannot fail.
+      window.localStorage.setItem(IMPORT_DONE_KEY, "-".repeat(id.length));
+      reserved = true;
+    } catch { /* Without room for a mark, remove the record at the end instead. */ }
+    // Returns false while the next start would still undo this import. The mark
+    // comes first, before the page can save its session again.
+    async function finish(committed) {
+      let marked = !db;
+      try {
+        if (!db) window.localStorage.removeItem(IMPORT_DONE_KEY);
+        else if (reserved) {
+          window.localStorage.setItem(IMPORT_DONE_KEY, id);
+          marked = true;
+        }
+      } catch { /* The record can say the same. */ }
+      if (db && (committed || !marked)) {
+        try {
+          if (committed) await putImportRecord(db, { id, before, committed });
+          else await dropImportRecord();
+          return true;
+        } catch { /* The mark is enough. */ }
+      }
+      return marked;
+    }
+    try {
+      await commit(history);
+      if (!await finish(true)) throw new Error();
+    } catch (error) {
+      const undone = await undoImport(before);
+      if (undone) await finish(false);
+      return { ok: false, error, undone };
+    }
+    return { ok: true, error: null, undone: null, leftOut };
+  }
+  let started = false;
+  try {
+    if (navigator.locks) return await navigator.locks.request("pcalc-import", () => { started = true; return holdNotes(() => run(true)); });
+  } catch (err) {
+    if (started) return { ok: false, error: err, undone: false };
+  }
+  // Without locks a start could undo an import that another window is running.
+  return run(false);
 }
 
 /* ========================================================================= */
 /* CALENDAR HELPERS                                                          */
 /* ========================================================================= */
 
+// The weekend of a stored calendar as ISO weekdays 1-7; other entries are left out.
+// An empty list is a deliberate choice of no weekend: every day is a working day, as
+// date-core allows. A missing value, or a list without any valid day, means Saturday
+// and Sunday. date-core still refuses a repeated day or all seven days.
+function calendarWeekend(stored) {
+  if (!Array.isArray(stored)) return [6, 7];
+  const days = stored.filter((day) => Number.isInteger(day) && day >= 1 && day <= 7);
+  return days.length > 0 || stored.length === 0 ? days : [6, 7];
+}
+
 export function extractCalendarSpec(settings) {
   const raw = settings?.dateCalendar || DEFAULT_CALENDAR;
   return {
-    weekend: Array.isArray(raw.weekend) && raw.weekend.length > 0 ? raw.weekend : [6, 7],
+    weekend: calendarWeekend(raw.weekend),
     preset: raw.preset || "none",
     hijriOffsetDays: Number.isInteger(raw.hijriOffsetDays) ? raw.hijriOffsetDays : 0,
     hijriOverrides: Array.isArray(raw.hijriOverrides) ? raw.hijriOverrides : [],
@@ -1517,7 +2644,8 @@ export function formatCalendarSummary(settings) {
   if (spec.customHolidays.length > 0) {
     holText += " + " + t("cal.customCount", { n: spec.customHolidays.length });
   }
-  return weekendText + " · " + holText;
+  // With no weekend there are no weekday names to show.
+  return weekendText ? weekendText + " · " + holText : holText;
 }
 
 /* ========================================================================= */
@@ -1562,6 +2690,7 @@ export function saveMemoryBank(bank) {
 
 export function exportGeometryFigures() {
   const figures = {};
+  let unreadable = 0;
   try {
     for (let i = 0; i < window.localStorage.length; i++) {
       const k = window.localStorage.key(i);
@@ -1575,48 +2704,31 @@ export function exportGeometryFigures() {
         parsed = JSON.parse(raw);
       } catch {
         // One unreadable figure must not drop the remaining figures from the backup.
+        unreadable += 1;
         continue;
       }
       if (parsed?.version === 1 && parsed.figure) {
         setOwnEntry(figures, name, parsed);
+      } else {
+        unreadable += 1;
       }
     }
   } catch {
-    // ignore storage enumeration failures
+    unreadable += 1;
   }
-  return figures;
+  return { figures, unreadable };
 }
 
-export function snapshotRawGeometryFigures() {
-  const snap = {};
-  try {
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const k = window.localStorage.key(i);
-      if (k && k.startsWith(GEO_FIGURE_PREFIX)) {
-        snap[k] = window.localStorage.getItem(k);
-      }
-    }
-  } catch {
-    // ignore
+// Every localStorage entry that importing this project writes, with the value.
+export function projectLocalValues(project, sessionKey) {
+  if (!project) return [];
+  const items = Object.entries(project.geometryFigures || {}).map(([name, doc]) => [GEO_FIGURE_PREFIX + name, doc]);
+  if (project.memoryBank) items.push([LS_MEMORY_BANK_KEY, { version: 1, bank: sanitizeMemoryBank(project.memoryBank) }]);
+  if (sessionKey) {
+    for (const [n, doc] of Object.entries(project.statListFiles || {})) items.push([sessionKey + ":lists:" + n, doc]);
+    if (project.scientificSession) items.push([sessionKey, { version: 1, document: project.scientificSession }]);
   }
-  return snap;
-}
-
-export function restoreRawGeometryFigures(snap) {
-  try {
-    const toRemove = [];
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const k = window.localStorage.key(i);
-      if (k && k.startsWith(GEO_FIGURE_PREFIX)) toRemove.push(k);
-    }
-    for (const k of toRemove) window.localStorage.removeItem(k);
-    for (const [k, v] of Object.entries(snap || {})) {
-      if (typeof v === "string") window.localStorage.setItem(k, v);
-    }
-    return true;
-  } catch {
-    return false;
-  }
+  return items;
 }
 
 export function importGeometryFigures(figures) {

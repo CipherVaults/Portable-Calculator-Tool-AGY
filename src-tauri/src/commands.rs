@@ -1396,6 +1396,25 @@ pub fn store_save_if(
     }
 }
 
+/// The automatic History clean-up only: saves the history if it is unchanged and the settings
+/// document still holds the text its period was read from (see
+/// `DocStore::save_history_if_settings`).
+#[tauri::command]
+pub fn store_save_history_if_settings(
+    state: State<'_, AppState>,
+    expected: Option<String>,
+    json: String,
+    settings: String,
+) -> StoreMutationOutcome {
+    match state
+        .store
+        .save_history_if_settings(expected.as_deref(), &json, &settings)
+    {
+        Ok(canonical) => StoreMutationOutcome::ok_doc(canonical),
+        Err(err) => StoreMutationOutcome::err(err),
+    }
+}
+
 #[tauri::command]
 pub fn store_clear(
     _app: AppHandle,
@@ -1431,6 +1450,33 @@ pub fn note_save(state: State<'_, AppState>, id: String, json: String) -> StoreM
 #[tauri::command]
 pub fn note_delete(state: State<'_, AppState>, id: String) -> StoreMutationOutcome {
     match state.store.delete_note(&id) {
+        Ok(()) => StoreMutationOutcome::ok_backup(None),
+        Err(err) => StoreMutationOutcome::err(err),
+    }
+}
+
+/// Saves a note only if the stored one still equals `expected` (`None`: only if there is none).
+#[tauri::command]
+pub fn note_save_if(
+    state: State<'_, AppState>,
+    id: String,
+    expected: Option<String>,
+    json: String,
+) -> StoreMutationOutcome {
+    match state.store.save_note_if(&id, expected.as_deref(), &json) {
+        Ok(canonical) => StoreMutationOutcome::ok_doc(canonical),
+        Err(err) => StoreMutationOutcome::err(err),
+    }
+}
+
+/// Deletes a note only if the stored one still equals `expected`.
+#[tauri::command]
+pub fn note_delete_if(
+    state: State<'_, AppState>,
+    id: String,
+    expected: String,
+) -> StoreMutationOutcome {
+    match state.store.delete_note_if(&id, &expected) {
         Ok(()) => StoreMutationOutcome::ok_backup(None),
         Err(err) => StoreMutationOutcome::err(err),
     }
