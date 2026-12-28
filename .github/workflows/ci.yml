@@ -18,7 +18,7 @@ jobs:
   rust-and-wasm:
     name: Rust, WASM Determinism, Web UI, Smoke & Hygiene (Ubuntu)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -175,7 +175,7 @@ jobs:
   windows-checks:
     name: Rust Tests, WASM Parity, Web UI, Smoke & Hygiene (Windows)
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
