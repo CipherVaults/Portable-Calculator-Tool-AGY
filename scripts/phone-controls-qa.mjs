@@ -260,7 +260,11 @@ export async function verifySavedCountdowns(browser, server, { mobile = true } =
     await page.setViewportSize({ width: 1366, height: 820 });
     await page.waitForSelector("#cdSavedSelect");
     assert.equal(await saved.isVisible(), false);
-    if (!await drawer.isVisible()) await page.locator("#historyDockToggleBtn").click();
+    // The picker responds to CSS before the resize handler restores the
+    // inline pane. Its toggle disappears as soon as the pane opens.
+    await page.locator('.workspace-shell[data-dock-open="true"]').waitFor();
+    assert.equal(await drawer.isVisible(), true);
+    assert.equal(await page.locator("#historyDockToggleBtn").getAttribute("aria-expanded"), "true");
     await drawer.getByRole("button", { name: /Open First launch/ }).click();
     await focused("cdSavedSelect");
     assert.equal(await drawer.isVisible(), true, "The desktop pane stays open");

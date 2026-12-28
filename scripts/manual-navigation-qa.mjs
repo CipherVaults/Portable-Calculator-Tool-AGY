@@ -101,12 +101,23 @@ async function answers(page) {
           node.dispatchEvent(new Event("change", { bubbles: true }));
         }
       }, { prefix, args });
-      await keys("exe");
-      await page.locator('#card-scientific[data-lcd-tab="result"]').waitFor({ state: "attached" });
+      // EXE can advance a coefficient. OK evaluates the whole form.
+      await keys(app === "equation" || app === "matrix" ? "ok" : "exe");
+      try {
+        await page.locator('#card-scientific[data-lcd-tab="result"]').waitFor({ state: "attached" });
+      } catch (error) {
+        throw new Error("No result for " + app + "." + id, { cause: error });
+      }
       const lcd = await page.locator("#sciLcdViewport").innerText();
       let result = lcd.split(/\n(?:Method|Arithmetic precision|Lft)/)[0].replace(/λ\d+ = /g, "");
       if (app === "matrix") {
         result = (await page.locator("#sciLcdViewport .matrix-answer > .matrix-scroll").first().innerText()).replace(/λ\d+ = /g, "");
+        if (id === "inverse") {
+          assert.deepEqual(result.replaceAll("−", "-").trim().split(/\s+/), ["-2", "1", "3/2", "-1/2"]);
+          const decimal = page.locator("#sciLcdViewport .matrix-decimal");
+          await decimal.locator("summary").click();
+          result = await decimal.locator(".matrix-scroll").innerText();
+        }
         if (id === "rref") {
           assert.deepEqual(await page.locator("#sciLcdViewport .matrix-facts bdi").allTextContents(), ["2", "1 · 2"]);
         }
@@ -255,6 +266,9 @@ async function checkStatistics(page) {
   });
   await lcd.locator("[data-stat-cell]").filter({ hasText: "9" }).first().waitFor();
   await press("next");
+  await lcd.locator("[data-stat-action=choose-summaryStats]").click();
+  await lcd.locator("[data-stat-field=summaryKind]").selectOption("linearAxB");
+  assert.equal(await lcd.locator("[data-stat-field=model]").inputValue(), "linearAxB");
   await lcd.locator("[data-stat-field=forecast]").fill("5");
   await press("exe");
   for (const [key, expected] of Object.entries({ coefficient0: 2, coefficient1: 1, mse: 0, forecast: 11 })) {
