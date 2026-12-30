@@ -1050,7 +1050,7 @@ async function mutateWebHistory(entries, deletedIds, evictedIds = [], patchExist
       needsMigration: needsHistoryMigration,
       deleteIf,
       withinMs: pageLimit(),
-      sequential: entries.length > WORKER_MINIMUM,
+      largePageWrite: entries.length > WORKER_MINIMUM,
       openPlaces: (mark) => openImport(mark)?.places ?? 0,
       withNotes: (removeNotes || restore) && (async (tx, found) =>
         (removeNotes && await removeRowNotes(tx, found, removeNotes)) || (restore && await fitRestoredRows(tx, found, entries, restore)) || null),
@@ -2009,7 +2009,7 @@ async function storeNotes(notes) {
     const count = (notes.save ?? notes.undo).length;
     const result = count > WORKER_MINIMUM && await storeInWorker({ notes }, !notes.save);
     return (result || await commitNotes(await openIdb(), notes, {
-      withinMs: pageLimit(), sequential: count > WORKER_MINIMUM,
+      withinMs: pageLimit(), largePageWrite: count > WORKER_MINIMUM,
     })).ok;
   } catch {
     return false;
@@ -2193,10 +2193,11 @@ async function withStorageWorker(record, run, limit = newLimit()) {
   try {
     return await run();
   } finally {
-    const { worker, unknown, pageOnly, stopped } = operation;
+    const { worker, opened, unknown, pageOnly, stopped } = operation;
     Object.assign(limit, { pageOnly, stopped });
     worker?.worker.terminate();
-    if (worker && !unknown) await within(STOP_MS, nameWriter(null));
+    // Opening can leave a writer name even if the worker never became ready.
+    if (opened && !unknown) await within(STOP_MS, nameWriter(null));
     operation = null;
   }
 }
