@@ -55,6 +55,8 @@
   {"op":"calc.stats","req":{"action":"paired","x":[1,2,3],"y":[2,4,6]},"path":"/result/correlation","expected":1,"tol":1e-12},
   {"op":"calc.stats","req":{"action":"regression","model":"power","x":[0,1],"y":[1,1]},"path":"/ok","expected":"false"},
   {"op":"calc.sheet.recalculate","req":{"version":1,"revision":1,"cells":[{"address":"A1","source":"1"},{"address":"B2","source":"2"},{"address":"C1","source":"=$A1+B$2"}],"edits":[],"fill":{"from":"C1","topLeft":"D2","bottomRight":"D2"}},"path":"/result/cells/3/source","expected":"=$A2+C$2"},
+  {"op":"calc.sheet.recalculate","req":{"version":1,"revision":1,"cells":[{"address":"A1","source":"=2D2"},{"address":"D2","source":"7"},{"address":"E2","source":"5"}],"fill":{"from":"A1","topLeft":"B1","bottomRight":"B1"}},"path":"/result/cells/1/value","expected":"10"},
+  {"op":"calc.sheet.recalculate","req":{"version":1,"revision":1,"cells":[{"address":"A1","source":"=2D2"},{"address":"B1","source":"1"},{"address":"D2","source":"7"},{"address":"E2","source":"5"}],"sort":{"range":"A1:B1","column":"A"}},"path":"/result/cells/1/value","expected":"10"},
   {"op":"calc.sheet.recalculate","req":{"version":1,"revision":1,"cells":[{"address":"A1","source":"1"},{"address":"A2","source":"=IF(A1>0,TRUE,FALSE)"}],"edits":[]},"path":"/result/cells/1/value","expected":true},
   {"op":"calc.sheet.recalculate","req":{"version":1,"revision":1,"cells":[{"address":"A1","source":"x"},{"address":"A2","source":"=A1"}],"edits":[]},"path":"/result/cells/1/value","expected":"x"},
   {"op":"calc.sheet.recalculate","req":{"version":1,"revision":1,"cells":[{"address":"A1","source":"1"}],"edits":[{"address":"A1"}]},"path":"/ok","expected":"false"},

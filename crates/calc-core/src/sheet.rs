@@ -474,14 +474,27 @@ fn translate(source: &str, from: Address, to: Address) -> Result<String> {
                 return Err(invalid("Filled formula references an out-of-bounds cell."));
             }
             out.push_str(&source[start..begin]);
+            // Moving 2D2 one column to the right keeps the implied product
+            // 2(E2). Writing 2E2 would silently turn it into the number 200.
+            let column = char::from(b'A' + col as u8);
+            let wrap = column == 'E'
+                && !fixed_col
+                && !fixed_row
+                && matches!(out.as_bytes().last(), Some(b'0'..=b'9' | b'.'));
+            if wrap {
+                out.push('(');
+            }
             if fixed_col {
                 out.push('$');
             }
-            out.push(char::from(b'A' + col as u8));
+            out.push(column);
             if fixed_row {
                 out.push('$');
             }
             out.push_str(&row.to_string());
+            if wrap {
+                out.push(')');
+            }
             start = pos;
         }
     }
@@ -827,6 +840,37 @@ mod tests {
             sort: None,
             bindings: BTreeMap::new(),
         }
+    }
+
+    #[test]
+    fn fill_and_sort_keep_implicit_products_when_a_reference_moves_into_column_e() {
+        for fill in [false, true] {
+            let mut req = request(vec![
+                cell("A1", "=2D2"),
+                cell("B1", "1"),
+                cell("D2", "7"),
+                cell("E2", "5"),
+            ]);
+            if fill {
+                req.fill = Some(Fill {
+                    from: "A1".into(),
+                    top_left: "B1".into(),
+                    bottom_right: "B1".into(),
+                });
+            } else {
+                req.sort = sort("A1:B1", "A", true);
+            }
+            let out = recalculate(req).unwrap();
+            let moved = out.cells.iter().find(|cell| cell.address == "B1").unwrap();
+            assert_eq!(moved.source, "=2(E2)");
+            assert_eq!(moved.value, Some(Value::Number(d("10"))));
+        }
+        let from = Address::parse("A1").unwrap();
+        let to = Address::parse("B1").unwrap();
+        assert_eq!(
+            translate("=1/2D2^2+$D2+2D$2+2.5D2+1E-3D2", from, to).unwrap(),
+            "=1/2(E2)^2+$D2+2E$2+2.5(E2)+1E-3(E2)"
+        );
     }
 
     #[test]
