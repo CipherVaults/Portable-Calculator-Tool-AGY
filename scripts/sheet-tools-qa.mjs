@@ -1536,6 +1536,114 @@ export const sheetToolsCases = {
     }
     return s;
   },
+  async sorttags(open) {
+    // Exact decimal order, stable ties, blank keys and a reversed selection.
+    // Tags on blank cells move too. Columns outside the rectangle stay put.
+    const cells = { D3: "9007199254740993", C4: "4", D5: "9007199254740993", D6: "9007199254740992", C7: "7", F8: "17" };
+    const tags = { C3: 1, D3: 2, C4: 3, E6: 1, D5: 2, D7: 3, F8: 2, A1: 3 };
+    const s = await open({ saved: { ...earlier(cells), tags } });
+    const before = await sheetOf(s);
+    await sort(s, "$E$7:C3", "D");
+    await s.settle();
+    const sorted = await sheetOf(s);
+    assert.deepEqual(sorted.cells, { D3: cells.D6, D4: cells.D3, D5: cells.D5, C6: "4", C7: "7", F8: "17" });
+    assert.deepEqual(sorted.tags, { C4: 1, D4: 2, C6: 3, E3: 1, D5: 2, D7: 3, F8: 2, A1: 3 });
+    await s.tab("cells");
+    await tools(s, "Undo Sort ascending");
+    await s.settle();
+    assert.deepEqual(await sheetOf(s), before);
+    return s;
+  },
+  async sortcolumns(open) {
+    const cells = { A1: "9", B1: "-2", D1: "12", E1: "2", A2: "5" };
+    const tags = { B1: 1, C1: 2, D1: 3, A2: 2 };
+    const s = await open({ saved: { ...earlier(cells), tags } });
+    const before = await sheetOf(s);
+    await sort(s, "E1:B1", "B", "lab.sortDown");
+    await s.settle();
+    const sorted = await sheetOf(s);
+    assert.deepEqual(sorted.cells, { A1: "9", B1: "12", C1: "2", D1: "-2", A2: "5" });
+    assert.deepEqual(sorted.tags, { D1: 1, E1: 2, B1: 3, A2: 2 });
+    await s.tab("cells");
+    await tools(s, "Undo Sort descending");
+    await s.settle();
+    assert.deepEqual(await sheetOf(s), before);
+    return s;
+  },
+  async sortwide(open) {
+    const cells = { A1: "2", A999: "1", Z999: "9" };
+    const s = await open({ saved: { ...earlier(cells), tags: { Z999: 2, F500: 3 } } });
+    await sort(s, "A1:Z999", "A");
+    await s.settle();
+    const sorted = await sheetOf(s);
+    assert.deepEqual(sorted.cells, { A1: "1", A2: "2", Z1: "9" });
+    assert.deepEqual(sorted.tags, { Z1: 2, F501: 3 });
+    await s.load();
+    await s.app();
+    await s.settle();
+    assert.deepEqual(await sheetOf(s), sorted);
+    return s;
+  },
+  async sortpending(open) {
+    const s = await open({ saved: earlier({ A1: "3", A2: "1", A3: "2" }) });
+    await s.tab("formula");
+    await s.source.fill("4");
+    await s.hold();
+    await sort(s, "A1:B3", "A");
+    await s.tab("formula");
+    await s.source.fill("77");
+    await s.release();
+    await s.settle();
+    const draft = await s.document();
+    assert.deepEqual(draft.cells, { A1: "1", A2: "2", A3: "4" });
+    assert.equal(draft.fields.source, "77");
+    assert.equal(await s.source.inputValue(), "77");
+    await s.press("exe");
+    await s.settle();
+    assert.deepEqual((await sheetOf(s)).cells, { A1: "77", A2: "2", A3: "4" });
+    return s;
+  },
+  async sortcancel(open) {
+    // A newly stored value supersedes a sort whose answer is still on the way.
+    const s = await open({ saved: earlier({ A1: "3", A2: "1", A3: "2" }) });
+    await s.hold();
+    await sort(s, "A1:B3", "A");
+    await s.source.fill("55");
+    await s.press("exe");
+    await s.release();
+    await s.settle();
+    assert.deepEqual((await sheetOf(s)).cells, { A1: "55", A2: "1", A3: "2" });
+    return s;
+  },
+  async sortcolor(open) {
+    const cells = { A1: "3", A2: "1", A3: "2", F8: "4" };
+    const s = await open({ saved: { ...earlier(cells), tags: { A1: 1, F8: 2 } } });
+    await s.hold();
+    await sort(s, "A1:B3", "A");
+    const edit = await group(s, "sci.range");
+    await s.lcd.locator("[data-field=range]").fill("F8");
+    await edit.locator("label:has([data-i18n='lab.color']) select").selectOption("3");
+    await edit.locator("button[data-i18n='lab.color']").click();
+    await s.release();
+    await s.settle();
+    const sorted = await sheetOf(s);
+    assert.equal(sorted.cells.A1, "1");
+    assert.deepEqual(sorted.tags, { A3: 1, F8: 3 });
+    await s.tab("cells");
+    await tools(s, "Undo Sort ascending");
+    await s.settle();
+    assert.deepEqual((await sheetOf(s)).tags, { A1: 1, F8: 3 });
+    return s;
+  },
+  async sortpowers(open) {
+    const s = await open({ saved: earlier({ A1: "=2D2", B1: "1", D2: "7", E2: "5" }) });
+    await sort(s, "A1:B1", "A");
+    await s.settle();
+    assert.equal((await sheetOf(s)).cells.B1, "=2(E2)");
+    await s.tab("cells");
+    assert.equal((await s.cells()).B1, "10");
+    return s;
+  },
   async sortundo(open) {
     const cells = { A1: "3", A2: "1", A3: "2", B1: "=A1*10", B2: "=A2*10+$A$1", B3: "=2A3", D1: "=SUM(A1:A3)", D2: "=B1" };
     const s = await open({ saved: earlier(cells) });

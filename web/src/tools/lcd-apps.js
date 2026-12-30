@@ -1,6 +1,6 @@
 import { bindDecimalInput, el, downloadTextFile, updateDraftText, trackDraftComposition } from "../dom.js";
 import { worksheetCsvText, worksheetReadCsv, worksheetRangePoints, worksheetPlot, worksheetBounds,
-  worksheetAddress, worksheetWalk, worksheetRewrite } from "./worksheet-graphs.js";
+  worksheetAddress, worksheetWalk, worksheetRewrite, worksheetSortedTags } from "./worksheet-graphs.js";
 import { engineCall } from "../engine.js";
 import { evaluateBaseEntry } from "./base-entry.js";
 import { coefficientListParts, parseCoefficient, resolveCoefficient, translateCoefficient } from "./scientific-coefficients.js";
@@ -144,36 +144,46 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       /^[A-Z]$/.test(name) && typeof val === "string" && !val.endsWith("i")));
     return Object.keys(vars).length ? { bindings: vars } : {};
   }
-  // Sorting loses no cell, so it asks nothing. Undo and History know the old order.
+  // A new draft can coexist with a sort or transfer. A new committed edit
+  // starts its own calculation, which always supersedes the earlier request.
+  let pendingGrid = null;
   async function sortSheet(sort) {
     if (!keepDraft()) return;
+    const data = capture(), summary = sheetSummary(selected);
+    const ticket = ++generation;
+    pendingGrid = ticket;
+    let result;
+    try {
+      result = await engineCall("calc.sheet.recalculate", {
+        version: 1, revision: revision + 1, angleUnit: angle(), cells: serializeCells(sources), ...sheetBindings(), sort,
+      });
+    } finally {
+      if (pendingGrid === ticket) pendingGrid = null;
+    }
+    if (ticket !== generation) return;
+    if (result.ok !== "true") throw Error(result.error?.message || t("sci.invalid"));
+    // The reader could have marked a cell while waiting. Use the latest tags
+    // for both the newly sorted sheet and its Undo and History snapshots.
+    const nextTags = worksheetSortedTags(tags, sort.range, result.result.sortedFrom);
     const before = { cells: new Map(sources), tags, activeBook };
     const known = !sources.size || untouchedSample() || sheetText() === recorded;
-    const current = [capture(), sheetSummary(selected)];
-    if (!await commitSheet(sources, tags, { sort })) return;
-    if (!changedCells(before.cells).length) return;
-    if (!known) record?.("sheet", ...current);
-    fresh = false;
-    keepUndo(t(sort.ascending ? "lab.sortUp" : "lab.sortDown"), before, true);
-  }
-  async function commitSheet(next, nextTags = tags, options = {}) {
-    if (next.size > 2048 || nextTags.size > 2048) throw Error(t("sci.invalid"));
-    const ticket = ++generation;
-    const result = await engineCall("calc.sheet.recalculate", {
-      version: 1, revision: revision + 1, angleUnit: angle(), cells: serializeCells(next), ...sheetBindings(), ...options,
-    });
-    if (ticket !== generation) return false;
-    if (result.ok !== "true") throw Error(result.error?.message || t("sci.invalid"));
     revision++;
     sources.clear();
     tags = nextTags;
     undo = null;
     setSheetStale(false);
     drawResult(result.result);
-    if (!entering) sheetSelect(selected);
+    if (!entering && !edited && value("address").toUpperCase() === selected) {
+      fields.get("source").value = sources.get(selected) || "";
+      updateSheetFeedback();
+    }
     syncCompanion();
+    if (changedCells(before.cells).length || [...tags].some(([key, tag]) => before.tags.get(key) !== tag)) {
+      if (!known) record?.("sheet", { ...data, tags: Object.fromEntries(before.tags) }, summary);
+      fresh = false;
+      keepUndo(t(sort.ascending ? "lab.sortUp" : "lab.sortDown"), before, true);
+    }
     changed();
-    return true;
   }
   function captureRange(cut) {
     const rect = worksheetBounds(value("range"));
@@ -1516,7 +1526,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   });
   inputs.addEventListener("input", () => {
     // A stored entry still needs its answer. Typing the next one doesn't cancel it.
-    if (!unanswered.length) generation++;
+    if (!unanswered.length && pendingGrid !== generation) generation++;
     if ((id === "inequality" || id === "base") && output.hasChildNodes()) {
       output.replaceChildren();
       syncCompanion();
@@ -1651,12 +1661,14 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       const before = { cells: new Map(sources), tags }, data = capture(), summary = sheetSummary(selected);
       const lost = !untouchedSample() && sheetText() !== recorded && changedCells(next).some(key => sources.has(key));
       const ticket = ++generation;
+      pendingGrid = ticket;
       let result;
       try {
         result = await engineCall("calc.sheet.recalculate", {
           version: 1, revision: revision + 1, angleUnit: angle(), ...sheetBindings(), cells: serializeCells(next),
         });
       } finally {
+        if (pendingGrid === ticket) pendingGrid = null;
         // A failed transfer must not strand an earlier edit whose answer it superseded.
         if (ticket === generation && result?.ok !== "true" && unanswered.length) recalculateEntries();
       }

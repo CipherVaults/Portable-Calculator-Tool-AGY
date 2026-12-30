@@ -76,12 +76,12 @@ export function worksheetReadCsv(csv, angleUnit) {
   }
   return { cells, angleUnit: header?.[1] ?? angleUnit };
 }
-export function worksheetBounds(range) {
+export function worksheetBounds(range, maxArea = 2048) {
   const match = /^([A-Z])([1-9]\d{0,2})(?::([A-Z])([1-9]\d{0,2}))?$/.exec(range.trim().toUpperCase());
   if (!match) throw Error(t("sci.invalid"));
   const c0 = match[1].charCodeAt(0) - 65, c1 = (match[3] ?? match[1]).charCodeAt(0) - 65;
   const r0 = Number(match[2]), r1 = Number(match[4] ?? match[2]);
-  if ((1 + Math.abs(c1 - c0)) * (1 + Math.abs(r1 - r0)) > 2048) throw Error(t("sci.invalid"));
+  if ((1 + Math.abs(c1 - c0)) * (1 + Math.abs(r1 - r0)) > maxArea) throw Error(t("sci.invalid"));
   return { col: Math.min(c0, c1), row: Math.min(r0, r1), width: 1 + Math.abs(c1 - c0), height: 1 + Math.abs(r1 - r0) };
 }
 export function worksheetAddress(col, row) {
@@ -92,6 +92,29 @@ export function worksheetWalk(rect, visit) {
   for (let r = 0; r < rect.height; r++) {
     for (let c = 0; c < rect.width; c++) visit(worksheetAddress(rect.col + c, rect.row + r), c, r);
   }
+}
+// Map only tagged addresses. Rust has already sorted the decimal values,
+// including ties and blanks, and a sparse sort can span the entire grid.
+export function worksheetSortedTags(tags, range, sortedFrom) {
+  if (!tags.size) return tags;
+  const rect = worksheetBounds(range.replaceAll("$", ""), 26 * 999);
+  const horizontal = rect.height === 1;
+  const size = horizontal ? rect.width : rect.height;
+  if (!Array.isArray(sortedFrom) || sortedFrom.length !== size) throw Error(t("sci.invalid"));
+  const destination = new Map();
+  for (const [to, from] of sortedFrom.entries()) {
+    if (!Number.isInteger(from) || from < 0 || from >= size || destination.has(from)) throw Error(t("sci.invalid"));
+    destination.set(from, to);
+  }
+  const next = new Map();
+  for (const [address, tag] of tags) {
+    const { col, row } = worksheetBounds(address);
+    const c = col - rect.col, r = row - rect.row;
+    if (c < 0 || c >= rect.width || r < 0 || r >= rect.height) next.set(address, tag);
+    else if (horizontal) next.set(worksheetAddress(rect.col + destination.get(c), row), tag);
+    else next.set(worksheetAddress(col, rect.row + destination.get(r)), tag);
+  }
+  return next;
 }
 export function worksheetRewrite(source, move) {
   if (!source.startsWith("=")) return source;

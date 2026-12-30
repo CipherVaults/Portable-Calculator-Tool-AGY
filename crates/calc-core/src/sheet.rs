@@ -136,6 +136,10 @@ pub struct Output {
     changed: Vec<String>,
     cells: Vec<OutputCell>,
     cycles: Vec<String>,
+    // Each destination takes the given zero-based offset within the original
+    // selection. A single row moves columns, otherwise whole row slices move.
+    #[serde(rename = "sortedFrom", skip_serializing_if = "Option::is_none")]
+    sorted_from: Option<Vec<u16>>,
     #[serde(flatten)]
     pub assurance: Assurance,
 }
@@ -667,7 +671,7 @@ fn calculate(grid: &Grid, angle: AngleUnit, bindings: &BTreeMap<String, Dec>) ->
     Ok(out)
 }
 
-fn sort_grid(grid: &mut Grid, values: &Results, spec: &SortSpec) -> Result<()> {
+fn sort_grid(grid: &mut Grid, values: &Results, spec: &SortSpec) -> Result<Vec<u16>> {
     let (first, last) = spec
         .range
         .split_once(':')
@@ -700,7 +704,14 @@ fn sort_grid(grid: &mut Grid, values: &Results, spec: &SortSpec) -> Result<()> {
         }
     });
     let mut moved = Grid::new();
+    let mut sorted_from = Vec::with_capacity(keys.len());
     for (offset, key_cell) in keys.into_iter().enumerate() {
+        // Clients use this exact order for metadata, including empty cells.
+        sorted_from.push(if horizontal {
+            u16::from(key_cell.1 - left)
+        } else {
+            key_cell.0 - top
+        });
         let columns = if horizontal {
             key_cell.1..=key_cell.1
         } else {
@@ -719,7 +730,7 @@ fn sort_grid(grid: &mut Grid, values: &Results, spec: &SortSpec) -> Result<()> {
         }
     }
     grid.append(&mut moved);
-    Ok(())
+    Ok(sorted_from)
 }
 
 pub fn recalculate(req: Request) -> Result<Output> {
@@ -784,8 +795,9 @@ pub fn recalculate(req: Request) -> Result<Output> {
         return Err(invalid("Too many populated cells."));
     }
     let mut result = calculate(&grid, req.angle_unit, &bindings)?;
+    let mut sorted_from = None;
     if let Some(spec) = req.sort {
-        sort_grid(&mut grid, &result, &spec)?;
+        sorted_from = Some(sort_grid(&mut grid, &result, &spec)?);
         before.get_or_insert(result);
         result = calculate(&grid, req.angle_unit, &bindings)?;
     }
@@ -807,6 +819,7 @@ pub fn recalculate(req: Request) -> Result<Output> {
         changed: changed.into_iter().map(Address::label).collect(),
         cells: result.into_values().collect(),
         cycles,
+        sorted_from,
         assurance: Assurance::decimal(
             "worksheet_dependency_order",
             "Bounded cell references and real decimal formulas.",
@@ -874,6 +887,30 @@ mod tests {
     }
 
     #[test]
+    fn moving_back_from_e_preserves_powers_explicit_products_and_fixed_references() {
+        for (source, expected, value) in [
+            ("=2(E2)", "=2(D2)", "14"),
+            ("=2E2", "=2E2", "200"),
+            ("=2e+2+1E−3", "=2e+2+1E−3", "200.001"),
+            (
+                "=1e−3+2*E2+2E$2+2$E2+2$E$2",
+                "=1e−3+2*D2+2D$2+2$E2+2$E$2",
+                "48.001",
+            ),
+        ] {
+            let mut req = request(vec![cell("B1", source), cell("D2", "7"), cell("E2", "5")]);
+            req.fill = Some(Fill {
+                from: "B1".into(),
+                top_left: "A1".into(),
+                bottom_right: "A1".into(),
+            });
+            let out = recalculate(req).unwrap();
+            assert_eq!(out.cells[0].source, expected);
+            assert_eq!(out.cells[0].value, Some(Value::Number(d(value))));
+        }
+    }
+
+    #[test]
     fn exponent_signs_survive_fill_and_relative_references() {
         let source = "=1E−3A1";
         let from = Address::parse("B1").unwrap();
@@ -925,6 +962,24 @@ mod tests {
     }
 
     #[test]
+    fn reversed_sort_range_reports_exact_offsets_for_ties_and_missing_keys() {
+        for (ascending, order) in [(true, [3, 0, 2, 1, 4]), (false, [0, 2, 3, 1, 4])] {
+            let mut req = request(vec![
+                cell("D3", "9007199254740993"),
+                cell("C4", "4"),
+                cell("D5", "9007199254740993"),
+                cell("D6", "9007199254740992"),
+                cell("C7", "7"),
+            ]);
+            req.sort = sort("$E$7:C3", "D", ascending);
+            let out = recalculate(req).unwrap();
+            assert_eq!(out.sorted_from, Some(order.to_vec()));
+        }
+        let plain = recalculate(request(vec![])).unwrap();
+        assert!(plain.sorted_from.is_none());
+    }
+
+    #[test]
     fn sort_is_stable_moves_relative_formulas_and_recalculates_external_cells() {
         let mut req = request(vec![
             cell("A1", "10"),
@@ -939,6 +994,7 @@ mod tests {
         req.sort = sort("A1:B4", "A", true);
         let out = recalculate(req).unwrap();
         let by: BTreeMap<_, _> = out.cells.iter().map(|c| (c.address.as_str(), c)).collect();
+        assert_eq!(out.sorted_from, Some(vec![1, 2, 0, 3]));
         assert_eq!(by["B1"].source, "7");
         assert_eq!(by["B2"].source, "8");
         assert_eq!(by["B3"].source, "=A3+$D$1");
@@ -959,6 +1015,7 @@ mod tests {
             .map(|c| (c.address.as_str(), c.source.as_str()))
             .collect();
         assert_eq!(coords, [("B1", "12"), ("C1", "2"), ("D1", "-2")]);
+        assert_eq!(out.sorted_from, Some(vec![2, 3, 0, 1]));
         for (range, col) in [("A0:A2", "A"), ("A1", "A"), ("A1:B2", "C"), ("A1:B2", "xx")] {
             let mut req = request(vec![]);
             req.sort = sort(range, col, true);
