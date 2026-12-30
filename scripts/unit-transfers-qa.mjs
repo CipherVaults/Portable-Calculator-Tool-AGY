@@ -221,3 +221,33 @@ export async function verifyUnitsClipboard(browser, server, locales = ["en", "de
     }
   }
 }
+
+// A Standard result can land in a different workspace and language. This
+// captures the Standard button’s write without reading the OS clipboard.
+export async function verifyStandardClipboard(browser, server) {
+  const page = await browser.newPage({ viewport: { width: 414, height: 896 } });
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  try {
+    await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async text => { window.standardCopy = text; } },
+    }));
+    await page.goto(server.url + "/?view=standard&lang=en");
+    await page.waitForSelector("html[data-engine-ready=true]");
+    for (const key of ["1", "3", "/", "8", "Enter"]) await page.keyboard.press(key);
+    await page.waitForFunction(() => document.getElementById("stdDisplay").textContent.trim() === "1.625");
+    await page.locator("#stdCopyBtn").click();
+    const copied = await page.evaluate(() => window.standardCopy);
+    assert.equal(typeof copied, "string");
+    await page.goto(server.url + "/?view=units&lang=de");
+    await page.waitForSelector("html[data-engine-ready=true]");
+    await page.locator("#unitsFromSelect").selectOption("km");
+    await page.locator("#unitsToSelect").selectOption("m");
+    await page.locator("#unitsValueInput").fill(copied);
+    await page.waitForFunction(() => ["1625 m", "1625000 m"].includes(document.querySelector(".units-result-num")?.title));
+    assert.equal(await page.locator(".units-result-num").getAttribute("title"), "1625 m");
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+}

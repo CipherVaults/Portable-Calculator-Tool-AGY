@@ -7,6 +7,7 @@ import { keySoundShortcut } from "../key-sound.js";
 import { engineCall } from "../engine.js";
 import { byId, copyToClipboard } from "../dom.js";
 import { calcErrorMessage, getCurrentLocale, localizeDigits, t } from "../i18n.js";
+import { unambiguousDecimalText } from "../locale-number.js";
 
 function stdDefaultState() {
   return {
@@ -260,7 +261,7 @@ export function initStandardTool({
 
   copyBtn?.addEventListener("click", () => {
     if (!state.error) {
-      copyToClipboard(state.display, copyBtn, t("action.copy"), t("action.copied"));
+      copyToClipboard(unambiguousDecimalText(state.display), copyBtn, t("action.copy"), t("action.copied"));
     }
   });
 
