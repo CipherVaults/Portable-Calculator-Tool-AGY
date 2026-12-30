@@ -60,6 +60,7 @@ const JS_BUNDLE_ORDER = [
   "src/desktop-session.js",
   "src/history-dock.js",
   "src/tools/distribution-data.js",
+  "src/tools/distribution-catalog.js",
   "src/tools/catalog-units.js",
   "src/tools/catalog-history.js",
   "src/tools/catalog-operators.js",
@@ -88,6 +89,7 @@ const JS_BUNDLE_ORDER = [
   "src/tools/scientific-errors.js",
   "src/tools/display-rounding.js",
   "src/tools/scientific-catalog.js",
+  "src/tools/distribution-functions.js",
   "src/tools/exact-answers.js",
   "src/tools/complex-answer.js",
   "src/tools/instrument-glyphs.js",
@@ -213,7 +215,7 @@ function stripModuleSyntax(code) {
 
 // The storage worker runs the same transactions as the page.
 function packageStorageWorker() {
-  const parts = ["src/tools/distribution-data.js", "src/tools/catalog-units.js", "src/tools/catalog-history.js", "src/storage-core.js",
+  const parts = ["src/tools/distribution-data.js", "src/tools/distribution-catalog.js", "src/tools/catalog-units.js", "src/tools/catalog-history.js", "src/storage-core.js",
     "src/storage-tx.js", "src/worker/storage-worker.js"];
   const code = '"use strict";\n' + parts.map((rel) =>
     `/* --- ${rel} --- */\n${stripModuleSyntax(readFileSync(join(WEB_SRC, rel), "utf8"))}`).join("\n\n") + "\n";

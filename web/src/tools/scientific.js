@@ -16,6 +16,7 @@ import { createDatabaseApp } from "./database.js";
 import { createFinancialApp } from "./financial.js";
 import { createProbSimApp } from "./prob-sim.js";
 import { createGraph3dApp } from "./graph3d.js";
+import { distributionMenu, distributionOutside, distributionReplay, saveDistributionHistory } from "./distribution-functions.js";
 import { createGeometryApp } from "./geometry.js";
 import { createStatLab } from "./stat-lab.js";
 import { ALPHA_REGISTERS, drawGuide, drawSignature, normalOrderTag, normalSignature, savedWorksheetSource, worksheetDecimalInput } from "./worksheet.js";
@@ -970,6 +971,12 @@ export function initScientificTool({
         if (selected.row.destination) ids.push(String(selected.row.destination));
         if (selected.row.values || worksheetListItems(selected.row.special)) ids.push("Ans");
         markListWrites(worksheetRows[prior], ids);
+        // Removing a printed line does not roll back its register writes.
+        const { written, outside } = selected.row;
+        if (written || outside) {
+          const previous = worksheetRows[prior];
+          previous.outside = { ...previous.outside, ...written, ...outside };
+        }
       }
       writesAfter.splice(index, 1);
       if (editIndex() === index) editingRow = null;
@@ -1510,6 +1517,7 @@ export function initScientificTool({
       series: position,
       angleUnit: unit,
       bindings: { ...scalarBindings, Ans: previousAns.endsWith("i") ? "0" : previousAns },
+      complexAns: previousAns.endsWith("i"),
       exact: exacts,
       rounding: round.to,
     });
@@ -1528,7 +1536,7 @@ export function initScientificTool({
         nextSeries: command.series,
         destination: command.destination,
         destinationValues: command.destinationValues,
-        values: command.values,
+        values: command.values, outputs: command.outputs,
         sampled: command.sampled, warnings: command.warnings ?? [], limitations: command.limitations ?? [],
         method: command.method ?? null, arithmeticTier: command.arithmeticTier ?? null, exactness: command.exactness ?? null,
       };
@@ -1628,10 +1636,11 @@ export function initScientificTool({
       const draftLists = listEdit.lists;
       const replay = worksheetReplay();
       const arrays = worksheetArrayReplay(liveRegisters());
+      const answers = distributionReplay(worksheetRows, idx, variableData);
       const liveSymbols = Object.fromEntries(symbols);
       const bindings = {
-        ...referencedResults(source, variableData),
-        ...(edited ? edited.bindings : liveSymbols),
+        ...referencedResults(source, answers.values()),
+        ...(edited ? answers.kept(edited, source) : liveSymbols),
       };
       const exacts = edited ? exactClaims(edited.exacts) : proofs.claims(previousAns, symbols);
       const decimals = edited ? decimalNames(edited.decimalInputs) : proofs.decimals(previousAns, symbols);
@@ -1674,10 +1683,12 @@ export function initScientificTool({
       applyLists(row, edited);
       const advance = index => replay.advance(row, worksheetRows[index], writesAfter[index],
         worksheetRows[index + 1]?.bindings ?? liveSymbols);
+      const historyOutputs = row.outputs;
       advance(edited ? idx : worksheetRows.length);
+      answers.advance(row, edited ? idx : worksheetRows.length);
       if (edited) {
         for (let i = idx + 1; i < worksheetRows.length; i++) {
-          const later = worksheetRows[i];
+          const later = answers.reading(worksheetRows[i], i);
           const atRow = { ...draftLists, ...later.readLists, ...changedLists };
           row = await computeRow(later.source, later.unit, row.value, replay.bindingsAt(later.bindings),
             row.nextSeed, atRow, null, later.functionGraph, row.nextSeries ?? null, arrays.at(later),
@@ -1685,6 +1696,7 @@ export function initScientificTool({
             replay.decimalsAt(later.decimalInputs, row),
             { to: savedRounding(later), last: !row.special });
           advance(i);
+          answers.advance(row, i);
           row.capsule = makeCapsule(row);
           row.readLists = reads(later.source, atRow);
           replacements.push(row);
@@ -1697,6 +1709,7 @@ export function initScientificTool({
         listEdit.apply(changedLists);
         storeRegisters(arrays.result());
         replay.commit(symbols, proofs);
+        answers.commit(variableData);
         graph.setVariables(symbols);
         if (!edited) writesAfter = [...writesAfter, ""].slice(-30);
         const updated = (edited ? worksheetRows.slice(0, idx) : worksheetRows).concat(replacements.map(worksheetHistoryRow));
@@ -1774,6 +1787,11 @@ export function initScientificTool({
         const proven = view ? view.exact : first.exact;
         const result =
           first.special || (proven && resultFormat === "exact" && !approximate ? proven : first.display);
+        const instrumentState = {
+          version: 1, mode: "runmat", settings: settings(), inputs, result,
+          steps: [source + worksheetRelation(first.capsule, first.functionGraph) + (summary || first.display)],
+        };
+        if (historyOutputs) saveDistributionHistory(instrumentState, historyOutputs);
         await recordHistory({
           tool: "scientific",
           calculator: "scientific",
@@ -1781,14 +1799,7 @@ export function initScientificTool({
           expression: source,
           result: summary || result,
           inputs,
-          instrumentState: {
-            version: 1,
-            mode: "runmat",
-            settings: settings(),
-            inputs,
-            result,
-            steps: [source + worksheetRelation(first.capsule, first.functionGraph) + (summary || first.display)],
-          },
+          instrumentState,
         });
       }
     } catch (e) {
@@ -1927,6 +1938,8 @@ export function initScientificTool({
                   if (value === null) delete variableData[name];
                   else variableData[name] = value;
                 }
+                distributionOutside(worksheetRows, values);
+                noteManualWrite("");
                 session.schedule();
               }
               result.outputs = values;
@@ -3154,6 +3167,7 @@ export function initScientificTool({
             const items = tokens.map(catalogChoice);
             if (k === "lcd.variableData")
               return { label: t(k), section: "catalog", items: [distributionVariables(true), ...items] };
+            if (k === "sci.distribution") return { label: t(k), items: distributionMenu(tokens, catalogChoice) };
             // Not kept in the catalog history, which older versions check word by word.
             if (k === "sci.complex") items.push(...COMPLEX_CONVERSIONS.map(catalogChoice));
             return { label: t(k), items };
@@ -4303,9 +4317,26 @@ export function initScientificTool({
         seed = data.capsule.seed ?? seed;
         series = validNumberedSeries(data.capsule.series) ? data.capsule.series ?? null : null;
         readPolicy(data.capsule.displayPolicy);
-        for (const [key, value] of Object.entries(data.capsule.bindingsSnapshot || {}))
-          if (!/^[A-Zrθ]$/u.test(key) && (!DISTRIBUTION_NAMES.includes(key) || isDistributionValue(value)))
-            variableData[key] = value;
+        const restored = {};
+        for (const [key, value] of Object.entries(data.capsule.bindingsSnapshot || {})) {
+          if (DISTRIBUTION_NAMES.includes(key)) {
+            if (isDistributionValue(value)) restored[key] = value;
+          } else if (!/^[A-Zrθ]$/u.test(key)) variableData[key] = value;
+        }
+        // Reading a row can also write the same name. Its outputs win.
+        for (const [key, saved] of Object.entries(data.distributionOutputs ?? {})) {
+          if (!DISTRIBUTION_NAMES.includes(key)) continue;
+          const value = saved === "$result" ? worksheetListItems(savedAnswer) : saved;
+          if (value === null || isDistributionValue(value)) restored[key] = value;
+        }
+        for (const [key, value] of Object.entries(restored)) {
+          if (value === null) delete variableData[key];
+          else variableData[key] = value;
+        }
+        if (Object.keys(restored).length) {
+          distributionOutside(worksheetRows, restored);
+          noteManualWrite("");
+        }
         evaluated = true;
         paintValue();
         showResultNotes(data.capsule);

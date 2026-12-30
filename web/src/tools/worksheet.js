@@ -1,3 +1,5 @@
+import { hasDistributionCall, reduceDistributionCalls } from "./distribution-functions.js";
+import { reduceCatalogExpression } from "./scientific-catalog.js";
 import { roundingFor } from "./display-rounding.js";
 import { engineCall } from "../engine.js";
 import { boundedDecimalInteger } from "../locale-number.js";
@@ -347,7 +349,7 @@ export function fractionTerms(source) {
   return null;
 }
 
-export async function worksheetCommand(source, { lists, seed, series = null, angleUnit, bindings = {}, registers, exact, rounding = null }) {
+export async function worksheetCommand(source, { lists, seed, series = null, angleUnit, bindings = {}, registers, exact, rounding = null, complexAns = false }) {
   const text = source.trim();
   const listNumber = (s) => {
     const id = /^List\s*(2[0-6]|1\d|[1-9]|Ans)$/i.exec(s)?.[1];
@@ -664,7 +666,21 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
   // the ordinary seed intact. The caller commits only completed rows.
   if (!assignment && /^Ran#\s*0$/i.test(input))
     return { display: t("sci.seriesReset"), seed, series: null, method: "series_reset" };
-  const evaluated = await resolve(input, assignment?.[3] || arrayTarget ? 1 : 0);
+  // Each argument and the reduced line use this row's own display rounding.
+  // For example, Rnd(NormCD(-1,1))×3 in Fix 3 must yield 2.049.
+  const evaluate = async line => await resolve(line, 0) ?? calculate("calc.scientific.document", {
+    version: 1, angleUnit, bindings, exact, requestedRepresentation: "decimal",
+    root: { kind: "expression", source: await reduceCatalogExpression(line, angleUnit, bindings.Ans, bindings, {}, exact, rounding) },
+    ...roundingFor(line, rounding),
+  });
+  const distribution = hasDistributionCall(input)
+    ? await reduceDistributionCalls(input, { evaluate, ask: engineCall, complexAns }) : null;
+  const evaluated = distribution ? await evaluate(distribution.expression)
+    : await resolve(input, assignment?.[3] || arrayTarget ? 1 : 0);
+  if (distribution) {
+    for (const key of ["method", "exactness", "arithmeticTier"]) provenance[key] = distribution[key];
+    for (const note of distribution.notes) warnings.add(note);
+  }
   const r = arrays && evaluated ? await arrays.complete(evaluated, arrayTarget) : evaluated;
   if (!r) return null;
   let destinationValues = r.values;
@@ -691,6 +707,7 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
     destinationValues,
     values: r.values,
     sampled,
+    outputs: distribution?.outputs,
     ...provenance, warnings:[...warnings], limitations:[...limitations],
   };
 }

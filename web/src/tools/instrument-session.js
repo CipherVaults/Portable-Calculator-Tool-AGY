@@ -234,6 +234,13 @@ function instrumentLists(lists) {
     ([id, values]) => instrumentListId(id) && Array.isArray(values) &&
       values.length <= 999 && values.every(instrumentSessionNumber)));
 }
+// A register write is a scalar, a clear, or the compact mark of a list.
+// Only use recognized distribution names when replaying a saved worksheet.
+function instrumentDistributionWrites(marks) {
+  return marks === undefined || (instrumentSessionOwn(marks) && Object.entries(marks).every(([name, mark]) =>
+    DISTRIBUTION_NAMES.includes(name) && typeof mark === "string" &&
+    (mark === "" || isDistributionValue(mark) || /^\{[1-9]\d{0,2}:[0-9a-z]{2,14}\}$/.test(mark))));
+}
 function instrumentWorksheet(v) {
   return (
     Array.isArray(v) &&
@@ -251,6 +258,7 @@ function instrumentWorksheet(v) {
         instrumentSessionText(row.special, 65536) &&
         (row.exact === null || instrumentSessionText(row.exact)) &&
         instrumentBindings(row.bindings) &&
+        instrumentDistributionWrites(row.written) && instrumentDistributionWrites(row.outside) &&
         (row.readArrays === undefined || instrumentRegisterBank(row.readArrays)) &&
         instrumentArrayNames(row.arrayWrites) && instrumentArrayNames(row.manualArrays) &&
         instrumentLists(row.readLists) &&
