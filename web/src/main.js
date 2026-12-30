@@ -10,6 +10,7 @@
 import { bindDiagnostics } from "./diagnostics-ui.js";
 import { engineCall, fullHistoryResult, historyPreview, historySnapshot, getEngineMeta, getEngineMode, getEngineHealth, initEngine } from "./engine.js";
 import { savedWarnings } from "./tools/scientific-errors.js";
+import { sameSavedRequest } from "./tools/history-request.js";
 import { drawSignature, savedWorksheetSource, worksheetApproximate, worksheetPreview, worksheetRelation } from "./tools/worksheet.js";
 import { drawGuideParagraph } from "./tools/worksheet-view.js";
 import { graphInputs, graphWorkingLines, savedFunctionGraph } from "./tools/function-recall.js";
@@ -1870,17 +1871,6 @@ async function boot() {
     }
   }
 
-  // Two working weeks can give the same total. Compare the stored inputs and working
-  // too. Date inputs are flat and their property order can change after a reload.
-  function sameDateRequest(a, b) {
-    const saved = row => JSON.stringify([
-      Object.entries(row.inputs || {}).sort(([x], [y]) => x < y ? -1 : x > y ? 1 : 0),
-      row.calculator === "countdown" ? null : row.ref?.calendarSummary,
-      row.calculator === "countdown" ? null : row.ref?.traceLines,
-    ]);
-    return saved(a) === saved(b);
-  }
-
   function recordHistory(fields) {
     return trackWrite(commitHistory(fields));
   }
@@ -1941,7 +1931,7 @@ async function boot() {
       latest.expression === entry.expression &&
       latest.result === entry.result &&
       fullHistoryResult(latest) === fullHistoryResult(entry) &&
-      (entry.tool !== "date" || sameDateRequest(latest, entry)) &&
+      sameSavedRequest(latest, entry) &&
       JSON.stringify(historySnapshot(latest) || null) === JSON.stringify(historySnapshot(entry) || null) &&
       !entry.parentId
     ) {
