@@ -92,6 +92,14 @@ async function manage(s, savedName, newName) {
   if (newName !== undefined) await details.locator("input").first().fill(newName);
   await button(s, newName === undefined ? "sci.deleteWorkbook" : "sci.renameWorkbook").click();
 }
+async function setLanguage(s, code) {
+  await s.page.evaluate(code => {
+    const menu = document.getElementById("settingsLangSelect");
+    menu.value = code;
+    menu.dispatchEvent(new Event("change", { bubbles: true }));
+  }, code);
+  await s.page.waitForFunction(code => document.documentElement.lang === code, code);
+}
 async function importCsv(s, text, name = "in.csv") {
   await s.tab("formula");
   await s.lcd.locator("input[type=file]").setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(text) });
@@ -1028,12 +1036,7 @@ export const sheetToolsCases = {
   async language(open) {
     const s = await open({ saved: earlier(mine) });
     for (const [code, copy, ask] of [["ar", "نسخ التحديد", "تأكيد الاستبدال"], ["de", "Auswahl kopieren", "Ersetzen bestätigen"]]) {
-      await s.page.evaluate(code => {
-        const menu = document.getElementById("settingsLangSelect");
-        menu.value = code;
-        menu.dispatchEvent(new Event("change", { bubbles: true }));
-      }, code);
-      await s.page.waitForFunction(code => document.documentElement.lang === code, code);
+      await setLanguage(s, code);
       await tools(s, copy);
       assert.ok((await note(s).innerText()).includes(copy));
       await s.press("exe down exe");
@@ -2119,12 +2122,7 @@ export const sheetToolsCases = {
     const s = await open({ phone: true, saved: shelf(plan, { books: [book("Plan", plan), book(oldName, other)] }) });
     const before = await sheetOf(s);
     for (const [code, catalog] of Object.entries(I18N_CATALOGS)) {
-      await s.page.evaluate(code => {
-        const menu = document.getElementById("settingsLangSelect");
-        menu.value = code;
-        menu.dispatchEvent(new Event("change", { bubbles: true }));
-      }, code);
-      await s.page.waitForFunction(code => document.documentElement.lang === code, code);
+      await setLanguage(s, code);
       for (const [key, newName] of [["sci.renameWorkbook", name], ["sci.deleteWorkbook", undefined]]) {
         await group(s, "sci.workbook");
         assert.equal(await button(s, key).textContent(), catalog[key]);
@@ -2181,6 +2179,67 @@ export const sheetToolsCases = {
     await t.tab("cells");
     assert.deepEqual(await t.cells(), { A1: "7", A2: "21" });
     return t;
+  },
+  async colorlabels(open) {
+    // W12. A value, an error and an empty cell can all carry a highlight.
+    const cells = { A1: "10", A2: "=1/0", B1: "=A1*2" };
+    const s = await open({ saved: { ...earlier(cells), tags: { A1: 1, A2: 2, A3: 3 } } });
+    const pane = s.page.locator("#sciWbSolverPane");
+    const marks = scope => scope.locator(".lcd-data td[data-stat-color]").evaluateAll(nodes => nodes.map(node => {
+      const style = getComputedStyle(node);
+      return { tag: node.dataset.statColor, text: node.textContent, label: node.getAttribute("aria-label"), title: node.title,
+        pattern: style.borderInlineStartStyle, width: parseFloat(style.borderInlineStartWidth) };
+    }));
+    const check = async () => {
+      const lcd = await marks(s.lcd), copy = await marks(pane);
+      for (const list of [lcd, copy]) {
+        assert.deepEqual(list.map(item => item.pattern), ["solid", "dashed", "double"]);
+        assert.ok(list.every(item => item.width >= 3 && item.label === item.title && item.label.endsWith("Highlight " + item.tag)));
+        assert.equal(list[0].label, "A1 · 10 · Highlight 1");
+        assert.match(list[1].label, /^A2 · The divisor is zero\..+ · Highlight 2$/);
+        assert.equal(list[2].label, "A3 · Highlight 3");
+      }
+      assert.deepEqual(lcd.map(item => item.label), copy.map(item => item.label));
+    };
+    await check();
+    if (s.page.context().browser().browserType().name() === "chromium") {
+      await s.page.emulateMedia({ forcedColors: "active" });
+      assert.ok(await s.page.evaluate(() => matchMedia("(forced-colors: active)").matches));
+      await check();
+      await s.page.emulateMedia({ forcedColors: "none" });
+    }
+    const edit = await group(s, "sci.range");
+    const apply = async value => {
+      await s.lcd.locator("[data-field=range]").fill("A2");
+      await edit.locator("label:has([data-i18n='lab.color']) select").selectOption(value);
+      await edit.locator("button[data-i18n='lab.color']").click();
+    };
+    // The companion updates without a tab change. Clearing the color keeps the error.
+    await apply("3");
+    assert.match((await marks(pane))[1].label, / · Highlight 3$/);
+    await apply("0");
+    assert.deepEqual((await marks(pane)).map(item => item.tag), ["1", "3"]);
+    await s.tab("cells");
+    const message = await s.cell("A2").getAttribute("aria-label");
+    assert.match(message, /^A2 · The divisor is zero\./);
+    assert.doesNotMatch(message, /Highlight/);
+    await group(s, "sci.range");
+    await apply("2");
+    await s.tab("cells");
+    const { I18N_CATALOGS } = await import("../web/src/i18n-catalogs.js");
+    for (const [code, catalog] of Object.entries(I18N_CATALOGS)) {
+      await setLanguage(s, code);
+      for (const scope of [s.lcd, pane]) {
+        const labels = await marks(scope);
+        assert.deepEqual(labels.map(item => item.label), [
+          "A1 · " + labels[0].text + " · " + catalog["sci.colorOne"],
+          "A2 · " + catalog["lcd.sheetZeroHelp"] + " · " + catalog["sci.colorTwo"],
+          "A3 · " + catalog["sci.colorThree"],
+        ], code);
+      }
+    }
+    assert.deepEqual(await sheetOf(s), { cells, tags: { A1: 1, A2: 2, A3: 3 }, books: [], activeBook: "" });
+    return s;
   },
   async colorthemes(open) {
     // W12. Value, source and color survive a theme change, reload and named reopen.

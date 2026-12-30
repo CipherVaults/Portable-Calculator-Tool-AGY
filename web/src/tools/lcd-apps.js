@@ -28,6 +28,8 @@ function lcdField(parent, caption, value, options) {
   return control;
 }
 
+const sheetColorLabels = ["sci.colorNone", "sci.colorOne", "sci.colorTwo", "sci.colorThree"];
+
 function lcdGrid(headers, rows, select) {
   const table = el("table", { className: "lcd-data", attrs: { dir: "ltr" } });
   const tr = el("tr");
@@ -92,7 +94,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     applyI18nToDom(inputs);
     if (id === "inequality" || id === "base") applyI18nToDom(output);
     submit.textContent = t("action.calculate");
-    if (id === "sheet" && (sheetCells.length || aim)) {
+    if (id === "sheet" && (sheetCells.length || tags.size || aim)) {
       applyI18nToDom(desk);
       drawSheet();
       syncCompanion();
@@ -571,9 +573,15 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         cell.setAttribute("aria-label", cell.title);
         cell.replaceChildren("! ", el("bdi", { text: issue.label, attrs: { dir: "auto" } }));
       }
-      if (tags.has(addr)) {
-        cell.dataset.statColor = String(tags.get(addr));
-        cell.classList.add("sheet-highlight-" + tags.get(addr));
+      const tag = tags.get(addr);
+      if (tag) {
+        cell.dataset.statColor = String(tag);
+        cell.classList.add("sheet-highlight-" + tag);
+        // Keep the value or the explanation of an error in the accessible
+        // name. A blank cell can have a highlight too.
+        const contents = cell.title || [addr, cell.textContent].filter(Boolean).join(" · ");
+        cell.title = contents + " · " + t(sheetColorLabels[tag]);
+        cell.setAttribute("aria-label", cell.title);
       }
       cell.tabIndex = -1;
       cell.setAttribute("aria-selected", String(addr === selected));
@@ -1322,7 +1330,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     sheetButton(editGroup,translated("action.copy"),()=>captureRange(false));
     sheetButton(editGroup,translated("sci.cut"),()=>captureRange(true));
     sheetButton(editGroup,translated("sci.keyPaste"),()=>startButton("paste"));
-    const color = lcdField(editGroup,translated("lab.color"),"0",["None","One","Two","Three"].map((k,i)=>[i,translated("sci.color"+k)]));
+    const color = lcdField(editGroup,translated("lab.color"),"0",sheetColorLabels.map((key, i) => [i, translated(key)]));
     sheetButton(editGroup,translated("lab.color"),()=>{
       const next = new Map(tags);
       worksheetWalk(worksheetBounds(value("range")), address => {
@@ -1330,7 +1338,10 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       });
       if (next.size>2048) throw Error(t("sci.invalid"));
       if (undo?.whole) undo=null;
-      tags=next;drawSheet();changed();
+      tags = next;
+      drawSheet();
+      syncCompanion();
+      changed();
     });
     for (const [axis,caption] of [["row",translated("lab.row")],["col",translated("sci.column")]]) {
       sheetButton(editGroup,[translated("lcd.insert"), caption],()=>shiftSheet(axis,1));
