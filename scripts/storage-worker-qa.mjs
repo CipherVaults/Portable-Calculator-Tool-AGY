@@ -110,6 +110,9 @@ export const CASES = {
   // the limit for a silent worker says nothing about it. "clock" moves the page's clock on by 30 s when its first write has ended,
   // "28 s" really takes that long. An undo must stay one transaction, not one for each note (Codex's C review 06).
   "no worker, slow page": { page: "no worker+clock", mayWrite: true, few: true, want: "new" },
+  "no worker, notes refused midway": { page: "no worker+notes midway", halfway: true, mayWrite: true, want: "old" },
+  "no worker, history refused midway": { page: "no worker+history_entries midway", halfway: true, mayWrite: true, want: "old" },
+  "no worker, history request error midway": { page: "no worker+history_entries midway+duplicate key", halfway: true, mayWrite: true, want: "old" },
   "no worker, 28 s, 1,999": { page: "no worker+28 s", mayWrite: true, few: true, many: 1999, limit: 60_000, want: "new" },
   "no worker, slow page, history refused": { page: "no worker+clock+history refused", mayWrite: true, few: true, want: "old" },
   "no worker, slow page, undo refused too": { page: "no worker+clock+history refused+undo refused", mayWrite: true, few: true, want: "open" },
@@ -198,6 +201,13 @@ const PAGE = `(() => {
   const put = IDBObjectStore.prototype.put;
   IDBObjectStore.prototype.put = function (...args) {
     if (/^(history_entries|notes)$/.test(this.name) && /^new /.test(args[0]?.expression ?? args[0]?.headline ?? "")) Q.pageWrites += 1;
+    if (trouble(this.name + " midway") && args[0]?.id === "r105" &&
+        /^new /.test(args[0]?.expression ?? args[0]?.headline ?? "")) {
+      Q.midway = true;
+      // r0 is already present. add fails asynchronously with a duplicate key.
+      if (trouble("duplicate key")) return this.add({ ...args[0], id: "r0" });
+      throw new DOMException("test: full halfway", "QuotaExceededError");
+    }
     if (this.name === "history_entries" && trouble("history refused") && /^new /.test(args[0]?.expression ?? "")) throw new DOMException("test: full", "QuotaExceededError");
     const request = put.apply(this, args);
     if (this.name === "notes" && !held && trouble("28 s")) {
@@ -438,6 +448,7 @@ export async function verifyStorageWorker(page, target, names = Object.keys(CASE
     const limit = plan.limit ?? LIMIT;
     const result = await answer(expect, "the window", page, limit);
     const took = Date.now() - from;
+    if (plan.halfway) expect(await page.evaluate("window.__q.midway === true"), "the middle write was not exercised");
     if (plan.newer) expect(result?.text.includes("This note is read-only because it was saved by a newer version or could not be verified."), "the reason is missing: " + result?.text);
     const seen = await page.evaluate(`({ asked: window.__q.asked, reached: window.__q.reached, pageWrites: window.__q.pageWrites })`);
     if (plan.at && plan.job !== "none" && !(seen.asked.length && seen.reached)) { await withoutWorker(which, expect); done(took); return; }

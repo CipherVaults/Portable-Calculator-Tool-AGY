@@ -1050,6 +1050,7 @@ async function mutateWebHistory(entries, deletedIds, evictedIds = [], patchExist
       needsMigration: needsHistoryMigration,
       deleteIf,
       withinMs: pageLimit(),
+      sequential: entries.length > WORKER_MINIMUM,
       openPlaces: (mark) => openImport(mark)?.places ?? 0,
       withNotes: (removeNotes || restore) && (async (tx, found) =>
         (removeNotes && await removeRowNotes(tx, found, removeNotes)) || (restore && await fitRestoredRows(tx, found, entries, restore)) || null),
@@ -2007,7 +2008,9 @@ async function storeNotes(notes) {
   try {
     const count = (notes.save ?? notes.undo).length;
     const result = count > WORKER_MINIMUM && await storeInWorker({ notes }, !notes.save);
-    return (result || await commitNotes(await openIdb(), notes, { withinMs: pageLimit() })).ok;
+    return (result || await commitNotes(await openIdb(), notes, {
+      withinMs: pageLimit(), sequential: count > WORKER_MINIMUM,
+    })).ok;
   } catch {
     return false;
   }
