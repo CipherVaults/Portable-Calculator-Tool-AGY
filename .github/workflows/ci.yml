@@ -54,12 +54,14 @@ jobs:
       - name: Install locked build tools
         run: npm ci --ignore-scripts --prefix scripts
 
-      - name: Test calculator interactions, saved state and number handling
-        shell: bash
-        run: node --test scripts/*.test.mjs
-
       - name: Build engine.wasm twice and verify byte-identical determinism
         run: node scripts/build-wasm.mjs --check-twice
+
+      - name: Test calculator interactions, saved state and number handling
+        shell: bash
+        env:
+          PCT_REQUIRE_ENGINE: '1'
+        run: node --test scripts/*.test.mjs
 
       - name: Build served PWA (target/web) and single-file HTML (target/web-single)
         run: node scripts/build-web.mjs
@@ -197,12 +199,14 @@ jobs:
       - name: Install locked build tools
         run: npm ci --ignore-scripts --prefix scripts
 
-      - name: Test calculator interactions, saved state and number handling
-        shell: bash
-        run: node --test scripts/*.test.mjs
-
       - name: Build engine.wasm and verify determinism (Windows)
         run: node scripts/build-wasm.mjs --check-twice
+
+      - name: Test calculator interactions, saved state and number handling
+        shell: bash
+        env:
+          PCT_REQUIRE_ENGINE: '1'
+        run: node --test scripts/*.test.mjs
 
       - name: Build served PWA (target/web) and single-file HTML (target/web-single)
         run: node scripts/build-web.mjs
