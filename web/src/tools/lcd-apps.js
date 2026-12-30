@@ -92,7 +92,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     applyI18nToDom(inputs);
     if (id === "inequality" || id === "base") applyI18nToDom(output);
     submit.textContent = t("action.calculate");
-    if (id === "sheet" && sheetCells.length) {
+    if (id === "sheet" && (sheetCells.length || aim)) {
       applyI18nToDom(desk);
       drawSheet();
       syncCompanion();
@@ -133,6 +133,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   let companion=null,activePlot=null,lcdHost=null;
   let tags = new Map(), books = [], clip = null, stale = false;
   let activeBook = "";
+  let refreshBookMenu;
   let staleBadge;
   function setSheetStale(next) {
     stale = next;
@@ -643,6 +644,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   // The field that takes the next key. On the grid that is none until a key types something.
   function activeField(typing) {
     const source = fields.get("source");
+    if (typing && aim?.manageBook) endAim();
     if (!entering && output.isConnected) {
       // While a cell is being picked for a formula, that formula keeps the keys.
       if (!typing || grabbing) return null;
@@ -810,7 +812,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     if (!aim) return aimNote.remove();
     const rect = aimRect();
     const names = (aim.names ?? []).flatMap((name, i) => [i ? " → " : "", el("bdi", {
-      text: [...name].length > 24 ? [...name].slice(0, 23).join("") + "…" : name, attrs: { dir: "auto" } })]);
+      text: !aim.manageBook && [...name].length > 24 ? [...name].slice(0, 23).join("") + "…" : name, attrs: { dir: "auto" } })]);
     const source = aim.kind === "paste" ? rectText(clip.rect) + " → " : aim.kind === "fill" && !aim.filled ? selected + " → " : "";
     const button = (key, run) => {
       const node = el("button", { type: "button", text: t(key), attrs: { "data-i18n": key } });
@@ -819,9 +821,12 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     };
     aimNote.replaceChildren(
       aim.title ? t(aim.title) : t(aim.lost && aim.kind !== "clear" ? "sci.confirmRange" : { copy: "sci.keyCopy", paste: "sci.keyPaste", fill: "lcd.fill", clear: "action.clear" }[aim.kind]), " ",
-      el("bdi", { attrs: { dir: "ltr" } }, names.length ? names : [source + rectText(rect)]),
+      el("bdi", aim.manageBook
+        ? { className: "sheet-book-names", attrs: { dir: "ltr", tabindex: "0" } }
+        : { attrs: { dir: "ltr" } }, names.length ? names : [source + rectText(rect)]),
       ...(aim.lost ? [el("div", { className: "sheet-lost", text: cellTexts(aim.lost), attrs: { dir: "ltr" } })] : []),
-      el("div", {}, [button("sci.keyConfirm", confirmAim), button("action.cancel", leaveAim)]),
+      el("div", aim.manageBook ? { className: "sheet-book-actions" } : {},
+        [button("sci.keyConfirm", confirmAim), button("action.cancel", leaveAim)]),
       el("div", { text: aim.why || "", attrs: { role: "alert" } }),
     );
     desk.after(aimNote);
@@ -962,15 +967,29 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   }
   const undoCells = () => [...undo?.cells ?? []].filter(([address, cell]) =>
     cell.source !== cell.nowSource ? sources.get(address) === cell.nowSource : tags.get(address) === cell.nowTag);
+  function canUndoBook(book) {
+    if (!book || (book.now ? !books.includes(book.now) : books.length >= 32)) return false;
+    // A later Save may already be using the old name.
+    return !books.some(other => other !== book.now && other.name === book.before.name);
+  }
   function undoLast() {
     const next = new Map(sources), nextTags = new Map(tags), cells = undoCells();
     const { whole, book } = undo;
     changeTab("cells");
     if (book) {
-      // Another workbook was replaced. Put its earlier contents back.
-      books[books.indexOf(book.now)] = book.before;
+      if (!canUndoBook(book)) return;
+      if (book.now) books[books.indexOf(book.now)] = book.before;
+      else books.splice(book.index, 0, book.before);
       undo = null;
-      nameBook(book.open);
+      if (!book.key) nameBook(book.open);
+      else {
+        // Only the saved copy changed. Keep any newer edits on the grid.
+        const current = book.now?.name ?? "";
+        if (book.open === book.before.name && activeBook === current) activeBook = book.before.name;
+        const field = fields.get("bookName");
+        if (field.value.trim() === current && book.nameChanged) field.value = book.before.name;
+      }
+      refreshBookMenu(book.before.name);
       changed();
       return;
     }
@@ -997,6 +1016,13 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   function confirmAim() {
     const now = aim, { kind, lost, button } = now;
     try {
+      if (now.manageBook) {
+        now.manageBook();
+        aim = null;
+        drawSheet();
+        changed();
+        return;
+      }
       const rect = aimRect();
       if (kind === "copy") {
         fields.get("range").value = rectText(rect);
@@ -1068,7 +1094,8 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       { label: t("sci.keyCopy"), run: () => startAim("copy") },
       { label: t("lcd.fill"), run: () => startAim("fill") },
       ...(clip ? [{ label: t("sci.keyPaste"), run: () => startAim("paste") }] : []),
-      ...(undoCells().length || books.includes(undo?.book?.now) ? [{ label: t("geo.undo") + " " + undo.range, run: undoLast }] : []),
+      ...(undoCells().length || canUndoBook(undo?.book)
+        ? [{ label: t("geo.undo") + " " + (undo.book?.key ? t(undo.book.key) : undo.range), run: undoLast }] : []),
       { label: t("action.clear"), run: () => startAim("clear") },
     ];
   }
@@ -1330,11 +1357,56 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     const listChoices=Array.from({length:26},(_,i)=>[String(i+1),String(i+1)]);
     fields.set("list",lcdField(editGroup,translated("geo.startList"),"1",listChoices));
     sheetButton(editGroup,translated("geo.exportLists"),sendRange);
-    const library = el("details",{},[el("summary",{...translated("sci.workbook")})]);inputs.append(library);
+    const library = el("details", { attrs: { dir: "auto" } }, [el("summary", translated("sci.workbook"))]);
+    inputs.append(library);
     fields.set("bookName",lcdField(library,translated("geo.name"),""));
+    fields.get("bookName").dir = "auto";
     const saved = lcdField(library,translated("sci.workbook"),"",[]);
-    function bookMenu() {
-      saved.replaceChildren(...books.map(book=>el("option",{value:book.name,text:book.name})));
+    const actions = el("div", { className: "sheet-book-actions" });
+    library.append(actions);
+    function bookMenu(preferred = activeBook || saved.value) {
+      saved.replaceChildren(...books.map(book => el("option", { value: book.name, text: book.name, attrs: { dir: "auto" } })));
+      if (books.some(book => book.name === preferred)) saved.value = preferred;
+      rename.disabled = remove.disabled = !books.length;
+    }
+    async function manageBook(deleting) {
+      const before = books.find(book => book.name === saved.value);
+      const name = fields.get("bookName").value.trim();
+      const key = deleting ? "sci.deleteWorkbook" : "sci.renameWorkbook";
+      function validate() {
+        if (!before || !books.includes(before)) throw Error(t("sci.invalid"));
+        if (!deleting && (!name || name.length > 64 || books.some(book => book.name === name)))
+          throw Error(t("sci.workbookNameHint"));
+        if (pendingGrid === generation) throw Error(t("sci.sheetUpdating"));
+      }
+      validate();
+      if (unanswered.length) {
+        const reply = entryReply;
+        if (!await reply || reply !== entryReply || !inputs.isConnected || saved.value !== before.name ||
+            fields.get("bookName").value.trim() !== name) return;
+        validate();
+      }
+      // Always confirm the full names, even for empty or identical books.
+      // The live sheet and its entry line are independent of the saved copy.
+      changeTab("cells");
+      aim = {
+        kind: "sheet", title: deleting ? "sci.deleteWorkbookPrompt" : "sci.renameWorkbookPrompt",
+        names: deleting ? [before.name] : [before.name, name],
+        manageBook() {
+          validate();
+          const index = books.indexOf(before);
+          const now = deleting ? null : { ...before, name };
+          const nameChanged = !deleting || name === before.name;
+          undo = { cells: new Map(), book: { key, before, now, index, open: activeBook, nameChanged } };
+          if (deleting) books.splice(index, 1);
+          else books[index] = now;
+          fresh = false;
+          if (activeBook === before.name) activeBook = now?.name ?? "";
+          if (nameChanged) fields.get("bookName").value = now?.name ?? "";
+          bookMenu(now?.name ?? activeBook);
+        },
+      };
+      drawSheet();
     }
     async function saveBook(replace) {
       const name = fields.get("bookName").value.trim();
@@ -1372,8 +1444,19 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     function openSheet(whole,name,next,nextTags,finish) {
       startSheet({whole,names:[sheetName(),name],next,nextTags,losing:unsavedCells(next,nextTags),finish});
     }
-    sheetButton(library,translated("db.save"),()=>saveBook(false));
-    sheetButton(library,translated("sci.newWorkbook"),()=>{
+    // A pending sort or table transfer owns the next grid. Do not save its
+    // predecessor or let a second action supersede a committed entry.
+    function workbookButton(key, run) {
+      return sheetButton(actions, translated(key), () => {
+        if (pendingGrid === generation) {
+          error.textContent = t("sci.sheetUpdating");
+          return;
+        }
+        return run();
+      });
+    }
+    workbookButton("db.save",()=>saveBook(false));
+    workbookButton("sci.newWorkbook",()=>{
       const name = fields.get("bookName").value.trim();
       if (!name || name.length>64 || books.length>=32 || books.some(book=>book.name===name)) throw Error(t("sci.invalid"));
       if (!keepDraft()) return;
@@ -1383,13 +1466,17 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         bookMenu();saved.value=name;changed();
       });
     });
-    sheetButton(library,translated("sci.replaceWorkbook"),()=>saveBook(true));
-    sheetButton(library,translated("sci.open"),()=>{
+    workbookButton("sci.replaceWorkbook",()=>saveBook(true));
+    workbookButton("sci.open",()=>{
       const book=books.find(b=>b.name===saved.value);
       if(!book)throw Error(t("sci.invalid"));
       if (!keepDraft()) return;
       openSheet(t("sci.open"),book.name,new Map(book.cells.map(c=>[c.address,c.source])),new Map(Object.entries(book.tags)),()=>nameBook(book.name));
     });
+    const rename = workbookButton("sci.renameWorkbook", () => manageBook(false));
+    const remove = workbookButton("sci.deleteWorkbook", () => manageBook(true));
+    refreshBookMenu = bookMenu;
+    bookMenu();
     library.addEventListener("toggle",()=>{if(library.open)bookMenu();});
     const grab = el("button",{type:"button",...translated("bundle.grab")});
     grab.addEventListener("click",()=>{grabbing=true;changeTab("cells");});
@@ -1724,6 +1811,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     },
     move(key) {
       if (id !== "sheet" || !output.isConnected) return false;
+      if (aim?.manageBook) return endAim();
       if (entering) {
         if (key === "up" || key === "down") storeEntry(key === "up" ? -1 : 1);
         else if (key === "left" || key === "right") {
@@ -1750,11 +1838,11 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     capture,
     restore(data, commit = true) {
       // An earlier sheet from History takes the place of this one.
-      const recalled = id === "sheet" && Array.isArray(data.cells) && data.workbench === "sheet" && !untouchedSample();
+      const historySheet = id === "sheet" && Array.isArray(data.cells) && data.workbench === "sheet";
+      const recalled = historySheet && !untouchedSample();
       const before = recalled && { cells: new Map(sources), tags, activeBook };
       const known = recalled && !entering && !edited && sheetText() === recorded;
       const current = recalled && [capture(), sheetSummary(selected)];
-      const present = recalled ? books : [];
       if (id === "sheet" && Array.isArray(data.cells)) {
         returnAddress = lastEntry = "";
         entering = edited = false;
@@ -1768,15 +1856,19 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
           if (cell && typeof cell.address === "string" && typeof cell.source === "string")
             sources.set(cell.address, cell.source);
         tags = new Map(Object.entries(data.tags || {}));
-        // Workbooks saved since then stay as they are.
-        books = [...present, ...structuredClone(data.books || []).filter(book => !present.some(({ name }) => name === book.name))].slice(0, 32);
+        // History restores the grid without reviving a deleted book or its
+        // former name. Loading the full project restores the saved library.
+        if (!historySheet) books = structuredClone(data.books || []);
         activeBook = books.some(book=>book.name===data.activeBook) ? data.activeBook : "";
         // A workbook that was saved again since is not the one this sheet came from.
-        const saved = present.find(book => book.name === activeBook);
-        if (saved && JSON.stringify(saved) !== JSON.stringify(data.books.find(book => book.name === activeBook))) activeBook = "";
+        const saved = historySheet && books.find(book => book.name === activeBook);
+        if (saved && JSON.stringify(saved) !== JSON.stringify(data.books?.find(book => book.name === activeBook))) activeBook = "";
+        refreshBookMenu(activeBook);
       }
       for (const [key, v] of Object.entries(data.fields || {}))
         if (fields.has(key) && typeof v === "string") fields.get(key).value = v;
+      if (historySheet && !activeBook && data.activeBook && fields.get("bookName").value.trim() === data.activeBook)
+        fields.get("bookName").value = "";
       resetLocales(data.numberLocales);
       if (id === "inequality") fields.get("model").dispatchEvent(new Event("change"));
       if (id === "sheet" && sheetAddress.test(value("address").toUpperCase())) {

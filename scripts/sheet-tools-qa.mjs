@@ -86,6 +86,12 @@ async function library(s, action, name) {
   }
   await details.locator("button[data-i18n='" + action + "']").click();
 }
+async function manage(s, savedName, newName) {
+  const details = await group(s, "sci.workbook");
+  await details.locator("select").selectOption(savedName);
+  if (newName !== undefined) await details.locator("input").first().fill(newName);
+  await button(s, newName === undefined ? "sci.deleteWorkbook" : "sci.renameWorkbook").click();
+}
 async function importCsv(s, text, name = "in.csv") {
   await s.tab("formula");
   await s.lcd.locator("input[type=file]").setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(text) });
@@ -1944,6 +1950,195 @@ export const sheetToolsCases = {
     await s.settle();
     assert.deepEqual(await sheetOf(s), before);
     assert.equal(await s.source.inputValue(), "=SUM(B1:Z999)+SUM(B1:Z999)");
+    return s;
+  },
+  async bookrename(open) {
+    // Renaming the saved copy must never overwrite it with the live cells.
+    const s = await open({ saved: shelf({ ...plan, A2: "99" }, {
+      tags: { A2: 3 }, books: [book("Plan", plan, { B1: 1 }), book("Other", other)],
+    }) });
+    const before = await sheetOf(s);
+    for (const bad of ["", "   ", " Plan ", "Other", "x".repeat(65)]) {
+      await manage(s, "Plan", bad);
+      assert.match(await alertText(s), /unused name/);
+      assert.equal(await note(s).count(), 0);
+      assert.deepEqual(await sheetOf(s), before);
+    }
+    const odd = "تقرير <b>1</b> & “2” 📊";
+    await manage(s, "Plan", "  " + odd + "  ");
+    assert.deepEqual(await note(s).locator(".sheet-book-names bdi").allTextContents(), ["Plan", odd]);
+    assert.equal(await note(s).locator("b").count(), 0);
+    await s.press("back");
+    assert.deepEqual(await sheetOf(s), before);
+    await manage(s, "Plan", odd);
+    await s.press("exe");
+    const renamed = { ...before, activeBook: odd, books: [{ ...before.books[0], name: odd }, before.books[1]] };
+    assert.deepEqual(await sheetOf(s), renamed);
+    await tools(s, "Undo Rename workbook");
+    assert.deepEqual(await sheetOf(s), before);
+    await manage(s, "Other", "__proto__");
+    await s.press("exe");
+    assert.deepEqual(await sheetOf(s), { ...before, books: [before.books[0], book("__proto__", other)] });
+    await tools(s, "Undo Rename workbook");
+    assert.deepEqual(await sheetOf(s), before);
+    return s;
+  },
+  async bookdelete(open) {
+    const s = await open({ saved: shelf(plan, {
+      books: [book("Plan", plan, { B1: 2 }), book("Other", other), book("Empty", {})],
+    }) });
+    const before = await sheetOf(s);
+    // Empty and inactive books still need confirmation.
+    await manage(s, "Empty");
+    assert.match(await note(s).innerText(), /Delete this saved workbook[\s\S]*Empty/);
+    await s.press("back");
+    assert.deepEqual(await sheetOf(s), before);
+    await manage(s, "Other");
+    await s.press("exe");
+    assert.deepEqual(await sheetOf(s), { ...before, books: [before.books[0], before.books[2]] });
+    await tools(s, "Undo Delete workbook");
+    assert.deepEqual(await sheetOf(s), before);
+    // The active book can be removed without losing an unfinished formula.
+    await s.cell("A2").click();
+    await s.source.fill("=A1+7");
+    await manage(s, "Plan");
+    await s.press("exe");
+    assert.equal(await s.source.inputValue(), "=A1+7");
+    assert.deepEqual(await sheetOf(s), { ...before, books: before.books.slice(1), activeBook: "" });
+    await s.press("exe");
+    await s.settle();
+    await tools(s, "Undo Delete workbook");
+    assert.deepEqual(await sheetOf(s), { ...before, cells: { ...plan, A2: "=A1+7" } });
+    assert.equal((await s.cells()).A2, "17");
+    return s;
+  },
+  async bookcollision(open) {
+    const books = Array.from({ length: 32 }, (_, i) => book(i ? "Book" + i : "Plan", { A1: String(i) }));
+    const s = await open({ saved: shelf(plan, { books }) });
+    // At capacity rename uses an existing slot. Undo cannot take a 33rd slot.
+    await manage(s, "Book31", "Last");
+    await s.press("exe");
+    const full = (await sheetOf(s)).books;
+    assert.deepEqual(full, [...books.slice(0, -1), book("Last", { A1: "31" })]);
+    await manage(s, "Last");
+    await s.press("exe");
+    await library(s, "db.save", "New");
+    await s.tab("cells");
+    assert.equal(await offered(s, "Undo Delete workbook"), false);
+    assert.deepEqual((await sheetOf(s)).books, [...books.slice(0, -1), book("New", plan)]);
+    // Reusing a deleted name also blocks stale Undo, even with a free slot.
+    await manage(s, "Book30");
+    await s.press("exe");
+    await manage(s, "Book29");
+    await s.press("exe");
+    await library(s, "db.save", "Book29");
+    await s.tab("cells");
+    assert.equal(await offered(s, "Undo Delete workbook"), false);
+    await manage(s, "Book28", "Last");
+    await s.press("exe");
+    await library(s, "db.save", "Book28");
+    await s.tab("cells");
+    assert.equal(await offered(s, "Undo Rename workbook"), false);
+    assert.deepEqual((await sheetOf(s)).books, [
+      ...books.slice(0, 28), book("Last", { A1: "28" }), book("New", plan), book("Book29", plan), book("Book28", plan),
+    ]);
+    return s;
+  },
+  async bookrecall(open) {
+    const s = await open({ saved: shelf(plan) });
+    await s.press("1 1 exe");
+    await s.settle();
+    await s.press("2 2 exe");
+    await s.settle();
+    await manage(s, "Plan", "Current");
+    await s.press("exe");
+    await manage(s, "Other");
+    await s.press("exe");
+    const latest = await sheetOf(s);
+    assert.deepEqual(latest.books, [book("Current", plan)]);
+    assert.equal(latest.activeBook, "Current");
+    await s.load();
+    await s.app();
+    await s.settle();
+    assert.deepEqual(await sheetOf(s), latest);
+    // History brings back the cells without recreating former names.
+    await recall(s, 1);
+    await s.tab("cells");
+    await s.cell("A2").filter({ hasText: "20" }).waitFor();
+    await s.settle();
+    assert.deepEqual(await sheetOf(s), { ...latest, cells: { ...plan, A1: "11" }, activeBook: "" });
+    assert.equal((await s.document()).fields.bookName, "");
+    await tools(s, "Undo History");
+    await s.settle();
+    assert.deepEqual(await sheetOf(s), latest);
+    await manage(s, "Current");
+    await s.press("exe");
+    const details = await group(s, "sci.workbook");
+    assert.equal(await details.locator("option").count(), 0);
+    for (const key of ["sci.renameWorkbook", "sci.deleteWorkbook"]) assert.ok(await button(s, key).isDisabled());
+    return s;
+  },
+  async bookpending(open) {
+    const s = await open({ saved: shelf(plan) });
+    await s.hold();
+    await s.press("1 1 exe");
+    await manage(s, "Plan", "Revised");
+    assert.equal(await note(s).count(), 0);
+    await s.release();
+    await note(s).waitFor();
+    await s.press("exe");
+    const updated = await sheetOf(s);
+    assert.equal(updated.cells.A1, "11");
+    assert.deepEqual(updated.books, [book("Revised", plan), book("Other", other)]);
+    await s.hold();
+    await s.press("2 2 exe");
+    await manage(s, "Other");
+    await s.tab("cells");
+    await s.release();
+    await s.settle();
+    // A late answer cannot bring up an old confirmation over a different tab.
+    assert.equal(await note(s).count(), 0);
+    assert.deepEqual(await sheetOf(s), { ...updated, cells: { ...updated.cells, A2: "22" } });
+    // Saving too soon must not capture the old grid or interrupt the sort.
+    await s.cell("A1").click();
+    await s.source.fill("33");
+    await s.hold();
+    await sort(s, "A1:A2", "A");
+    await library(s, "db.save", "Sorted");
+    assert.match(await alertText(s), /finish updating/);
+    await manage(s, "Other");
+    assert.match(await alertText(s), /finish updating/);
+    await s.release();
+    await s.settle();
+    assert.deepEqual(await sheetOf(s), { ...updated, cells: { ...plan, A1: "22", A2: "33" } });
+    return s;
+  },
+  async booklocales(open) {
+    const { I18N_CATALOGS } = await import("../web/src/i18n-catalogs.js");
+    const oldName = "x".repeat(63) + "A", name = "x".repeat(63) + "B";
+    const s = await open({ phone: true, saved: shelf(plan, { books: [book("Plan", plan), book(oldName, other)] }) });
+    const before = await sheetOf(s);
+    for (const [code, catalog] of Object.entries(I18N_CATALOGS)) {
+      await s.page.evaluate(code => {
+        const menu = document.getElementById("settingsLangSelect");
+        menu.value = code;
+        menu.dispatchEvent(new Event("change", { bubbles: true }));
+      }, code);
+      await s.page.waitForFunction(code => document.documentElement.lang === code, code);
+      for (const [key, newName] of [["sci.renameWorkbook", name], ["sci.deleteWorkbook", undefined]]) {
+        await group(s, "sci.workbook");
+        assert.equal(await button(s, key).textContent(), catalog[key]);
+        await manage(s, oldName, newName);
+        assert.ok((await note(s).textContent()).includes(catalog[key + "Prompt"]), code + " " + key);
+        // Both names agree through character 63. The only difference must still be readable.
+        assert.deepEqual(await note(s).locator(".sheet-book-names bdi").allTextContents(), newName ? [oldName, name] : [oldName]);
+        const box = await note(s).boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= 390.5, code + " " + key);
+        await note(s).locator("button").last().tap();
+        assert.equal(await note(s).count(), 0);
+      }
+    }
+    assert.deepEqual(await sheetOf(s), before);
     return s;
   },
   async bookrestore(open) {

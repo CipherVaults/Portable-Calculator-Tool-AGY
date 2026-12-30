@@ -1033,12 +1033,46 @@
 .sheet-context bdi {
   font-weight: 700;
 }
+.sheet-book-names {
+  display: block;
+  max-block-size: 5em;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.sheet-output:has(.sheet-book-names) .sheet-scroll {
+  min-block-size: 0;
+}
+:root[dir="rtl"] .sheet-aim:has(.sheet-book-names) {
+  direction: rtl;
+}
 #sciLcdViewport .sheet-context button {
   display: inline-block;
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: .14em;
   padding-inline: .25em;
+}
+.sheet-book-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .24em;
+  margin-block-start: .2em;
+}
+#sciLcdViewport .sheet-book-actions button {
+  min-block-size: max(2em, 24px);
+  padding: .15em .25em;
+  border: 1px solid var(--face-screen-lip);
+  background: var(--face-strip);
+  color: var(--face-strip-ink);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+#sciLcdViewport .sheet-book-actions button:disabled {
+  border-style: dashed;
+  background: transparent;
+  color: inherit;
+  cursor: default;
 }
 .lcd-data thead {
   position: sticky;
