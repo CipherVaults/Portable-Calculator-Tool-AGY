@@ -5,8 +5,9 @@ import { readGraphPalette } from "./graphing.js";
 
 // Parse CSV in one pass. Limits match the worksheet engine and preserve quoted
 // commas, line breaks and doubled quotes. A malformed import never edits cells.
-export function worksheetCsvCells(csv) {
+export function worksheetCsvCells(csv, formula = false) {
   if (csv.length > 1024 * 1024) throw Error(t("sci.invalid"));
+  const encoder = new TextEncoder();
   const cells = [];
   let row = 1,
     column = 0,
@@ -14,7 +15,11 @@ export function worksheetCsvCells(csv) {
     quoted = false,
     closed = false;
   function finish() {
-    if (row > 999 || column >= 26 || raw.length > 1024) throw Error(t("sci.invalid"));
+    // The apostrophe added by source export belongs to the CSV, not the cell.
+    // Apply the engine's UTF-8 limit only after undoing that one escape.
+    if (formula && /^'['=+\-@\t\r]/.test(raw)) raw = raw.slice(1);
+    if (row > 999 || column >= 26 || raw.length > 1024 || (raw && encoder.encode(raw).length > 1024))
+      throw Error(t("sci.invalid"));
     if (raw) cells.push({ address: String.fromCharCode(65 + column) + row, source: raw });
     if (cells.length > 2048) throw Error(t("sci.invalid"));
     column++;
@@ -68,12 +73,7 @@ export function worksheetCsvText(cells, options = null) {
 }
 export function worksheetReadCsv(csv, angleUnit) {
   const header = /^PCT-Worksheet,1,(deg|rad|grad),(formula|value)\r?\n/.exec(csv);
-  const cells = worksheetCsvCells(header ? csv.slice(header[0].length) : csv);
-  if (header?.[2] === "formula") {
-    for (const cell of cells) {
-      if (/^'['=+\-@\t\r]/.test(cell.source)) cell.source = cell.source.slice(1);
-    }
-  }
+  const cells = worksheetCsvCells(header ? csv.slice(header[0].length) : csv, header?.[2] === "formula");
   return { cells, angleUnit: header?.[1] ?? angleUnit };
 }
 export function worksheetBounds(range, maxArea = 2048) {
