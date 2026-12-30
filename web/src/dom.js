@@ -404,8 +404,12 @@ export function toggleInputSign(inputEl) {
   inputEl.focus();
 }
 
+// Spreadsheet readers can fall back to the system code page without this hint.
+// Keep it at the download boundary so the raw CSV, clipboard and JSON stay unchanged.
 export function downloadTextFile(filename, content, mimeType = "application/json;charset=utf-8") {
-  const blob = new Blob([content], { type: mimeType });
+  const csv = /^text\/csv\s*(?:;|$)/i.test(mimeType);
+  const parts = csv && !content.startsWith("\uFEFF") ? ["\uFEFF", content] : [content];
+  const blob = new Blob(parts, { type: mimeType });
   const url = URL.createObjectURL(blob);
   const a = el("a", {
     href: url,
