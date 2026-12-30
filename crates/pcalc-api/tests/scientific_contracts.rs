@@ -127,6 +127,108 @@ fn sa_ex_12_quantile_at_and_just_above_an_exact_cdf_step() {
 }
 
 #[test]
+fn inverse_limits_must_not_collapse_to_the_mean() {
+    let ask = |mean: f64, sigma: f64, query: Value| {
+        json!({
+            "action":"distribution", "family":{"kind":"normal","mean":mean,"sigma":sigma}, "query":query
+        })
+    };
+    for query in [
+        json!({"kind":"invNormCenter","area":0.95}),
+        json!({"kind":"invNormCenter","p":0.95}),
+        json!({"kind":"inverseCenter","p":0.95}),
+        json!({"kind":"inverse","p":0.975}),
+        json!({"kind":"inverseSurvival","p":0.975}),
+    ] {
+        let reply = call("calc.stats", ask(1e20, 1.0, query));
+        assert_eq!(reply["error"]["code"], "precision_loss", "{reply}");
+        assert!(reply.get("result").is_none());
+    }
+    // At a power of two one side can round to the center while the
+    // other still differs. Merely testing lower == upper misses it.
+    let half = ask(
+        2.0_f64.powi(53),
+        1.0,
+        json!({"kind":"invNormCenter","area":0.5}),
+    );
+    assert_eq!(call("calc.stats", half)["error"]["code"], "precision_loss");
+    for kind in ["inverse", "inverseSurvival"] {
+        let answer = ok("calc.stats", ask(1e20, 1.0, json!({"kind":kind,"p":0.5})));
+        close(&answer["value"], 1e20, 0.0);
+    }
+    for kind in ["inverseCenter", "invNormCenter"] {
+        let zero = ok("calc.stats", ask(1e20, 1.0, json!({"kind":kind,"p":0})));
+        close(&zero["lower"], 1e20, 0.0);
+        close(&zero["upper"], 1e20, 0.0);
+        let narrow = ok("calc.stats", ask(0.0, 2.0, json!({"kind":kind,"p":1e-20})));
+        close(&narrow["lower"], -2.506_628_274_631e-20, 2e-34);
+        close(&narrow["upper"], 2.506_628_274_631e-20, 2e-34);
+    }
+    let failed = call(
+        "calc.stats",
+        json!({
+            "action":"distributionBatch","family":{"kind":"normal","mean":1e20,"sigma":1},
+            "queries":[{"kind":"inverse","p":0.5},{"kind":"invNormCenter","area":0.95}]
+        }),
+    );
+    assert_eq!(failed["error"]["code"], "precision_loss");
+    assert!(failed.get("result").is_none());
+}
+
+#[test]
+fn normal_median_neighbors_keep_their_distance_from_zero() {
+    // Independent 75-place sqrt(2) * erfinv(2p - 1) using the exact binary
+    // inputs. Check both sides of the median and the two algorithm joins.
+    for (p, z) in [
+        (0.5_f64.next_down(), -1.391_458_212_335_883_5e-16),
+        (0.5_f64.next_up(), 2.782_916_424_671_767e-16),
+        (0.25, -0.674_489_750_196_081_7),
+        (0.75, 0.674_489_750_196_081_7),
+    ] {
+        for (kind, expected) in [("inverse", z), ("inverseSurvival", -z)] {
+            let answer = ok(
+                "calc.stats",
+                json!({
+                    "action":"distribution", "family":{"kind":"normal","mean":0,"sigma":1},
+                    "query":{"kind":kind,"p":p}
+                }),
+            );
+            close(&answer["value"], expected, expected.abs() * 1e-14);
+        }
+    }
+    // Here the unshifted product overflows. Its sum with the mean fits.
+    let answer = ok(
+        "calc.stats",
+        json!({
+            "action":"distribution", "family":{"kind":"normal","mean":1.2e308,"sigma":1.6e308},
+            "query":{"kind":"inverse","p":0.1}
+        }),
+    );
+    close(&answer["value"], -8.504_825_048_713_607e307, 2e294);
+}
+
+#[test]
+fn symmetric_student_median_and_explicit_zero_width_are_exact() {
+    let request = |query: Value| {
+        json!({
+            "action":"distribution","family":{"kind":"studentT","df":3},"query":query
+        })
+    };
+    for kind in ["inverse", "inverseSurvival"] {
+        let median = ok("calc.stats", request(json!({"kind":kind,"p":0.5})));
+        close(&median["value"], 0., 0.);
+    }
+    let point = ok("calc.stats", request(json!({"kind":"inverseCenter","p":0})));
+    close(&point["lower"], 0., 0.);
+    close(&point["upper"], 0., 0.);
+    let tiny = call(
+        "calc.stats",
+        request(json!({"kind":"inverseCenter","p":1e-20})),
+    );
+    assert_eq!(tiny["error"]["code"], "precision_loss");
+}
+
+#[test]
 fn central_normal_scales_limits_and_batch_count() {
     let family = json!({"kind":"normal","mean":8,"sigma":2});
     let query = |area| json!({"kind":"invNormCenter","area":area});
@@ -139,8 +241,23 @@ fn central_normal_scales_limits_and_batch_count() {
     close(&c["high"], 8. + 2. * z, 5e-14);
     assert_eq!(c["value"], c["high"]);
     assert_eq!(c["tail"], "center");
-    let tiny = ok("calc.stats", request(query(1e-20)));
+    // With mean 8 the exact limits lie on opposite sides of 8 but would
+    // both print as 8. Preserve the standard-score check at mean zero,
+    // where both original-unit limits are also representable.
+    let tiny = ok(
+        "calc.stats",
+        json!({
+            "action": "distribution", "family": {"kind": "normal", "mean": 0, "sigma": 2},
+            "query": query(1e-20)
+        }),
+    );
     close(&tiny["zUp"], 1.253_314_137_315_5e-20, 1e-34);
+    close(&tiny["low"], -2.506_628_274_631e-20, 2e-34);
+    close(&tiny["high"], 2.506_628_274_631e-20, 2e-34);
+    assert_eq!(
+        call("calc.stats", request(query(1e-20)))["error"]["code"],
+        "precision_loss"
+    );
     for area in [0., 1., -0.1] {
         assert_eq!(
             call("calc.stats", request(query(area)))["error"]["code"],

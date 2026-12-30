@@ -8,6 +8,7 @@ fractions where all inputs are decimals. Nothing is read from PCT.
     python3 scripts/distribution_functions_oracle.py > scripts/fixtures/distribution-functions.json
 """
 import json
+import math
 import random
 import sys
 from fractions import Fraction as Q
@@ -451,6 +452,38 @@ for _ in range(ROUNDS):
     one("HypergeoCD", *k, *rest)
     one("InvHypergeoCD", prob(), *rest)
 
+def inverse_normal_reference():
+    """Use the exact binary inputs accepted by the numerical engine.
+
+    Ten adjacent values at each join distinguish a small displacement
+    from the median from a rounded probability on either side. Very small
+    center areas are inverted directly, without subtracting them from 1.
+    """
+    seed, digits = 4112, 82
+    rng = random.Random(seed)
+    probabilities = [0.125, 0.25, 0.5, 0.75, 1e-50, 1e-41, 1e-35, 1e-27, 1e-12, 1e-9]
+    for corner in (0.25, 0.5, 0.75, 1.0):
+        for direction in (0, 1):
+            edge = corner
+            for _ in range(10):
+                edge = math.nextafter(edge, direction)
+                if 0 < edge < 1:
+                    probabilities.append(edge)
+    probabilities.extend(rng.random() for _ in range(72))
+    assert len(set(probabilities)) == 152
+    with mp.workdps(digits):
+        def inv(value):
+            return float(mp.sqrt(2) * mp.erfinv(value))
+
+        rows = []
+        for prob in probabilities:
+            x = mp.mpf(prob)
+            rows.append([prob, inv(2 * x - 1), inv(x)])
+        for area in (1e-300, 1e-200, 1e-70, 1e-24, 1e-19, 1e-18):
+            rows.append([area, None, inv(mp.mpf(area))])
+    return {"digits": digits, "seed": seed, "rows": rows}
+
+
 json.dump({"source": "scripts/distribution_functions_oracle.py", "mpmath": mp.__version__, "digits": 60, "seed": SEED,
-           "cases": CASES}, sys.stdout, ensure_ascii=False, indent=0)
+           "cases": CASES, "normalInverse": inverse_normal_reference()}, sys.stdout, ensure_ascii=False, indent=0)
 print()

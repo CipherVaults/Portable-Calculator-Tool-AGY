@@ -33,7 +33,7 @@ const answers = expression => listed(expression) ?? [expression.replace(/^\((.*)
 const refused = (line, key, vars, more) =>
   assert.rejects(reduce(line, more), error => { assert.equal(error.message, t(key, vars), line); return true; });
 
-const { cases } = JSON.parse(readFileSync(new URL("fixtures/distribution-functions.json", import.meta.url)));
+const { cases, normalInverse } = JSON.parse(readFileSync(new URL("fixtures/distribution-functions.json", import.meta.url)));
 const discrete = /^Inv(Binomial|Poisson|Geo|Hypergeo)CD/;
 
 test("every function agrees with the independent values", { skip }, async () => {
@@ -247,6 +247,43 @@ test("a complex answer never counts as 0", { skip }, async () => {
   await refused("NormCD(0,Ans)", "sci.callReal", { name: "NormCD" }, { complexAns: true });
   await refused("normcd(0,ans)", "sci.callReal", { name: "NormCD" }, { complexAns: true });
   assert.equal((await reduce("NormPD(0)+0*List Ans", { complexAns: true })).expression, "(0.3989422804014327)+0*List Ans");
+});
+
+test("normal inverse limits preserve small offsets at the median and across method changes", { skip }, () => {
+  const family = { kind: "normal", mean: 0, sigma: 1 };
+  let count = 0;
+  for (const [p, left, width] of normalInverse.rows) {
+    const verify = (kind, pairs) => {
+      const query = kind === "invNormCenter" ? { kind, area: p } : { kind, p };
+      const response = call("calc.stats", { action: "distribution", family, query });
+      assert.equal(response.ok, "true", kind + " " + p);
+      for (const [key, expected] of Object.entries(pairs)) {
+        const got = response.result[key];
+        assert(Number.isFinite(got) && Math.abs(got - expected) <= 5e-14 * Math.abs(expected),
+          kind + " " + p + " " + key + ": " + got + " instead of " + expected);
+      }
+      count++;
+    };
+    if (left !== null) {
+      verify("inverse", { value: left });
+      verify("inverseSurvival", { value: -left });
+    }
+    verify("invNormCenter", { low: -width, high: width, zLow: -width, zUp: width });
+    verify("inverseCenter", { lower: -width, upper: width });
+  }
+  assert.equal(count, 620);
+});
+
+test("a positive interval cannot publish the mean as an endpoint", { skip }, async () => {
+  for (const line of [
+    "InvNormCD(0,0.95,1e20,1)", "InvNormCD(0,1e-20,8,2)", "InvNormCD(0,0.5,9007199254740992,1)",
+    "InvNormCD(0.975,1e20,1)", 'InvNormCD("R",0.975,1e20,1)', "InvNormCD(0,{0.95,1e-20},8,2)",
+  ]) await refused(line, "sci.spreadLimit");
+  assert.deepEqual((await reduce("InvNormCD(0,0,8,2)")).outputs, { x1InvN: "8", x2InvN: "8" });
+  assert.deepEqual((await reduce("InvNormCD(0.5,8,2)")).outputs, { x1InvN: "8", x2InvN: null });
+  const { outputs } = await reduce("InvNormCD(0,1e-20,0,2)");
+  assert(Math.abs(Number(outputs.x1InvN) + 2.506628274631e-20) < 2e-34);
+  assert(Math.abs(Number(outputs.x2InvN) - 2.506628274631e-20) < 2e-34);
 });
 
 test("the guide's second solution for whole-number answers is told", { skip }, async () => {

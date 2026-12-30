@@ -1135,6 +1135,9 @@ impl Family {
         if matches!(self, Self::Poisson { lambda: 0.0 }) {
             return Ok(0.0);
         }
+        if p == 0.5 && matches!(self, Self::StudentT { .. }) {
+            return Ok(0.0);
+        }
         let signed = matches!(self, Self::Normal { .. } | Self::StudentT { .. });
         if p == 0.0 {
             return Ok(if signed { f64::NEG_INFINITY } else { 0.0 });
@@ -1154,13 +1157,20 @@ impl Family {
             if p == 0.5 {
                 return Ok(mean);
             }
+            // Around the median, comparing rounded CDFs near 0.5 can lose
+            // most of the distance from it. Invert the center area instead.
+            if p > 0.25 && p < 0.75 {
+                let offset = 2.0 * p - 1.0;
+                let z = normal_center_z(offset.abs())?.copysign(offset);
+                return normal_limit(mean, sigma, z);
+            }
             // Bracket in standard units, even when the location dwarfs the scale.
             let z = Self::Normal {
                 mean: 0.0,
                 sigma: 1.0,
             };
             if mean != 0.0 || sigma != 1.0 {
-                return finite(mean + sigma * z.inverse(p)?);
+                return normal_limit(mean, sigma, z.inverse(p)?);
             }
             (-1.0, 1.0)
         } else if signed {
@@ -1229,7 +1239,7 @@ impl Family {
                     sigma: 1.0,
                 }
                 .inverse(p)?;
-                return finite(mean - sigma * z);
+                return normal_limit(mean, sigma, -z);
             }
             Self::StudentT { .. } => {
                 if p == 0.0 {
@@ -1345,24 +1355,29 @@ impl Family {
         if !(0.0..1.0).contains(&p) {
             return Err(domain("Central interval probability must lie in [0, 1)."));
         }
-        let half_tail = 0.5 * (1.0 - p);
         match self {
             Self::Normal { mean, sigma } => {
                 if p == 0.0 {
                     return Ok((mean, mean));
                 }
-                let z = -Self::Normal {
-                    mean: 0.0,
-                    sigma: 1.0,
-                }
-                .inverse(half_tail)?;
-                Ok((finite(mean - sigma * z)?, finite(mean + sigma * z)?))
+                let z = normal_center_z(p)?;
+                Ok((
+                    normal_limit(mean, sigma, -z)?,
+                    normal_limit(mean, sigma, z)?,
+                ))
             }
             Self::StudentT { .. } => {
                 if p == 0.0 {
                     return Ok((0.0, 0.0));
                 }
+                let half_tail = 0.5 * (1.0 - p);
+                if half_tail == 0.5 {
+                    return Err(quantile_resolution_error());
+                }
                 let t = -self.inverse(half_tail)?;
+                if t <= 0.0 {
+                    return Err(quantile_resolution_error());
+                }
                 Ok((finite(-t)?, finite(t)?))
             }
             _ => Err(domain(
@@ -1371,6 +1386,54 @@ impl Family {
         }
     }
 }
+
+fn quantile_resolution_error() -> crate::GraphError {
+    crate::GraphError::new(
+        "precision_loss",
+        None,
+        "The requested quantile is indistinguishable from the center. Subtract the center or change units.",
+        None,
+    )
+}
+
+// Medians and explicit zero areas take their own exact paths. Every other
+// Normal limit is strictly on one side of the mean. Even a fused operation
+// can round back to it, for example 10^20 ± 1.96 with unit deviation.
+fn normal_limit(mean: f64, sigma: f64, z: f64) -> Result<f64> {
+    let x = finite(libm::fma(sigma, z, mean))?;
+    if x == mean {
+        return Err(quantile_resolution_error());
+    }
+    Ok(x)
+}
+
+// The area-based command and both p-based aliases use the same standard
+// quantile. For small areas, avoid losing them in (1 - area) / 2. For
+// areas at least 0.5, the tail probability is at most 0.25, outside the
+// median branch of inverse().
+fn normal_center_z(area: f64) -> Result<f64> {
+    if area >= 0.5 {
+        return Ok(-Family::Normal {
+            mean: 0.0,
+            sigma: 1.0,
+        }
+        .inverse((1.0 - area) / 2.0)?);
+    }
+    let (mut lo, mut hi) = (0.0, 2.0 * area);
+    for _ in 0..64 {
+        let mid = lo + (hi - lo) * 0.5;
+        if mid == lo || mid == hi {
+            break;
+        }
+        if libm::erf(mid * core::f64::consts::FRAC_1_SQRT_2) < area {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    Ok(hi)
+}
+
 pub fn evaluate(f: Family, q: Query) -> Result<Probability> {
     evaluate_measured(f, q).map(|(probability, _)| probability)
 }
@@ -1541,31 +1604,9 @@ fn evaluate_validated(f: Family, q: Query) -> Result<Probability> {
             let Family::Normal { mean, sigma } = f else {
                 return Err(domain("A center area requires a Normal distribution."));
             };
-            // In the center, invert erf directly to retain arbitrarily small areas.
-            // Near one, invert the short tail using erfc.
-            let z = if area < 0.5 {
-                let (mut lo, mut hi) = (0.0, (2.0 * area).min(1.0));
-                for _ in 0..64 {
-                    let mid = lo + (hi - lo) * 0.5;
-                    if mid == lo || mid == hi {
-                        break;
-                    }
-                    if libm::erf(mid * core::f64::consts::FRAC_1_SQRT_2) < area {
-                        lo = mid;
-                    } else {
-                        hi = mid;
-                    }
-                }
-                hi
-            } else {
-                -Family::Normal {
-                    mean: 0.0,
-                    sigma: 1.0,
-                }
-                .inverse((1.0 - area) / 2.0)?
-            };
-            let low = finite(libm::fma(-sigma, z, mean))?;
-            let high = finite(libm::fma(sigma, z, mean))?;
+            let z = normal_center_z(area)?;
+            let low = normal_limit(mean, sigma, -z)?;
+            let high = normal_limit(mean, sigma, z)?;
             return Ok(Probability::NormalCenter {
                 value: high,
                 low,

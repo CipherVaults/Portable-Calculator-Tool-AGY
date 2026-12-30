@@ -320,6 +320,37 @@ export const distributionCases = {
     shows(await s.seen(), 341344.746);
     return s;
   },
+  async inverseResolution(open) {
+    const s = await open();
+    shows(await s.run("InvNormCD[0,0.95,35,2]"), 31.08007203);
+    refused(s, await s.run("InvNormCD[0,0.95,100000000000000000000,1]"), "sci.spreadLimit");
+    // Neither the two limits nor Ans can change when an interval collapses.
+    await s.press("ac catalog 9 0 4 minus alpha format shift exe");
+    shows(await s.seen(), 7.839855938);
+    await s.press("ac catalog 9 0 3 plus catalog 9 0 4 shift exe");
+    shows(await s.seen(), 70);
+    shows(await s.run("InvNormCD[0,0,8,2]"), 8);
+    await s.press("ac catalog 9 0 4 minus catalog 9 0 3 exe");
+    shows(await s.seen(), 0);
+    shows(await s.run("InvNormCD[0.5,8,2]"), 8);
+    await s.page.waitForFunction(() => {
+      const data = JSON.parse(localStorage.getItem("pcalc:instrument:main"))?.document.variableData;
+      return data?.x1InvN === "8" && !Object.hasOwn(data, "x2InvN");
+    });
+    // The same invalid coordinates on the dedicated Distribution screen
+    // must report the localized limit and must never publish a result.
+    await s.press("home 3");
+    const field = name => s.page.locator("#sci-distribution-" + name);
+    await field("query").selectOption("invNormCenter");
+    await field("mean").fill("100000000000000000000");
+    await field("x").fill("0.95");
+    await s.press("exe");
+    const error = s.page.locator(".sci-workform .field-error:not(:empty)");
+    await error.waitFor();
+    assert.equal(await error.textContent(), s.text["sci.spreadLimit"]);
+    assert.equal(await s.page.locator(".distribution-answer").count(), 0);
+    return s;
+  },
   async inverseHistory(open) {
     const s = await open();
     shows(await s.run("InvNormCD[0,0.95,35,2]"), 31.08007203);
