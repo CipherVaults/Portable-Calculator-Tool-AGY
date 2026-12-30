@@ -510,20 +510,23 @@ export function initScientificTool({
     deferredForms.delete(id);
     const saved = id === "matrix" ? controller.prepareMatrixSession(data) : data;
     const resultView = ["result", "table"].includes(app === id ? tab : lastTabs.get(id));
-    if (forms.get(id) === controller && resultView) {
+    if (forms.get(id) !== controller) return controller.restore(saved, resultView);
+    const restored = controller.restore(saved, resultView, { session: true });
+    if (resultView) {
       // Restoring a saved answer may finish after the user has returned to
       // the inputs. Cache it without navigating or rewriting variables.
-      controller.restore(saved, true, true).then(() => {
+      restored.then(() => {
         if (app === id && tab === "result" && !controller.restoring() && !results.has(id))
           changeTab(id === "equation" ? "coefficients" : "parameters");
       });
-    } else controller.restore(saved, resultView);
+    }
   }
   function canAssign() {
     return app === "calculate" && tab === "worksheet" && !lcdScreenStack.length;
   }
   function activeField(forKeypadEdit = false) {
     if (app === "database") return aux.get(app)?.activeField() ?? null;
+    if (app === "matrix" && document.activeElement?.closest(".matrix-waiting")) return null;
     if (app === "sheet") return aux.get(app)?.activeField(Boolean(forKeypadEdit && !forKeypadEdit.erase)) ?? null;
     if (graphApp() && tab === "functions") {
       const field = graph.functionField(lastField, forKeypadEdit);
@@ -3392,6 +3395,12 @@ export function initScientificTool({
       toggleCatalogPin(f, f.index);
       return;
     }
+    if (!lcdScreenStack.length && app === "matrix" && tab === "parameters" &&
+        forms.get("matrix")?.moveDraft(key, focusDeckField)) {
+      modifier = "";
+      drawChrome();
+      return;
+    }
     if (key === "back") {
       modifier = "";
       back();
@@ -4175,8 +4184,14 @@ export function initScientificTool({
     expression.value = source;
   }
   async function restoreEntry(entry, recalculate = false) {
-    editFormula();
     let data = historySnapshot(entry)?.inputs || entry.inputs || {};
+    if (data.workbench === "matrix") {
+      // Mount deferred sessions first. A refusal belongs beside the draft,
+      // even when History was opened from another app or a saved result.
+      setApp("matrix", "parameters");
+      if (!forms.get("matrix").prepareMatrixHistory(data)) return false;
+    }
+    editFormula();
     if (data.expression) data = { ...data, expression: savedWorksheetSource(data.expression, data) };
     if (recalculate && data.expression) {
       replaceFormula(data.expression);
@@ -4218,7 +4233,8 @@ export function initScientificTool({
       statLab?.quartilesChanged();
     }
     if (data.workbench && LCD_TABS[data.workbench]) {
-      setApp(data.workbench, data.workbench === "stat" ? "parameters" : undefined);
+      if (data.workbench !== "matrix")
+        setApp(data.workbench, data.workbench === "stat" ? "parameters" : undefined);
       if (forms.has(app)) {
         const frozen = data.capsule && !recalculate;
         await forms.get(app).restore(data, !frozen && !recalculate);

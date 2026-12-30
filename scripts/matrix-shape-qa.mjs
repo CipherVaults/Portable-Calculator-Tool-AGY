@@ -9,14 +9,23 @@ import { startStaticServer } from "./serve-web.mjs";
 
 export async function verifyMatrixShape(browser, server, args = []) {
   const engine = browser.browserType().name();
+  const cases = matrixShapeCases({});
+  for (const id of args) if (!cases.some(c => c.id === id)) throw Error("Unknown case " + id);
   let failed = 0, ran = 0;
-  for (const { id } of matrixShapeCases({}).filter(c => !args.length || args.includes(c.id))) {
-    const context = await browser.newContext({ viewport: { width: 1500, height: 1150 } });
+  for (const { id } of cases.filter(c => !args.length || args.includes(c.id))) {
+    const phone = id.startsWith("draft-phone-");
+    const context = await browser.newContext(phone
+      ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: engine !== "firefox" }
+      : { viewport: { width: 1500, height: 1150 } });
+    // No calculator sounds from automated key sequences.
+    await context.addInitScript(() => {
+      for (const key of ["AudioContext", "webkitAudioContext"]) Object.defineProperty(window, key, { value: undefined });
+    });
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     const actions = {
-      click: selector => page.locator(selector).first().click(),
+      click: selector => phone ? page.locator(selector).first().tap() : page.locator(selector).first().click(),
       evaluate: source => page.evaluate(source),
       async open(lang, again = false, first = "") {
         if (first) await page.addInitScript(first);
@@ -50,7 +59,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const at = args.indexOf("--engine");
   const engine = at < 0 ? "chromium" : args.splice(at, 2)[1];
   const browser = await { chromium, firefox, webkit }[engine]
-    .launch(engine === "chromium" ? { executablePath: findLocalBrowser() } : {});
+    .launch(engine === "chromium" ? { executablePath: findLocalBrowser(), args: ["--mute-audio"] } : {});
   let server;
   try {
     server = await startStaticServer();

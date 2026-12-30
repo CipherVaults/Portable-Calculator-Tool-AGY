@@ -85,9 +85,12 @@ export function neededSize(op, operand, shape) {
 }
 
 // Cells that a smaller size hides, by form and operation. They come back when
-// the grid grows again, and never outlive an answer or project that is opened.
+// the grid grows again. A History answer replaces only its own grid.
 const hiddenCells = new WeakMap();
-export const forgetHiddenCells = size => hiddenCells.delete(size);
+export function forgetHiddenCells(size, op) {
+  if (!op) hiddenCells.delete(size);
+  else for (const name of ["A", "B"]) hiddenCells.get(size)?.delete(op + name);
+}
 
 // Returning from a different square must preserve a cropped draft even
 // when its visible rows and columns now happen to be equal.
@@ -127,8 +130,8 @@ export function captureMatrixShapes(size, drafts, active, square) {
   return Object.keys(views).length || (!active.size && square !== "2") ? { square, views } : null;
 }
 
-export function restoreMatrixShapes(size, drafts, { square, views }) {
-  const hidden = new Map();
+export function restoreMatrixShapes(size, drafts, { square, views }, keepOthers = false) {
+  const hidden = (keepOthers && hiddenCells.get(size)) || new Map();
   for (const [op, view] of Object.entries(views)) {
     const fields = {}, numberLocales = {};
     for (const [key, text] of Object.entries(view.fields)) {
