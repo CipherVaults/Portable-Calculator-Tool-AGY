@@ -13,10 +13,12 @@ mod scaled_probability;
 mod student_cutoff;
 mod student_tail;
 pub mod typed_decimal;
+mod weighted_product;
 use crate::compiler::Landmarks;
 use crate::{compile, AngleUnit, CompiledProgram, GraphError};
 use serde::{Deserialize, Serialize};
 use typed_decimal::TypedValues;
+use weighted_product::WeightedProducts;
 
 type Result<T> = core::result::Result<T, GraphError>;
 pub(crate) fn domain(message: &str) -> GraphError {
@@ -243,7 +245,7 @@ impl ExactSum {
 }
 
 /// Compensated summation keeps small terms when positive and negative terms cancel.
-#[derive(Default)]
+#[derive(Clone, Copy, Debug, Default)]
 struct SumAccumulator {
     sum: f64,
     correction: f64,
@@ -836,12 +838,15 @@ pub(crate) struct ShiftedMoments {
     /// The weighted mean, rounded once from exact sums.
     pub mean: f64,
     pub total_weight: f64,
-    pub m2: f64,
+    mean_low: f64,
+    m2: WeightedProducts,
+    weight_shift: i32,
 }
 
 impl ShiftedMoments {
     pub(crate) fn compute(values: &[f64], weights: Option<&[f64]>) -> Result<Self> {
         let mut origin = None;
+        let mut largest_weight = 0.0;
         let mut total_weight = ExactSum::default();
         for (i, &v) in values.iter().enumerate() {
             let w = weights.map_or(1.0, |ws| ws[i]);
@@ -854,8 +859,11 @@ impl ShiftedMoments {
             if !v.is_finite() {
                 return Err(domain("Observations must be finite."));
             }
-            if origin.is_none() {
+            // A negligible first row can be much larger than every
+            // meaningful observation. Center on a highest-weight row.
+            if w > largest_weight {
                 origin = Some(v);
+                largest_weight = w;
             }
             total_weight.add(w);
         }
@@ -865,11 +873,18 @@ impl ShiftedMoments {
             return Err(domain("The total frequency must be positive."));
         };
 
+        // Bring tiny frequency units up together, preserving their ratios.
+        // Keep the original total for the sample count and reported sums.
+        let weight_shift = (-libm::frexp(w_hi).1 - 1).max(0);
+        let weight = |i: usize| libm::scalbn(weights.map_or(1.0, |ws| ws[i]), weight_shift);
+        let w_hi = libm::scalbn(w_hi, weight_shift);
+        let w_lo = libm::scalbn(w_lo, weight_shift);
+
         // Sum the exact offsets and products (two-sum and fma residuals), so
         // data that cancel, such as [5e15, 3, -5e15, 4], keep their mean (S-09).
         let mut offset_sum = ExactSum::default();
         for (i, &v) in values.iter().enumerate() {
-            let w = weights.map_or(1.0, |ws| ws[i]);
+            let w = weight(i);
             if w == 0.0 {
                 continue;
             }
@@ -894,7 +909,7 @@ impl ShiftedMoments {
         // product overflows.
         let mut weighted = ExactSum::default();
         for (i, &v) in values.iter().enumerate() {
-            let w = weights.map_or(1.0, |ws| ws[i]);
+            let w = weight(i);
             if w != 0.0 {
                 let p = v * w;
                 weighted.add(p);
@@ -911,22 +926,29 @@ impl ShiftedMoments {
             hi + (lo + mean_low)
         };
 
-        let mut m2 = SumAccumulator::default();
-        for (i, &v) in values.iter().enumerate() {
-            let w = weights.map_or(1.0, |ws| ws[i]);
-            if w == 0.0 {
-                continue;
-            }
-            let d = ((v - origin) - mean_offset) - mean_low;
-            m2.add(d * d * w);
-        }
-        Ok(Self {
+        let mut moments = Self {
             origin,
             mean_offset,
+            mean_low,
             mean,
             total_weight: w_total,
-            m2: finite(m2.value())?,
-        })
+            m2: WeightedProducts::default(),
+            weight_shift,
+        };
+        for (i, &v) in values.iter().enumerate() {
+            let w = weights.map_or(1.0, |ws| ws[i]);
+            if w != 0.0 {
+                let d = moments.centered(v);
+                moments.m2.add(d, d, w);
+            }
+        }
+        Ok(moments)
+    }
+
+    fn sample_std(&self) -> Result<Option<f64>> {
+        (self.total_weight > 1.0)
+            .then(|| self.m2.deviation(self.total_weight - 1.0))
+            .transpose()
     }
 
     pub(crate) fn display_mean(&self) -> Result<f64> {
@@ -936,7 +958,9 @@ impl ShiftedMoments {
     /// Exact shifted deviation `(x - origin) - mean_offset` without collapsing `origin + mean_offset`.
     #[inline]
     pub(crate) fn centered(&self, x: f64) -> f64 {
-        (x - self.origin) - self.mean_offset
+        let (delta, tail) = two_sum(x, -self.origin);
+        let (hi, lo) = two_sum(delta, -self.mean_offset);
+        hi + ((tail + lo) - self.mean_low)
     }
 }
 
@@ -1097,22 +1121,23 @@ pub(crate) fn summary_typed(
     }
     let moments = ShiftedMoments::compute(values, frequency)?;
     let mut sum = ExactSum::default();
-    let mut squares = SumAccumulator::default();
+    let mut squares = WeightedProducts::default();
     let mut pairs: Vec<(f64, f64)> = Vec::with_capacity(raw_len);
     for (i, &v) in values.iter().enumerate() {
         let w = frequency.map_or(1.0, |f| f[i]);
         if w == 0.0 {
             continue;
         }
-        let p = v * w;
+        let scaled = libm::scalbn(w, moments.weight_shift);
+        let p = v * scaled;
         sum.add(p);
-        sum.add(libm::fma(v, w, -p));
-        squares.add(v * v * w);
+        sum.add(libm::fma(v, scaled, -p));
+        squares.add(v, v, w);
         pairs.push((if v == 0.0 { 0.0 } else { v }, w));
     }
     let (sum_hi, sum_lo) = sum.value();
-    let sum = finite(sum_hi + sum_lo)?;
-    let sum_squares = finite(squares.value())?;
+    let sum = finite(libm::scalbn(sum_hi + sum_lo, -moments.weight_shift))?;
+    let sum_squares = squares.divided_by(1.0)?;
     let mean = moments.display_mean()?;
     let w_total = moments.total_weight;
 
@@ -1213,8 +1238,8 @@ pub(crate) fn summary_typed(
         mean,
         sum,
         sum_squares,
-        population_std: libm::sqrt(moments.m2 / w_total),
-        sample_std: (w_total > 1.0).then(|| libm::sqrt(moments.m2 / (w_total - 1.0))),
+        population_std: moments.m2.deviation(w_total)?,
+        sample_std: moments.sample_std()?,
         min,
         q1: typed_values.average(q1),
         median: typed_values.average(med),
@@ -1251,17 +1276,13 @@ pub fn centered_summary(
             .ok_or_else(|| domain("Cannot restore the absolute mean."))?,
     )?;
     let total = moments.total_weight;
-    summary.population_std = finite(libm::sqrt(moments.m2 / total))?;
+    summary.population_std = moments.m2.deviation(total)?;
     if summary.population_std == 0.0 && summary.min != summary.max {
         return Err(domain(
             "The spread is too small to measure. Rescale the observations.",
         ));
     }
-    summary.sample_std = if total > 1.0 {
-        Some(finite(libm::sqrt(moments.m2 / (total - 1.0)))?)
-    } else {
-        None
-    };
+    summary.sample_std = moments.sample_std()?;
     summary.assurance.arithmetic_tier = "mixed";
     Ok(summary)
 }

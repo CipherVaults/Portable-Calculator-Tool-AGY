@@ -1,7 +1,8 @@
 //! Paired summaries and least-squares fits. Fit on centered/scaled abscissae
 //! by direct projection for a line and reorthogonalized QR for other models.
 use super::{
-    domain, finite, summary_weighted, QuartileMode, Result, ShiftedMoments, SumAccumulator, Summary,
+    domain, finite, summary_weighted, QuartileMode, Result, ShiftedMoments, SumAccumulator,
+    Summary, WeightedProducts,
 };
 use serde::{Deserialize, Serialize};
 
@@ -85,19 +86,15 @@ pub(super) fn determination(
 ) -> Result<Option<f64>> {
     let (response, scale) = normalized(y);
     let total = ShiftedMoments::compute(&response, weights)?.m2;
-    if total == 0. {
-        return Ok(None);
-    }
-    let mut sse = SumAccumulator::default();
+    let mut sse = WeightedProducts::default();
     for (i, r) in residuals.enumerate() {
         let d = r / scale;
         let w = weights.map_or(1., |ws| ws[i]);
-        let squared = d * d;
-        let weighted = squared * w;
-        sse.add(weighted);
-        sse.add(libm::fma(squared, w, -weighted));
+        sse.add(d, d, w);
     }
-    Ok(Some(finite(1. - sse.value() / total)?))
+    sse.residual_fraction(total)?
+        .map(|ratio| finite(1. - ratio))
+        .transpose()
 }
 
 pub(super) fn shifted_correlation(
@@ -109,16 +106,8 @@ pub(super) fn shifted_correlation(
     let (y, _) = normalized(y);
     let mx = ShiftedMoments::compute(&x, weights)?;
     let my = ShiftedMoments::compute(&y, weights)?;
-    if mx.m2 <= 0.0 || my.m2 <= 0.0 {
-        return Ok(None);
-    }
-    let mut cross = SumAccumulator::default();
-    for (i, (&xi, &yi)) in x.iter().zip(&y).enumerate() {
-        let w = weights.map_or(1., |ws| ws[i]);
-        cross.add(mx.centered(xi) * my.centered(yi) * w);
-    }
-    let r = finite(cross.value() / libm::sqrt(mx.m2) / libm::sqrt(my.m2))?.clamp(-1.0, 1.0);
-    Ok(Some(r))
+    let (_, cross) = super::weighted_product::paired_products(&x, &y, weights, mx.total_weight);
+    cross.correlation(mx.m2, my.m2)
 }
 pub fn paired(x: Vec<f64>, y: Vec<f64>) -> Result<Paired> {
     paired_weighted(x, y, None, QuartileMode::Standard)
@@ -132,31 +121,16 @@ pub fn paired_weighted(
     valid(&x, &y)?;
     let (xs, mx) = summary_weighted(&x, frequency.as_deref(), quartile_mode)?;
     let (ys, my) = summary_weighted(&y, frequency.as_deref(), quartile_mode)?;
-    let mut cross = SumAccumulator::default();
-    let mut sum_xy = SumAccumulator::default();
-    for (i, (&xi, &yi)) in x.iter().zip(&y).enumerate() {
-        let w = frequency.as_deref().map_or(1.0, |f| f[i]);
-        if w == 0.0 {
-            continue;
-        }
-        cross.add(mx.centered(xi) * my.centered(yi) * w);
-        sum_xy.add(xi * yi * w);
-    }
-    let product = finite(cross.value())?;
     let w_total = mx.total_weight;
-    let covariance = finite(product / w_total)?;
-    let corr = if xs.population_std > 0.0 && ys.population_std > 0.0 {
-        Some(finite(covariance / xs.population_std / ys.population_std)?.clamp(-1.0, 1.0))
-    } else {
-        None
-    };
+    let (sum_xy, cross) =
+        super::weighted_product::paired_products(&x, &y, frequency.as_deref(), w_total);
     Ok(Paired {
         x: xs,
         y: ys,
-        sum_xy: finite(sum_xy.value())?,
-        covariance,
-        sample_covariance: (w_total > 1.0).then(|| product / (w_total - 1.0)),
-        correlation: corr,
+        sum_xy: sum_xy.divided_by(1.0)?,
+        covariance: cross.divided_by(w_total)?,
+        sample_covariance: (w_total > 1.0).then(|| cross.divided_by(w_total - 1.0)).transpose()?,
+        correlation: cross.correlation(mx.m2, my.m2)?,
         assurance: crate::assurance::Assurance::new("centeredWeightedCovariance", &["Covariance uses frequency weights. Sample covariance uses the total frequency minus one."]),
     })
 }
