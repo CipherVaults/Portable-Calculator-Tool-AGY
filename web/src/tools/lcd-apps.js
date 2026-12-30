@@ -1633,34 +1633,45 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       if (id !== "sheet" || !sheetAddress.test(address) || !rows.length || !rows[0].length) return false;
       const column = address.charCodeAt(0), row = Number(address.slice(1));
       if (column + rows[0].length > 91 || row + rows.length > 1000) return false;
-      const next = new Map(sources);
+      const incoming = new Map(), encoder = new TextEncoder();
       for (const [r, cells] of rows.entries()) {
         if (cells.length !== rows[0].length || !cells.every(v =>
-          Number.isFinite(v) || (typeof v === "string" && v.length <= 1023))) return false;
+          Number.isFinite(v) || (typeof v === "string" && encoder.encode(v).length <= 1023))) return false;
         cells.forEach((v, c) => {
           const numeric = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(String(v));
-          next.set(String.fromCharCode(column + c) + (row + r), numeric ? String(v) : "'" + v);
+          incoming.set(String.fromCharCode(column + c) + (row + r), numeric ? String(v) : "'" + v);
         });
       }
-      if (next.size > 2048 || !keepDraft()) return false;
+      // keepDraft can add, replace or remove cells outside the incoming rectangle.
+      // Both the capacity check and the table must use the same updated sheet as Undo.
+      if (!keepDraft()) return false;
+      const next = new Map([...sources, ...incoming]);
+      if (next.size > 2048) return false;
       // The other app has already asked. Keep a way back.
       const before = { cells: new Map(sources), tags }, data = capture(), summary = sheetSummary(selected);
       const lost = !untouchedSample() && sheetText() !== recorded && changedCells(next).some(key => sources.has(key));
       const ticket = ++generation;
-      const result = await engineCall("calc.sheet.recalculate", {
-        version: 1, revision: revision + 1, angleUnit: angle(), ...sheetBindings(),
-        cells: Array.from(next, ([key, source]) => ({ address: key, source })),
-      });
+      let result;
+      try {
+        result = await engineCall("calc.sheet.recalculate", {
+          version: 1, revision: revision + 1, angleUnit: angle(), ...sheetBindings(), cells: serializeCells(next),
+        });
+      } finally {
+        // A failed transfer must not strand an earlier edit whose answer it superseded.
+        if (ticket === generation && result?.ok !== "true" && unanswered.length) recalculateEntries();
+      }
       if (ticket !== generation || result.ok !== "true") return false;
       revision++;
       if (lost) record?.("sheet", data, summary);
       undo = null;
       fresh = false;
-      selected = address;
+      // The grid takes keys while the table is on its way. Leave the next draft alone.
+      const editing = entering || edited;
+      if (!editing) selected = address;
       setSheetStale(false);
       drawResult(result.result);
       keepUndo(address + ":" + String.fromCharCode(column + rows[0].length - 1) + (row + rows.length - 1), before);
-      sheetSelect(address);
+      if (!editing) sheetSelect(address);
       syncCompanion();
       return true;
     },

@@ -26,7 +26,8 @@ function delaySheetAnswers() {
     if (type !== "message" || typeof listener !== "function") return listen.call(this, type, listener, ...rest);
     return listen.call(this, type, function (event) {
       if (!ids.has(event.data?.id)) return listener.call(this, event);
-      setTimeout(() => {
+      setTimeout(async () => {
+        if (state.hold) await state.hold;
         state.answered++;
         listener.call(this, event);
       }, state.ms);
@@ -37,10 +38,13 @@ function delaySheetAnswers() {
 export async function openSheet(browser, server, { phone = false, saved = null } = {}) {
   const page = await browser.newPage({
     viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 960 },
-    isMobile: phone, hasTouch: phone,
+    isMobile: phone && browser.browserType().name() !== "firefox", hasTouch: phone,
   });
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
+  await page.addInitScript(() => {
+    for (const key of ["AudioContext", "webkitAudioContext"]) Object.defineProperty(window, key, { value: undefined });
+  });
   await page.addInitScript(delaySheetAnswers);
   const load = async () => {
     await page.goto(server.url + "/?view=scientific&lang=en");
@@ -79,6 +83,14 @@ export async function openSheet(browser, server, { phone = false, saved = null }
     address: lcd.locator("[data-field=address]"),
     selected: () => page.evaluate(() => document.querySelector('#sciLcd [data-address][aria-selected="true"]')?.dataset.address),
     delay: ms => page.evaluate(ms => { window.sheetDelay.ms = ms; }, ms),
+    // Finish the next edit before answering, even on a slow runner.
+    hold: () => page.evaluate(() => {
+      window.sheetDelay.hold = new Promise(resolve => { window.sheetDelay.release = resolve; });
+    }),
+    release: () => page.evaluate(() => {
+      window.sheetDelay.hold = null;
+      window.sheetDelay.release();
+    }),
     // Press the keys in one go, with no pause for the page or the engine.
     burst: keys => page.evaluate(ids => {
       for (const id of ids) document.querySelector('[data-key-id="' + id + '"]').click();
@@ -509,7 +521,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const server = await startStaticServer();
   const name = process.env.PCT_BROWSER || "chromium";
   const browser = await { chromium, firefox, webkit }[name].launch(
-    name === "chromium" ? { executablePath: process.env.PCT_CHROMIUM || findLocalBrowser() } : {});
+    name === "chromium" ? { executablePath: process.env.PCT_CHROMIUM || findLocalBrowser(), args: ["--mute-audio"] } : {});
   try {
     await verifySheetEntry(browser, server, process.argv.slice(2).length ? process.argv.slice(2) : undefined);
   } finally {

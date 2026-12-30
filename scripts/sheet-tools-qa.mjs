@@ -1404,6 +1404,54 @@ export const sheetToolsCases = {
     assert.deepEqual(await sheetOf(s), { cells: { ...typed, A3: "33" }, tags: { A2: 1 }, books: [], activeBook: "" });
     return s;
   },
+  async tableoutside(open) {
+    // The table occupies A1:D118. F8 is outside it and hasn't had EXE yet.
+    const tags = { A2: 1, F8: 3 };
+    const s = await open({ saved: { ...earlier({ ...mine, F8: "17" }), tags } });
+    await s.cell("F8").click();
+    await s.press("9");
+    assert.equal(await s.source.inputValue(), "9");
+    await elements(s);
+    await s.lcd.locator("[data-db-export-table]").click();
+    await s.lcd.locator("[data-db-confirm]").click();
+    await s.cell("A2").filter({ hasText: "2" }).waitFor();
+    await s.settle();
+    const now = await sheetOf(s);
+    assert.equal(now.cells.F8, "9");
+    assert.deepEqual(now.tags, tags);
+    await tools(s, "Undo A1:D118");
+    await s.settle();
+    const kept = { cells: { ...mine, F8: "9" }, tags, books: [], activeBook: "" };
+    assert.deepEqual(await sheetOf(s), kept);
+    await s.load();
+    await s.app();
+    await s.settle();
+    assert.deepEqual(await sheetOf(s), kept);
+    return s;
+  },
+  async tabletyping(open) {
+    // While the table is on its way, the grid is already taking keys.
+    const s = await open({ saved: earlier({ ...mine, F8: "17" }) });
+    await s.cell("F8").click();
+    await s.press("9");
+    await elements(s);
+    await s.lcd.locator("[data-db-export-table]").click();
+    await s.hold();
+    await s.lcd.locator("[data-db-confirm]").click();
+    await s.press("9 8");
+    assert.equal(await s.source.inputValue(), "98");
+    await s.release();
+    await s.settle();
+    const draft = await s.document();
+    assert.equal(draft.cells.A2, "2");
+    assert.equal(draft.fields.source, "98");
+    assert.equal(draft.fields.address, "F8");
+    assert.equal(await s.source.inputValue(), "98");
+    await s.press("exe");
+    await s.settle();
+    assert.equal((await sheetOf(s)).cells.F8, "98");
+    return s;
+  },
   async rowinsert(open) {
     // Rows and columns move their formulas and lose nothing, so they don't ask.
     const cells = { A1: "1", A2: "2", A3: "3", B1: "=A2+$A$3", B2: "=2A2", B3: "=SUM(A1:A3)", D4: "=B$3+$B2" };
@@ -1579,7 +1627,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const server = await startStaticServer();
   const name = process.env.PCT_BROWSER || "chromium";
   const browser = await { chromium, firefox, webkit }[name].launch(
-    name === "chromium" ? { executablePath: process.env.PCT_CHROMIUM || findLocalBrowser() } : {});
+    name === "chromium" ? { executablePath: process.env.PCT_CHROMIUM || findLocalBrowser(), args: ["--mute-audio"] } : {});
   try {
     await verifySheetTools(browser, server, process.argv.slice(2).length ? process.argv.slice(2) : undefined);
   } finally {
