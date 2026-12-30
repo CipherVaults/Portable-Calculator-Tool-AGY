@@ -493,19 +493,30 @@ export function historySnapshot(entry) {
   return entry?.instrumentState;
 }
 
-// The History card is a preview. Older Statistics entries kept the full
-// result as the second working line. Only join an exact, truncated pair.
+// Distribution and older Statistics rows store the complete answer in the
+// second working line. Require both the exact expression and a full-length
+// preview before taking more digits from it.
 export function fullHistoryResult(entry) {
   const result = historySnapshot(entry)?.result;
   if (typeof result === "string") return result;
   const preview = entry?.result;
   const lines = entry?.ref?.traceLines;
-  if (entry?.tool === "scientific" && entry.inputs?.workbench === "stat" &&
-      ["tests", "intervals", "models"].includes(entry.inputs.statTab) &&
+  const source = entry?.inputs?.workbench;
+  const hasWorking = source === "distribution" ||
+    (source === "stat" && ["tests", "intervals", "models"].includes(entry.inputs.statTab));
+  if (entry?.tool === "scientific" && hasWorking && typeof entry.expression === "string" &&
       typeof preview === "string" && preview.length >= 512 && Array.from(preview).length === 512 &&
       Array.isArray(lines) && lines.length === 2 && lines[0] === entry.expression &&
       typeof lines[1] === "string" && lines[1].startsWith(preview)) return lines[1];
   return preview;
+}
+
+// Keep the marker on screen only. Copy, CSV and replay must never include it.
+export function historyPreview(entry) {
+  const full = fullHistoryResult(entry);
+  const text = entry?.result;
+  return typeof full === "string" && typeof text === "string" && full.length > text.length && full.startsWith(text)
+    ? text + "…" : text;
 }
 
 export function getEngineMeta() {

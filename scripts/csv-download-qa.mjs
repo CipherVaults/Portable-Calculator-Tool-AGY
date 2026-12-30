@@ -125,7 +125,52 @@ export async function verifyCsvDownloads(browser, server) {
       await load(bytes, "9");
       assert.deepEqual(await exportSheet(), sheet, "Worksheet round trip");
     }
+    // These answers look identical for the first 512 characters. A preview must
+    // never drop one row or turn the tiny probability at its end into a large one.
+    await app("distribution");
+    const key = name => page.locator('[data-key-id="' + name + '"]').click();
+    await page.locator("#sci-distribution-query").selectOption("survival");
+    const rows = page.locator("#historyList [data-entry-id]");
+    const row = rows.first();
+    const baseline = await rows.count();
+    for (const [i, x] of [40, 42].entries()) {
+      if (i) await key("prev");
+      await page.fill("#sci-distribution-x", [...Array(26).fill(38), x].join(";"));
+      await key("exe");
+      await page.locator(".distribution-answer").waitFor();
+      await rows.nth(baseline + i).waitFor({ state: "attached" });
+    }
+    const savedRows = await save(() => page.locator("#exportJsonBtn").evaluate(button => button.click()));
+    const distributions = JSON.parse(savedRows.toString("utf8")).parts.history.entries
+      .filter(entry => entry.inputs?.workbench === "distribution").sort((a, b) => b.timestampMs - a.timestampMs);
+    assert.equal(distributions.length, 2);
+    const preview = distributions[0].result;
+    assert.equal(preview.length, 512);
+    assert.equal(distributions[1].result, preview);
+    const answers = distributions.map(entry => entry.ref.traceLines[1]);
+    assert.match(answers[0], /10\^-386\]$/);
+    assert.match(answers[1], /10\^-350\]$/);
+    const csv = text(await save(() => page.locator("#exportCsvBtn").evaluate(button => button.click())), "Distribution");
+    for (const value of answers) assert.ok(csv.includes("," + value + ","), value.slice(-40));
+    assert.equal((await row.locator(".history-result").textContent()).replace(/^≈ /, ""), preview + "…");
+
+    await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+      writeText: async value => { window.copied = value; },
+    } }));
+    await row.locator(".copy-btn").evaluate(button => button.click());
+    await page.waitForFunction(() => window.copied);
+    assert.equal((await page.evaluate(() => window.copied)).split("\n")[0], answers[0]);
+
+    await app("calculate");
+    await key("next");
+    const latest = lcd.locator('[data-history-index="0"]');
+    assert.ok((await latest.textContent()).includes(preview + "…"));
+    await page.click("#companionPinBtn");
+    await page.click("#sciWbTab-history");
+    assert.equal(await page.locator(".companion-history strong").first().textContent(), preview + "…");
+    await latest.click();
+    assert.equal(await lcd.locator(".sci-saved-answer p").first().textContent(), answers[0]);
     assert.deepEqual(errors, []);
-    console.log("CSV downloads OK. History, Statistics and Worksheet keep multilingual text and one UTF-8 signature. Both importers accept either form.");
+    console.log("CSV downloads OK. Long probability lists stay complete. History, Statistics and Worksheet keep multilingual text and one UTF-8 signature. Both importers accept either form.");
   } finally { await page.close(); }
 }

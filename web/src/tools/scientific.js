@@ -1,6 +1,6 @@
 import { originalGraphAnswers } from "./graph-answers.js";
 import { plotDefaults } from "./plot-preferences.js";
-import { engineCall, fullHistoryResult, historySnapshot } from "../engine.js";
+import { engineCall, fullHistoryResult, historyPreview, historySnapshot } from "../engine.js";
 import { calculationNotice, normalTailLimit, savedWarnings, scaledResultNote, scientificErrorMessage } from "./scientific-errors.js";
 import { el, byId, focusableWithin, copyToClipboard, bindDecimalInput, decimalKeyText, isNumpadDecimal } from "../dom.js";
 import { buildIcon } from "../icons.js";
@@ -1144,7 +1144,7 @@ export function initScientificTool({
         ? savedWorksheetSource(row.expression, input).replace(/\*+|\/+/g, op => op === "*" ? "×" : op === "/" ? "÷" : op)
         : row.expression;
       const relation = row.tool === "scientific" ? worksheetRelation(input?.capsule, savedFunctionGraph(input)) : " = ";
-      formula.append(localizeDigits(source) + relation, el("strong", { text: localizeDigits(row.result) }));
+      formula.append(localizeDigits(source) + relation, el("strong", { text: localizeDigits(historyPreview(row)) }));
       btn.replaceChildren(formula, el("span", { className: "companion-recall", text: t("platform.recall") }));
       const notices = savedWarnings(input?.capsule, row.result);
       if (notices.length)
@@ -1187,7 +1187,7 @@ export function initScientificTool({
       const input = historySnapshot(r)?.inputs || r.inputs;
       const relation = r.tool === "scientific" ? worksheetRelation(input?.capsule, savedFunctionGraph(input)) : " = ";
       const source = r.tool === "scientific" && input?.expression ? savedWorksheetSource(r.expression, input) : r.expression;
-      const b = lcdButton([source + relation + r.result, ...savedWarnings(input?.capsule, r.result)].join(" · "), () => {
+      const b = lcdButton([source + relation + historyPreview(r), ...savedWarnings(input?.capsule, r.result)].join(" · "), () => {
         recallHistory(r);
       });
       b.dataset.historyIndex = String(i);
@@ -4268,7 +4268,7 @@ export function initScientificTool({
         await forms.get(app).restore(data, !frozen && !recalculate);
         if (recalculate) await forms.get(app).recalculate(true);
         if (frozen) {
-          const text = historySnapshot(entry)?.result ?? entry.result;
+          const text = fullHistoryResult(entry);
           const lines = [...text.split("\n"), ...savedWarnings(data.capsule).filter(w => !text.includes(w))];
           // Rows from before the choice don't name their method.
           if (summaryRow && !data.quartiles) lines.push(quartileCaption({ quartileMode: "standard" }, t));
@@ -4499,7 +4499,7 @@ export function initScientificTool({
     restoreEntry,
     showOriginal(entry) {
       const snap = historySnapshot(entry);
-      const value = snap?.result || entry.result;
+      const value = fullHistoryResult(entry);
       const warnings = savedWarnings(snap?.inputs?.capsule, value);
       if (entry.tool === "graphing" && snap?.inputs?.solve?.mode) {
         const saved = originalGraphAnswers(value, snap.inputs.solve.index, warnings);
