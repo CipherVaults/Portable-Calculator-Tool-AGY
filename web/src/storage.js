@@ -2698,10 +2698,20 @@ export async function runImport(plan, commit) {
 /* CALENDAR HELPERS                                                          */
 /* ========================================================================= */
 
+// The weekend of a stored calendar as ISO weekdays 1-7; other entries are left out.
+// An empty list is a deliberate choice of no weekend: every day is a working day, as
+// date-core allows. A missing value, or a list without any valid day, means Saturday
+// and Sunday. date-core still refuses a repeated day or all seven days.
+function calendarWeekend(stored) {
+  if (!Array.isArray(stored)) return [6, 7];
+  const days = stored.filter((day) => Number.isInteger(day) && day >= 1 && day <= 7);
+  return days.length > 0 || stored.length === 0 ? days : [6, 7];
+}
+
 export function extractCalendarSpec(settings) {
   const raw = settings?.dateCalendar || DEFAULT_CALENDAR;
   return {
-    weekend: Array.isArray(raw.weekend) && raw.weekend.length > 0 ? raw.weekend : [6, 7],
+    weekend: calendarWeekend(raw.weekend),
     preset: raw.preset || "none",
     hijriOffsetDays: Number.isInteger(raw.hijriOffsetDays) ? raw.hijriOffsetDays : 0,
     hijriOverrides: Array.isArray(raw.hijriOverrides) ? raw.hijriOverrides : [],
@@ -2722,7 +2732,8 @@ export function formatCalendarSummary(settings) {
   if (spec.customHolidays.length > 0) {
     holText += " + " + t("cal.customCount", { n: spec.customHolidays.length });
   }
-  return weekendText + " · " + holText;
+  // With no weekend there are no weekday names to show.
+  return weekendText ? weekendText + " · " + holText : holText;
 }
 
 /* ========================================================================= */

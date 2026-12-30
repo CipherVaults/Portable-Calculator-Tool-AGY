@@ -127,7 +127,7 @@
     "title": "Dates et comptes à rebours",
     "body": "Pour reproduire un intervalle, choisissez un départ personnalisé, réglez les deux dates et heures, puis nommez et enregistrez le compte à rebours. En direct, il part de l’horloge locale. En modifiant un compte protégé, choisissez de le mettre à jour ou d’en créer un autre.",
     "tip": "Avant de compter les jours ouvrés, réglez le début de semaine, les jours de repos et la région des jours fériés. Ajoutez les fermetures locales. L’option d’inclusion compte aussi la date de fin. Les exemples distinguent calcul calendaire et durée écoulée.",
-    "closures": "Pour un anniversaire ou une fermeture annuelle, saisissez la date et le nom parmi les jours fériés personnalisés et activez la répétition annuelle. Laissez-la désactivée pour une fermeture ponctuelle. Vérifiez les jours de week-end dans le même calendrier.",
+    "closures": "Pour un anniversaire ou une fermeture annuelle, saisissez la date et le nom parmi les jours fériés personnalisés et activez la répétition annuelle. Laissez-la désactivée pour une fermeture ponctuelle. Vérifiez les jours de week-end dans le même calendrier. Pour compter sept jours ouvrés par semaine, choisissez Personnalisé pour le week-end et décochez tous les jours. Les jours fériés activés restent exclus.",
     "check": "Ajoutez un mois au 31 janvier 2024. Février se termine le 29, la date s’arrête donc au 29. Ajouter un nombre fixe de jours répond à une autre question.",
     "recover": "En cas d’écart d’un jour, vérifiez si la date de fin est incluse. Pour les jours ouvrés, contrôlez le week-end et les jours fériés avant de modifier les dates."
   },

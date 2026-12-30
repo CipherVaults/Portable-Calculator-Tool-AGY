@@ -127,7 +127,7 @@
     "title": "Datas e contagens regressivas",
     "body": "Para reproduzir um intervalo, escolha um início personalizado, defina as duas datas e horas e salve a contagem com um nome. A contagem ao vivo parte do relógio local. Ao alterar uma contagem protegida, escolha atualizar a existente ou criar outra.",
     "tip": "Antes de contar dias úteis, ajuste o início da semana, o fim de semana e a região dos feriados. Adicione fechamentos locais. A opção de incluir o fim conta o último dia. Os exemplos distinguem operações de calendário de tempo decorrido.",
-    "closures": "Para um aniversário ou fechamento anual, informe a data e o nome nos feriados personalizados e ative a repetição anual. Deixe a opção desativada para um fechamento único. Confira no mesmo calendário os dias definidos como fim de semana.",
+    "closures": "Para um aniversário ou fechamento anual, informe a data e o nome nos feriados personalizados e ative a repetição anual. Deixe a opção desativada para um fechamento único. Confira no mesmo calendário os dias definidos como fim de semana. Para contar sete dias úteis por semana, escolha Personalizado em fim de semana e desmarque todos os dias. Os feriados ativos continuam excluídos.",
     "check": "Some um mês a 31 de janeiro de 2024. Fevereiro termina no dia 29, por isso o resultado fica nesse dia. Somar um número fixo de dias responde a outra pergunta.",
     "recover": "Se houver diferença de um dia, veja se a data final foi incluída. Para dias úteis, confira fins de semana e feriados antes de alterar as datas."
   },

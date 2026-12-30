@@ -127,7 +127,7 @@
     "title": "Datum und Countdown",
     "body": "Wähle für eine wiederholbare Zeitspanne einen eigenen Start, lege beide Daten und Uhrzeiten fest und speichere den Countdown unter einem Namen. Der Live-Modus beginnt bei der Ortszeit. Beim Ändern eines geschützten Countdowns kannst du ihn aktualisieren oder einen neuen anlegen.",
     "tip": "Lege vor dem Zählen von Arbeitstagen Wochenbeginn, Wochenende und Feiertagsregion fest. Ergänze örtliche Schließtage. Die Option zum Einbeziehen des Enddatums zählt den letzten Tag mit. Die Beispiele unterscheiden Kalenderrechnung und verstrichene Zeit.",
-    "closures": "Gib für einen Jahrestag oder Ruhetag unter den eigenen Feiertagen Datum und Namen ein und aktiviere die jährliche Wiederholung. Lass sie bei einmaligen Schließtagen ausgeschaltet. Prüfe im selben Kalender die Wochenendtage.",
+    "closures": "Gib für einen Jahrestag oder Ruhetag unter den eigenen Feiertagen Datum und Namen ein und aktiviere die jährliche Wiederholung. Lass sie bei einmaligen Schließtagen ausgeschaltet. Prüfe im selben Kalender die Wochenendtage. Für eine Siebentagewoche wähle beim Wochenende „Benutzerdef.“ und entferne alle Häkchen. Aktive Feiertage bleiben ausgenommen.",
     "check": "Addieren Sie einen Monat zum 31. Januar 2024. Der Februar endet am 29., daher ist das Ziel der 29. Februar. Eine feste Zahl von Tagen beantwortet eine andere Frage.",
     "recover": "Bei einem Tag Abweichung prüfen Sie, ob das Enddatum mitzählt. Prüfen Sie bei Arbeitstagen zuerst Wochenenden und Feiertage."
   },

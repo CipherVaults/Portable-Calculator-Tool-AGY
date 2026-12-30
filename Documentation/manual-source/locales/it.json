@@ -127,7 +127,7 @@
     "title": "Date e conti alla rovescia",
     "body": "Per ottenere un intervallo ripetibile, scegli un inizio personalizzato, imposta entrambe le date e gli orari e salva il conto con un nome. Il conteggio in tempo reale parte dall’orologio locale. Modificando un conto protetto puoi aggiornarlo o crearne uno separato.",
     "tip": "Imposta inizio settimana, fine settimana e festività regionali prima di contare i giorni lavorativi. Aggiungi le chiusure locali. L’opzione per la data finale include l’ultimo giorno. Gli esempi distinguono i calcoli di calendario dal tempo trascorso.",
-    "closures": "Per una ricorrenza o una chiusura annuale, inserisci data e nome tra le festività personalizzate e attiva la ripetizione annuale. Lasciala disattivata per una chiusura una tantum. Controlla nello stesso calendario quali giorni sono considerati festivi nel fine settimana.",
+    "closures": "Per una ricorrenza o una chiusura annuale, inserisci data e nome tra le festività personalizzate e attiva la ripetizione annuale. Lasciala disattivata per una chiusura una tantum. Controlla nello stesso calendario quali giorni sono considerati festivi nel fine settimana. Per contare sette giorni lavorativi a settimana, scegli Personalizzato per il fine settimana e deseleziona tutti i giorni. Le festività attive restano escluse.",
     "check": "Aggiungi un mese al 31 gennaio 2024. Febbraio termina il 29, quindi la data si ferma a quel giorno. Aggiungere un numero fisso di giorni risponde a una domanda diversa.",
     "recover": "Per uno scarto di un giorno, verifica se è compresa la data finale. Per i giorni lavorativi controlla prima i fine settimana e le festività."
   },

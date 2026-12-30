@@ -127,7 +127,7 @@
     "title": "Dates and countdowns",
     "body": "For a reproducible countdown, choose a custom start, set both dates and times, then save the countdown with a name. A live countdown instead measures from the local clock. When changing a protected saved countdown, choose whether to update it or start a separate one.",
     "tip": "Choose the first weekday, weekends and holiday region before counting business days. Add custom days for local closures. The end-date switch includes the later day. Use the examples below to distinguish calendar arithmetic from elapsed time.",
-    "closures": "For an anniversary or annual closure, enter the date and name in custom holidays and select repeat yearly. Leave it off for a one-time closure. Check which weekdays count as weekends in the same calendar.",
+    "closures": "For an anniversary or annual closure, enter the date and name in custom holidays and select repeat yearly. Leave it off for a one-time closure. Check which weekdays count as weekends in the same calendar. For a seven-day workweek, choose Custom under Weekend and uncheck every day. The calendar still skips enabled holidays.",
     "check": "Adding one month to 31 January 2024 gives 29 February 2024, the last available day that month. A fixed number of elapsed days can give a different date.",
     "recover": "For a one-day discrepancy, check whether the end date counts. For business days, inspect the weekend and holiday list before changing the dates."
   },

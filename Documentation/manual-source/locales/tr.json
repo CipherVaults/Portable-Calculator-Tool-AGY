@@ -127,7 +127,7 @@
     "title": "Tarihler ve geri sayım",
     "body": "Aynı süreyi yeniden hesaplayabilmek için özel başlangıç seçin, iki tarih ve saati girin, sonra geri sayımı adlandırıp kaydedin. Canlı geri sayım yerel saatten başlar. Korumalı bir kaydı düzenlerken o kaydı güncelleyebilir veya yeni bir sayaç oluşturabilirsiniz.",
     "tip": "İş günlerini saymadan önce haftanın başlangıcını, hafta sonunu ve tatil bölgesini seçin. Yerel tatilleri ekleyin. Bitiş tarihini dahil etme seçeneği son günü de sayar. Örnekler takvim hesabı ile geçen süreyi karşılaştırır.",
-    "closures": "Yıl dönümü veya her yıl tekrarlanan bir tatil için özel tatillere tarih ve ad girip yıllık tekrarı açın. Tek seferlik tatillerde bu seçeneği kapalı tutun. Aynı takvimde hangi günlerin hafta sonu sayıldığını kontrol edin.",
+    "closures": "Yıl dönümü veya her yıl tekrarlanan bir tatil için özel tatillere tarih ve ad girip yıllık tekrarı açın. Tek seferlik tatillerde bu seçeneği kapalı tutun. Aynı takvimde hangi günlerin hafta sonu sayıldığını kontrol edin. Haftanın yedi gününü de iş günü saymak için hafta sonu ayarlarında Özel seçeneğini seçin ve tüm işaretleri kaldırın. Etkin tatiller yine sayılmaz.",
     "check": "31 Ocak 2024’e bir ay ekleyin. Şubat 29’unda sona erdiği için sonuç o gün olur. Sabit sayıda gün eklemek farklı bir soruyu yanıtlar.",
     "recover": "Bir günlük fark varsa bitiş tarihinin sayılıp sayılmadığına bakın. İş günleri için tarihleri değiştirmeden önce hafta sonunu ve tatilleri kontrol edin."
   },
