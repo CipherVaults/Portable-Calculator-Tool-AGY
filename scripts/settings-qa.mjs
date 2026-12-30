@@ -384,6 +384,7 @@ async function checkBrowserContexts() {
     () => verifyConstants(browser, server),
     () => verifyCsvDownloads(browser, server),
     () => verifyMatrixShape(browser, server, [
+      "deck-first-grid", "deck-product", "deck-register", "deck-register-phone",
       "draft-sixth", "draft-reload", "draft-cropped", "draft-rref-paste", "draft-bank",
     ]),
     () => verifyDatabaseKeys(browser, server, [

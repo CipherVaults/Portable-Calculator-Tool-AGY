@@ -902,7 +902,7 @@ export function mountScienceForm(
     const names = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "Ans"];
     const feedback = el("bdi", { className: "matrix-status", attrs: { role: "status", dir: "ltr" } });
     const group = el("details", { className: "matrix-register" }, [
-      el("summary", {}, [
+      el("summary", { attrs: { tabindex: "0" } }, [
         el("span", { text: t("sci.register"), dataset: { i18n: "sci.register" } }),
         feedback,
       ]),
@@ -1155,8 +1155,12 @@ export function mountScienceForm(
   }
   function advanceCoefficient(input, key, focus) {
     if (!coefficients.length || !form.isConnected || document.activeElement === go) return false;
-    if (kind === "matrix" && key !== "exe" && form.contains(document.activeElement) &&
-        document.activeElement.tagName === "SELECT") return false;
+    if (kind === "matrix" && key !== "exe") {
+      // On entry the first cell accepts a digit, but has not been selected.
+      // An arrow should reach Operation before navigating between grid rows.
+      if (!form.contains(document.activeElement) && !input?.hasAttribute("data-coefficient-active")) return false;
+      if (document.activeElement.tagName === "SELECT") return false;
+    }
     const at = coefficients.indexOf(input);
     if (at < 0) return false;
     // A complete recalled operand is ready for calculation. A fallback

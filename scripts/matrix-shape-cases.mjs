@@ -281,6 +281,60 @@ export function matrixShapeCases(page) {
       return equal([active, result, await requests(), state.bank?.mat?.J],
         ["sci-matrix-A02", [["3"], ["0.5"], ["5"]], [{ action: "transpose", a: [["3", "0.5", "5"]] }], [["3", "4", "5"]]]);
     }],
+    "deck-first-grid": ["Four EXE presses fill A from HOME and select the start of B", "en", async () => {
+      await keys("home comma 1 exe");
+      const selected = () => evaluate('document.querySelector("[data-coefficient-active]")?.id');
+      const first = await selected();
+      await keys("2 exe 3 exe 4 exe");
+      return equal([await legend(), first, await boxes("A"), await boxes("B"), await selected()],
+        [["A · 2 × 2", "B · 2 × 2"], "sci-matrix-A01", [["1", "2"], ["3", "4"]], [["", ""], ["", ""]], "sci-matrix-B00"]);
+    }],
+    "deck-product": ["From HOME, DOWN and OK select multiplication before any numbers are entered", "en", async () => {
+      await keys("home comma down ok 3");
+      const op = await evaluate('document.querySelector("#sci-matrix-action")?.value');
+      if (op !== "mul") return equal(op, "mul");
+      await keys("1 exe 3 exe 2 exe 4 exe 2 exe 6 exe 4 exe 8");
+      const entered = [await legend(), await boxes("A"), await boxes("B")];
+      return equal([...entered, await exe()], [["A · 2 × 2", "B · 2 × 2"],
+        [["1", "3"], ["2", "4"]], [["2", "6"], ["4", "8"]], [["14", "30"], ["20", "44"]]]);
+    }],
+    ...Object.fromEntries(["deck-register", "deck-register-phone"].map(name => [name, [
+      "Store and recall Mat A from the keypad across a reload", "en", async () => {
+        const reach = async selector => {
+          for (let step = 0; step < 16; step++) {
+            if (await evaluate("document.activeElement.matches(" + js(selector) + ")")) return true;
+            await keys("down");
+          }
+          return false;
+        };
+        const summary = ".matrix-register summary";
+        await keys("home comma 1 exe 3 exe 2 exe 4 exe");
+        if (!await reach(summary)) return equal(await evaluate("document.activeElement.id"), summary);
+        await keys("ok");
+        if (!await reach('[data-matrix-bank="store"]')) return equal(await evaluate("document.activeElement.id"), "Save");
+        // Digit, AC and DEL over Save must not edit a hidden or unselected coefficient.
+        await keys("9 delete ac ok");
+        await settle('document.querySelector(".matrix-status")?.textContent.includes("Mat A")');
+        const stored = await saved();
+        await keys("back");
+        const closed = await evaluate('!document.querySelector(".matrix-register")?.open && document.activeElement.matches(".matrix-register summary")');
+        await open("en", true);
+        await keys("home comma down ok 5 ac 9");
+        if ((await boxes("A"))[0]?.[0] !== "9") return equal(await boxes("A"), "edited first cell");
+        if (!await reach(summary)) return equal(await evaluate("document.activeElement.id"), summary);
+        await keys("ok");
+        if (!await reach('[data-matrix-bank="recall"]')) return equal(await evaluate("document.activeElement.id"), "Recall");
+        await keys("ok");
+        await settle('document.querySelector(".matrix-status")?.textContent.includes("Mat A")');
+        const restored = await boxes("A");
+        await keys("back exe");
+        await settle('document.querySelector("#card-scientific").dataset.lcdTab === "result"');
+        const grid = [["1", "3"], ["2", "4"]];
+        return equal([stored.bank?.mat?.A, stored.fields.B00, closed, restored, await onResult(),
+          await evaluate('document.querySelector("#sciLcdViewport .matrix-answer")?.textContent.trim().slice(0,2).replace("−","-")')],
+          [grid, "", true, grid, true, "-2"]);
+      },
+    ]])),
     "transpose-3x2": ["The guide's 3 × 2 matrix is transposed", "en", async () => {
       await sized("transpose", 3, 2);
       for (const [key, value] of Object.entries({ A00: 1, A01: 2, A10: 3, A11: 4, A20: 5, A21: 6 })) await type(key, value);
