@@ -237,6 +237,7 @@ pub(super) struct Projection {
     denominator: Expansion,
     slope: Expansion,
     intercept: Expansion,
+    scaled_denominator: (f64, f64, i32),
 }
 
 impl Expansion {
@@ -273,8 +274,11 @@ impl Expansion {
     }
 
     fn quotient(&self, divisor: &Self) -> f64 {
+        self.divide_by_parts(divisor.normalized())
+    }
+
+    fn divide_by_parts(&self, (d, dl, de): (f64, f64, i32)) -> f64 {
         let (n, nl, ne) = self.normalized();
-        let (d, dl, de) = divisor.normalized();
         let q = n / d;
         let error = libm::fma(-q, d, n) + nl - q * dl;
         libm::scalbn(q + error / d, ne - de)
@@ -312,11 +316,17 @@ impl Projection {
         let correlation = xy
             .divided_by(1.)
             .correlation(xx.divided_by(1.), yy.divided_by(1.))?;
-        let line = Self {
+        let mut line = Self {
+            scaled_denominator: xx.normalized(),
             denominator: xx,
             slope: xy,
             intercept: Expansion::determinant(&wxx, &wy, &wxy, &wx),
         };
+        // Read each numerator from its largest term down. The stopping
+        // test in difference needs the next exponent to bound the rest.
+        for sum in [&mut line.intercept, &mut line.slope, &mut line.denominator] {
+            sum.0.sort_unstable_by_key(|term| term.exponent);
+        }
         Ok((line, correlation))
     }
 
@@ -344,9 +354,54 @@ impl Projection {
     // Form m*x + b - y as a single numerator. Even the best rounded
     // prediction may otherwise hide a small but meaningful residual.
     pub(super) fn difference(&self, x: f64, y: f64) -> f64 {
-        let mut answer = self.intercept.clone();
-        answer.add_scaled(&self.slope, x);
-        answer.add_scaled(&self.denominator, -y);
-        answer.quotient(&self.denominator)
+        let mut terms = [
+            (self.intercept.0.as_slice(), Part::new(1., 0)),
+            (self.slope.0.as_slice(), Part::new(x, 0)),
+            (self.denominator.0.as_slice(), Part::new(-y, 0)),
+        ];
+        let mut remaining = 0usize;
+        for (source, factor) in &mut terms {
+            if factor.fraction == 0.0 {
+                *source = &[];
+            }
+            remaining += source.len();
+        }
+        let mut answer = Expansion::default();
+        while remaining != 0 {
+            let mut largest = i32::MIN;
+            let mut index = 0;
+            for (i, (source, factor)) in terms.iter().enumerate() {
+                if let Some(p) = source.last() {
+                    let power = p.exponent + factor.exponent;
+                    if power > largest {
+                        largest = power;
+                        index = i;
+                    }
+                }
+            }
+            // Each unprocessed product is smaller than 2^largest. Only
+            // stop when their combined upper bound lies more than 70
+            // binary places below the current sum. If leading terms cancel
+            // we keep going, all the way to the last part if necessary.
+            if let Some(high) = answer.0.last() {
+                let bound = largest + (usize::BITS - remaining.leading_zeros()) as i32;
+                if high.exponent > bound + 70 {
+                    let (v, _, e) = answer.normalized();
+                    if v != 0. && Part::new(v, e).exponent > bound + 70 {
+                        break;
+                    }
+                }
+            }
+            let (source, factor) = &mut terms[index];
+            let Some((term, rest)) = source.split_last() else {
+                break;
+            };
+            for part in term.times(*factor) {
+                answer.add(part);
+            }
+            *source = rest;
+            remaining -= 1;
+        }
+        answer.divide_by_parts(self.scaled_denominator)
     }
 }

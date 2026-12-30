@@ -42,6 +42,22 @@ fn saved(fit: &Value, x: f64) -> f64 {
 const MODELS: &[&str] = &["linear", "linearAxB", "linearABx"];
 
 #[test]
+fn a_line_over_many_scales_has_zero_residuals_at_every_input() {
+    // Every value, the slope and the forecast are powers of two. The
+    // powers overlap in the normal equations, but the line is exact.
+    let x: Vec<_> = (-480..=480).step_by(7).map(|e| 2.0_f64.powi(e)).collect();
+    let y: Vec<_> = x.iter().map(|x| -2. * x).collect();
+    let w: Vec<_> = (0..x.len()).map(|i| (i % 113 + 1) as u64).collect();
+    for &model in MODELS {
+        let line = fit(model, &x, &y, x[0], Some(&w));
+        assert_eq!(coefficients(&line, model), (-2., 0.));
+        assert_eq!(line["forecast"], y[0]);
+        assert_eq!(line["predictions"], json!(&y));
+        assert_eq!(line["residuals"], json!(vec![0.; x.len()]));
+    }
+}
+
+#[test]
 fn cancelling_responses_leave_the_same_line_after_rotating_the_rows() {
     for &model in MODELS {
         for big in [1e16, 1e145] {
