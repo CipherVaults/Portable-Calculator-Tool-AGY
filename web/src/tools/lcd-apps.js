@@ -1658,8 +1658,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       const next = new Map([...sources, ...incoming]);
       if (next.size > 2048) return false;
       // The other app has already asked. Keep a way back.
-      const before = { cells: new Map(sources), tags }, data = capture(), summary = sheetSummary(selected);
-      const lost = !untouchedSample() && sheetText() !== recorded && changedCells(next).some(key => sources.has(key));
+      const data = capture(), summary = sheetSummary(selected);
       const ticket = ++generation;
       pendingGrid = ticket;
       let result;
@@ -1673,8 +1672,12 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         if (ticket === generation && result?.ok !== "true" && unanswered.length) recalculateEntries();
       }
       if (ticket !== generation || result.ok !== "true") return false;
+      // A transfer replaces cell contents only. Undo and History must keep
+      // every color selected while the engine was processing the table.
+      const before = { cells: new Map(sources), tags };
+      const lost = !untouchedSample() && sheetText() !== recorded && changedCells(next).some(key => sources.has(key));
       revision++;
-      if (lost) record?.("sheet", data, summary);
+      if (lost) record?.("sheet", { ...data, tags: Object.fromEntries(tags) }, summary);
       undo = null;
       fresh = false;
       // The grid takes keys while the table is on its way. Leave the next draft alone.

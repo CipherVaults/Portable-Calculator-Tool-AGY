@@ -1452,6 +1452,43 @@ export const sheetToolsCases = {
     assert.equal((await sheetOf(s)).cells.F8, "98");
     return s;
   },
+  async tablecolor(open) {
+    // A color picked while the Database table is arriving belongs to the
+    // reader, even if that address is outside the incoming A1:D118.
+    const s = await open({ saved: { ...earlier(mine), tags: { A1: 1, F8: 2 } } });
+    await elements(s);
+    await s.lcd.locator("[data-db-export-table]").click();
+    await s.hold();
+    await s.lcd.locator("[data-db-confirm]").click();
+    const edit = await group(s, "sci.range");
+    for (const address of ["F8", "A1"]) {
+      await s.lcd.locator("[data-field=range]").fill(address);
+      await edit.locator("label:has([data-i18n='lab.color']) select").selectOption("3");
+      await edit.locator("button[data-i18n='lab.color']").click();
+    }
+    const tags = { A1: 3, F8: 3 };
+    assert.deepEqual((await sheetOf(s)).tags, tags);
+    await s.release();
+    await s.settle();
+    assert.deepEqual((await sheetOf(s)).tags, tags);
+    const history = s.page.locator("#historyList [data-entry-id]");
+    await history.first().waitFor({ state: "attached" });
+    const saved = await history.last().getAttribute("data-entry-id");
+    await s.tab("cells");
+    await tools(s, "Undo A1:D118");
+    await s.settle();
+    assert.deepEqual(await sheetOf(s), { cells: mine, tags, books: [], activeBook: "" });
+    await s.cell("A1").click();
+    await s.press("7 exe");
+    await s.settle();
+    const target = await history.evaluateAll((rows, id) => rows.findIndex(row => row.dataset.entryId === id), saved);
+    assert.ok(target >= 0);
+    await recall(s, target);
+    await s.cell("A1").filter({ hasText: "10" }).waitFor();
+    await s.settle();
+    assert.deepEqual(await sheetOf(s), { cells: mine, tags, books: [], activeBook: "" });
+    return s;
+  },
   async rowinsert(open) {
     // Rows and columns move their formulas and lose nothing, so they don't ask.
     const cells = { A1: "1", A2: "2", A3: "3", B1: "=A2+$A$3", B2: "=2A2", B3: "=SUM(A1:A3)", D4: "=B$3+$B2" };
@@ -1621,18 +1658,20 @@ export const sheetToolsCases = {
     await s.hold();
     await sort(s, "A1:B3", "A");
     const edit = await group(s, "sci.range");
-    await s.lcd.locator("[data-field=range]").fill("F8");
-    await edit.locator("label:has([data-i18n='lab.color']) select").selectOption("3");
-    await edit.locator("button[data-i18n='lab.color']").click();
+    for (const address of ["F8", "A2"]) {
+      await s.lcd.locator("[data-field=range]").fill(address);
+      await edit.locator("label:has([data-i18n='lab.color']) select").selectOption("3");
+      await edit.locator("button[data-i18n='lab.color']").click();
+    }
     await s.release();
     await s.settle();
     const sorted = await sheetOf(s);
     assert.equal(sorted.cells.A1, "1");
-    assert.deepEqual(sorted.tags, { A3: 1, F8: 3 });
+    assert.deepEqual(sorted.tags, { A3: 1, A1: 3, F8: 3 });
     await s.tab("cells");
     await tools(s, "Undo Sort ascending");
     await s.settle();
-    assert.deepEqual((await sheetOf(s)).tags, { A1: 1, F8: 3 });
+    assert.deepEqual((await sheetOf(s)).tags, { A1: 1, A2: 3, F8: 3 });
     return s;
   },
   async sortpowers(open) {
