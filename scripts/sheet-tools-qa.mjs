@@ -1772,6 +1772,93 @@ export const sheetToolsCases = {
     assert.deepEqual(await sheetOf(s), before);
     return s;
   },
+  async booksaveedit(open) {
+    // W11. Save As and Replace must include the active formula even before EXE.
+    const s = await open({ saved: shelf(plan) });
+    await s.cell("A2").click();
+    await s.source.fill("=A1+5");
+    await library(s, "db.save", "Copy");
+    await s.settle();
+    const copy = { ...plan, A2: "=A1+5" };
+    const saved = await sheetOf(s);
+    assert.deepEqual(saved.books.at(-1), book("Copy", copy));
+    assert.deepEqual(saved.cells, copy);
+    assert.equal(saved.activeBook, "Copy");
+    await s.tab("formula");
+    await s.source.fill("=A1+6");
+    await library(s, "sci.replaceWorkbook", "Copy");
+    await s.settle();
+    const replaced = { ...plan, A2: "=A1+6" };
+    assert.deepEqual((await sheetOf(s)).books.at(-1), book("Copy", replaced));
+    await library(s, "sci.open", "Plan");
+    await s.settle();
+    assert.deepEqual((await sheetOf(s)).cells, plan);
+    await library(s, "sci.open", "Copy");
+    await s.settle();
+    assert.deepEqual((await sheetOf(s)).cells, replaced);
+    await s.tab("cells");
+    assert.equal((await s.cells()).A2, "16");
+    // Save the committed value, not an expression that might evaluate
+    // differently when the book is next opened.
+    await s.cell("A2").click();
+    await s.source.fill("10+10");
+    await s.hold();
+    await library(s, "db.save", "Constant");
+    assert.equal((await sheetOf(s)).books.length, 3);
+    await s.release();
+    await s.settle();
+    assert.deepEqual((await sheetOf(s)).books.at(-1), book("Constant", { ...plan, A2: "20" }));
+    const before = await sheetOf(s);
+    // The engine can reject the sheet after a valid-looking entry.
+    await s.tab("formula");
+    await s.source.fill("=SUM(B1:Z999)+SUM(B1:Z999)");
+    await library(s, "sci.replaceWorkbook", "Constant");
+    await s.settle();
+    assert.deepEqual(await sheetOf(s), before);
+    assert.equal(await s.source.inputValue(), "=SUM(B1:Z999)+SUM(B1:Z999)");
+    return s;
+  },
+  async bookrestore(open) {
+    // W11. Start from a new profile and transfer the actual project download.
+    const s = await open();
+    await library(s, "sci.newWorkbook", "Original");
+    await s.settle();
+    await s.tab("cells");
+    await s.press("7 exe");
+    await s.settle();
+    await library(s, "sci.replaceWorkbook", "Original");
+    await library(s, "db.save", "Copy");
+    await s.source.fill("=A1*3");
+    await library(s, "sci.replaceWorkbook", "Copy");
+    await s.settle();
+    const before = await sheetOf(s);
+    assert.deepEqual(before.books, [book("Original", { A1: "7" }), book("Copy", { A1: "7", A2: "=A1*3" })]);
+    const download = s.page.waitForEvent("download");
+    await s.page.locator("#exportJsonBtn").evaluate(button => button.click());
+    const { readFile } = await import("node:fs/promises");
+    const buffer = await readFile(await (await download).path());
+    await s.close();
+    const t = await open();
+    assert.deepEqual((await sheetOf(t)).books, []);
+    await t.page.locator("#importFileInput").setInputFiles({ name: "books.json", mimeType: "application/json", buffer });
+    await t.page.waitForFunction(() => {
+      const status = document.querySelector("#historyImportStatus");
+      return status.textContent && !status.classList.contains("hidden");
+    });
+    const status = t.page.locator("#historyImportStatus");
+    assert.equal(await status.evaluate(node => node.classList.contains("is-error")), false, await status.textContent());
+    await t.app();
+    await t.settle();
+    assert.deepEqual(await sheetOf(t), before);
+    await library(t, "sci.open", "Original");
+    await t.settle();
+    assert.deepEqual((await sheetOf(t)).cells, { A1: "7" });
+    await library(t, "sci.open", "Copy");
+    await t.settle();
+    await t.tab("cells");
+    assert.deepEqual(await t.cells(), { A1: "7", A2: "21" });
+    return t;
+  },
   async phonebooks(open) {
     // The same question by touch on a phone.
     const s = await open({ phone: true, saved: shelf({ ...plan, A2: "21" }) });

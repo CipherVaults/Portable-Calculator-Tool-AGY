@@ -616,7 +616,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   let entering = false, edited = false, chosenField = null, lastEntry = "";
   // Set on a new document only. An older or changed sheet belongs to the reader.
   let fresh = true, plainStart = false;
-  let unanswered = [], accepted = null;
+  let unanswered = [], accepted = null, entryReply = null;
   // The sheet to go back to if the engine refuses what comes next.
   const sheetState = () => ({ cells: [...sources], tags, fresh, activeBook, unit: angle(), undo: undo && { ...undo, cells: new Map(undo.cells) } });
   function untouchedSample() {
@@ -727,7 +727,10 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     if (unanswered.length) recalculateEntries();
     return true;
   }
-  async function recalculateEntries() {
+  function recalculateEntries() {
+    entryReply = calculateEntries();
+  }
+  async function calculateEntries() {
     const ticket = ++generation;
     let result;
     try {
@@ -746,7 +749,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       Object.assign(data.fields, { address, source: sources.get(address) || "", range: address });
       record?.("sheet", data, sheetSummary(address), result.result);
       recorded = sheetText();
-      return;
+      return true;
     }
     // Refused. Take back only what the engine hasn't accepted, and show its text.
     unanswered = [];
@@ -1333,13 +1336,24 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     function bookMenu() {
       saved.replaceChildren(...books.map(book=>el("option",{value:book.name,text:book.name})));
     }
-    function saveBook(replace) {
+    async function saveBook(replace) {
       const name = fields.get("bookName").value.trim();
       if (!name || name.length>64) throw Error(t("sci.invalid"));
-      const index=books.findIndex(b=>b.name===name);
-      if ((index>=0)!==replace || (index<0 && books.length>=32)) throw Error(t("sci.invalid"));
+      const target = () => {
+        const index = books.findIndex(b => b.name === name);
+        if ((index >= 0) !== replace || (index < 0 && books.length >= 32)) throw Error(t("sci.invalid"));
+        return index;
+      };
+      const index = target(), earlier = books[index];
+      // Include the entry on the formula line. Wait for its committed value
+      // (10+10 becomes 20), and never save an edit that the engine rejected.
+      if (!keepDraft()) return;
+      if (unanswered.length) {
+        const reply = entryReply;
+        if (!await reply || reply !== entryReply) return;
+        if (target() !== index || books[index] !== earlier) throw Error(t("sci.invalid"));
+      }
       const book={name,cells:serializeCells(sources),tags:Object.fromEntries(tags)};
-      const earlier=books[index];
       const finish=()=>{
         if(index>=0) books[index]=book;else books.push(book);
         activeBook=name;
