@@ -3,6 +3,7 @@ import { validFunctionRecall, validGraphInputs } from "./function-recall.js";
 import { validPlotOptions } from "./plot-preferences.js";
 import { normalizeLocale, t } from "../i18n.js";
 import { DISTRIBUTION_NAMES, isDistributionValue } from "./distribution-data.js";
+import { savedRounding } from "./display-rounding.js";
 import { isCatalogHistory } from "./catalog-history.js";
 
 /* One local document per named instrument. Store only plain, bounded data,
@@ -186,6 +187,8 @@ function instrumentWorksheet(v) {
         ["rad", "deg", "grad"].includes(row.unit) &&
         instrumentSessionNumber(row.value) &&
         instrumentSessionNumber(row.prior) &&
+        (row.ansIsLast === undefined || typeof row.ansIsLast === "boolean") &&
+        (row.rounding === undefined || savedRounding(row) !== null) &&
         instrumentSessionText(row.display, 65536) &&
         instrumentSessionText(row.special, 65536) &&
         (row.exact === null || instrumentSessionText(row.exact)) &&
@@ -235,6 +238,7 @@ export function isInstrumentSessionDocument(s) {
     (o.formatKey !== undefined && !["menu", "toggle"].includes(o.formatKey)) ||
     (o.exponentKey !== undefined && !["power", "mantissa", "engineering"].includes(o.exponentKey)) ||
     !instrumentSessionNumber(c.ans) ||
+    (c.ansIsLast !== undefined && typeof c.ansIsLast !== "boolean") ||
     !instrumentSessionNumber(c.canonical) ||
     !(c.exact === null || instrumentSessionText(c.exact)) ||
     typeof c.evaluated !== "boolean" ||

@@ -1,6 +1,6 @@
 //! Structured expression entry and precision-aware representations of scalar results.
 use crate::formula::{self, invalid, Expr, Result};
-use crate::scientific::{scientific_eval, ExactClaim, Operand, SciEvalResult};
+use crate::scientific::{scientific_eval, ExactClaim, Operand, Rounding, SciEvalResult};
 use calc_num::{AngleUnit, Dec, FormatOptions};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -505,6 +505,9 @@ pub struct Document {
     #[serde(default)]
     angle_unit: AngleUnit,
     requested_representation: Option<Representation>,
+    /// The display setting for `Rnd(x)` and `RndFix(x)`. Without this field
+    /// `Rnd` keeps ten significant digits and `RndFix` needs its places.
+    rounding: Option<Rounding>,
 }
 #[derive(Serialize)]
 pub struct Rendered {
@@ -539,6 +542,9 @@ pub fn document_with_span(req: Document) -> std::result::Result<Rendered, Docume
     {
         return Err(invalid("Invalid document version or bindings.").into());
     }
+    if req.rounding.is_some_and(|rounding| !rounding.is_valid()) {
+        return Err(invalid("FIX takes 0 to 9 decimal places. SCI takes 1 to 10 digits.").into());
+    }
     let mut source = String::new();
     emit(&req.root, &req.bindings, &mut source, 0, &mut 256)?;
     let operand = |name: &str, dec: Dec| match &req.exact {
@@ -557,23 +563,29 @@ pub fn document_with_span(req: Document) -> std::result::Result<Rendered, Docume
         .get("Ans")
         .cloned()
         .unwrap_or_else(|| Operand::typed(Dec::ZERO));
-    let result = crate::scientific::scientific_eval_bound(&source, req.angle_unit, ans, &bindings)
-        .map_err(|e| {
-            let span = if matches!(req.root, Node::Expression { .. }) {
-                // scientific_eval_bound tokenizes the trimmed expression.
-                let offset = source.len() - source.trim_start().len();
-                e.span.map(|s| crate::CalcSpan {
-                    start: offset + s.start,
-                    end: offset + s.end,
-                })
-            } else {
-                None
-            };
-            DocumentError {
-                cause: invalid(&e.message),
-                span,
-            }
-        })?;
+    let result = crate::scientific::scientific_eval_bound(
+        &source,
+        req.angle_unit,
+        ans,
+        &bindings,
+        req.rounding,
+    )
+    .map_err(|e| {
+        let span = if matches!(req.root, Node::Expression { .. }) {
+            // scientific_eval_bound tokenizes the trimmed expression.
+            let offset = source.len() - source.trim_start().len();
+            e.span.map(|s| crate::CalcSpan {
+                start: offset + s.start,
+                end: offset + s.end,
+            })
+        } else {
+            None
+        };
+        DocumentError {
+            cause: invalid(&e.message),
+            span,
+        }
+    })?;
     let repr = req
         .requested_representation
         .unwrap_or(if result.exact.is_some() {

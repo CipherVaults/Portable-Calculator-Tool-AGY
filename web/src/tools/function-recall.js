@@ -5,6 +5,7 @@ import { engineCall } from "../engine.js";
 import { worksheetStore } from "./worksheet.js";
 import { coefficientBindings } from "./graph-coefficients.js";
 import { scientificErrorMessage } from "./scientific-errors.js";
+import { roundingFor } from "./display-rounding.js";
 
 const storedY = /(?<![A-Za-z_])[yY](\d+)\b/g;
 const validSlot = /^(?:[1-9]|1\d|20)$/;
@@ -157,7 +158,7 @@ function pointArgument(source, after) {
 
 // Resolve the innermost point first. Do not treat a calculus or sequence
 // variable as a constant taken from the worksheet.
-export async function recallPoints(source, bank, saved, angleUnit, bindings) {
+export async function recallPoints(source, bank, saved, angleUnit, bindings, rounding = null) {
   if (/\b(?:integral|derivative|secondDerivative|sum|product|seq)\s*\(/i.test(source))
     throw Error(t("graph.recallPoint"));
   const matches = Array.from(source.matchAll(storedY));
@@ -176,7 +177,7 @@ export async function recallPoints(source, bank, saved, angleUnit, bindings) {
       const scalar = argument.replace(/(?<![A-Za-z_])x\b/g, "X");
       const r = await engineCall("calc.scientific.document", {
         version:1, root:{ kind:"expression", source:scalar }, bindings, angleUnit,
-        requestedRepresentation:"decimal",
+        requestedRepresentation:"decimal", ...roundingFor(scalar, rounding),
       });
       if (r.ok !== "true") throw Error(scientificErrorMessage(r.error));
       value = r.result.value;

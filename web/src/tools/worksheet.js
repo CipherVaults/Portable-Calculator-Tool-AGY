@@ -1,3 +1,4 @@
+import { roundingFor } from "./display-rounding.js";
 import { engineCall } from "../engine.js";
 import { boundedDecimalInteger } from "../locale-number.js";
 import { scientificErrorMessage } from "./scientific-errors.js";
@@ -346,7 +347,7 @@ export function fractionTerms(source) {
   return null;
 }
 
-export async function worksheetCommand(source, { lists, seed, series = null, angleUnit, bindings = {}, registers, exact }) {
+export async function worksheetCommand(source, { lists, seed, series = null, angleUnit, bindings = {}, registers, exact, rounding = null }) {
   const text = source.trim();
   const listNumber = (s) => {
     const id = /^List\s*(2[0-6]|1\d|[1-9]|Ans)$/i.exec(s)?.[1];
@@ -649,6 +650,7 @@ export async function worksheetCommand(source, { lists, seed, series = null, ang
         angleUnit,
         bindings,
         exact,
+        ...roundingFor(input, rounding),
       });
     } else if (listExpression) throw Error(t("sci.invalid"));
     else return null;

@@ -23,6 +23,7 @@ import { fractionTerms, sexagesimalInput, worksheetCommand, worksheetStore, work
 import { worksheetArrayAnswer, worksheetArrayReplay } from "./worksheet-arrays.js";
 import { answerExact, decimalNames, exactAnswers, exactClaims } from "./exact-answers.js";
 import { COMPLEX_CONVERSIONS, answerForm, hasComplexInput, isComplexAnswer, polarText, polarViews, rectangularText, takeConversion, usedBindings } from "./complex-answer.js";
+import { displayRounding, roundingFor, roundLastAnswer, savedRounding, tidyRounding } from "./display-rounding.js";
 import { createStatLists } from "./stat-lists.js";
 import { createLcdApp } from "./lcd-apps.js";
 import { mountScienceForm } from "./scientific-panels.js";
@@ -280,6 +281,7 @@ export function initScientificTool({
     confirmGraphWindow = true,
     tableWithGraph = false;
   let ans = "0",
+    ansIsLast = true,
     canonical = "0",
     exact = null,
     approximateDisplay = false,
@@ -484,6 +486,7 @@ export function initScientificTool({
         start: expression.selectionStart || 0,
         end: expression.selectionEnd || 0,
         ans,
+        ansIsLast,
         canonical,
         exact,
         evaluated,
@@ -1413,7 +1416,7 @@ export function initScientificTool({
     if (graphApp() && ev.target.matches("select")) refreshKeyNames(false);
   });
   sheet.querySelector("#sciEvalBtn").addEventListener("click", () => evaluate());
-  async function computeRow(source, unit, previousAns, bindings, state, listData, bank, saved, position, registers, exacts, decimals) {
+  async function computeRow(source, unit, previousAns, bindings, state, listData, bank, saved, position, registers, exacts, decimals, round) {
     const store = worksheetStore(source);
     if (!store && /(?:→|->)\s*(?:[A-Za-zθ~][A-Za-zθ~\s]*|[Yy][0-9]+)?\s*$/u.test(source) && !/(?:→|->)\s*(?:List\s*Ans|(?:Mat|Vct)\s*[A-Z])\s*$/i.test(source))
       throw Error(t("sci.assignHint"));
@@ -1424,9 +1427,11 @@ export function initScientificTool({
       const numbers = Object.fromEntries(Object.entries(bindings).filter(([, v]) =>
         typeof v === "string" && !v.endsWith("i")));
       if (!previousAns.endsWith("i")) numbers.Ans = previousAns;
-      recall = await recallPoints(formula, bank, saved, unit, numbers);
+      recall = await recallPoints(formula, bank, saved, unit, numbers, round.to);
     }
-    const row = await computeValue(recall?.expression ?? formula, unit, previousAns, bindings, state, listData, position, registers, exacts);
+    const row = await computeValue(recall?.expression ?? formula, unit, previousAns, bindings, state, listData, position, registers, exacts, round);
+    // Correcting a prior line repeats each later rounding in its original setting.
+    Object.assign(row, roundingFor(formula, round.to), { ansIsLast: round.last });
     registers.finish(row);
     row.exacts = exacts;
     if (decimals.length) row.decimalInputs = decimals;
@@ -1450,7 +1455,7 @@ export function initScientificTool({
       exactness:"approximate", arithmeticTier:"binary64", precision:null,
       method:row.method || "direct_evaluation" };
   }
-  async function computeValue(source, unit, previousAns, bindings, state, listData, position, registers, exacts) {
+  async function computeValue(source, unit, previousAns, bindings, state, listData, position, registers, exacts, round) {
     if (source.includes("□")) throw Error(t("sci.invalid"));
     const named = /^(FResult|RResult|SimResult|PlyResult)$/.exec(source.trim());
     if (named && Array.isArray(bindings[named[1]])) {
@@ -1468,7 +1473,7 @@ export function initScientificTool({
         display,
       };
     }
-    const data = distributionInput(source, bindings, t);
+    const data = distributionInput(roundLastAnswer(source, round.last), bindings, t);
     if (data.values) return {
       source, unit, prior: previousAns, bindings, seed: state, nextSeed: state, value: previousAns,
       special: data.display, display: data.display, values: data.values, exact: null,
@@ -1495,6 +1500,7 @@ export function initScientificTool({
       angleUnit: unit,
       bindings: { ...scalarBindings, Ans: previousAns.endsWith("i") ? "0" : previousAns },
       exact: exacts,
+      rounding: round.to,
     });
     if (command)
       return {
@@ -1520,7 +1526,7 @@ export function initScientificTool({
     // graph variables, solver arguments and names such as xInv independent.
     const scalar = Object.hasOwn(bindings, "X") ? indexed.replace(/[A-Za-z_][A-Za-z_0-9]*/g,
       name => name === "x" ? "X" : name) : indexed;
-    const reduced = await reduceCatalogExpression(scalar, unit, previousAns, scalarBindings, distribution, exacts);
+    const reduced = await reduceCatalogExpression(scalar, unit, previousAns, scalarBindings, distribution, exacts, round.to);
     const root = mathDocument(reduced);
     const complexAns = previousAns.endsWith("i");
     const complexSource = substituteScientificBindings(reduced, bindings);
@@ -1540,6 +1546,7 @@ export function initScientificTool({
         exact: exacts,
         angleUnit: unit,
         requestedRepresentation: "decimal",
+        ...roundingFor(reduced, round.to),
       });
       if (r.ok !== "true" && allowComplexExtension) {
         const complexReply = await evaluateComplex();
@@ -1620,7 +1627,8 @@ export function initScientificTool({
       let row = await computeRow(source, unit, edited?.prior ?? previousAns, bindings, edited?.seed ?? seed, {
         ...draftLists,
         ...edited?.readLists,
-      }, request.functions, edited?.functionGraph, edited ? edited.series ?? null : series, arrays.at(edited), exacts, decimals);
+      }, request.functions, edited?.functionGraph, edited ? edited.series ?? null : series, arrays.at(edited), exacts, decimals,
+        { to: request.rounding, last: edited ? edited.ansIsLast ?? !worksheetRows[idx - 1]?.special : ansIsLast });
       const reads = (line, sourceLists) =>
         Object.fromEntries(
           [...line.matchAll(/List\s*(2[0-6]|1\d|[1-9]|Ans)\b/gi)]
@@ -1663,7 +1671,8 @@ export function initScientificTool({
           row = await computeRow(later.source, later.unit, row.value, replay.bindingsAt(later.bindings),
             row.nextSeed, atRow, null, later.functionGraph, row.nextSeries ?? null, arrays.at(later),
             exactClaims({ ...replay.exactsAt(later.exacts), Ans: answerExact(row) }),
-            replay.decimalsAt(later.decimalInputs, row));
+            replay.decimalsAt(later.decimalInputs, row),
+            { to: savedRounding(later), last: !row.special });
           advance(i);
           row.capsule = makeCapsule(row);
           row.readLists = reads(later.source, atRow);
@@ -1690,6 +1699,7 @@ export function initScientificTool({
         series = row.nextSeries ?? null;
       }
       ans = row.value;
+      ansIsLast = !row.special;
       proofs.set("Ans", ans, answerExact(row), worksheetDecimalInput(row));
       // An intervening Undo may have restored a previous answer. An older
       // request can advance Ans, but cannot make that selection answer-ready.
@@ -1791,7 +1801,10 @@ export function initScientificTool({
       return pending;
     }
     editFormula();
-    const source = normalizeExpressionNumbers(expression.value),
+    const written = tidyRounding(expression.value);
+    // Show the line as it is worked out, so that more can be typed after it.
+    if (save && written !== expression.value) mathEditor.insert(written, { replace: true });
+    const source = normalizeExpressionNumbers(written),
       unit = angleUnit,
       ticket = ++exprRevision;
     if (!source.trim()) return Promise.resolve();
@@ -1799,7 +1812,8 @@ export function initScientificTool({
     // calculations finish so queued expressions can still build on one another.
     const request = { ticket, save, approximate, target: save ? editingRow : null, inPlace: inlineCorrection,
       functions:hasFunctionVariable(source) ? graph.functionBank() : null,
-      epoch: worksheetEpoch, revision: manualRevision };
+      epoch: worksheetEpoch, revision: manualRevision,
+      rounding: displayRounding(numberFormat, displayPolicy) };
     // EXE commits a selected template slot too. Collapse that selection
     // at submission so Up reviews the result and a following operator uses Ans.
     if (save && expression.selectionStart !== expression.selectionEnd && getPostResultMode() !== "edit")
@@ -4234,6 +4248,7 @@ export function initScientificTool({
         resultInputs = resultGraph ? graphInputs(data.expression, data.angleUnit, data.ans, data.capsule?.bindingsSnapshot) : null;
         const savedAnswer = historySnapshot(entry)?.result;
         worksheetText = data.special ?? (worksheetListItems(savedAnswer) ? savedAnswer : "");
+        ansIsLast = !worksheetText;
         seed = data.capsule.seed ?? seed;
         series = validNumberedSeries(data.capsule.series) ? data.capsule.series ?? null : null;
         readPolicy(data.capsule.displayPolicy);
@@ -4314,6 +4329,7 @@ export function initScientificTool({
     editFormula();
     expression.setSelectionRange(c.start, c.end);
     ans = c.ans;
+    ansIsLast = c.ansIsLast ?? !worksheetRows.at(-1)?.special;
     proofs.clear();
     proofs.load(saved.exacts, { ...saved.symbols, Ans: ans }, saved.decimalInputs);
     canonical = c.canonical;
