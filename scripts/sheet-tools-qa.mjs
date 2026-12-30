@@ -1495,9 +1495,13 @@ export const sheetToolsCases = {
     await s.cell("A1").click();
     await s.press("7 exe");
     await s.settle();
-    const target = await history.evaluateAll((rows, id) => rows.findIndex(row => row.dataset.entryId === id), saved);
-    assert.ok(target >= 0);
-    await recall(s, target);
+    // Publishing the latest entry can move the original card between two
+    // browser calls. Replay the captured ID without carrying over a row index.
+    await history.evaluateAll((rows, id) => {
+      const row = rows.find(row => row.dataset.entryId === id);
+      if (!row) throw Error("The sheet from before the transfer is missing");
+      row.querySelector(".hcard-replay-btn").click();
+    }, saved);
     await s.cell("A1").filter({ hasText: "10" }).waitFor();
     await s.settle();
     assert.deepEqual(await sheetOf(s), { cells: mine, tags, books: [], activeBook: "" });
