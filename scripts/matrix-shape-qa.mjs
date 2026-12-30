@@ -13,7 +13,7 @@ export async function verifyMatrixShape(browser, server, args = []) {
   for (const id of args) if (!cases.some(c => c.id === id)) throw Error("Unknown case " + id);
   let failed = 0, ran = 0;
   for (const { id } of cases.filter(c => !args.length || args.includes(c.id))) {
-    const phone = id.startsWith("draft-phone-");
+    const phone = id.startsWith("draft-phone-") || id === "deck-register-phone";
     const context = await browser.newContext(phone
       ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: engine !== "firefox" }
       : { viewport: { width: 1500, height: 1150 } });

@@ -523,7 +523,14 @@ export function initScientificTool({
   }
   function activeField(forKeypadEdit = false) {
     if (app === "database") return aux.get(app)?.activeField() ?? null;
-    if (app === "matrix" && document.activeElement?.closest(".matrix-waiting")) return null;
+    if (app === "matrix") {
+      const focused = document.activeElement;
+      if (focused?.closest(".matrix-waiting")) return null;
+      // Register actions and lists have their own focus. A digit, DEL or
+      // AC on Save or Recall must not change the previously selected cell.
+      if (focused?.closest(".matrix-register") && focused.tagName !== "INPUT") return null;
+      if (lastField?.closest(".matrix-register:not([open])")) lastField = null;
+    }
     if (app === "sheet") return aux.get(app)?.activeField(Boolean(forKeypadEdit && !forKeypadEdit.erase)) ?? null;
     if (graphApp() && tab === "functions") {
       const field = graph.functionField(lastField, forKeypadEdit);
@@ -3381,11 +3388,18 @@ export function initScientificTool({
       toggleCatalogPin(f, f.index);
       return;
     }
-    if (!lcdScreenStack.length && app === "matrix" && tab === "parameters" &&
-        forms.get("matrix")?.moveDraft(key, focusDeckField)) {
-      modifier = "";
-      drawChrome();
-      return;
+    if (!lcdScreenStack.length && app === "matrix" && tab === "parameters") {
+      const register = beforeKey?.closest(".matrix-register[open]");
+      const closeRegister = key === "back" && register && content.contains(register);
+      if (closeRegister) {
+        register.open = false;
+        focusDeckField(register.querySelector("summary"));
+      }
+      if (closeRegister || forms.get("matrix")?.moveDraft(key, focusDeckField)) {
+        modifier = "";
+        drawChrome();
+        return;
+      }
     }
     if (key === "back") {
       modifier = "";
@@ -3630,7 +3644,7 @@ export function initScientificTool({
         openChoices(focused);
         return;
       }
-      if (focused.matches(".ig-form summary, button:enabled")) {
+      if (focused.matches(".ig-form summary, .matrix-register summary, button:enabled")) {
         focused.click();
         return;
       }
