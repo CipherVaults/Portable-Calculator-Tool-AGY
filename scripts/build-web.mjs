@@ -86,6 +86,7 @@ const JS_BUNDLE_ORDER = [
   "src/tools/vector-exact.js",
   "src/tools/graph-answers.js",
   "src/tools/scientific-errors.js",
+  "src/tools/display-rounding.js",
   "src/tools/scientific-catalog.js",
   "src/tools/exact-answers.js",
   "src/tools/complex-answer.js",

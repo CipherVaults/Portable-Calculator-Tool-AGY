@@ -78,6 +78,37 @@ pub enum ExactClaim {
 /// Maximum number of trace steps emitted per evaluation.
 const MAX_STEPS: usize = 64;
 
+/// The display setting that `Rnd(x)` and `RndFix(x)` round to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(tag = "mode", rename_all = "lowercase", deny_unknown_fields)]
+pub enum Rounding {
+    /// A number of decimal places, 0 to 9.
+    Fix { digits: u8 },
+    /// A number of significant digits, 1 to 10.
+    Sci { digits: u8 },
+    /// Ten significant digits.
+    Norm {},
+}
+
+impl Rounding {
+    pub(crate) fn is_valid(self) -> bool {
+        match self {
+            Self::Fix { digits } => digits <= 9,
+            Self::Sci { digits } => (1..=10).contains(&digits),
+            Self::Norm {} => true,
+        }
+    }
+
+    /// Ties go to the even digit, as in the FIX and SCI displays.
+    fn apply(self, x: Dec) -> Result<Dec, NumError> {
+        match self {
+            Self::Fix { digits } => x.round_places(u32::from(digits)),
+            Self::Sci { digits } => x.round_significant(u32::from(digits)),
+            Self::Norm {} => x.round_significant(10),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum TokenKind {
     Number(String),
@@ -823,6 +854,7 @@ struct Parser<'a> {
     pos: usize,
     angle_unit: AngleUnit,
     ans: Operand,
+    rounding: Option<Rounding>,
     steps: Vec<TraceStep>,
 }
 
@@ -1694,9 +1726,12 @@ impl<'a> Parser<'a> {
             }
             ("rep" | "conjg", 1) => Ok(args[0].clone()),
             ("imp", 1) => Ok(EvalVal::with_exact(Dec::ZERO, Some(ExactVal::constant(0)))),
-            ("rnd", 1) => Ok(EvalVal::approx(
-                args[0].dec.round_significant(10).map_err(map_err)?,
-            )),
+            ("rnd", 1) | ("rndfix", 1) if name == "rnd" || self.rounding.is_some() => {
+                let rounding = self.rounding.unwrap_or(Rounding::Norm {});
+                Ok(EvalVal::approx(
+                    rounding.apply(args[0].dec).map_err(map_err)?,
+                ))
+            }
             ("rndfix", 2) => {
                 let places = args[1]
                     .dec
@@ -1999,7 +2034,7 @@ pub fn scientific_eval_reusing(
         }
         _ => Operand::typed(Dec::ZERO),
     };
-    scientific_eval_bound(expression, angle_unit, ans, &BTreeMap::new())
+    scientific_eval_bound(expression, angle_unit, ans, &BTreeMap::new(), None)
 }
 
 pub(crate) fn scientific_eval_bound(
@@ -2007,6 +2042,7 @@ pub(crate) fn scientific_eval_bound(
     angle_unit: AngleUnit,
     ans: Operand,
     bindings: &BTreeMap<String, Operand>,
+    rounding: Option<Rounding>,
 ) -> Result<SciEvalResult, CalcError> {
     let trimmed = expression.trim();
     if trimmed.is_empty() {
@@ -2032,6 +2068,7 @@ pub(crate) fn scientific_eval_bound(
         pos: 0,
         angle_unit,
         ans,
+        rounding,
         steps: vec![TraceStep {
             kind: StepKind::Input,
             text: trimmed.to_string(),
