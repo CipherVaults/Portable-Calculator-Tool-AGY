@@ -1265,8 +1265,10 @@ async function boot() {
       text: t("action.cancel"),
     });
     const cardKey = parentEntry.tool + ":" + parentEntry.calculator;
+    const link = pendingParentByCard.get(cardKey);
     cancelBtn.addEventListener("click", () => {
-      pendingParentByCard.delete(cardKey);
+      if (link) link.entry = null;
+      if (pendingParentByCard.get(cardKey) === link) pendingParentByCard.delete(cardKey);
       banner.remove();
     });
     banner.replaceChildren(
@@ -1384,7 +1386,8 @@ async function boot() {
       setActiveTool(entry.tool, true);
     }
     const cardKey = entry.tool + ":" + entry.calculator;
-    pendingParentByCard.set(cardKey, entry);
+    const link = { entry };
+    pendingParentByCard.set(cardKey, link);
     let cardId = null;
     if (entry.tool === "date") cardId = await dateTool.restoreEntry(entry);
     else if (entry.tool === "percent") cardId = await percentTool.restoreEntry(entry);
@@ -1400,7 +1403,8 @@ async function boot() {
       if (input.capsule && !recalculate) scientificTool.showOriginal(entry);
       cardId = "card-scientific";
     }
-    if (cardId) {
+    // A second reopen may have replaced this link while the Date engine was working.
+    if (cardId && pendingParentByCard.get(cardKey) === link) {
       setCardLineageIndicator(cardId, entry);
       const card = byId(cardId);
       // A drawer can cover the entire workspace. Only dismiss it once
@@ -1868,6 +1872,17 @@ async function boot() {
     }
   }
 
+  // Two working weeks can give the same total. Compare the stored inputs and working
+  // too. Date inputs are flat and their property order can change after a reload.
+  function sameDateRequest(a, b) {
+    const saved = row => JSON.stringify([
+      Object.entries(row.inputs || {}).sort(([x], [y]) => x < y ? -1 : x > y ? 1 : 0),
+      row.calculator === "countdown" ? null : row.ref?.calendarSummary,
+      row.calculator === "countdown" ? null : row.ref?.traceLines,
+    ]);
+    return saved(a) === saved(b);
+  }
+
   function recordHistory(fields) {
     return trackWrite(commitHistory(fields));
   }
@@ -1882,11 +1897,15 @@ async function boot() {
     mark = null,
     savedBy = "manual",
     surface = isMiniMode ? "mini" : "main",
+    // A Date answer can arrive after another History row has been reopened.
+    parentLink = pendingParentByCard.get(tool + ":" + calculator),
+    // Clear can also arrive after a Date answer starts validation, before the store sees it.
+    wasCleared = null,
   }) {
     if (getStoreStatus("history").readOnly) return null;
     const t0 = performance.now();
     const cardKey = tool + ":" + calculator;
-    const parentEntry = pendingParentByCard.get(cardKey) || null;
+    const parentEntry = parentLink?.entry || null;
 
     const rawExpr = String(expression);
     const rawRes = String(result);
@@ -1909,6 +1928,7 @@ async function boot() {
     };
 
     const check = await engineCall("history.validate_entry", entry);
+    if (wasCleared?.()) return null;
     if (check.ok !== "true") {
       showImportStatus(t("store.historyWriteFailed"), true);
       return null;
@@ -1922,15 +1942,11 @@ async function boot() {
       latest.calculator === entry.calculator &&
       latest.expression === entry.expression &&
       latest.result === entry.result &&
+      (entry.tool !== "date" || sameDateRequest(latest, entry)) &&
       JSON.stringify(historySnapshot(latest) || null) === JSON.stringify(historySnapshot(entry) || null) &&
       !entry.parentId
     ) {
       return latest;
-    }
-
-    if (parentEntry) {
-      pendingParentByCard.delete(cardKey);
-      setCardLineageIndicator("card-" + calculator, null);
     }
 
     const evictedIds = [];
@@ -1954,6 +1970,14 @@ async function boot() {
         mergeChangedRows([entry.id, ...evictedIds], evictedIds.includes(entry.id) ? [] : [entry]);
       }
     }
+    if (parentEntry) {
+      // A refused write must leave the link in place for a retry.
+      parentLink.entry = null;
+      if (pendingParentByCard.get(cardKey) === parentLink) {
+        pendingParentByCard.delete(cardKey);
+        setCardLineageIndicator("card-" + calculator, null);
+      }
+    }
     notifyHistorySync([entry.id, ...evictedIds]);
 
     const elapsedMs = Math.round((performance.now() - t0) * 100) / 100;
@@ -1970,6 +1994,7 @@ async function boot() {
       window.clearTimeout(timer);
       autoSaveTimers.delete(cardKey);
     }
+    return Boolean(timer);
   }
 
   function scheduleAutoSave(cardKey, payload) {
@@ -3606,6 +3631,8 @@ async function boot() {
     recordHistory,
     scheduleAutoSave,
     cancelAutoSave,
+    currentHistoryFilter,
+    getParentLink: calculator => pendingParentByCard.get("date:" + calculator) || null,
     openSettings: modals.openSettings,
     openNoteEditor: options => noteModal.openNoteEditor({
       ...options,

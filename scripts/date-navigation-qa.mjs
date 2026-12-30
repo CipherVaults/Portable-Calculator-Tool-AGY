@@ -9,6 +9,8 @@ export async function verifyCalendarNavigation(browser, server) {
     const focused = date => page.waitForFunction(value =>
       document.activeElement?.matches("#infoCalGrid button") && document.activeElement.dataset.date === value, date);
     await page.fill("#infoDate", chosen);
+    // Commit WebKit's pending native change before choosing which later reply to delay.
+    await page.locator("#infoDate").blur();
     await cell(chosen).waitFor();
 
     // Recalculating a selection redraws the grid. A month key pressed before that reply arrives
