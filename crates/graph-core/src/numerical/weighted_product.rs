@@ -128,7 +128,7 @@ impl Part {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Expansion(Vec<Part>);
 
 impl Expansion {
@@ -185,15 +185,11 @@ impl Expansion {
     }
 }
 
-// Return Σwxy and Σw(x−mean_x)(y−mean_y). Form the centered numerator
-// exactly before dividing by W. In particular, subtracting the mean from
-// each observation first can round away its contribution in only some rows.
-pub(super) fn paired_products(
+fn raw_products(
     x: &[f64],
     y: &[f64],
     frequency: Option<&[f64]>,
-    total: f64,
-) -> (WeightedProducts, WeightedProducts) {
+) -> (Expansion, Expansion, Expansion, Expansion) {
     let (mut w, mut wx, mut wy, mut wxy) = (
         Expansion::default(),
         Expansion::default(),
@@ -217,8 +213,140 @@ pub(super) fn paired_products(
             wy.add(part);
         }
     }
-    let mut centered = Expansion::default();
-    centered.multiply_add(&w, &wxy, 1.);
-    centered.multiply_add(&wx, &wy, -1.);
+    (w, wx, wy, wxy)
+}
+
+// Return Σwxy and Σw(x−mean_x)(y−mean_y). Form the centered numerator
+// exactly before dividing by W. In particular, subtracting the mean from
+// each observation first can round away its contribution in only some rows.
+pub(super) fn paired_products(
+    x: &[f64],
+    y: &[f64],
+    frequency: Option<&[f64]>,
+    total: f64,
+) -> (WeightedProducts, WeightedProducts) {
+    let (w, wx, wy, wxy) = raw_products(x, y, frequency);
+    let centered = Expansion::determinant(&w, &wxy, &wx, &wy);
     (wxy.divided_by(1.), centered.divided_by(total))
+}
+
+// Form the centered sums before any division. This also preserves a small
+// intercept when the input contains an observation far from the other rows.
+#[derive(Clone)]
+pub(super) struct Projection {
+    denominator: Expansion,
+    slope: Expansion,
+    intercept: Expansion,
+}
+
+impl Expansion {
+    fn determinant(a: &Self, b: &Self, c: &Self, d: &Self) -> Self {
+        let mut value = Self::default();
+        value.multiply_add(a, b, 1.);
+        value.multiply_add(c, d, -1.);
+        value
+    }
+
+    fn add_scaled(&mut self, other: &Self, factor: f64) {
+        if factor == 0.0 {
+            return;
+        }
+        let factor = Part::new(factor, 0);
+        for &p in &other.0 {
+            for term in p.times(factor) {
+                self.add(term);
+            }
+        }
+    }
+
+    // Cancellation in a determinant can leave only a few bits in the
+    // highest part. Renormalize the whole sum before dividing, so the
+    // correction is below one unit of the leading significand.
+    fn normalized(&self) -> (f64, f64, i32) {
+        let mut sum = SumAccumulator::default();
+        let exponent = self.0.last().map_or(0, |p| p.exponent);
+        for p in self.0.iter().rev() {
+            sum.add(libm::scalbn(p.fraction, p.exponent - exponent));
+        }
+        let (hi, lo) = super::two_sum(sum.sum, sum.correction);
+        (hi, lo, exponent)
+    }
+
+    fn quotient(&self, divisor: &Self) -> f64 {
+        let (n, nl, ne) = self.normalized();
+        let (d, dl, de) = divisor.normalized();
+        let q = n / d;
+        let error = libm::fma(-q, d, n) + nl - q * dl;
+        libm::scalbn(q + error / d, ne - de)
+    }
+}
+
+impl Projection {
+    pub(super) fn fit(
+        x: &[f64],
+        y: &[f64],
+        weights: Option<&[f64]>,
+    ) -> Result<(Self, Option<f64>)> {
+        let (w, wx, wy, wxy) = raw_products(x, y, weights);
+        let squares = |values: &[f64]| {
+            let mut sum = Expansion::default();
+            for (i, &v) in values.iter().enumerate() {
+                let point = Part::new(v, 0);
+                let k = Part::new(weights.map_or(1.0, |f| f[i]), 0);
+                for p in point.times(point) {
+                    for s in p.times(k) {
+                        sum.add(s);
+                    }
+                }
+            }
+            sum
+        };
+        let wxx = squares(x);
+        let wyy = squares(y);
+        let xx = Expansion::determinant(&w, &wxx, &wx, &wx);
+        if xx.0.is_empty() {
+            return Err(domain("Regression requires variation in x."));
+        }
+        let yy = Expansion::determinant(&w, &wyy, &wy, &wy);
+        let xy = Expansion::determinant(&w, &wxy, &wx, &wy);
+        let correlation = xy
+            .divided_by(1.)
+            .correlation(xx.divided_by(1.), yy.divided_by(1.))?;
+        let line = Self {
+            denominator: xx,
+            slope: xy,
+            intercept: Expansion::determinant(&wxx, &wy, &wxy, &wx),
+        };
+        Ok((line, correlation))
+    }
+
+    pub(super) fn coefficients(&self) -> Result<(f64, f64)> {
+        let m = self.slope.quotient(&self.denominator);
+        // Preserve exactly representable subnormals but refuse to report a
+        // truncated slope as flat or with only a few correct digits.
+        if !m.is_finite()
+            || (m.abs() < f64::MIN_POSITIVE && {
+                let mut rest = self.slope.clone();
+                rest.add_scaled(&self.denominator, -m);
+                !rest.0.is_empty()
+            })
+        {
+            return Err(crate::GraphError::new(
+                "precision_loss",
+                None,
+                "The regression slope is outside the available resolution. Change units.",
+                None,
+            ));
+        }
+        Ok((m, finite(self.intercept.quotient(&self.denominator))?))
+    }
+
+    // Form m*x + b - y as a single numerator. Even the best rounded
+    // prediction may otherwise hide a small but meaningful residual.
+    pub(super) fn difference(&self, x: f64, y: f64) -> f64 {
+        let mut answer = self.intercept.clone();
+        answer.add_scaled(&self.slope, x);
+        answer.add_scaled(&self.denominator, -y);
+        answer.quotient(&self.denominator)
+    }
 }

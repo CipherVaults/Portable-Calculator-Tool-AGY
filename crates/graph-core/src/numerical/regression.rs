@@ -1,8 +1,9 @@
 //! Paired summaries and least-squares fits. Fit on centered/scaled abscissae
 //! by direct projection for a line and reorthogonalized QR for other models.
+use super::weighted_product::Projection;
 use super::{
-    domain, finite, summary_weighted, QuartileMode, Result, ShiftedMoments, SumAccumulator,
-    Summary, WeightedProducts,
+    domain, finite, summary_weighted, QuartileMode, Result, ShiftedMoments, Summary,
+    WeightedProducts,
 };
 use serde::{Deserialize, Serialize};
 
@@ -135,157 +136,57 @@ pub fn paired_weighted(
     })
 }
 
-/// Weighted projection onto a line. Both public Statistics paths use this
-/// representation so a displayed mean rounded to the nearest float cannot
-/// silently move the origin of a forecast.
-#[derive(Clone, Copy)]
+/// Both public Statistics paths retain the same projection, including
+/// the part of each coefficient lost when it is displayed as binary64.
+#[derive(Clone)]
 pub(super) struct Line {
     pub(super) slope: f64,
     pub(super) intercept: f64,
     pub(super) correlation: Option<f64>,
-    origin: f64,
-    baseline: f64,
-    offset: f64,
-    slope_tail: f64,
-    use_local: bool,
+    projection: Projection,
+    origin: Option<f64>,
 }
 
 impl Line {
     pub(super) fn fit(x: &[f64], y: &[f64], weights: Option<&[f64]>) -> Result<Self> {
-        let weighted = |f: &dyn Fn(usize) -> f64| -> Result<f64> {
-            let mut sum = SumAccumulator::default();
-            for i in 0..x.len() {
-                let w = weights.map_or(1., |ws| ws[i]);
-                let v = f(i);
-                if w == 1. {
-                    sum.add(v);
-                    continue;
-                }
-                let p = v * w;
-                sum.add(p);
-                sum.add(libm::fma(v, w, -p));
-            }
-            finite(sum.value())
-        };
-        // The public callers already removed zero-frequency observations.
-        // Do not form unscaled squared deviations just to get the mean.
-        let total = weights.map_or(x.len() as f64, |w| w.iter().sum());
-        let origin = x[0];
-        let mean_x = weighted(&|i| x[i] - origin)? / total;
-        let centered = |u: f64| (u - origin) - mean_x;
-        let scale = x.iter().map(|&u| centered(u).abs()).fold(0., f64::max);
-        if scale == 0. {
-            return Err(domain("Regression requires variation in x."));
+        if x.iter().chain(y).any(|v| !v.is_finite()) {
+            return Err(domain("Observations must be finite."));
         }
-        let t: Vec<_> = x.iter().map(|&v| centered(v) / scale).collect();
-        // Two-column QR. Project the constant out first and cancel the
-        // column norms algebraically instead of dividing by sqrt(n) twice.
-        let xx = weighted(&|i| t[i] * t[i])?;
-        let project = |v: &[f64], primary: bool| -> Result<(f64, f64, Option<f64>)> {
-            let mean = weighted(&|i| v[i])? / total;
-            let size = v.iter().map(|&a| (a - mean).abs()).fold(0., f64::max);
-            if size == 0.0 {
-                return Ok((0., mean, None));
-            }
-            let z = |i: usize| (v[i] - mean) / size;
-            let xy = weighted(&|i| t[i] * z(i))?;
-            // Rescale the projection in powers of two so only the final
-            // coefficient, not a temporary product, can under/overflow.
-            let (sy, ey) = libm::frexp(size);
-            let (sx, ex) = libm::frexp(scale);
-            let normalized = (xy / xx) * (sy / sx);
-            let slope = libm::scalbn(normalized, ey - ex);
-            if primary
-                && (!slope.is_finite()
-                    || (slope.abs() < f64::MIN_POSITIVE
-                        && libm::scalbn(slope, ex - ey) != normalized))
-            {
-                return Err(crate::GraphError::new(
-                    "precision_loss",
-                    None,
-                    "The regression slope is outside the available resolution. Change units.",
-                    None,
-                ));
-            }
-            let intercept = finite(libm::fma(-slope, mean_x, mean))?;
-            let r = if primary {
-                let yy = weighted(&|i| z(i) * z(i))?;
-                Some(finite(xy / libm::sqrt(xx * yy))?.clamp(-1., 1.))
-            } else {
-                None
-            };
-            Ok((slope, intercept, r))
-        };
-        // Work with y - y0, even when the common offset is very large.
-        // Reproject the residual once to refine the slope. Retain its
-        // rounding tail for extrapolating the intercept in original units.
-        let baseline = y[0];
-        let residuals = |m: f64| -> Vec<f64> {
-            x.iter()
-                .zip(y)
-                .map(|(&xi, &yi)| shifted_residual(m, xi, yi, origin, baseline))
-                .collect()
-        };
-        let (initial, _, correlation) = project(&residuals(0.), true)?;
-        let slope = finite(initial + project(&residuals(initial), false)?.0)?;
-        let (slope_tail, offset, _) = project(&residuals(slope), false)?;
-        let mut intercept = SumAccumulator::default();
-        intercept.add(libm::fma(-slope, origin, baseline));
-        intercept.add(offset);
-        intercept.add(-slope_tail * origin);
-        let intercept = finite(intercept.value())?;
+        let (projection, correlation) = Projection::fit(x, y, weights)?;
+        let (slope, intercept) = projection.coefficients()?;
+        // When an offset dwarfs the observed range, use a local coordinate
+        // in the saved graph. Do not use an unrepresentable rounded mean.
+        let first = x[0];
+        let span = x.iter().map(|&u| (u - first).abs()).fold(0., f64::max);
+        let origin = (slope != 0. && intercept.abs() > span * slope.abs()).then_some(first);
         Ok(Self {
             slope,
             intercept,
-            use_local: intercept.abs() > scale * slope.abs(),
             correlation,
+            projection,
             origin,
-            baseline,
-            offset,
-            slope_tail,
         })
     }
 
     pub(super) fn predict(&self, x: f64) -> f64 {
-        let dx = x - self.origin;
-        if !self.use_local || x == 0. {
-            return libm::fma(self.slope, x, self.intercept) + self.slope_tail * x;
-        }
-        self.baseline + libm::fma(self.slope, dx, libm::fma(self.slope_tail, dx, self.offset))
+        self.projection.difference(x, 0.)
     }
 
-    // Subtract before undoing the shift. At y=1e16 a genuine 1/3
-    // residual disappears if the prediction is rounded to binary64 first.
     pub(super) fn residual(&self, x: f64, y: f64) -> f64 {
-        let difference = shifted_residual(self.slope, x, y, self.origin, self.baseline);
-        libm::fma(-self.slope_tail, x - self.origin, difference - self.offset)
+        -self.projection.difference(x, y)
     }
 
     pub(super) fn expression(&self) -> String {
-        // Expanding a fit at x=1e16 can lose whole units from a small y.
-        // Prefer the local representation when the intercept dominates.
-        if !self.use_local {
-            format!("(({:e})*x+({:e}))", self.slope, self.intercept)
-        } else {
-            format!(
-                "(({:e})+((x-({:e}))*({:e})+({:e})))",
-                self.baseline, self.origin, self.slope, self.offset
-            )
-        }
+        let Some(origin) = self.origin else {
+            return format!("(({:e})*x+({:e}))", self.slope, self.intercept);
+        };
+        let baseline = self.predict(origin);
+        let offset = self.projection.difference(origin, baseline);
+        format!(
+            "(({baseline:e})+((x-({origin:e}))*({:e})+({offset:e})))",
+            self.slope
+        )
     }
-}
-
-fn shifted_residual(slope: f64, x: f64, y: f64, origin: f64, baseline: f64) -> f64 {
-    let (dx, ex) = difference(x, origin);
-    let (dy, ey) = difference(y, baseline);
-    libm::fma(-slope, dx, dy) + libm::fma(-slope, ex, ey)
-}
-
-// Recover the rounding remainder when subtracting two observations.
-fn difference(a: f64, b: f64) -> (f64, f64) {
-    let d = a - b;
-    let z = d - a;
-    (d, (a - (d - z)) - (b + z))
 }
 
 pub fn fit(model: Model, x: Vec<f64>, y: Vec<f64>, forecast_at: Option<f64>) -> Result<Fit> {

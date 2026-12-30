@@ -388,7 +388,7 @@ pub fn fit(req: Request) -> Result<Fit> {
     } else {
         None
     };
-    let (fitted, response_origin) = if let Some(line) = line {
+    let (fitted, response_origin) = if let Some(line) = line.clone() {
         let coefficients = if req.model == LinearAxB {
             vec![line.slope, line.intercept]
         } else {
@@ -421,7 +421,7 @@ pub fn fit(req: Request) -> Result<Fit> {
     for (i, _) in frequencies.iter().enumerate().filter(|(_, w)| **w > 0.) {
         let delta = (fitted.evaluator)(req.x[i]);
         let prediction = restore(delta)?;
-        let r = finite(match line {
+        let r = finite(match line.as_ref() {
             Some(line) => line.residual(req.x[i], req.y[i]),
             None => (req.y[i] - response_origin) - delta,
         })?;

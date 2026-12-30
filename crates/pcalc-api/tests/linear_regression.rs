@@ -42,6 +42,62 @@ fn saved(fit: &Value, x: f64) -> f64 {
 const MODELS: &[&str] = &["linear", "linearAxB", "linearABx"];
 
 #[test]
+fn cancelling_responses_leave_the_same_line_after_rotating_the_rows() {
+    for &model in MODELS {
+        for big in [1e16, 1e145] {
+            // The pair at the same x adds no y or xy. For the first
+            // series Σxy = 18, Σx = 4, Σy = 14, and Σx² = 6.
+            for (mut x, mut y, m, b) in [
+                ([1., 1., 2., 0.], [big, -big, 9., 5.], 2., 1.5),
+                ([2., 2., 0., 1.], [big, -big, 3., 7.], -2., 5.),
+                ([1., 2., 3., 4.], [big, -big, -big, big], 0., 0.),
+            ] {
+                for _ in 0..4 {
+                    let result = fit(model, &x, &y, 0., Some(&[2; 4]));
+                    assert_eq!(coefficients(&result, model), (m, b), "{model} {y:?}");
+                    assert_eq!(result["forecast"], b);
+                    let expected = x.map(|v| m * v + b);
+                    assert_eq!(result["predictions"], json!(expected));
+                    if model != "linear" {
+                        assert_eq!(saved(&result, 0.), b);
+                    }
+                    x.rotate_left(1);
+                    y.rotate_left(1);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn closely_spaced_weighted_inputs_keep_the_full_denominator() {
+    let step = f64::EPSILON;
+    for model in ["linearAxB", "linearABx"] {
+        // In units of (x - 1) / step these three points lie on (x + 1)/2.
+        let x = [1. + step, 1. + 3. * step, 1. + 7. * step];
+        let line = fit(model, &x, &[1., 2., 4.], 1., Some(&[1, 2, 3]));
+        assert_eq!(coefficients(&line, model).0, 0.5 / step);
+        assert_eq!(line["forecast"], 0.5);
+        assert_eq!(saved(&line, 1.), 0.5);
+        assert_eq!(line["residuals"], json!([0., 0., 0.]));
+    }
+}
+
+#[test]
+fn a_distant_point_must_not_erase_the_intercept_or_its_own_residual() {
+    // At (A,A), (0,4), (1,8) the intercept tends to (4 + 7)/2.
+    // The first residual is -3/(2A) to leading order. Rounding
+    // the slope or the prediction before subtraction would lose it.
+    for &model in MODELS {
+        let a = 1e40;
+        let result = fit(model, &[a, 0., 1.], &[a, 4., 8.], 0., None);
+        assert_eq!(coefficients(&result, model), (1., 5.5));
+        assert_eq!(result["forecast"], 5.5);
+        assert!((result["residuals"][0].as_f64().unwrap() * a + 1.5).abs() < 1e-14);
+    }
+}
+
+#[test]
 fn exact_dyadic_lines_keep_coefficients_residuals_and_forecasts() {
     for &model in MODELS {
         for x in [
