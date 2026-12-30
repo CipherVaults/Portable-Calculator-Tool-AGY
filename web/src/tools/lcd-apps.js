@@ -1633,7 +1633,11 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
         // Select an unchanged cell's text, so the first key replaces it.
         if (tab === "formula" && !edited && document.activeElement !== source) source.setSelectionRange(0, source.value.length);
         updateSheetFeedback();
-        if (tab === "cells") revealSelection();
+        if (tab === "cells") {
+          // A typed address can be on a different ten-row page of the grid.
+          if (!output.querySelector('[data-address="' + shownCell() + '"]')) drawSheet();
+          else revealSelection();
+        }
       }
     },
     calculate,

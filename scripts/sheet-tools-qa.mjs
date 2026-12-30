@@ -1747,6 +1747,31 @@ export const sheetToolsCases = {
     assert.deepEqual(await s.cells(), shown);
     return s;
   },
+  async fillboundary(open) {
+    // W04. The final target would point past row 999. No earlier destination can change.
+    const cells = { A1: "=A2+$A2+A$2+$A$2", A2: "1", A999: "2", Y2: "3", Z2: "4", Y999: "5", Z999: "6" };
+    const s = await open({ saved: { ...earlier(cells), tags: { Y998: 2, Z999: 3 } } });
+    const before = await sheetOf(s);
+    await s.cell("A1").click();
+    await fillButton(s, "Y998:Z999");
+    assert.ok(await alertText(s));
+    assert.deepEqual(await sheetOf(s), before);
+    await fillButton(s, "Y998:Z998");
+    await s.settle();
+    const filled = await sheetOf(s);
+    assert.deepEqual(filled.cells, { ...cells, Y998: "=Y999+$A999+Y$2+$A$2", Z998: "=Z999+$A999+Z$2+$A$2" });
+    assert.deepEqual(filled.tags, before.tags);
+    await s.tab("formula");
+    await place(s, "Y998");
+    await s.tab("cells");
+    assert.equal(await s.selected(), "Y998");
+    assert.equal((await s.cells()).Y998, "11");
+    assert.equal((await s.cells()).Z998, "13");
+    await tools(s, "Undo Y998:Z998");
+    await s.settle();
+    assert.deepEqual(await sheetOf(s), before);
+    return s;
+  },
   async phonebooks(open) {
     // The same question by touch on a phone.
     const s = await open({ phone: true, saved: shelf({ ...plan, A2: "21" }) });
