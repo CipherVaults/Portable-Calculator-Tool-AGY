@@ -180,3 +180,44 @@ export async function verifyUnitTransfers(browser, server, locales = ["fr", "ar"
     }
   }
 }
+
+// Pasting a copied engine value into a dot-grouping locale can multiply
+// the next conversion by 1,000. Capture the browser's write without
+// accessing the user's clipboard, then put that exact text back in Units.
+export async function verifyUnitsClipboard(browser, server, locales = ["en", "de", "ar"]) {
+  for (const lang of locales) {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    const errors = [];
+    page.on("pageerror", e => errors.push(e.message));
+    try {
+      await page.addInitScript(() => {
+        window.unitCopies = [];
+        Object.defineProperty(navigator, "clipboard", {
+          value: { writeText: async text => { window.unitCopies.push(text); } },
+        });
+      });
+      await page.goto(server.url + "/?view=units&lang=" + lang);
+      await page.waitForSelector("html[data-engine-ready=true]");
+      const input = page.locator("#unitsValueInput");
+      await page.locator("#unitsFromSelect").selectOption("km");
+      await page.locator("#unitsToSelect").selectOption("m");
+      const amount = value => page.locator('.units-result-num[title="' + value + ' m"]').waitFor();
+      await input.fill("0" + getLocaleMeta(lang).decimal + "001625");
+      await amount("1.625");
+      await page.locator("#copyUnitsBtn").click();
+      const [copied] = await page.evaluate(() => window.unitCopies);
+      assert.equal(typeof copied, "string", lang);
+      await input.fill(copied);
+      await page.waitForFunction(() => document.querySelector(".units-result-num")?.title?.endsWith(" m") &&
+        document.querySelector(".units-result-num").title !== "1.625 m");
+      const converted = await page.locator(".units-result-num").getAttribute("title");
+      assert.equal(converted, "1625 m", lang + " pasted " + copied + " km as " + converted);
+      assert.equal(copied, "1.6250");
+      await page.locator("#copyUnitsBtn").click();
+      assert.deepEqual(await page.evaluate(() => window.unitCopies), ["1.6250", "1625"]);
+      assert.deepEqual(errors, []);
+    } finally {
+      await page.close();
+    }
+  }
+}

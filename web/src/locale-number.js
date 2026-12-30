@@ -373,6 +373,13 @@ export function formatLocaleScalarInput(canonical, locale = getCurrentLocale()) 
   return localizeDigits(localized);
 }
 
+// A dot between one to three integer digits and three decimal digits can
+// group thousands in another locale. For ordinary clipboard text a trailing
+// zero removes that ambiguity without rounding the engine's decimal.
+export function unambiguousDecimalText(text) {
+  return /^[+-]?[1-9]\d{0,2}\.\d{3}$/.test(text) ? text + "0" : text;
+}
+
 // Preserve the meaning of an unfinished form across language changes. In
 // German "1,5" is one value. In an English or Japanese list it is two.
 // Keep the original grammar for invalid drafts until the user edits them.

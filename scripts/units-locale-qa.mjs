@@ -16,7 +16,7 @@ import { verifyDecimalDeck, verifyDecimalKeyboard, verifyDecimalHints, verifyDec
 import { verifyDistributionData } from "./distribution-data-qa.mjs";
 import { verifyProbabilityLocales } from "./probability-locales-qa.mjs";
 import { verifySpatialNumbers } from "./spatial-locales-qa.mjs";
-import { verifyUnitTransfers } from "./unit-transfers-qa.mjs";
+import { verifyUnitTransfers, verifyUnitsClipboard } from "./unit-transfers-qa.mjs";
 import { verifyPercentageLocales } from "./percentage-qa.mjs";
 
 const server = await startStaticServer({ dir: process.env.PCT_WEB_QA_DIR });
@@ -131,6 +131,7 @@ try {
     () => verifyProbabilityLocales(browser, server),
     () => verifySpatialNumbers(browser, server),
     () => verifyUnitTransfers(browser, server),
+    () => verifyUnitsClipboard(browser, server),
     () => verifyPercentageLocales(browser, server),
   ]);
 } finally {
