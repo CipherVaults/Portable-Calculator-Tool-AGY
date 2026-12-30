@@ -1880,6 +1880,8 @@ body.is-mini-mode .history-result {
 }
 
 .lineage-text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   font-size: var(--text-xs);
   color: var(--accent-secondary);
 }

@@ -1258,7 +1258,9 @@ async function boot() {
     }
     if (!banner) {
       banner = el("div", { className: "card-lineage-banner" });
-      card.querySelector(".calc-card-header")?.insertAdjacentElement("afterend", banner);
+      const header = card.querySelector(".calc-card-header");
+      if (header) header.insertAdjacentElement("afterend", banner);
+      else if (parentEntry.tool === "percent") card.prepend(banner);
     }
     const cancelBtn = el("button", {
       type: "button",
@@ -2000,9 +2002,12 @@ async function boot() {
   function scheduleAutoSave(cardKey, payload) {
     if (settings.historyMode !== "auto" || getStoreStatus("history").readOnly) return;
     cancelAutoSave(cardKey);
+    // Reopening a row while an earlier save waits must not link that earlier
+    // calculation to the newly opened row. Date already captured its own link.
+    const parentLink = Object.hasOwn(payload, "parentLink") ? payload.parentLink : pendingParentByCard.get(cardKey) ?? null;
     const commit = () => {
       autoSaveTimers.delete(cardKey);
-      return recordHistory({ ...payload, savedBy: "auto" });
+      return recordHistory({ ...payload, parentLink, savedBy: "auto" });
     };
     const timer = window.setTimeout(commit, AUTO_SAVE_DEBOUNCE_MS);
     autoSaveTimers.set(cardKey, { timer, commit });

@@ -228,7 +228,10 @@ export function initPercentTool({
 
   // Typing, clearing and relocalizing all invalidate older engine replies.
   const revisions = new Map();
-  function beginRun(mode, copySteps) {
+  function beginRun(mode, copySteps, save = true) {
+    // An unfinished or invalid edit also replaces its previous timer.
+    // Passive redraws and History recalls must leave an earlier edit alone.
+    if (save) cancelAutoSave("percent:" + mode);
     const revision = (revisions.get(mode) || 0) + 1;
     revisions.set(mode, revision);
     copyTexts[mode] = stepTexts[mode] = "";
@@ -383,7 +386,7 @@ export function initPercentTool({
   }
 
   async function runChange(record = false, save = true) {
-    const current = beginRun("change", copyStepsChangeBtn);
+    const current = beginRun("change", copyStepsChangeBtn, save);
     const a = parseNum(changeOrig);
     const b = parseNum(changeNew);
     const exprLine =
@@ -469,7 +472,6 @@ export function initPercentTool({
       inputs: { ...request, numberFormat: "canonical" },
     };
     if (record) {
-      cancelAutoSave("percent:change");
       await recordHistory({ ...payload, savedBy: "manual" });
     } else if (save) {
       scheduleAutoSave("percent:change", payload);
@@ -511,7 +513,7 @@ export function initPercentTool({
   const copyStepsPercentBtn = byId("copyStepsPercentBtn");
 
   async function runPercent(record = false, save = true) {
-    const current = beginRun("percent", copyStepsPercentBtn);
+    const current = beginRun("percent", copyStepsPercentBtn, save);
     const x = parseNum(isWhatX);
     const y = parseNum(isWhatY);
     const exprLine = "(" + fmtIn(isWhatX.value, "X") + " / " + fmtIn(isWhatY.value, "Y") + ") × 100";
@@ -573,7 +575,6 @@ export function initPercentTool({
       inputs: { ...request, numberFormat: "canonical" },
     };
     if (record) {
-      cancelAutoSave("percent:percent");
       await recordHistory({ ...payload, savedBy: "manual" });
     } else if (save) {
       scheduleAutoSave("percent:percent", payload);
@@ -614,7 +615,7 @@ export function initPercentTool({
   const copyStepsWhatBtn = byId("copyStepsWhatBtn");
 
   async function runWhat(record = false, save = true) {
-    const current = beginRun("what", copyStepsWhatBtn);
+    const current = beginRun("what", copyStepsWhatBtn, save);
     const p = parseNum(whatX);
     const n = parseNum(whatY);
     const exprLine = "(" + fmtIn(whatX.value, "X") + " / 100) × " + fmtIn(whatY.value, "Y");
@@ -664,7 +665,6 @@ export function initPercentTool({
       inputs: { ...request, numberFormat: "canonical" },
     };
     if (record) {
-      cancelAutoSave("percent:what");
       await recordHistory({ ...payload, savedBy: "manual" });
     } else if (save) {
       scheduleAutoSave("percent:what", payload);
@@ -705,7 +705,7 @@ export function initPercentTool({
   const copyStepsDiscountBtn = byId("copyStepsDiscountBtn");
 
   async function runDiscount(record = false, save = true) {
-    const current = beginRun("discount", copyStepsDiscountBtn);
+    const current = beginRun("discount", copyStepsDiscountBtn, save);
     const price = parseNum(discountPrice);
     const pct = parseNum(discountPercent);
     const pTxt = fmtIn(discountPrice.value, t("percent.discount.price"));
@@ -758,7 +758,6 @@ export function initPercentTool({
       inputs: { ...request, numberFormat: "canonical" },
     };
     if (record) {
-      cancelAutoSave("percent:discount");
       await recordHistory({ ...payload, savedBy: "manual" });
     } else if (save) {
       scheduleAutoSave("percent:discount", payload);
@@ -799,7 +798,7 @@ export function initPercentTool({
   const copyStepsBaseBtn = byId("copyStepsBaseBtn");
 
   async function runBase(record = false, save = true) {
-    const current = beginRun("base", copyStepsBaseBtn);
+    const current = beginRun("base", copyStepsBaseBtn, save);
     const val = parseNum(baseX);
     const pct = parseNum(baseY);
     const exprLine = fmtIn(baseX.value, "X") + " / (" + fmtIn(baseY.value, "Y") + " / 100)";
@@ -849,7 +848,6 @@ export function initPercentTool({
       inputs: { ...request, numberFormat: "canonical" },
     };
     if (record) {
-      cancelAutoSave("percent:base");
       await recordHistory({ ...payload, savedBy: "manual" });
     } else if (save) {
       scheduleAutoSave("percent:base", payload);
@@ -890,7 +888,7 @@ export function initPercentTool({
   const copyStepsMarkupBtn = byId("copyStepsMarkupBtn");
 
   async function runMarkup(record = false, save = true) {
-    const current = beginRun("markup", copyStepsMarkupBtn);
+    const current = beginRun("markup", copyStepsMarkupBtn, save);
     const cost = parseNum(markupCost);
     const price = parseNum(markupPrice);
     const cTxt = fmtIn(markupCost.value, t("percent.markup.cost"));
@@ -945,7 +943,6 @@ export function initPercentTool({
       inputs: { ...request, numberFormat: "canonical" },
     };
     if (record) {
-      cancelAutoSave("percent:markup");
       await recordHistory({ ...payload, savedBy: "manual" });
     } else if (save) {
       scheduleAutoSave("percent:markup", payload);
@@ -986,7 +983,7 @@ export function initPercentTool({
   const taxLiveResult = byId("taxLiveResult");
   const copyStepsTaxBtn = byId("copyStepsTaxBtn");
 
-  function setTaxMode(next) {
+  function setTaxMode(next, save = true) {
     taxMode = next === "extract" ? "extract" : "add";
     byId("taxModeAddBtn").classList.toggle("active", taxMode === "add");
     byId("taxModeAddBtn").setAttribute("aria-pressed", String(taxMode === "add"));
@@ -994,14 +991,14 @@ export function initPercentTool({
     byId("taxModeExtractBtn").setAttribute("aria-pressed", String(taxMode === "extract"));
     taxAmountLabel.textContent =
       taxMode === "add" ? t("percent.tax.amountAdd") : t("percent.tax.amountExtract");
-    runTax(false);
+    return runTax(false, save);
   }
 
   byId("taxModeAddBtn").addEventListener("click", () => setTaxMode("add"));
   byId("taxModeExtractBtn").addEventListener("click", () => setTaxMode("extract"));
 
   async function runTax(record = false, save = true) {
-    const current = beginRun("tax", copyStepsTaxBtn);
+    const current = beginRun("tax", copyStepsTaxBtn, save);
     const amount = parseNum(taxAmount);
     const rate = parseNum(taxRate);
     const aTxt = fmtIn(taxAmount.value, t(taxMode === "add" ? "pct.net" : "pct.total"));
@@ -1059,7 +1056,6 @@ export function initPercentTool({
       inputs: { ...request, numberFormat: "canonical" },
     };
     if (record) {
-      cancelAutoSave("percent:tax");
       await recordHistory({ ...payload, savedBy: "manual" });
     } else if (save) {
       scheduleAutoSave("percent:tax", payload);
@@ -1102,7 +1098,7 @@ export function initPercentTool({
   const copyStepsTipBtn = byId("copyStepsTipBtn");
 
   async function runTip(record = false, save = true) {
-    const current = beginRun("tip", copyStepsTipBtn);
+    const current = beginRun("tip", copyStepsTipBtn, save);
     const bill = parseNum(tipBill);
     const pct = parseNum(tipPercent);
     const people = parseNum(tipPeople);
@@ -1165,7 +1161,6 @@ export function initPercentTool({
       inputs: { ...request, numberFormat: "canonical" },
     };
     if (record) {
-      cancelAutoSave("percent:tip");
       await recordHistory({ ...payload, savedBy: "manual" });
     } else if (save) {
       scheduleAutoSave("percent:tip", payload);
@@ -1335,50 +1330,50 @@ export function initPercentTool({
     if (entry.calculator === "change") {
       restoreScalar(changeOrig, inp.originalValue, inp.numberFormat, operands[0]);
       restoreScalar(changeNew, inp.newValue, inp.numberFormat, operands[1]);
-      await runChange(false);
+      await runChange(false, false);
       return "card-change";
     }
     if (entry.calculator === "percent") {
       restoreScalar(isWhatX, inp.part, inp.numberFormat, operands[0]);
       restoreScalar(isWhatY, inp.total, inp.numberFormat, operands[1]);
-      await runPercent(false);
+      await runPercent(false, false);
       return "card-percent";
     }
     if (entry.calculator === "what") {
       restoreScalar(whatX, inp.percent, inp.numberFormat, operands[0]);
       restoreScalar(whatY, inp.number, inp.numberFormat, operands[1]);
-      await runWhat(false);
+      await runWhat(false, false);
       return "card-what";
     }
     if (entry.calculator === "discount") {
       restoreScalar(discountPrice, inp.price, inp.numberFormat, operands[0]);
       restoreScalar(discountPercent, inp.discountPercent, inp.numberFormat, operands[1]);
-      await runDiscount(false);
+      await runDiscount(false, false);
       return "card-discount";
     }
     if (entry.calculator === "base") {
       restoreScalar(baseX, inp.value, inp.numberFormat, operands[0]);
       restoreScalar(baseY, inp.percent, inp.numberFormat, operands[1]);
-      await runBase(false);
+      await runBase(false, false);
       return "card-base";
     }
     if (entry.calculator === "markup") {
       restoreScalar(markupCost, inp.cost, inp.numberFormat, operands[0]);
       restoreScalar(markupPrice, inp.sellingPrice, inp.numberFormat, operands[1]);
-      await runMarkup(false);
+      await runMarkup(false, false);
       return "card-markup";
     }
     if (entry.calculator === "tax") {
       restoreScalar(taxAmount, inp.amount, inp.numberFormat, operands[0]);
       restoreScalar(taxRate, inp.ratePercent, inp.numberFormat, operands[1]);
-      setTaxMode(inp.mode || "add");
+      await setTaxMode(inp.mode || "add", false);
       return "card-tax";
     }
     if (entry.calculator === "tip") {
       restoreScalar(tipBill, inp.bill, inp.numberFormat, operands[0]);
       restoreScalar(tipPercent, inp.tipPercent, inp.numberFormat, operands[1]);
       restoreScalar(tipPeople, inp.people ?? "1", inp.numberFormat, operands[2]);
-      await runTip(false);
+      await runTip(false, false);
       return "card-tip";
     }
     return null;
