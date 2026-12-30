@@ -137,6 +137,12 @@ jobs:
         timeout-minutes: 10
         run: node scripts/browser-boot.mjs
 
+      - name: Check Calculate display rounding and distribution replay (Ubuntu)
+        timeout-minutes: 8
+        run: |
+          node scripts/display-rounding-qa.mjs
+          node scripts/distribution-functions-qa.mjs
+
       - name: Check first installation, two-tab updates and offline calculation (Ubuntu)
         timeout-minutes: 5
         run: node scripts/offline-browsers-qa.mjs
@@ -279,6 +285,13 @@ jobs:
       - name: Run headless browser boot, instrument, graph, session & CSP suite (Windows)
         timeout-minutes: 10
         run: node scripts/browser-boot.mjs
+
+      - name: Check Calculate display rounding and distribution replay (Windows)
+        timeout-minutes: 8
+        run: |
+          node scripts/display-rounding-qa.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/distribution-functions-qa.mjs
 
       - name: Check first installation, two-tab updates and offline calculation (Windows)
         timeout-minutes: 5
