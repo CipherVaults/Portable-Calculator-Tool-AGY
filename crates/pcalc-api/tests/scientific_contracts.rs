@@ -208,6 +208,49 @@ fn normal_median_neighbors_keep_their_distance_from_zero() {
 }
 
 #[test]
+fn tiny_normal_inputs_retain_tail_and_scaled_interval_precision() {
+    // mpmath at 435 digits, evaluated at the exact received probabilities.
+    // Scale the central width before rounding it to a binary64 number.
+    for (p, left, width) in [
+        (
+            f64::from_bits(1),
+            -38.467_405_617_144_344,
+            6.192_194_586_947_474e-224,
+        ),
+        (1e-320, -38.269_125_343_032_65, 1.253_300_184_398_168_8e-220),
+        (
+            1e-310,
+            -37.663_060_331_949_524,
+            1.253_314_137_315_496_5e-210,
+        ),
+        (1e-300, -37.047_096_299_361_2, 1.253_314_137_315_500_4e-200),
+    ] {
+        let ask = |sigma: f64, query: Value| {
+            ok(
+                "calc.stats",
+                json!({
+                    "action":"distribution","family":{"kind":"normal","mean":0,"sigma":sigma},
+                    "query":query
+                }),
+            )
+        };
+        for (kind, expected) in [("inverse", left), ("inverseSurvival", -left)] {
+            let answer = ask(1.0, json!({"kind":kind,"p":p}));
+            close(&answer["value"], expected, 3e-14);
+        }
+        let answer = ask(1e100, json!({"kind":"invNormCenter","area":p}));
+        close(&answer["low"], -width, width * 1e-14);
+        close(&answer["high"], width, width * 1e-14);
+        let limits = ask(1e100, json!({"kind":"inverseCenter","p":p}));
+        assert_eq!(limits["lower"], answer["low"]);
+        assert_eq!(limits["upper"], answer["high"]);
+        let standard = ask(1.0, json!({"kind":"inverseCenter","p":p}));
+        assert_eq!(standard["lower"], answer["zLow"]);
+        assert_eq!(standard["upper"], answer["zUp"]);
+    }
+}
+
+#[test]
 fn symmetric_student_median_and_explicit_zero_width_are_exact() {
     let request = |query: Value| {
         json!({

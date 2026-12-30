@@ -1178,6 +1178,9 @@ impl Family {
             if mean != 0.0 || sigma != 1.0 {
                 return normal_limit(mean, sigma, z.inverse(p)?);
             }
+            if p < 1e-300 {
+                return Ok(-super::normal_tail::tiny_quantile(p));
+            }
             (-1.0, 1.0)
         } else if signed {
             (-1.0, 1.0)
@@ -1366,11 +1369,8 @@ impl Family {
                 if p == 0.0 {
                     return Ok((mean, mean));
                 }
-                let z = normal_center_z(p)?;
-                Ok((
-                    normal_limit(mean, sigma, -z)?,
-                    normal_limit(mean, sigma, z)?,
-                ))
+                let (_, low, high) = normal_center(mean, sigma, p)?;
+                Ok((low, high))
             }
             Self::StudentT { df } => {
                 if p == 0.0 {
@@ -1408,6 +1408,18 @@ fn normal_limit(mean: f64, sigma: f64, z: f64) -> Result<f64> {
         return Err(quantile_resolution_error());
     }
     Ok(x)
+}
+
+// A subnormal area may have only one significant bit. The standard
+// quantile must round back to binary64, but a large sigma can restore
+// the full precision of the limits if we rescale before inversion.
+fn normal_center(mean: f64, sigma: f64, area: f64) -> Result<(f64, f64, f64)> {
+    let shift = if area.is_subnormal() { 512 } else { 0 };
+    let scale = libm::scalbn(sigma, -shift);
+    let z = normal_center_z(libm::scalbn(area, shift))?;
+    let low = normal_limit(mean, scale, -z)?;
+    let high = normal_limit(mean, scale, z)?;
+    Ok((libm::scalbn(z, -shift), low, high))
 }
 
 // The area-based command and both p-based aliases use the same standard
@@ -1607,9 +1619,7 @@ fn evaluate_validated(f: Family, q: Query) -> Result<Probability> {
             let Family::Normal { mean, sigma } = f else {
                 return Err(domain("A center area requires a Normal distribution."));
             };
-            let z = normal_center_z(area)?;
-            let low = normal_limit(mean, sigma, -z)?;
-            let high = normal_limit(mean, sigma, z)?;
+            let (z, low, high) = normal_center(mean, sigma, area)?;
             return Ok(Probability::NormalCenter {
                 value: high,
                 low,

@@ -20,6 +20,27 @@ fn mills(z: f64) -> f64 {
     sum / z
 }
 
+// For 0 < p < 1e-300 the standard upper quantile lies between 37 and 39,
+// even at the smallest positive binary64 input. Compare logarithms before
+// rounding the tail itself to one of the last few representable values.
+pub(super) fn tiny_quantile(p: f64) -> f64 {
+    let target = libm::log(p);
+    let (mut lo, mut hi) = (MIN_Z, 39.0);
+    for _ in 0..64 {
+        let z = (lo + hi) * 0.5;
+        if z == lo || z == hi {
+            break;
+        }
+        let ln = -0.5 * z * z - LOG_SQRT_TAU + libm::log(mills(z));
+        if ln > target {
+            lo = z;
+        } else {
+            hi = z;
+        }
+    }
+    hi
+}
+
 // The interval starts z standard deviations into one tail. Factor out the
 // density at z, so that adjacent endpoints do not subtract rounded CDFs.
 fn log_interval(z: f64, width: f64, span: f64, sigma: f64) -> f64 {

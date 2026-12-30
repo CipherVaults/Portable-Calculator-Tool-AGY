@@ -279,6 +279,19 @@ test("normal inverse limits preserve small offsets at the median and across meth
   assert.equal(count, 620);
 });
 
+test("the smallest binary64 probability keeps its tail and scaled Normal limits", { skip }, async () => {
+  const p = Number.MIN_VALUE, family = { kind: "normal", mean: 0, sigma: 1 };
+  // 435-digit mpmath results for the exact binary64 input.
+  const right = 38.467405617144344, high = 6.192194586947474e-224;
+  checkInverse(family, "inverse", p, { value: -right });
+  checkInverse(family, "inverseSurvival", p, { value: right });
+  checkInverse({ ...family, sigma: 1e100 }, "invNormCenter", p, { low: -high, high, zLow: -p, zUp: p });
+  const { outputs } = await reduce("InvNormCD(0,5e-324,0,1e100)");
+  assert(Math.abs(Number(outputs.x1InvN) / high + 1) < 1e-14);
+  assert(Math.abs(Number(outputs.x2InvN) / high - 1) < 1e-14);
+  await refused("InvNormCD(0,5e-324,1,1)", "sci.spreadLimit");
+});
+
 test("Student t preserves small central areas and both sides of the median", { skip }, async () => {
   let count = 0;
   for (const [df, p, left, width] of studentInverse.rows) {
