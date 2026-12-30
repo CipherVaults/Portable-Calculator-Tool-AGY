@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { findLocalBrowser } from "./browser-boot.mjs";
 import { startStaticServer } from "./serve-web.mjs";
 import { earlier, openSheet, verifySheetEntry } from "./sheet-entry-qa.mjs";
+import { statsDriver } from "./stats-workbench-qa.mjs";
 
 const mine = { A1: "10", A2: "20", A3: "30", B1: "=A1*2+$A$1", D5: "'kept" };
 
@@ -55,6 +56,19 @@ const cellRows = cells => Object.entries(cells).map(([address, source]) => ({ ad
 const book = (name, cells, tags = {}) => ({ name, cells: cellRows(cells), tags });
 const plan = { A1: "10", A2: "20", B1: "=A1*2" };
 const other = { A1: "7", C3: "8" };
+const measurements = { A1: "1", B1: "1", C1: "1", A2: "2", B2: "2", C2: "2", A3: "3", B3: "5", C3: "1" };
+async function exportMeasurements(s) {
+  const edit = await group(s, "sci.range");
+  await s.lcd.locator("[data-field=range]").fill("A1:C3");
+  await edit.locator("button[data-i18n='geo.exportLists']").click();
+  const g = statsDriver(s.page);
+  for (const [i, expected] of [[1, "1, 2, 3"], [2, "1, 2, 5"], [3, "1, 2, 1"]]) {
+    await g.edit("list", i);
+    await g.reveal(g.field("batch"));
+    assert.equal(await g.field("batch").inputValue(), expected);
+  }
+  return g;
+}
 // Two saved workbooks. The first one is open.
 const shelf = (cells, more = {}) => ({ ...earlier(cells, { bookName: "Plan" }), activeBook: "Plan", books: [book("Plan", plan), book("Other", other)], ...more });
 const alertText = s => s.lcd.locator("#sciLcdViewport output[role=alert]:visible, [role=alert]:visible").allInnerTexts().then(list => list.join(" ").trim());
@@ -1732,6 +1746,7 @@ export const sheetToolsCases = {
     assert.equal((await s.cells()).B1, "10");
     // A new column moves D2 to E2. The results stay.
     const shown = await s.cells();
+    assert.equal(shown.B2, "7.02"); // 7 + 1 / (2 × 5²)
     await shift(s, "C1", "lcd.insert", "sci.column");
     await s.settle();
     now = await sheetOf(s);
@@ -1746,6 +1761,39 @@ export const sheetToolsCases = {
     await s.tab("cells");
     assert.deepEqual(await s.cells(), shown);
     return s;
+  },
+  async csvtypes(open) {
+    // W03. Import both text markers. A literal quote in a quoted CSV field
+    // is written twice. Neither numeric-looking text nor =1+2 is a number.
+    const s = await open();
+    const quoted = '"""012""","""=1+2"""';
+    await importCsv(s, "'0012,''tag,'=1+2,4,=SUM(A1:D1),TRUE," + quoted + ",=SUM(G1:H1)");
+    await s.cell("E1").filter({ hasText: "4" }).waitFor();
+    await s.settle();
+    const before = await sheetOf(s);
+    assert.deepEqual(before.cells, {
+      A1: "'0012", B1: "''tag", C1: "'=1+2", D1: "4", E1: "=SUM(A1:D1)", F1: "TRUE",
+      G1: '"012"', H1: '"=1+2"', I1: "=SUM(G1:H1)",
+    });
+    const shown = await s.cells();
+    assert.deepEqual([shown.A1, shown.B1, shown.C1, shown.E1], ["0012", "'tag", "=1+2", "4"]);
+    assert.deepEqual([shown.G1, shown.H1, shown.I1], ["012", "=1+2", "0"]);
+    await s.tab("formula");
+    await s.lcd.locator("[data-field=csvMode]").selectOption("formula");
+    const download = s.page.waitForEvent("download");
+    await button(s, "action.exportCsv").click();
+    const { readFile } = await import("node:fs/promises");
+    const csv = await readFile(await (await download).path(), "utf8");
+    assert.equal(csv, "PCT-Worksheet,1,deg,formula\r\n''0012,'''tag,''=1+2,4,'=SUM(A1:D1),TRUE," + quoted + ",'=SUM(G1:H1)");
+    // Reimport into a clean document so that none of the original values can mask a failure.
+    await s.close();
+    const t = await open();
+    await importCsv(t, csv);
+    await t.cell("E1").filter({ hasText: "4" }).waitFor();
+    await t.settle();
+    assert.deepEqual(await sheetOf(t), before);
+    assert.deepEqual(await t.cells(), shown);
+    return t;
   },
   async fillboundary(open) {
     // W04. The final target would point past row 999. No earlier destination can change.
@@ -1768,6 +1816,82 @@ export const sheetToolsCases = {
     assert.equal((await s.cells()).Y998, "11");
     assert.equal((await s.cells()).Z998, "13");
     await tools(s, "Undo Y998:Z998");
+    await s.settle();
+    assert.deepEqual(await sheetOf(s), before);
+    return s;
+  },
+  async cuttwice(open) {
+    // W08. A cut is consumed once. Cut again to move the same record twice.
+    const cells = { A1: "5", B1: "=A1+$F$1", F1: "2", G1: "=A1+B1", H1: "=C2+D2", I1: "=E3+F3" };
+    const s = await open({ saved: { ...earlier(cells), tags: { B1: 2 } } });
+    await group(s, "sci.range");
+    const cut = async range => {
+      await s.lcd.locator("[data-field=range]").fill(range);
+      await button(s, "sci.cut").click();
+    };
+    const paste = async address => {
+      await place(s, address);
+      await button(s, "sci.keyPaste").click();
+      await s.settle();
+    };
+    await cut("A1:B1");
+    const before = await sheetOf(s);
+    await paste("Z999");
+    assert.ok(await alertText(s));
+    assert.deepEqual(await sheetOf(s), before);
+    await paste("C2");
+    const once = await sheetOf(s);
+    assert.equal(once.cells.A1, undefined);
+    assert.equal(once.cells.B1, undefined);
+    assert.equal(once.cells.C2, "5");
+    assert.equal(once.cells.D2, "=C2+$F$1");
+    assert.deepEqual(once.tags, { D2: 2 });
+    await s.tab("cells");
+    const shown = await s.cells();
+    assert.deepEqual([shown.G1, shown.H1, shown.I1], ["0", "12", "0"]);
+    await group(s, "sci.range");
+    await paste("E3");
+    assert.ok(await alertText(s));
+    assert.deepEqual(await sheetOf(s), once);
+    await cut("C2:D2");
+    await paste("E3");
+    const twice = await sheetOf(s);
+    assert.equal(twice.cells.C2, undefined);
+    assert.equal(twice.cells.D2, undefined);
+    assert.equal(twice.cells.E3, "5");
+    assert.equal(twice.cells.F3, "=E3+$F$1");
+    assert.deepEqual(twice.tags, { F3: 2 });
+    await s.tab("cells");
+    const after = await s.cells();
+    assert.deepEqual([after.G1, after.H1, after.I1], ["0", "0", "12"]);
+    await tools(s, "Undo E3:F3");
+    await s.settle();
+    assert.deepEqual(await sheetOf(s), once);
+    return s;
+  },
+  async sequencecapacity(open) {
+    // W09. Cross both 999-item batch boundaries, cancel and then fill all 2,048 cells.
+    const s = await open({ saved: earlier({ A1: "7", H256: "9" }) });
+    const before = await sheetOf(s);
+    const preview = async () => {
+      await group(s, "sci.range");
+      await sequence(s, "A1:H256", ["x", "x", "1", "1", "2048"]);
+      await s.lcd.locator("dialog [data-i18n='lcd.fill']").click();
+      await note(s).waitFor();
+      assert.match(await note(s).innerText(), /A1: 7 · H256: 9/);
+      assert.deepEqual(await sheetOf(s), before);
+    };
+    await preview();
+    await s.press("back");
+    assert.deepEqual(await sheetOf(s), before);
+    await preview();
+    await s.press("exe");
+    await s.settle();
+    const filled = await sheetOf(s);
+    assert.equal(Object.keys(filled.cells).length, 2048);
+    for (let i = 0; i < 2048; i++)
+      assert.equal(filled.cells[String.fromCharCode(65 + i % 8) + (1 + Math.floor(i / 8))], String(i + 1));
+    await tools(s, "Undo A1:H256");
     await s.settle();
     assert.deepEqual(await sheetOf(s), before);
     return s;
@@ -1858,6 +1982,127 @@ export const sheetToolsCases = {
     await t.tab("cells");
     assert.deepEqual(await t.cells(), { A1: "7", A2: "21" });
     return t;
+  },
+  async colorthemes(open) {
+    // W12. Value, source and color survive a theme change, reload and named reopen.
+    const s = await open({ saved: { ...earlier(plan), tags: { A1: 2 } } });
+    await s.press("7 exe");
+    await s.settle();
+    const cells = { ...plan, A1: "7" }, tags = { A1: 2 };
+    await library(s, "db.save", "Colored");
+    await s.tab("cells");
+    const check = async (otherBooks = []) => {
+      const now = await sheetOf(s);
+      assert.deepEqual(now.cells, cells);
+      assert.deepEqual(now.tags, tags);
+      assert.deepEqual(now.books, [book("Colored", cells, tags), ...otherBooks]);
+      assert.match(await s.cell("A1").getAttribute("class"), /sheet-highlight-2/);
+      assert.equal((await s.cells()).A1, "7");
+      assert.equal((await s.cells()).B1, "14");
+    };
+    for (const theme of ["daylight", "retro", "terminal"]) {
+      await s.page.locator("#settingsBtn").click();
+      await s.page.locator("[data-settings-target=appearance]").click();
+      await s.page.locator('[data-theme-choice="' + theme + '"]').click();
+      await s.page.locator('html[data-theme="' + theme + '"]').waitFor();
+      await s.page.keyboard.press("Escape");
+      await s.page.locator("#settingsModal").waitFor({ state: "hidden" });
+      await check();
+    }
+    await s.load();
+    await s.app();
+    await s.settle();
+    await library(s, "sci.newWorkbook", "Empty");
+    await s.settle();
+    assert.deepEqual((await sheetOf(s)).cells, {});
+    await library(s, "sci.open", "Colored");
+    await s.settle();
+    await s.tab("cells");
+    await check([book("Empty", {})]);
+    return s;
+  },
+  async weightedlists(open) {
+    // W14. Repeat the middle point twice. The mean point is (2, 2.5)
+    // and the two outside points set the slope to (5 - 1) / (3 - 1).
+    const s = await open({ saved: earlier(measurements) });
+    const g = await exportMeasurements(s);
+    await g.tab("models");
+    for (const [key, val] of Object.entries({ model: "linearABx", x: 1, y: 2, freq: 3 })) await g.edit(key, val);
+    await g.run();
+    const number = text => Number(text.replaceAll("−", "-"));
+    for (const scope of [g.lcd, g.pane]) {
+      const a = number(await scope.locator("[data-stat-result=coefficient0]").innerText());
+      const b = number(await scope.locator("[data-stat-result=coefficient1]").innerText());
+      const rows = await scope.locator("table[data-stat-table=fit] tbody tr")
+        .evaluateAll(rows => rows.map(row => [...row.cells].map(c => c.textContent)));
+      assert.deepEqual([a, b], [-1.5, 2]);
+      assert.deepEqual(rows.map(row => row.map(number)), [[1, 0.5, 0.5], [2, 2.5, -0.5], [3, 4.5, 0.5]]);
+    }
+    const formula = await g.pane.locator(".stat-stored-expression").textContent();
+    await g.edit("functionSlot", 6);
+    await g.action("saveFunction").click();
+    await g.edit("residualList", 26);
+    await g.action("saveResiduals").click();
+    await g.tab("lists");
+    await g.edit("list", 26);
+    await g.reveal(g.field("batch"));
+    assert.deepEqual((await g.field("batch").inputValue()).split(",").map(number), [0.5, -0.5, 0.5]);
+    await s.press("home");
+    await s.page.locator("#sciHomeGrid [data-app=graph]").click();
+    for (let i = 0; i < 4 && await tabOf(s) !== "functions"; i++) await s.press("next");
+    assert.equal(await s.lcd.locator("[data-graph-field=y5]").inputValue(), formula);
+    await s.app();
+    await s.tab("cells");
+    await s.settle();
+    assert.deepEqual((await s.document()).cells, measurements);
+    return s;
+  },
+  async chartlists(open) {
+    // W15. Spreadsheet has a range plot. The other charts are in Statistics.
+    const s = await open({ saved: earlier(measurements) });
+    for (const range of ["A1:A3", "A1:B3"]) {
+      await s.tab("formula");
+      await s.lcd.locator("[data-field=chartRange]").fill(range);
+      await s.tab("chart");
+      assert.equal(await s.lcd.locator(".worksheet-chart[role=img]").getAttribute("aria-label"), range);
+      await s.press("prev");
+    }
+    const g = await exportMeasurements(s);
+    await g.tab("chart");
+    const read = scope => scope.locator(".stat-result").evaluate(root => {
+      const chart = root.querySelector("svg.stat-plot");
+      return {
+        kind: chart.dataset.statPlot, title: chart.querySelector("title").textContent, label: chart.getAttribute("aria-label"),
+        tables: [...root.querySelectorAll("table[data-stat-table]")].map(table => ({
+          name: table.dataset.statTable,
+          headers: [...table.tHead.rows[0].cells].map(cell => cell.textContent),
+          rows: [...table.tBodies[0].rows].map(row => [...row.cells].map(cell => cell.textContent)),
+        })),
+      };
+    });
+    for (const kind of ["scatter", "box", "histogram", "brokenLine", "pie", "bar", "qq", "density"]) {
+      await g.edit("graph-kind", kind);
+      await g.edit("graph-x", 1);
+      const hasFrequency = Boolean(await g.field("graph-freq").count());
+      assert.equal(hasFrequency, !["pie", "bar", "qq"].includes(kind), kind);
+      for (const frequency of hasFrequency ? [0, 3] : [null]) {
+        if (hasFrequency) await g.edit("graph-freq", frequency);
+        const binned = ["histogram", "brokenLine"].includes(kind);
+        if (binned) {
+          await g.edit("start", 1);
+          await g.edit("width", 1);
+        }
+        await g.run();
+        const chart = await read(g.lcd);
+        assert.deepEqual(chart, await read(g.pane));
+        assert.equal(chart.kind, kind);
+        assert.ok(chart.label && chart.title === chart.label);
+        assert.ok(chart.tables.some(t => t.headers.length && t.rows.length));
+        if (binned) assert.deepEqual(chart.tables.find(t => t.name === "bins").rows.map(row => Number(row[2])),
+          frequency === 3 ? [1, 2, 1] : [1, 1, 1]);
+      }
+    }
+    return s;
   },
   async phonebooks(open) {
     // The same question by touch on a phone.
