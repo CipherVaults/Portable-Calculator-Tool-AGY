@@ -1475,3 +1475,13 @@ The next release target is 3.0 Beta 1. Keep a complete change record from 2.3.0 
 A browser update rehearsal used the new release and a synthetic successor at the same project URL. Desktop and phone-sized profiles kept a saved result, note and very small probability through offline reopening. The nine theme and icon combinations resolved to one installation identity. Hardware installation remains a separate check.
 
 The [release notes](../RELEASE_NOTES_v3.0.0-beta.1.md) cover the changes since 2.3.0. The [capture record](../../docs/beta-1/captures.json) identifies 24 original screenshots. [Pages packaging](../../scripts/build-showcase.mjs) stages the gallery separately from the 63 application assets. The [showcase check](../../scripts/check-showcase.mjs) exercised the finish and zoom controls at four viewport sizes. It also checked six examples, six workspace launches and eight manual links. The [release workflow](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/workflows/release.yml) records package results by commit.
+
+## E-166 · Check keypad routing, rounding and calendar recovery
+
+The first group on 30 December covers CSV downloads (`e1e6689`), test order (`b0e25bf`), Database (`a1e4437`), weekend configuration (`dd83128`), Calculate rounding (`a05c61a`) and calendar order and focus (`dcdd069`, `c551ccb`). The individual commits specify the source revisions and commands.
+
+- The Database checks exercised 60 scenarios each in Chromium, Firefox and WebKit. Eight cases also ran in the integrated Settings check. The focused tests covered input routing and unfinished edits.
+- A decimal reference generated 1,281 rounding cases for 2,562 WebAssembly comparisons. A separate browser run exercised 23 key sequences. Both hosted jobs now build the engine before running the JavaScript tests.
+- The seven-day week checks passed 46 of 46 cases. Calendar navigation passed all 45 Chromium cases, including 22 that failed before the fix. A separate delayed-reply check exercised the order of weekend changes on all three browser engines.
+
+These are local results on the respective changes. Review [current hosted jobs](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions) by commit. Recheck Matrix, Date history, large imports and numerical edge cases on their own revisions.

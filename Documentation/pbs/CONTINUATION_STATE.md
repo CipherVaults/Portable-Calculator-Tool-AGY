@@ -1,6 +1,15 @@
 # Continuation State — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-30
+
+## Working queue · 30 December 2026
+
+Start with the live public `dev` revision and compare it with the intended checkout. Check both jobs for each [Actions run](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions) before reporting hosted results. See [E-166](EXECUTION_AND_CODING_LEDGER.md#e-166--check-keypad-routing-rounding-and-calendar-recovery) for the first integrated work on 30 December.
+
+- On the combined revision, check Database, explicit rounding and calendar behavior. Test Matrix drafts at capacity, resizing, cancellation and reload. Recheck navigation from HOME with only the displayed keys.
+- Reconcile delayed Date responses and History validation. Time the workerless 1,999-row WebKit import with the original injected 28-second delay. The web and single-file samples took over 64 seconds against a 60-second target. The data survived reload. Keep data integrity and elapsed time as separate checks.
+- Compare weighted spread, signed covariance, distribution steps, solver limits, decimal bins and angle changes with independent answers. Keep unrepresentable results explicit.
+- After integration, repeat worksheet navigation and keypad scenarios, multilingual guide checks and package upgrades on the same revision. Record limitations and real device evidence before release review.
 
 ## Development checkpoint · 28 December 2026
 

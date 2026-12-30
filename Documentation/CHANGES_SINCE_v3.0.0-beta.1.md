@@ -2,6 +2,19 @@
 
 These changes are on the development branch. For the published build and its known limits, see [3.0 Beta 1](RELEASE_NOTES_v3.0.0-beta.1.md).
 
+## December 30 development checkpoint
+
+### Calculate and Database
+
+- With three fixed decimal places, displaying 10 ÷ 3 as 3.333 still lets you multiply the original answer by 3 to get 10. Choose Rnd to use the displayed precision in the next calculation and get 9.999 instead. RndFix lets you specify the places explicitly. Saved calculations retain the rounding choice.
+- In Database, OK and EXE act on the selected control. Unfinished edits survive redraws and reloads. BACK cancels an edit before leaving. SHIFT + EXE no longer runs a calculation hidden behind another app.
+
+### Calendar and files
+
+- You can choose a seven-day working week by clearing every weekend day. Rapid changes keep your last choice even if a previous check finishes late.
+- Moving from a date field into the calendar keeps the selected month and keyboard focus when a delayed result arrives.
+- Downloaded CSV files include a UTF-8 signature to help spreadsheet readers recognize multilingual names, notes and symbols. Use JSON for a restorable backup.
+
 ## December 27 development checkpoint
 
 ### Working through a calculation

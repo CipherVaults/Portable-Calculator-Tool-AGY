@@ -1,8 +1,19 @@
 # Current State — Portable Calculator Tool (Antigravity Edition)
 
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-30
 **PBS Version:** AI PBS v1.1
 **Repository:** `https://github.com/CipherVaults/Portable-Calculator-Tool-AGY` (public)
+
+## Active goal · 30 December 2026
+
+Prepare a reliable 3.0 release candidate. Correct answers, preservation of saved work and usability on actual devices determine readiness. The [review index](V3_REVIEW_INDEX.md) covers 52 questions for review. The [68 keypad scenarios](KEYPAD_REVIEW_2026_12_27.md) ask whether someone can finish tasks from the calculator deck. Track the two sets separately and check earlier findings against the current build.
+
+1. Compare each [recovered branch](GITHUB_CHECKPOINT_2026_12_28.md) with its own base. Reproduce defects, review the changes and add regression tests. Exercise Calculate history, editing and reuse, saved drafts and interrupted imports.
+2. Use independent references for numerical limits. Compare native and WebAssembly results. Record what each of the [reference areas](V3_CONFORMANCE_MATRIX.md) establishes and where coverage ends. No external certification is implied.
+3. Check the twelve manual editions against the product. Review navigation, layout, accessibility, audio, privacy and performance across the three finishes. Keep emulation, actual device checks and user acceptance separate.
+4. Verify upgrades and offline work on Windows, Linux, installed web apps and single-file builds. Publish reviewed steps on `dev`, compare the remote commit with the local revision and follow both hosted jobs. Keep the [change record](../CHANGES_SINCE_v3.0.0-beta.1.md) and [next steps](CONTINUATION_STATE.md) current.
+
+The [roadmap](../3-%20ROADMAP.md) retains later development. A passed test applies to its named revision and scope. Release approval is separate.
 
 ## Development after Beta 1 · 28 December 2026
 
