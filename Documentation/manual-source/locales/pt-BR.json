@@ -495,6 +495,7 @@
   "history": {
     "title": "Histórico e notas",
     "history": "Pesquise o histórico por ferramenta. Abra um registro para consultar as etapas ou acrescentar uma nota. Fixe um resultado para mantê-lo quando os registros antigos sem proteção expirarem.",
+    "preview": "Se um resultado no histórico terminar em …, a prévia pode cortar um número ou seu expoente. Selecione {copy} na linha ou use {csv} e consulte a coluna `result`. As duas opções mostram o resultado salvo por inteiro, que pode já estar arredondado. Se um registro antigo guardar apenas a prévia, não é possível recuperar os dígitos que faltam.",
     "safe": "Antes de apagar dados, fixe os itens importantes e exporte uma cópia de segurança. Fixar evita a expiração automática sem criar uma segunda cópia.",
     "find": "Abra {history}. Se faltar um resultado, escolha {allTools} e limpe a busca. Anexe uma nota com as unidades ou o motivo da escolha. Pesquise uma palavra da nota."
   },

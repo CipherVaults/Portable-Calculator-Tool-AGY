@@ -495,6 +495,7 @@
   "history": {
     "title": "History and notes",
     "history": "Search history by tool. Open an entry to inspect its steps or add a note. Pin a result to keep it when older unprotected entries expire.",
+    "preview": "If a History result ends in …, the preview may cut through a number or its exponent. Choose {copy} on the row or use {csv} and read the `result` column. Both use the full saved answer, which may already be rounded. If an older row kept only a preview, neither can recover the missing digits.",
     "safe": "Before clearing anything, pin the items you need and export a backup. Pins protect against automatic expiry. They are not a second copy.",
     "find": "Open {history}. If an answer is missing, choose {allTools} and clear the search. Attach a note with the units or the reason for a choice. Search again for a word in the note."
   },

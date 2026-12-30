@@ -495,6 +495,7 @@
   "history": {
     "title": "Verlauf und Notizen",
     "history": "Durchsuche den Verlauf nach Werkzeug. Öffne einen Eintrag, um Rechenschritte zu lesen oder eine Notiz hinzuzufügen. Durch Anheften bleibt ein Ergebnis erhalten, wenn ältere ungeschützte Einträge ablaufen.",
+    "preview": "Endet ein Ergebnis im Verlauf mit …, kann die Vorschau mitten in einer Zahl oder ihrem Exponenten abbrechen. Wähle in der Zeile {copy} oder nutze {csv} und lies die Spalte `result`. Beide enthalten das vollständige gespeicherte Ergebnis, das bereits gerundet sein kann. Enthält ein älterer Eintrag nur die Vorschau, lassen sich fehlende Ziffern daraus nicht wiederherstellen.",
     "safe": "Hefte vor dem Löschen wichtige Einträge an und exportiere eine Sicherung. Anheften verhindert den automatischen Ablauf und erstellt keine zweite Kopie.",
     "find": "Öffne {history}. Fehlt ein Ergebnis, wähle {allTools} und leere die Suche. Notiere die Einheiten oder den Grund für eine Wahl. Suche dann nach einem Wort aus der Notiz."
   },

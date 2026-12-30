@@ -495,6 +495,7 @@
   "history": {
     "title": "Cronologia e note",
     "history": "Cerca nella cronologia per strumento. Apri una voce per vedere i passaggi o aggiungere una nota. Fissa un risultato per conservarlo quando scadono le voci precedenti non protette.",
+    "preview": "Se un risultato nella cronologia termina con …, l’anteprima può troncare un numero o il suo esponente. Scegli {copy} sulla riga oppure usa {csv} e leggi la colonna `result`. Entrambe le opzioni riportano il risultato salvato per intero, che potrebbe essere già arrotondato. Se una vecchia voce conserva solo l’anteprima, le cifre mancanti non si possono recuperare.",
     "safe": "Prima di cancellare dati, fissa le voci importanti ed esporta una copia di sicurezza. Fissare una voce evita la scadenza automatica senza creare una seconda copia.",
     "find": "Apri {history}. Se manca un risultato, scegli {allTools} e cancella la ricerca. Allega una nota con le unità o il motivo di una scelta. Cerca una parola della nota."
   },

@@ -751,7 +751,8 @@ export function renderBook(ctx) {
           h("drawer", app("db.drawer")) + p(c.tip) + p(c.check) + h("sheet", app("lcd.sheet")) + p(c.details) + appendices();
         break;
       case "history":
-        body = p(c.history) + p(c.find) + h("record", app("modal.settings.historyMode")) +
+        body = p(c.history) + p(c.find) + p(c.preview, { copy: app("action.copy"), csv: app("action.exportCsv") }) +
+          h("record", app("modal.settings.historyMode")) +
           table(mapped.history, [u.control, u.behavior], ["Auto", "Manual"].map(name =>
             [esc(app("modal.settings.mode" + name)), esc(app("modal.settings.history" + name + "Hint"))])) +
           h("retain", app("modal.settings.retention")) + p(app("label.historySubtitle")) +
