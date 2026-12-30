@@ -554,7 +554,16 @@ export function initModals({
     customList.replaceChildren(...rows);
   }
 
-  async function applyCalendarMutation(mutator) {
+  // Validate and enqueue the edit together. A slow first validation must not let
+  // the second choice reach the persistent settings queue out of order.
+  let calendarEdits = Promise.resolve();
+  function applyCalendarMutation(mutator) {
+    const commit = () => validateAndSaveCalendar(mutator);
+    calendarEdits = calendarEdits.then(commit, commit);
+    return calendarEdits;
+  }
+
+  async function validateAndSaveCalendar(mutator) {
     const next = structuredClone(getSettings());
     mutator(next.dateCalendar);
     const check = await engineCall("date.validate_calendar", { calendar: extractCalendarSpec(next) });

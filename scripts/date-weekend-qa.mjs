@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { withDatePage } from "./date-delivery.mjs";
 
 // Set an empty weekend through Settings and check the two Date operations that depend on it.
 // A fresh isolated profile keeps the real settings store. Reload to exercise persistence.
@@ -51,4 +52,24 @@ export async function verifyCalendarWeekend(browser, server) {
     await result.filter({ hasText: /December 21, 2026/ }).waitFor();
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
+}
+
+export async function verifyCalendarWriteOrder(browser, server) {
+  await withDatePage(browser, server, async (page, delivery) => {
+    // The first validation belongs to Fri/Sat. Its delayed acceptance cannot overwrite the
+    // user's second choice. The database serializes commits, but validation happens earlier.
+    await page.click("#settingsBtn");
+    await delivery.hold("validate_calendar");
+    await page.locator('[data-weekend="friSat"]').click();
+    await delivery.waiting();
+    await page.locator('[data-weekend="friOnly"]').click();
+    await delivery.release();
+    await page.locator('[data-weekend="friOnly"][aria-pressed="true"]').waitFor();
+    await page.click("#closeSettingsXBtn");
+    await page.reload();
+    await page.locator("html[data-engine-ready=true]").waitFor({ state: "attached" });
+    await page.click("#settingsBtn");
+    await page.locator('[data-weekend="friOnly"][aria-pressed="true"]').waitFor();
+    assert.equal(await page.locator("#weekendNote").innerText(), "6 working days per week.");
+  });
 }
