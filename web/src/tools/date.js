@@ -116,6 +116,8 @@ export function initDateTool({
   recordHistory,
   scheduleAutoSave,
   cancelAutoSave,
+  getParentLink,
+  currentHistoryFilter,
   openSettings,
   openNoteEditor,
   onCountdownsChanged,
@@ -177,27 +179,163 @@ export function initDateTool({
   let activeCountdownId = null;
   let countdownRestored = false;
   let countdownTimer = null;
-  let countdownSeq = 0;
 
   function clearDedupFor(calculator) {
     lastRecordedByCalc.delete(calculator);
     lastAutoScheduledByCalc.delete(calculator);
   }
 
-  async function commitDateHistory(cardKey, payload, { record = false, allowAutoSave = false } = {}) {
-    const nowMs = Date.now();
+  // An answer that still waits for its timer is no longer the one on screen. Drop it, and
+  // say whether the new answer has to wait in its place.
+  function replacesWaitingSave(calc) {
+    const waiting = cancelAutoSave("date:" + calc);
+    if (waiting) lastAutoScheduledByCalc.delete(calc);
+    return waiting;
+  }
+
+  // Every card asks the engine, and an answer can come after the form has changed. So a question
+  // keeps the inputs it was asked with. In its card, `edit` counts changed forms, `action` finished
+  // edits and presses, and `open` is a finished edit whose answer has not come yet.
+  const copyBtnIds = {
+    countdown: ["copyCdBtn", "copyStepsCdBtn"],
+    between: ["copyBetweenBtn", "copyStepsBetweenBtn"],
+    add: ["copyAddBtn", "copyStepsAddBtn"],
+    business: ["copyBizBtn", "copyStepsBizBtn"],
+    age: ["copyAgeBtn", "copyStepsAgeBtn"],
+    info: ["copyInfoBtn", "copyStepsInfoBtn"],
+  };
+  const cards = Object.fromEntries(DCT_MODES.map((calc) => [calc, {
+    form: "", edit: 0, shownEdit: 0, actionForm: "", action: 0, open: 0, asked: 0, shown: 0,
+    presses: Promise.resolve(), erased: 0,
+  }]));
+
+  function question(calc, answer) {
+    const card = cards[calc];
+    return async (record = false, allowAutoSave = false, isTick = false) => {
+      const q = {
+        calc, card, record, auto: !record && allowAutoSave, isTick, atMs: Date.now(),
+        erased: card.erased, earlier: card.presses, parentLink: getParentLink(calc),
+      };
+      let done = null;
+      if (record) card.presses = new Promise((resolve) => { done = resolve; });
+      try {
+        await answer(q);
+      } finally {
+        if (done) q.earlier.then(done);
+      }
+    };
+  }
+
+  // Call it before the engine, with everything that the answer depends on.
+  function asks(q, form) {
+    const { card } = q;
+    const text = JSON.stringify(form);
+    if (text !== card.form) {
+      card.form = text;
+      card.edit += 1;
+      card.open = 0;
+    }
+    if (q.record || q.auto) {
+      // This action takes the place of an answer that still waits for its timer.
+      if (q.record || text !== card.actionForm) replacesWaitingSave(q.calc);
+      card.actionForm = text;
+      card.action += 1;
+      card.open = q.auto ? card.action : 0;
+    }
+    q.edit = card.edit;
+    q.action = card.action;
+    q.order = ++card.asked;
+    // The answer on screen belongs to other inputs until the new one is there.
+    if (card.edit !== card.shownEdit) for (const id of copyBtnIds[q.calc]) byId(id).disabled = true;
+  }
+
+  const isCurrent = (q) => q.edit === q.card.edit;
+
+  // Say whether this answer may be drawn. An older one never replaces a newer one.
+  function draws(q) {
+    if (!isCurrent(q) || q.order < q.card.shown) return false;
+    q.card.shown = q.order;
+    q.card.shownEdit = q.edit;
+    byId(copyBtnIds[q.calc][0]).disabled = false;
+    return true;
+  }
+
+  // The form is empty or not valid, so nothing that waits may be saved.
+  function dropsSave(q) {
+    replacesWaitingSave(q.calc);
+    q.card.open = 0;
+  }
+
+  // The settings changed. Say whether the new answer has to be saved in place of one that waits.
+  function carriesSave(calc) {
+    const { open } = cards[calc];
+    return replacesWaitingSave(calc) || open > 0;
+  }
+
+  // A press is saved with its own inputs, whatever the form says by now, and in the order of the
+  // presses. An edit is saved only while it is still the newest one on screen.
+  async function keepAnswer(q, answer) {
+    if (!q.record && !q.auto) return;
+    const { card, calc, erased } = q;
+    const wasCleared = () => erased !== card.erased;
+    const payload = { ...answer, parentLink: q.parentLink, wasCleared };
+    await q.earlier;
+    if (wasCleared()) return;
+    if (q.record) {
+      await commitDateHistory("date:" + calc, payload, q);
+    } else if (isCurrent(q) && q.action === card.action) {
+      card.open = 0;
+      await commitDateHistory("date:" + calc, payload, q);
+    }
+  }
+
+  // A confirmed clear applies to pending saves for the same Date cards. A search
+  // or a protected-only filter cannot identify a pending result, so leave it alone.
+  byId("confirmClearHistoryBtn")?.addEventListener("click", () => {
+    const { modeFilter, calcFilter, query } = currentHistoryFilter();
+    if (!["all", "date"].includes(modeFilter) || query) return;
+    for (const calc of DCT_MODES) {
+      if (calcFilter !== "all" && calcFilter !== calc) continue;
+      cards[calc].erased += 1;
+      cards[calc].open = 0;
+      cancelAutoSave("date:" + calc);
+      clearDedupFor(calc);
+    }
+  }, true);
+
+  // Copy and History get the same answer, so the press is noted before the clipboard is asked.
+  function bindCopy(calc, run) {
+    const [copyBtn, stepsBtn] = copyBtnIds[calc].map(byId);
+    copyBtn.addEventListener("click", async () => {
+      if (!copyTexts[calc]) await run();
+      const text = copyTexts[calc];
+      if (!text) return;
+      const saved = run(true);
+      await copyToClipboard(text, copyBtn, t("action.copy"), t("action.copied"));
+      await saved;
+    });
+    stepsBtn.addEventListener("click", () =>
+      copyToClipboard(stepTexts[calc], stepsBtn, t("action.copySteps"), t("action.copied"))
+    );
+  }
+
+  async function commitDateHistory(cardKey, payload, q) {
+    const nowMs = q.atMs;
     const calc = payload.calculator;
-    const expr = payload.expression;
-    if (record) {
-      cancelAutoSave(cardKey);
-      lastAutoScheduledByCalc.delete(calc);
+    // The same dates can have other weekends or holidays.
+    const expr = JSON.stringify([
+      payload.expression, payload.inputs, calc === "countdown" ? null : payload.ref, q.parentLink?.entry?.id,
+    ]);
+    if (q.record) {
+      // A newer edit keeps its own timer.
+      if (isCurrent(q)) replacesWaitingSave(calc);
       const prev = lastRecordedByCalc.get(calc);
       if (prev && prev.expression === expr && nowMs - prev.atMs < DATE_DEDUP_WINDOW_MS) {
         return;
       }
-      lastRecordedByCalc.set(calc, { expression: expr, atMs: nowMs });
-      await recordHistory({ ...payload, savedBy: "manual" });
-    } else if (allowAutoSave) {
+      const saved = await recordHistory({ ...payload, savedBy: "manual" });
+      if (saved && q.erased === q.card.erased) lastRecordedByCalc.set(calc, { expression: expr, atMs: nowMs });
+    } else {
       const prevRec = lastRecordedByCalc.get(calc);
       if (prevRec && prevRec.expression === expr && nowMs - prevRec.atMs < DATE_DEDUP_WINDOW_MS) {
         return;
@@ -537,7 +675,7 @@ export function initDateTool({
     const { choice, dontShowAgain } = await openConfirmCountdownModal(active, trigger);
     if (choice === "cancel") {
       applyCountdownItemToForm(active);
-      await runCountdown(false, false, false);
+      await runCountdown();
       return "cancel";
     }
     if (dontShowAgain) {
@@ -612,12 +750,12 @@ export function initDateTool({
           } else {
             renderCountdownSelect();
           }
-          await runCountdown(false, false, true);
+          await runCountdown(false, true);
         },
         onStartNew: async () => {
           applyProposalToForm(proposed);
           renderCountdownSelect();
-          await runCountdown(false, false, true);
+          await runCountdown(false, true);
         },
       });
     },
@@ -863,7 +1001,7 @@ export function initDateTool({
     countdownRestored = Boolean(active);
     applyCountdownItemToForm(active);
     renderCountdownSelect();
-    runCountdown(false, false, false);
+    runCountdown();
     cdLabel.focus();
   });
 
@@ -941,20 +1079,81 @@ export function initDateTool({
     if (countdownTimer !== null) return;
     countdownTimer = window.setInterval(() => {
       if (cdStartMode === "live" && cdTarget.value) {
-        runCountdown(false, true, false);
+        runCountdown(false, false, true);
       } else {
         stopCountdownTimer();
       }
     }, 1000);
   }
 
-  async function runCountdown(record = false, isTick = false, allowAutoSave = false) {
-    const seq = ++countdownSeq;
+  function showCountdown(r, view, label, from) {
+    const dFmt = formatLocaleNumber(r.days);
+    const hFmt = localizeDigits(String(r.hours).padStart(2, "0"));
+    const mFmt = localizeDigits(String(r.minutes).padStart(2, "0"));
+    const sFmt = localizeDigits(String(r.seconds).padStart(2, "0"));
+    setCountdownSegments(dFmt, hFmt, mFmt, sFmt);
+    cdClock.textContent = t("date.countdown.clock", {
+      d: dFmt,
+      h: hFmt,
+      m: mFmt,
+      s: sFmt,
+    });
+    cdClock.className =
+      r.status === "past" ? "countdown-big is-past num-ltr sr-only" : "countdown-big num-ltr sr-only";
+
+    cdPhase.classList.remove("hidden", "is-finished");
+    if (r.status === "now") {
+      cdPhase.textContent = t("date.countdown.phaseNow");
+      cdPhase.classList.add("is-finished");
+    } else if (r.status === "past") {
+      cdPhase.textContent = t("date.countdown.phaseElapsed");
+    } else if (countdownRestored) {
+      cdPhase.textContent = t("date.countdown.phaseRestored");
+    } else {
+      cdPhase.textContent = t("date.countdown.phaseActive");
+    }
+    syncActiveCountdownBadge();
+
+    const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    const day = t("date.weekdays").split("|")[weekdays.indexOf(r.targetWeekday)] || r.targetWeekday;
+    const target = t("date.countdown.untilTarget", {
+      date: localizeDigits(r.targetDate),
+      time: localizeDigits(r.targetTime),
+      day,
+    });
+    delete cdStatus.dataset.i18n;
+    const parts = [];
+    if (from) {
+      const startStamp = localizeDigits(from);
+      parts.push(t("date.countdown.fromLabel") + " " + startStamp);
+    }
+    parts.push(target);
+    const description = parts.join(" · ");
+    if (cdStatus.textContent !== (label ? label + " · " : "") + description) {
+      // A digit in the user's title belongs to the title, not to the
+      // surrounding sentence. Isolate only the generated dates and times.
+      const timing = el("span", { text: description });
+      isolateDateNumbers(timing);
+      cdStatus.replaceChildren(timing);
+      if (label) cdStatus.prepend(el("bdi", { text: label }), " · ");
+    }
+    displayWorkedResult("countdown", r, view, cdResult, cdTrace);
+    if (cdCopyStepsBtn) cdCopyStepsBtn.disabled = false;
+  }
+
+  const runCountdown = question("countdown", async (q) => {
+    const { isTick } = q;
     const targetDate = cdTarget.value.trim();
     const targetTime = cdTime.value.trim();
     const isCustomStart = cdStartMode === "custom";
     const startDateVal = isCustomStart ? (cdStartDate?.value.trim() || "") : "";
     const startTimeVal = isCustomStart ? (cdStartTime?.value.trim() || "") : "";
+    const label = cdLabel.value.trim();
+    const mark = cdMarkSelect ? cdMarkSelect.value || "" : "";
+
+    const calendar = extractCalendarSpec(getSettings());
+    const calendarSummary = formatCalendarSummary(getSettings());
+    asks(q, [targetDate, targetTime, isCustomStart, startDateVal, startTimeVal, calendar, activeCountdownId, label, mark]);
 
     clearFieldError(cdTarget);
     clearFieldError(cdTime);
@@ -970,6 +1169,8 @@ export function initDateTool({
     }
 
     if (!targetDate || (isCustomStart && !startDateVal)) {
+      dropsSave(q);
+      draws(q);
       stopCountdownTimer();
       cdClock.textContent = "—";
       cdClock.className = "countdown-big is-idle num-ltr sr-only";
@@ -1011,8 +1212,10 @@ export function initDateTool({
       },
     };
     const resp = await engineCall("date.countdown", req);
-    if (seq !== countdownSeq) return;
+    if (!isCurrent(q) && !q.record) return;
     if (resp.ok !== "true") {
+      if (!draws(q)) return;
+      if (!isTick) dropsSave(q);
       stopCountdownTimer();
       const msg = resp.error?.message || "Invalid countdown target.";
       if (resp.error?.field === "now.date") {
@@ -1041,92 +1244,40 @@ export function initDateTool({
     }
 
     const r = resp.result;
-    const dFmt = formatLocaleNumber(r.days);
-    const hFmt = localizeDigits(String(r.hours).padStart(2, "0"));
-    const mFmt = localizeDigits(String(r.minutes).padStart(2, "0"));
-    const sFmt = localizeDigits(String(r.seconds).padStart(2, "0"));
-    setCountdownSegments(dFmt, hFmt, mFmt, sFmt);
-    cdClock.textContent = t("date.countdown.clock", {
-      d: dFmt,
-      h: hFmt,
-      m: mFmt,
-      s: sFmt,
-    });
-    cdClock.className =
-      r.status === "past" ? "countdown-big is-past num-ltr sr-only" : "countdown-big num-ltr sr-only";
-
-    cdPhase.classList.remove("hidden", "is-finished");
-    if (r.status === "now") {
-      cdPhase.textContent = t("date.countdown.phaseNow");
-      cdPhase.classList.add("is-finished");
-    } else if (r.status === "past") {
-      cdPhase.textContent = t("date.countdown.phaseElapsed");
-    } else if (countdownRestored) {
-      cdPhase.textContent = t("date.countdown.phaseRestored");
-    } else {
-      cdPhase.textContent = t("date.countdown.phaseActive");
-    }
-    syncActiveCountdownBadge();
-
-    const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-    const day = t("date.weekdays").split("|")[weekdays.indexOf(r.targetWeekday)] || r.targetWeekday;
-    const target = t("date.countdown.untilTarget", {
-      date: localizeDigits(r.targetDate),
-      time: localizeDigits(r.targetTime),
-      day,
-    });
-    const label = cdLabel.value.trim();
-    delete cdStatus.dataset.i18n;
-    const parts = [];
-    if (isCustomStart) {
-      const startStamp = localizeDigits(startDateVal + (startTimeVal ? " " + startTimeVal : ""));
-      parts.push(t("date.countdown.fromLabel") + " " + startStamp);
-    }
-    parts.push(target);
-    const description = parts.join(" · ");
-    if (cdStatus.textContent !== (label ? label + " · " : "") + description) {
-      // A digit in the user's title belongs to the title, not to the
-      // surrounding sentence. Isolate only the generated dates and times.
-      const timing = el("span", { text: description });
-      isolateDateNumbers(timing);
-      cdStatus.replaceChildren(timing);
-      if (label) cdStatus.prepend(el("bdi", { text: label }), " · ");
-    }
     const view = countdownPresentation(r);
-    if (r.status === "future" && r.targetDate >= r.nowDate) {
+    if (isCurrent(q) && r.status === "future" && r.targetDate >= r.nowDate) {
       const bizResp = await engineCall("date.business_days", {
         startDate: r.nowDate,
         endDate: r.targetDate,
         includeEndDay: false,
-        calendar: extractCalendarSpec(getSettings()),
+        calendar,
       });
-      if (seq !== countdownSeq) return;
       if (bizResp.ok === "true") {
         view.details.unshift(
           t("date.business.title") + ": " + formatLocaleNumber(bizResp.result.businessDays) +
             " (" +
-            formatCalendarSummary(getSettings()) +
+            calendarSummary +
             ")"
         );
       }
     }
+    const drawn = draws(q);
+    if (drawn) showCountdown(r, view, label, startDateVal && startDateVal + (startTimeVal ? " " + startTimeVal : ""));
     // The timer changes every second. Announce a new result or a phase
     // change once, keeping the individual ticks available on demand.
-    if (!isTick || lastPhase !== r.status) {
+    if (drawn && (!isTick || lastPhase !== r.status)) {
       lastPhase = r.status;
       syncDetails();
       if (cdAnnouncement.textContent !== view.main) cdAnnouncement.textContent = view.main;
     }
-    displayWorkedResult("countdown", r, view, cdResult, cdTrace);
-    if (cdCopyStepsBtn) cdCopyStepsBtn.disabled = false;
 
-    if (!isTick) {
-      cdCal.focusDate(r.targetDate);
-    }
-    if (isCustomStart) {
-      stopCountdownTimer();
-    } else {
-      startCountdownTimer();
+    if (drawn) {
+      if (!isTick) cdCal.focusDate(r.targetDate);
+      if (isCustomStart) {
+        stopCountdownTimer();
+      } else {
+        startCountdownTimer();
+      }
     }
 
     // 1-second ticks NEVER touch history or storage
@@ -1141,7 +1292,7 @@ export function initDateTool({
       calculator: "countdown",
       expression: (label ? label + " · " : "") + exprSpan,
       result: getCurrentLocale() === "en" ? r.text : view.live,
-      mark: cdMarkSelect ? cdMarkSelect.value || null : null,
+      mark: mark || null,
       ref: {
         traceLines: getCurrentLocale() === "en" ? r.traceLines : view.trace,
         clockAnchor: {
@@ -1156,19 +1307,15 @@ export function initDateTool({
         targetTime,
         startDate: isCustomStart ? startDateVal : "",
         startTime: isCustomStart ? startTimeVal : "",
-        mark: cdMarkSelect ? cdMarkSelect.value || "" : "",
+        mark,
       },
     };
 
-    if (record) {
-      if (getActiveCountdownItem() || hasWrittenCountdownName()) {
-        await persistActiveCountdown();
-      }
-      await commitDateHistory("date:countdown", historyPayload, { record: true });
-    } else if (allowAutoSave) {
-      await commitDateHistory("date:countdown", historyPayload, { record: false, allowAutoSave: true });
+    if (q.record && isCurrent(q) && (getActiveCountdownItem() || hasWrittenCountdownName())) {
+      await persistActiveCountdown();
     }
-  }
+    await keepAnswer(q, historyPayload);
+  });
 
   // Toggle between Now (live) and Custom start
   async function handleStartModeSwitch(nextMode, trigger) {
@@ -1197,12 +1344,12 @@ export function initDateTool({
         } else {
           renderCountdownSelect();
         }
-        await runCountdown(false, false, Boolean(cdTarget.value.trim()));
+        await runCountdown(false, Boolean(cdTarget.value.trim()));
       },
       onStartNew: async () => {
         applyProposalToForm(proposed);
         renderCountdownSelect();
-        await runCountdown(false, false, Boolean(cdTarget.value.trim()));
+        await runCountdown(false, Boolean(cdTarget.value.trim()));
       },
     });
   }
@@ -1220,7 +1367,7 @@ export function initDateTool({
     renderCountdownSelect();
     // Opening a saved item is passive. Keep the wide dock, but close a
     // drawer before moving focus so it cannot cover the selected result.
-    runCountdown(false, false, false);
+    runCountdown();
     if (fromList) {
       onOpenCountdown?.();
       focusCountdownPicker();
@@ -1261,7 +1408,7 @@ export function initDateTool({
     syncDateEmptyClass(cdStartDate);
     syncDateEmptyClass(cdStartTime);
     renderCountdownSelect();
-    await runCountdown(false, false, false);
+    await runCountdown();
     cdLabel.focus();
   });
 
@@ -1284,7 +1431,7 @@ export function initDateTool({
       countdownRestored = false;
       applyCountdownItemToForm(item);
       renderCountdownSelect();
-      await runCountdown(false, false, false);
+      await runCountdown();
       cdLabel.focus();
     });
   });
@@ -1329,7 +1476,7 @@ export function initDateTool({
       countdownRestored = Boolean(next);
       applyCountdownItemToForm(next);
       renderCountdownSelect();
-      runCountdown(false, false, false);
+      runCountdown();
       if (next) focusCountdownPicker();
       else cdNewBtn.focus();
     });
@@ -1338,28 +1485,28 @@ export function initDateTool({
   cdLabel.addEventListener("change", async () => {
     if (ISO_DATE_RE.test(cdTarget.value.trim()) && (getActiveCountdownItem() || hasWrittenCountdownName())) {
       await persistActiveCountdown();
-      await runCountdown(false, false, false);
+      await runCountdown();
     }
   });
 
   // Live preview on input (NEVER persist or auto-save partial keystrokes!)
   cdTarget.addEventListener("input", () => {
     countdownRestored = false;
-    runCountdown(false, false, false);
+    runCountdown();
   });
   cdTime.addEventListener("input", () => {
     countdownRestored = false;
-    runCountdown(false, false, false);
+    runCountdown();
   });
   cdStartDate?.addEventListener("input", () => {
     countdownRestored = false;
     updateFromNowClock();
-    runCountdown(false, false, false);
+    runCountdown();
   });
   cdStartTime?.addEventListener("input", () => {
     countdownRestored = false;
     updateFromNowClock();
-    runCountdown(false, false, false);
+    runCountdown();
   });
 
   // Commit complete date/time on change (with protected saved countdown guard + clean auto-save)
@@ -1376,12 +1523,12 @@ export function initDateTool({
         } else {
           renderCountdownSelect();
         }
-        await runCountdown(false, false, true);
+        await runCountdown(false, true);
       },
       onStartNew: async () => {
         applyProposalToForm(proposed);
         renderCountdownSelect();
-        await runCountdown(false, false, true);
+        await runCountdown(false, true);
       },
     });
   }
@@ -1418,12 +1565,12 @@ export function initDateTool({
           } else {
             renderCountdownSelect();
           }
-          await runCountdown(false, false, true);
+          await runCountdown(false, true);
         },
         onStartNew: async () => {
           applyProposalToForm(proposed);
           renderCountdownSelect();
-          await runCountdown(false, false, true);
+          await runCountdown(false, true);
         },
       });
     });
@@ -1435,12 +1582,12 @@ export function initDateTool({
       trigger,
       proposed,
       onUpdateSaved: async () => {
-        await runCountdown(true, false, false);
+        await runCountdown(true);
       },
       onStartNew: async () => {
         applyProposalToForm(proposed);
         renderCountdownSelect();
-        await runCountdown(true, false, false);
+        await runCountdown(true);
       },
     });
   }
@@ -1454,18 +1601,9 @@ export function initDateTool({
     countdownRestored = false;
     applyCountdownItemToForm(null);
     renderCountdownSelect();
-    runCountdown(false, false, false);
+    runCountdown();
   });
-  byId("copyCdBtn").addEventListener("click", async () => {
-    if (!copyTexts.countdown) await runCountdown(false, false, false);
-    if (copyTexts.countdown) {
-      await copyToClipboard(copyTexts.countdown, byId("copyCdBtn"), t("action.copy"), t("action.copied"));
-      await runCountdown(true, false, false);
-    }
-  });
-  cdCopyStepsBtn?.addEventListener("click", () =>
-    copyToClipboard(stepTexts.countdown, cdCopyStepsBtn, t("action.copySteps"), t("action.copied"))
-  );
+  bindCopy("countdown", runCountdown);
 
   // Bind all "today" buttons inside Date view (routing countdown dates through protected guard!)
   document.querySelectorAll("#tool-date .today-btn[data-target]").forEach((btn) => {
@@ -1490,12 +1628,12 @@ export function initDateTool({
             } else {
               renderCountdownSelect();
             }
-            await runCountdown(false, false, Boolean(cdTarget.value.trim()));
+            await runCountdown(false, Boolean(cdTarget.value.trim()));
           },
           onStartNew: async () => {
             applyProposalToForm(proposed);
             renderCountdownSelect();
-            await runCountdown(false, false, Boolean(cdTarget.value.trim()));
+            await runCountdown(false, Boolean(cdTarget.value.trim()));
           },
         });
         return;
@@ -1518,12 +1656,16 @@ export function initDateTool({
   const betweenLiveResult = byId("betweenLiveResult");
   const copyStepsBetweenBtn = byId("copyStepsBetweenBtn");
 
-  async function runBetween(record = false, allowAutoSave = false) {
+  const runBetween = question("between", async (q) => {
     const startDate = betweenStart.value.trim();
     const endDate = betweenEnd.value.trim();
+    const includeEndDay = betweenIncludeEnd.checked;
+    asks(q, [startDate, endDate, includeEndDay]);
     clearFieldError(betweenStart);
     clearFieldError(betweenEnd);
     if (!startDate || !endDate) {
+      dropsSave(q);
+      draws(q);
       renderInlineResult(betweenResult, null);
       renderTraceList(betweenTrace, [t("date.between.hint")], true);
       renderSingleLiveResult(betweenLiveResult, "—");
@@ -1535,9 +1677,12 @@ export function initDateTool({
     const resp = await engineCall("date.days_between", {
       startDate,
       endDate,
-      includeEndDay: betweenIncludeEnd.checked,
+      includeEndDay,
     });
+    if (!isCurrent(q) && !q.record) return;
     if (resp.ok !== "true") {
+      if (!draws(q)) return;
+      dropsSave(q);
       const msg = resp.error?.message || "Invalid date.";
       if (resp.error?.field === "endDate") setFieldError(betweenEnd, msg);
       else setFieldError(betweenStart, msg);
@@ -1550,8 +1695,10 @@ export function initDateTool({
     }
     const r = resp.result;
     const view = betweenPresentation(r);
-    displayWorkedResult("between", r, view, betweenResult, betweenTrace, betweenLiveResult);
-    if (copyStepsBetweenBtn) copyStepsBetweenBtn.disabled = false;
+    if (draws(q)) {
+      displayWorkedResult("between", r, view, betweenResult, betweenTrace, betweenLiveResult);
+      if (copyStepsBetweenBtn) copyStepsBetweenBtn.disabled = false;
+    }
 
     const payload = {
       tool: "date",
@@ -1559,10 +1706,10 @@ export function initDateTool({
       expression: r.startDate + " → " + r.endDate + (r.includeEndDay ? " (+" + tp("plural.days", 1) + ")" : ""),
       result: getCurrentLocale() === "en" ? r.summaryText : view.live,
       ref: { traceLines: getCurrentLocale() === "en" ? r.traceLines : view.trace },
-      inputs: { startDate, endDate, includeEndDay: betweenIncludeEnd.checked },
+      inputs: { startDate, endDate, includeEndDay },
     };
-    await commitDateHistory("date:between", payload, { record, allowAutoSave });
-  }
+    await keepAnswer(q, payload);
+  });
 
   betweenStart.addEventListener("input", () => runBetween(false, false));
   betweenStart.addEventListener("change", () => runBetween(false, true));
@@ -1589,16 +1736,7 @@ export function initDateTool({
     syncDateEmptyClass(betweenEnd);
     runBetween(false, false);
   });
-  byId("copyBetweenBtn").addEventListener("click", async () => {
-    if (!copyTexts.between) await runBetween(false, false);
-    if (copyTexts.between) {
-      await copyToClipboard(copyTexts.between, byId("copyBetweenBtn"), t("action.copy"), t("action.copied"));
-      await runBetween(true, false);
-    }
-  });
-  copyStepsBetweenBtn?.addEventListener("click", () =>
-    copyToClipboard(stepTexts.between, copyStepsBetweenBtn, t("action.copySteps"), t("action.copied"))
-  );
+  bindCopy("between", runBetween);
 
   // =========================================================================
   // 3. ADD / SUBTRACT (date.add_subtract)
@@ -1643,10 +1781,24 @@ export function initDateTool({
     runAdd(false, true);
   });
 
-  async function runAdd(record = false, allowAutoSave = false) {
+  const runAdd = question("add", async (q) => {
     const date = addStart.value.trim();
+    const inputs = {
+      date,
+      operation: addMode,
+      years: addYears.value.trim(),
+      months: addMonths.value.trim(),
+      weeks: addWeeks.value.trim(),
+      days: addDays.value.trim(),
+      businessDays: addBusiness.checked,
+    };
+    const calendar = extractCalendarSpec(getSettings());
+    const calendarSummary = addBusiness.checked ? formatCalendarSummary(getSettings()) : null;
+    asks(q, [inputs, calendar]);
     clearCardFieldErrors(byId("card-add"));
     if (!date) {
+      dropsSave(q);
+      draws(q);
       renderInlineResult(addResult, null);
       renderTraceList(addTrace, [t("date.add.hint")], true);
       renderSingleLiveResult(addLiveResult, "—");
@@ -1655,17 +1807,11 @@ export function initDateTool({
       if (copyStepsAddBtn) copyStepsAddBtn.disabled = true;
       return;
     }
-    const resp = await engineCall("date.add_subtract", {
-      date,
-      operation: addMode,
-      years: addYears.value.trim(),
-      months: addMonths.value.trim(),
-      weeks: addWeeks.value.trim(),
-      days: addDays.value.trim(),
-      businessDays: addBusiness.checked,
-      calendar: extractCalendarSpec(getSettings()),
-    });
+    const resp = await engineCall("date.add_subtract", { ...inputs, calendar });
+    if (!isCurrent(q) && !q.record) return;
     if (resp.ok !== "true") {
+      if (!draws(q)) return;
+      dropsSave(q);
       const msg = resp.error?.message || "Invalid input.";
       const targetInp = ADD_FIELD_MAP[resp.error?.field] || addStart;
       setFieldError(targetInp, msg);
@@ -1677,9 +1823,11 @@ export function initDateTool({
       return;
     }
     const r = resp.result;
-    const view = addPresentation(r, extractCalendarSpec(getSettings()));
-    displayWorkedResult("add", r, view, addResult, addTrace, addLiveResult);
-    if (copyStepsAddBtn) copyStepsAddBtn.disabled = false;
+    const view = addPresentation(r, calendar);
+    if (draws(q)) {
+      displayWorkedResult("add", r, view, addResult, addTrace, addLiveResult);
+      if (copyStepsAddBtn) copyStepsAddBtn.disabled = false;
+    }
 
     const payload = {
       tool: "date",
@@ -1688,20 +1836,12 @@ export function initDateTool({
       result: r.resultDate,
       ref: {
         traceLines: getCurrentLocale() === "en" ? r.traceLines : view.trace,
-        calendarSummary: addBusiness.checked ? formatCalendarSummary(getSettings()) : null,
+        calendarSummary,
       },
-      inputs: {
-        date,
-        operation: addMode,
-        years: addYears.value.trim(),
-        months: addMonths.value.trim(),
-        weeks: addWeeks.value.trim(),
-        days: addDays.value.trim(),
-        businessDays: addBusiness.checked,
-      },
+      inputs,
     };
-    await commitDateHistory("date:add", payload, { record, allowAutoSave });
-  }
+    await keepAnswer(q, payload);
+  });
 
   addStart.addEventListener("input", () => runAdd(false, false));
   addStart.addEventListener("change", () => runAdd(false, true));
@@ -1724,16 +1864,7 @@ export function initDateTool({
     syncDateEmptyClass(addStart);
     setAddMode("add", false);
   });
-  byId("copyAddBtn").addEventListener("click", async () => {
-    if (!copyTexts.add) await runAdd(false, false);
-    if (copyTexts.add) {
-      await copyToClipboard(copyTexts.add, byId("copyAddBtn"), t("action.copy"), t("action.copied"));
-      await runAdd(true, false);
-    }
-  });
-  copyStepsAddBtn?.addEventListener("click", () =>
-    copyToClipboard(stepTexts.add, copyStepsAddBtn, t("action.copySteps"), t("action.copied"))
-  );
+  bindCopy("add", runAdd);
 
   // =========================================================================
   // 4. BUSINESS DAYS (date.business_days + date.month_grid)
@@ -1790,43 +1921,7 @@ export function initDateTool({
     bizCalHint.textContent = t("date.business.pickEndHint");
   });
 
-  async function runBusiness(record = false, allowAutoSave = false) {
-    const startDate = bizStart.value.trim();
-    const endDate = bizEnd.value.trim();
-    clearFieldError(bizStart);
-    clearFieldError(bizEnd);
-    if (!startDate || !endDate) {
-      renderInlineResult(bizResult, null);
-      renderTraceList(bizTrace, [t("date.business.hint")], true);
-      renderSingleLiveResult(bizLiveResult, "—");
-      bizHolidayHits.classList.add("hidden");
-      copyTexts.business = "";
-      stepTexts.business = "";
-      if (copyStepsBizBtn) copyStepsBizBtn.disabled = true;
-      bizCal.render();
-      return;
-    }
-    const resp = await engineCall("date.business_days", {
-      startDate,
-      endDate,
-      includeEndDay: bizIncludeEnd.checked,
-      calendar: extractCalendarSpec(getSettings()),
-    });
-    if (resp.ok !== "true") {
-      const msg = resp.error?.message || "Invalid date range.";
-      if (resp.error?.field === "endDate") setFieldError(bizEnd, msg);
-      else setFieldError(bizStart, msg);
-      renderErrorResult(bizResult, msg);
-      renderSingleLiveResult(bizLiveResult, "—");
-      bizHolidayHits.classList.add("hidden");
-      copyTexts.business = "";
-      stepTexts.business = "";
-      if (copyStepsBizBtn) copyStepsBizBtn.disabled = true;
-      return;
-    }
-    const r = resp.result;
-    const calendar = extractCalendarSpec(getSettings());
-    const view = businessPresentation(r, calendar);
+  function showBusiness(r, view, calendar) {
     displayWorkedResult("business", r, view, bizResult, bizTrace, bizLiveResult);
     if (copyStepsBizBtn) copyStepsBizBtn.disabled = false;
 
@@ -1851,6 +1946,54 @@ export function initDateTool({
     }
 
     bizCal.focusDate(r.startDate);
+  }
+
+  const runBusiness = question("business", async (q) => {
+    const startDate = bizStart.value.trim();
+    const endDate = bizEnd.value.trim();
+    const includeEndDay = bizIncludeEnd.checked;
+    const calendar = extractCalendarSpec(getSettings());
+    const calendarSummary = formatCalendarSummary(getSettings());
+    asks(q, [startDate, endDate, includeEndDay, calendar]);
+    clearFieldError(bizStart);
+    clearFieldError(bizEnd);
+    if (!startDate || !endDate) {
+      dropsSave(q);
+      draws(q);
+      renderInlineResult(bizResult, null);
+      renderTraceList(bizTrace, [t("date.business.hint")], true);
+      renderSingleLiveResult(bizLiveResult, "—");
+      bizHolidayHits.classList.add("hidden");
+      copyTexts.business = "";
+      stepTexts.business = "";
+      if (copyStepsBizBtn) copyStepsBizBtn.disabled = true;
+      bizCal.render();
+      return;
+    }
+    const resp = await engineCall("date.business_days", {
+      startDate,
+      endDate,
+      includeEndDay,
+      calendar,
+    });
+    if (!isCurrent(q) && !q.record) return;
+    if (resp.ok !== "true") {
+      if (!draws(q)) return;
+      dropsSave(q);
+      const msg = resp.error?.message || "Invalid date range.";
+      if (resp.error?.field === "endDate") setFieldError(bizEnd, msg);
+      else setFieldError(bizStart, msg);
+      renderErrorResult(bizResult, msg);
+      renderSingleLiveResult(bizLiveResult, "—");
+      bizHolidayHits.classList.add("hidden");
+      copyTexts.business = "";
+      stepTexts.business = "";
+      if (copyStepsBizBtn) copyStepsBizBtn.disabled = true;
+      return;
+    }
+    const r = resp.result;
+    const view = businessPresentation(r, calendar);
+    if (draws(q)) showBusiness(r, view, calendar);
 
     const payload = {
       tool: "date",
@@ -1859,12 +2002,12 @@ export function initDateTool({
       result: getCurrentLocale() === "en" ? r.summaryText : view.live,
       ref: {
         traceLines: getCurrentLocale() === "en" ? r.traceLines : view.trace,
-        calendarSummary: formatCalendarSummary(getSettings()),
+        calendarSummary,
       },
-      inputs: { startDate, endDate, includeEndDay: bizIncludeEnd.checked },
+      inputs: { startDate, endDate, includeEndDay },
     };
-    await commitDateHistory("date:business", payload, { record, allowAutoSave });
-  }
+    await keepAnswer(q, payload);
+  });
 
   bizStart.addEventListener("input", () => runBusiness(false, false));
   bizStart.addEventListener("change", () => runBusiness(false, true));
@@ -1891,16 +2034,7 @@ export function initDateTool({
     syncDateEmptyClass(bizEnd);
     runBusiness(false, false);
   });
-  byId("copyBizBtn").addEventListener("click", async () => {
-    if (!copyTexts.business) await runBusiness(false, false);
-    if (copyTexts.business) {
-      await copyToClipboard(copyTexts.business, byId("copyBizBtn"), t("action.copy"), t("action.copied"));
-      await runBusiness(true, false);
-    }
-  });
-  copyStepsBizBtn?.addEventListener("click", () =>
-    copyToClipboard(stepTexts.business, copyStepsBizBtn, t("action.copySteps"), t("action.copied"))
-  );
+  bindCopy("business", runBusiness);
 
   // =========================================================================
   // 5. AGE (date.age)
@@ -1924,11 +2058,16 @@ export function initDateTool({
   byId("ageLeapFeb28Btn").addEventListener("click", () => setAgeLeapRule("feb28", true));
   byId("ageLeapMar1Btn").addEventListener("click", () => setAgeLeapRule("mar1", true));
 
-  async function runAge(record = false, allowAutoSave = false) {
+  const runAge = question("age", async (q) => {
     const birthDate = ageBirth.value.trim();
+    const inputs = { birthDate, asOfDate: ageAsOf.value.trim(), leapDayRule: ageLeapRule };
+    const asOfDate = inputs.asOfDate || getLocalTodayIso();
+    asks(q, [inputs, asOfDate]);
     clearFieldError(ageBirth);
     clearFieldError(ageAsOf);
     if (!birthDate) {
+      dropsSave(q);
+      draws(q);
       renderInlineResult(ageResult, null);
       renderTraceList(ageTrace, [t("date.age.hint")], true);
       renderSingleLiveResult(ageLiveResult, "—");
@@ -1937,13 +2076,15 @@ export function initDateTool({
       if (copyStepsAgeBtn) copyStepsAgeBtn.disabled = true;
       return;
     }
-    const asOfDate = ageAsOf.value.trim() || getLocalTodayIso();
     const resp = await engineCall("date.age", {
       birthDate,
       asOfDate,
-      leapDayRule: ageLeapRule,
+      leapDayRule: inputs.leapDayRule,
     });
+    if (!isCurrent(q) && !q.record) return;
     if (resp.ok !== "true") {
+      if (!draws(q)) return;
+      dropsSave(q);
       const msg = resp.error?.message || "Invalid birth or as-of date.";
       if (resp.error?.field === "asOfDate") setFieldError(ageAsOf, msg);
       else setFieldError(ageBirth, msg);
@@ -1956,8 +2097,10 @@ export function initDateTool({
     }
     const r = resp.result;
     const view = agePresentation(r);
-    displayWorkedResult("age", r, view, ageResult, ageTrace, ageLiveResult);
-    if (copyStepsAgeBtn) copyStepsAgeBtn.disabled = false;
+    if (draws(q)) {
+      displayWorkedResult("age", r, view, ageResult, ageTrace, ageLiveResult);
+      if (copyStepsAgeBtn) copyStepsAgeBtn.disabled = false;
+    }
 
     const payload = {
       tool: "date",
@@ -1968,10 +2111,10 @@ export function initDateTool({
         traceLines: getCurrentLocale() === "en" ? r.traceLines : view.trace,
         clockAnchor: { asOfDate: r.asOfDate },
       },
-      inputs: { birthDate, asOfDate: ageAsOf.value.trim(), leapDayRule: ageLeapRule },
+      inputs,
     };
-    await commitDateHistory("date:age", payload, { record, allowAutoSave });
-  }
+    await keepAnswer(q, payload);
+  });
 
   ageBirth.addEventListener("input", () => runAge(false, false));
   ageBirth.addEventListener("change", () => runAge(false, true));
@@ -1988,16 +2131,7 @@ export function initDateTool({
     syncDateEmptyClass(ageAsOf);
     setAgeLeapRule("feb28", false);
   });
-  byId("copyAgeBtn").addEventListener("click", async () => {
-    if (!copyTexts.age) await runAge(false, false);
-    if (copyTexts.age) {
-      await copyToClipboard(copyTexts.age, byId("copyAgeBtn"), t("action.copy"), t("action.copied"));
-      await runAge(true, false);
-    }
-  });
-  copyStepsAgeBtn?.addEventListener("click", () =>
-    copyToClipboard(stepTexts.age, copyStepsAgeBtn, t("action.copySteps"), t("action.copied"))
-  );
+  bindCopy("age", runAge);
 
   // =========================================================================
   // 6. DATE INFO (date.date_info + date.month_grid)
@@ -2029,36 +2163,7 @@ export function initDateTool({
     },
   });
 
-  async function runInfo(record = false, allowAutoSave = false) {
-    const date = infoDate.value.trim();
-    clearFieldError(infoDate);
-    if (!date) {
-      renderInlineResult(infoResult, null);
-      renderTraceList(infoTrace, [t("date.info.hint")], true);
-      renderSingleLiveResult(infoLiveResult, "—");
-      copyTexts.info = "";
-      stepTexts.info = "";
-      if (copyStepsInfoBtn) copyStepsInfoBtn.disabled = true;
-      infoCal.render();
-      return;
-    }
-    const todayIso = getLocalTodayIso();
-    const resp = await engineCall("date.date_info", {
-      date,
-      today: todayIso,
-    });
-    if (resp.ok !== "true") {
-      const msg = resp.error?.message || "Invalid date.";
-      setFieldError(infoDate, msg);
-      renderErrorResult(infoResult, msg);
-      renderSingleLiveResult(infoLiveResult, "—");
-      copyTexts.info = "";
-      stepTexts.info = "";
-      if (copyStepsInfoBtn) copyStepsInfoBtn.disabled = true;
-      return;
-    }
-    const r = resp.result;
-    const view = infoPresentation(r, todayIso);
+  function showInfo(r, view) {
     const grid = el("div", { className: "info-rows" });
     for (const [k, v] of view.rows) {
       grid.appendChild(el("span", { className: "info-key", text: k }));
@@ -2075,6 +2180,45 @@ export function initDateTool({
     displayWorkedResult("info", r, view, null, infoTrace, infoLiveResult);
     if (copyStepsInfoBtn) copyStepsInfoBtn.disabled = false;
     infoCal.focusDate(r.date);
+  }
+
+  const runInfo = question("info", async (q) => {
+    const date = infoDate.value.trim();
+    const todayIso = getLocalTodayIso();
+    asks(q, [date, todayIso]);
+    clearFieldError(infoDate);
+    if (!date) {
+      dropsSave(q);
+      draws(q);
+      renderInlineResult(infoResult, null);
+      renderTraceList(infoTrace, [t("date.info.hint")], true);
+      renderSingleLiveResult(infoLiveResult, "—");
+      copyTexts.info = "";
+      stepTexts.info = "";
+      if (copyStepsInfoBtn) copyStepsInfoBtn.disabled = true;
+      infoCal.render();
+      return;
+    }
+    const resp = await engineCall("date.date_info", {
+      date,
+      today: todayIso,
+    });
+    if (!isCurrent(q) && !q.record) return;
+    if (resp.ok !== "true") {
+      if (!draws(q)) return;
+      dropsSave(q);
+      const msg = resp.error?.message || "Invalid date.";
+      setFieldError(infoDate, msg);
+      renderErrorResult(infoResult, msg);
+      renderSingleLiveResult(infoLiveResult, "—");
+      copyTexts.info = "";
+      stepTexts.info = "";
+      if (copyStepsInfoBtn) copyStepsInfoBtn.disabled = true;
+      return;
+    }
+    const r = resp.result;
+    const view = infoPresentation(r, todayIso);
+    if (draws(q)) showInfo(r, view);
 
     const payload = {
       tool: "date",
@@ -2087,8 +2231,8 @@ export function initDateTool({
       },
       inputs: { date },
     };
-    await commitDateHistory("date:info", payload, { record, allowAutoSave });
-  }
+    await keepAnswer(q, payload);
+  });
 
   infoDate.addEventListener("input", () => runInfo(false, false));
   infoDate.addEventListener("change", () => runInfo(false, true));
@@ -2101,16 +2245,7 @@ export function initDateTool({
     syncDateEmptyClass(infoDate);
     runInfo(false, false);
   });
-  byId("copyInfoBtn").addEventListener("click", async () => {
-    if (!copyTexts.info) await runInfo(false, false);
-    if (copyTexts.info) {
-      await copyToClipboard(copyTexts.info, byId("copyInfoBtn"), t("action.copy"), t("action.copied"));
-      await runInfo(true, false);
-    }
-  });
-  copyStepsInfoBtn?.addEventListener("click", () =>
-    copyToClipboard(stepTexts.info, copyStepsInfoBtn, t("action.copySteps"), t("action.copied"))
-  );
+  bindCopy("info", runInfo);
 
   // Enter key submits active card
   const enterMap = [
@@ -2140,7 +2275,7 @@ export function initDateTool({
       countdownRestored = true;
       applyCountdownItemToForm(first);
       renderCountdownSelect();
-      runCountdown(false, false, false);
+      runCountdown();
     } else {
       activeCountdownId = null;
       applyStartModeUi("live");
@@ -2155,10 +2290,10 @@ export function initDateTool({
     refreshCalendarSummaries();
     syncDctHeader(currentDctMode);
     updateFromNowClock();
-    if (cdTarget.value) runCountdown(false, false, false);
+    if (cdTarget.value) runCountdown(false, carriesSave("countdown"));
     else cdCal.render();
-    if (addStart.value) runAdd(false, false);
-    if (bizStart.value && bizEnd.value) runBusiness(false, false);
+    if (addStart.value) runAdd(false, carriesSave("add"));
+    if (bizStart.value && bizEnd.value) runBusiness(false, carriesSave("business"));
     else bizCal.render();
     infoCal.render();
   }
@@ -2171,7 +2306,7 @@ export function initDateTool({
       countdownRestored = true;
       applyCountdownItemToForm(first);
       renderCountdownSelect();
-      runCountdown(false, false, false);
+      runCountdown();
     } else {
       activeCountdownId = null;
       countdownRestored = false;
@@ -2226,7 +2361,7 @@ export function initDateTool({
       syncDateEmptyClass(cdStartDate);
       syncDateEmptyClass(cdStartTime);
       renderCountdownSelect();
-      await runCountdown(false, false, false);
+      await runCountdown();
       return "card-countdown";
     }
     if (entry.calculator === "between") {

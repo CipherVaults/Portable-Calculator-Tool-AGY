@@ -3,6 +3,7 @@ import { chromium } from "playwright-core";
 import { languageMenu } from "../Documentation/manual-source/examples.mjs";
 import { findLocalBrowser } from "./browser-boot.mjs";
 import { startStaticServer } from "./serve-web.mjs";
+import { verifyDateResponses } from "./date-responses-qa.mjs";
 import { verifyCalendarNavigation } from "./date-navigation-qa.mjs";
 import { verifyCalendarWeekend, verifyCalendarWriteOrder } from "./date-weekend-qa.mjs";
 import { verifyModeTabs, verifyPhoneControls, verifySavedCountdowns } from "./phone-controls-qa.mjs";
@@ -99,6 +100,7 @@ try {
   await verifyCalendarWeekend(browser, server);
   await verifyCalendarWriteOrder(browser, server);
   await verifyCalendarNavigation(browser, server);
+  await verifyDateResponses(browser, server);
   await verifyPhoneCalendar(browser, server, errors);
   await verifyPhoneControls(browser, server);
   await verifyModeTabs(browser, server);

@@ -41,7 +41,7 @@ export async function withDatePage(browser, server, run) {
     await page.goto(server.url + "/?view=date&lang=en");
     await page.locator("html[data-engine-ready=true]").waitFor({ state: "attached" });
     const delivery = {
-      hold: op => page.evaluate(name => window.dateDelivery.hold("date." + name), op),
+      hold: op => page.evaluate(name => window.dateDelivery.hold(name), op.includes(".") ? op : "date." + op),
       waiting: () => page.waitForFunction(() => window.dateDelivery.waiting),
       release: () => page.evaluate(() => window.dateDelivery.release()),
     };
