@@ -147,6 +147,14 @@ jobs:
         timeout-minutes: 5
         run: node scripts/offline-browsers-qa.mjs
 
+      - name: Check large imports, interrupted writes and rollback (Ubuntu)
+        timeout-minutes: 6
+        run: >-
+          node scripts/storage-worker-qa.mjs web
+          "control" "no worker, notes refused midway"
+          "no worker, history request error midway"
+          "no worker, undo request error midway" "no worker, 1,999 notes restored"
+
       - name: Run Settings IDB migration & 120-combination layout QA (Ubuntu)
         timeout-minutes: 8
         run: node scripts/settings-qa.mjs
@@ -296,6 +304,14 @@ jobs:
       - name: Check first installation, two-tab updates and offline calculation (Windows)
         timeout-minutes: 5
         run: node scripts/offline-browsers-qa.mjs
+
+      - name: Check large imports, interrupted writes and rollback (Windows)
+        timeout-minutes: 6
+        run: >-
+          node scripts/storage-worker-qa.mjs web
+          "control" "no worker, notes refused midway"
+          "no worker, history request error midway"
+          "no worker, undo request error midway" "no worker, 1,999 notes restored"
 
       - name: Run Settings IDB migration & 120-combination layout QA (Windows)
         timeout-minutes: 8

@@ -22,6 +22,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { launchCdpBrowser } from "./browser-boot.mjs";
 import { startStaticServer } from "./serve-web.mjs";
 import { buildExportBundle } from "../web/src/storage-core.js";
@@ -110,6 +111,13 @@ export const CASES = {
   // the limit for a silent worker says nothing about it. "clock" moves the page's clock on by 30 s when its first write has ended,
   // "28 s" really takes that long. An undo must stay one transaction, not one for each note (Codex's C review 06).
   "no worker, slow page": { page: "no worker+clock", mayWrite: true, few: true, want: "new" },
+  "no worker, notes refused midway": { page: "no worker+notes midway", halfway: true, mayWrite: true, want: "old" },
+  "no worker, notes request error midway": { page: "no worker+notes midway+duplicate key", halfway: true, mayWrite: true, want: "old" },
+  "no worker, history refused midway": { page: "no worker+history_entries midway", halfway: true, mayWrite: true, want: "old" },
+  "no worker, history request error midway": { page: "no worker+history_entries midway+duplicate key", halfway: true, mayWrite: true, want: "old" },
+  "no worker, undo request error midway": { page: "no worker+history refused+undo midway", halfway: true, mayWrite: true, want: "open" },
+  "no worker, 1,999 notes undone": { page: "no worker+history_entries midway", halfway: true, many: 1999, few: true, mayWrite: true, want: "old" },
+  "no worker, 1,999 notes restored": { page: "no worker+history_entries midway", halfway: true, many: 1999, replace: true, few: true, mayWrite: true, want: "old" },
   "no worker, 28 s, 1,999": { page: "no worker+28 s", mayWrite: true, few: true, many: 1999, limit: 60_000, want: "new" },
   "no worker, slow page, history refused": { page: "no worker+clock+history refused", mayWrite: true, few: true, want: "old" },
   "no worker, slow page, undo refused too": { page: "no worker+clock+history refused+undo refused", mayWrite: true, few: true, want: "open" },
@@ -194,14 +202,29 @@ const PAGE = `(() => {
     return tx;
   };
   const drop = IDBObjectStore.prototype.delete;
-  IDBObjectStore.prototype.delete = function (...args) { if (this.name === "notes" && (trouble("undo refused") || trouble("batch refused") && Q.noteTx < 3)) throw new DOMException("test: refused", "UnknownError"); return drop.apply(this, args); };
+  IDBObjectStore.prototype.delete = function (...args) {
+    if (this.name === "notes" && trouble("undo midway") && args[0] === "r105") {
+      Q.midway = true;
+      return this.add({ id: "r0" }); // Also refuse the individual retry until reload.
+    }
+    if (this.name === "notes" && (trouble("undo refused") || trouble("batch refused") && Q.noteTx < 3)) throw new DOMException("test: refused", "UnknownError");
+    return drop.apply(this, args);
+  };
   const put = IDBObjectStore.prototype.put;
   IDBObjectStore.prototype.put = function (...args) {
     if (/^(history_entries|notes)$/.test(this.name) && /^new /.test(args[0]?.expression ?? args[0]?.headline ?? "")) Q.pageWrites += 1;
+    if (trouble(this.name + " midway") && args[0]?.id === "r105" &&
+        /^new /.test(args[0]?.expression ?? args[0]?.headline ?? "")) {
+      Q.midway = true;
+      // r0 is already present. add fails asynchronously with a duplicate key.
+      if (trouble("duplicate key")) return this.add({ ...args[0], id: "r0" });
+      throw new DOMException("test: full halfway", "QuotaExceededError");
+    }
     if (this.name === "history_entries" && trouble("history refused") && /^new /.test(args[0]?.expression ?? "")) throw new DOMException("test: full", "QuotaExceededError");
     const request = put.apply(this, args);
     if (this.name === "notes" && !held && trouble("28 s")) {
-      held = true; const store = this; const end = now() + 28_000; (function keepOpen() { if (now() < end) again(store, keepOpen); })();
+      held = true; const store = this; const start = now();
+      (function keepOpen() { if (now() - start < 28_000) again(store, keepOpen); else Q.delay = now() - start; })();
     }
     if (this.name === "history_entries" && /^new /.test(args[0]?.expression ?? "") && !held && (trouble("write hangs") || trouble("slow page"))) {
       held = true; Q.reached += 1; const store = this; const end = now() + 5000;
@@ -273,8 +296,11 @@ const TOOLS = `(() => {
   Q.mine = async () => { const db = await open(); const tx = db.transaction(["history_entries", "notes"], "readwrite");
     for (const [store, field] of [["history_entries", "expression"], ["notes", "headline"]]) { const s = tx.objectStore(store); s.get("r5").onsuccess = ({ target }) => s.put({ ...target.result, [field]: "mine" }); }
     await new Promise((ok, no) => { tx.oncomplete = ok; tx.onabort = () => no(tx.error); }); db.close(); };
-  Q.docs = async () => { const db = await open(); try { const get = (store, key) => new Promise((ok, no) => { const q = db.transaction(store).objectStore(store).get(key); q.onsuccess = () => ok(q.result ?? null); q.onerror = () => no(q.error); });
-    return { writer: await get("docs", "import_writer"), undo: Boolean(await get("backups", "import-undo")) }; } finally { db.close(); } };
+  const get = (db, store, key) => new Promise((ok, no) => { const q = db.transaction(store).objectStore(store).get(key); q.onsuccess = () => ok(q.result ?? null); q.onerror = () => no(q.error); });
+  Q.docs = async () => { const db = await open(); try {
+    return { writer: await get(db, "docs", "import_writer"), undo: Boolean(await get(db, "backups", "import-undo")) }; } finally { db.close(); } };
+  Q.contents = async () => { const db = await open(); try {
+    return [await all(db, "history_entries"), await all(db, "notes"), await get(db, "docs", "history_counts")]; } finally { db.close(); } };
   Q.stored = async () => { Q.testing = true; const db = await open(); try {
     const rows = await all(db, "history_entries"), notes = await all(db, "notes"), kept = await all(db, "backups");
     const is = (word, list, field) => list.filter((item) => item[field].startsWith(word + " ")).length;
@@ -375,6 +401,7 @@ export async function verifyStorageWorker(page, target, names = Object.keys(CASE
     await page.evaluate(`sessionStorage.setItem("wq:faults", ${JSON.stringify(FAULTS)}); sessionStorage.setItem("wq:plan", ${JSON.stringify(JSON.stringify(plan.at || plan.page ? [plan, plan.then].filter(Boolean).map((item) => ({ late: LATE, paced: Boolean(plan.two && !plan.closed && !plan.locks && !plan.two.endsWith("after")), ...item })) : []))})`);
     await boot(); // Finishes the first import.
     if (which(await stored()) !== "old") throw Error(name + ": the starting data is not stored");
+    const original = plan.halfway && await page.evaluate("window.__q.contents()");
     const done = (took) => { results.push({ name, took, wrong }); report(name, took, wrong); };
     if (plan.locks) await boot(page, "&locks=" + plan.locks);
     if (plan.two && !other) { other = await openSecond(); await prepare(other); }
@@ -438,6 +465,8 @@ export async function verifyStorageWorker(page, target, names = Object.keys(CASE
     const limit = plan.limit ?? LIMIT;
     const result = await answer(expect, "the window", page, limit);
     const took = Date.now() - from;
+    if (plan.halfway) expect(await page.evaluate("window.__q.midway === true"), "the middle write was not exercised");
+    if (plan.page?.includes("28 s")) expect(await page.evaluate("window.__q.delay >= 28000"), "the 28-second delay did not run");
     if (plan.newer) expect(result?.text.includes("This note is read-only because it was saved by a newer version or could not be verified."), "the reason is missing: " + result?.text);
     const seen = await page.evaluate(`({ asked: window.__q.asked, reached: window.__q.reached, pageWrites: window.__q.pageWrites })`);
     if (plan.at && plan.job !== "none" && !(seen.asked.length && seen.reached)) { await withoutWorker(which, expect); done(took); return; }
@@ -466,6 +495,7 @@ export async function verifyStorageWorker(page, target, names = Object.keys(CASE
       if (result.error) expect(now === "old" || before?.open, `2. said that it failed, but storage is ${now} and no undo is open`);
       else expect(now === "new", `2. said that it is imported, but storage is ${now}`);
       const got = !result.error ? "new" : before?.open ? "open" : "old";
+      if (plan.halfway && !before?.open) expect(isDeepStrictEqual(await page.evaluate("window.__q.contents()"), original), "2. rollback changed History, notes or counts");
       expect(plan.want === got || plan.want === "either", `${plan.how === "late" ? 3 : 4}. the end must be "${plan.want}", not "${got}": ${result.text}`);
       await page.evaluate(`window.__q.tell("wake")`);
       await pause(1500);
@@ -499,6 +529,11 @@ export async function verifyStorageWorker(page, target, names = Object.keys(CASE
     const after = await stored();
     const next = plan.page === "edit" && after?.newRows === 1 && after.oldRows === 1 ? "new" : which(after); const told = await page.evaluate(`window.__q.banner()`);
     const wanted = again || (result && !result.error) ? "new" : "old";
+    if (plan.halfway) expect(isDeepStrictEqual(await page.evaluate("window.__q.contents()"), original), "7. recovered History, notes or counts differ");
+    if (plan.page?.startsWith("no worker")) {
+      const { writer, undo } = await page.evaluate("window.__q.docs()");
+      expect(writer === null && !undo, "7. a writer name or undo record survived recovery");
+    }
     if (plan.edited) expect(after.twoNotes === 1, "7. the note that was edited meanwhile is gone at the next start");
     expect(next === wanted, `7. the next start has ${next}, not ${wanted}`);
     if (result) expect(Boolean(told) === Boolean(before?.open), `7. the next start must ${before?.open ? "say that it finished the undo" : "not speak of an import that was already settled"}`);

@@ -79,6 +79,49 @@ function stopAfter(tx, ms) {
   for (const end of ["complete", "abort"]) tx.addEventListener(end, () => clearTimeout(timer));
 }
 
+// A large page write normally finishes fastest as one batch. On some WebKit
+// builds each queued request costs a timer tick. Time the first eight actual
+// writes. If they averaged at least 4 ms, continue one request directly from
+// the previous success event. Neither path leaves the current transaction.
+function writePageRows(store, rows, write) {
+  return new Promise((resolve, reject) => {
+    const start = performance.now();
+    const sample = 8;
+    let batch = sample;
+    let failed = false;
+    const fail = (error) => {
+      if (failed) return;
+      failed = true;
+      // A synchronous exception does not roll back earlier requests by itself.
+      abortTx(store.transaction);
+      reject(error);
+    };
+    const onError = (event) => fail(event.target.error);
+    const next = () => {
+      try {
+        let last;
+        for (let n = 0; n < batch;) {
+          const row = rows.next();
+          if (row.done) break;
+          const request = write(row.value);
+          if (!request) continue;
+          request.onerror = onError;
+          last = request;
+          n++;
+        }
+        if (!last) { resolve(); return; }
+        last.onsuccess = () => {
+          if (batch === sample) batch = performance.now() - start >= 4 * sample ? 1 : Infinity;
+          next();
+        };
+      } catch (error) {
+        fail(error);
+      }
+    };
+    next();
+  });
+}
+
 // One answer for many History rows. A row-by-row read waits for as many answers as rows.
 // The page holds the whole list anyway, so reading all of it costs no new kind of memory.
 export function readHistoryRows(store, ids) {
@@ -187,7 +230,7 @@ export function canonicalNote(noteDoc) {
 // Answers { ok, error, evictedIds }. When ok is false, nothing of this was stored.
 export async function commitHistoryRows(db, { entries, deletedIds, uncapped = false, importedNotes = null },
   { patchExisting = false, needsMigration = null, note = null, deleteIf = null, withNotes = null,
-    openPlaces = (mark) => mark?.places ?? 0, withinMs = null, writer = null } = {}) {
+    openPlaces = (mark) => mark?.places ?? 0, withinMs = null, writer = null, largePageWrite = false } = {}) {
   const evictedIds = [];
   const refused = (error) => ({ ok: false, error, evictedIds: [] });
   let tx;
@@ -255,7 +298,8 @@ export async function commitHistoryRows(db, { entries, deletedIds, uncapped = fa
     }
     total = nextTotal;
     protectedCount = nextProtectedCount;
-    for (const entry of changes.values()) if (entry) store.put(entry);
+    if (largePageWrite) await writePageRows(store, changes.values(), entry => entry && store.put(entry));
+    else for (const entry of changes.values()) if (entry) store.put(entry);
     await deleteKeys(store, [...changes].filter(([, entry]) => !entry).map(([id]) => id));
     if (importedNotes?.length) {
       const notesStore = tx.objectStore(NOTES_STORE);
@@ -300,7 +344,7 @@ export async function commitHistoryRows(db, { entries, deletedIds, uncapped = fa
 // transaction. `save` holds notes. `undo` holds [id, old note or null, fingerprint of
 // the imported note], and touches only a note that is still the imported one.
 // No newer or damaged note is replaced or removed. Answers { ok }.
-export async function commitNotes(db, { save = [], undo = [] }, { withinMs = null, writer = null } = {}) {
+export async function commitNotes(db, { save = [], undo = [] }, { withinMs = null, writer = null, largePageWrite = false } = {}) {
   let tx;
   try {
     tx = db.transaction(writer === null ? NOTES_STORE : [NOTES_STORE, DOCS_STORE], "readwrite");
@@ -311,13 +355,16 @@ export async function commitNotes(db, { save = [], undo = [] }, { withinMs = nul
       const stored = await readNoteRows(store, [...save.map((note) => note.id), ...undo.map(([id]) => id)]);
       const usable = (id) => !stored.has(id) || inspectRawSchemaVersion(stored.get(id)).status === "ok";
       if (!save.every((note) => usable(note.id))) throw new Error("A stored note is protected.");
-      for (const note of save) store.put(canonicalNote(note));
-      for (const [id, old, imported] of undo) {
+      const put = (note) => store.put(canonicalNote(note));
+      const restore = ([id, old, imported]) => {
         const now = stored.has(id) && usable(id) ? inspectRawSchemaVersion(stored.get(id)).parsed : null;
-        if (!usable(id) || !mustRestore(now, old, imported)) continue;
-        if (old) store.put(canonicalNote(old));
-        else store.delete(id);
-      }
+        if (!usable(id) || !mustRestore(now, old, imported)) return null;
+        return old ? put(old) : store.delete(id);
+      };
+      if (largePageWrite && save.length) await writePageRows(store, save.values(), put);
+      else for (const note of save) put(note);
+      if (largePageWrite && undo.length) await writePageRows(store, undo.values(), restore);
+      else for (const item of undo) restore(item);
     };
     await Promise.all([write(), idbTxDone(tx)]);
     return { ok: true };
