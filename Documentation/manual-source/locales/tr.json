@@ -507,6 +507,7 @@
   "history": {
     "title": "Geçmiş ve notlar",
     "history": "Geçmişte araca göre arama yapın. İşlem adımlarını görmek veya not eklemek için kaydı açın. Korumasız eski kayıtların saklama süresi dolduğunda da tutmak istediğiniz sonucu sabitleyin.",
+    "preview": "Geçmişteki bir sonuç … ile bitiyorsa önizlemede sayının veya üssünün bir kısmı kesilmiş olabilir. Satırda {copy} seçeneğini kullanın veya {csv} ile dışa aktardığınız dosyada `result` sütununa bakın. İki yöntem de kaydedilen sonucun tamamını verir. Sonuç kaydedilirken yuvarlanmış olabilir. Eski bir kayıtta yalnızca önizleme varsa eksik basamaklar geri getirilemez.",
     "safe": "Silmeden önce gereken kayıtları sabitleyip yedek alın. Sabitleme, saklama süresi dolunca otomatik silinmeyi önler. İkinci bir kopya oluşturmaz.",
     "find": "{history} bölümünü açın. Bir sonuç eksikse {allTools} seçip aramayı temizleyin. Birimleri veya seçiminizin nedenini not olarak ekleyin. Nottaki bir sözcüğü arayın."
   },

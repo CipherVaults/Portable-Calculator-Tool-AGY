@@ -507,6 +507,7 @@
   "history": {
     "title": "Historial y notas",
     "history": "Busca en el historial por herramienta. Abre una entrada para ver sus pasos o añadir una nota. Fija un resultado para conservarlo cuando caduquen las entradas antiguas sin protección.",
+    "preview": "Si un resultado del historial termina en …, la vista previa puede cortar un número o su exponente. Elige {copy} en la fila o usa {csv} y consulta la columna `result`. Ambas opciones dan el resultado completo guardado, que quizá ya esté redondeado. Si una entrada antigua solo conserva la vista previa, no se pueden recuperar las cifras que faltan.",
     "safe": "Antes de borrar datos, fija las entradas que necesites y exporta una copia. Fijarlas evita la caducidad automática. No crea otra copia.",
     "find": "Abre {history}. Si falta un resultado, elige {allTools} y borra la búsqueda. Adjunta una nota con las unidades o el motivo de una decisión. Busca una palabra de la nota."
   },

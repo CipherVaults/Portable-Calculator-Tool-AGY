@@ -507,6 +507,7 @@
   "history": {
     "title": "Historique et notes",
     "history": "Recherchez dans l’historique par outil. Ouvrez une entrée pour lire les étapes ou ajouter une note. Épinglez un résultat pour le conserver à l’expiration des anciennes entrées non protégées.",
+    "preview": "Si un résultat de l’historique se termine par …, l’aperçu peut couper un nombre ou son exposant. Choisissez {copy} sur la ligne ou utilisez {csv} et consultez la colonne `result`. Les deux donnent le résultat enregistré en entier, parfois déjà arrondi. Si une ancienne entrée ne contient que l’aperçu, les chiffres manquants ne peuvent pas être récupérés.",
     "safe": "Avant tout effacement, épinglez les éléments utiles et exportez une sauvegarde. L’épinglage évite l’expiration automatique sans créer de seconde copie.",
     "find": "Ouvrez {history}. Si un résultat manque, choisissez {allTools} et effacez la recherche. Ajoutez une note avec les unités ou la raison d’un choix. Recherchez ensuite un mot de la note."
   },
