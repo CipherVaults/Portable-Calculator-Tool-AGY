@@ -8,6 +8,12 @@ const field = (key, value) => t(key) + ": " + value;
 const unit = (key, value) => field(key, formatLocaleNumber(value));
 const signed = (value) => (value > 0 ? "+" : "") + formatLocaleNumber(value);
 const english = () => getCurrentLocale() === "en";
+// The weekend row, such as "Weekend: Sat/Sun". With no weekend (every day is a working
+// day) there are no weekday names, so there is no row.
+const weekendRows = (weekend) =>
+  weekend.length
+    ? [field("modal.settings.weekend", weekend.map((d) => t("cal.shortWeekdays").split("|")[d - 1]).join("/"))]
+    : [];
 
 function span(r) {
   const parts = ["years", "months", "days"].filter((k) => r[k] !== 0).map((k) => unit("date.add." + k, r[k]));
@@ -161,12 +167,7 @@ export function addPresentation(r, calendar) {
   }
   if (r.businessDays) {
     const weekdaysPerWeek = 7 - calendar.weekend.length;
-    trace.push(
-      field(
-        "modal.settings.weekend",
-        calendar.weekend.map((d) => t("cal.shortWeekdays").split("|")[d - 1]).join("/"),
-      ),
-    );
+    trace.push(...weekendRows(calendar.weekend));
     trace.push(
       field(
         "date.business.title",
@@ -297,10 +298,7 @@ export function businessPresentation(r, calendar) {
     unit("date.result.skippedHolidays", r.holidayDays);
   const details = [english() ? r.breakdownText : detail, formula];
   if (r.direction === "backward") details.push(t("date.result.reversed"));
-  const weekend = field(
-    "modal.settings.weekend",
-    r.weekend.map((d) => t("cal.shortWeekdays").split("|")[d - 1]).join("/"),
-  );
+  const weekend = weekendRows(r.weekend);
   const holidays = r.holidays.map(
     (h) =>
       localizeDigits(h.date) +
@@ -315,7 +313,7 @@ export function businessPresentation(r, calendar) {
       formatLocaleNumber(Math.floor(r.calendarDays / 7)) +
       " × 7 + " +
       formatLocaleNumber(r.calendarDays % 7),
-    weekend,
+    ...weekend,
     detail,
     ...holidays.slice(0, 10),
     formula,
@@ -327,7 +325,7 @@ export function businessPresentation(r, calendar) {
         formatLocaleNumber(Math.min(10, r.holidays.length)) + " / " + formatLocaleNumber(r.holidayDays),
       ),
     );
-  const copyDetails = [label, weekend, ...holidays.slice(0, 10)];
+  const copyDetails = [label, ...weekend, ...holidays.slice(0, 10)];
   if (r.holidayDays > 10) copyDetails.push(trace.at(-1));
   return {
     main,

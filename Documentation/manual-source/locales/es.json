@@ -127,7 +127,7 @@
     "title": "Fechas y cuentas atrás",
     "body": "Para obtener un intervalo reproducible, elige un inicio personalizado, fija las dos fechas y horas y guarda la cuenta atrás con un nombre. La cuenta en vivo parte del reloj local. Si modificas una cuenta protegida, decide si actualizas la existente o creas otra.",
     "tip": "Antes de contar días laborables, configura el primer día de la semana, el fin de semana y la región festiva. Añade los cierres locales. La opción de incluir el final cuenta también el último día. Los ejemplos distinguen el cálculo por calendario del tiempo transcurrido.",
-    "closures": "Para un aniversario o un cierre anual, introduce la fecha y el nombre en los festivos personalizados y activa la repetición anual. Déjala desactivada si el cierre ocurre una sola vez. Comprueba los días de fin de semana en ese mismo calendario.",
+    "closures": "Para un aniversario o un cierre anual, introduce la fecha y el nombre en los festivos personalizados y activa la repetición anual. Déjala desactivada si el cierre ocurre una sola vez. Comprueba los días de fin de semana en ese mismo calendario. Para una semana de siete días laborables, elige Personalizado en el fin de semana y desmarca todos los días. Se siguen excluyendo los festivos activos.",
     "check": "Suma un mes al 31 de enero de 2024. Febrero termina el día 29 y ahí se detiene la fecha. Sumar un número fijo de días responde a otra pregunta.",
     "recover": "Si hay un día de diferencia, comprueba si se incluye la fecha final. Para los días laborables, revisa primero los fines de semana y festivos."
   },
