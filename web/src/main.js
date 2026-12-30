@@ -1384,6 +1384,7 @@ async function boot() {
       setActiveTool(entry.tool, true);
     }
     const cardKey = entry.tool + ":" + entry.calculator;
+    const previousParent = pendingParentByCard.get(cardKey);
     pendingParentByCard.set(cardKey, entry);
     let cardId = null;
     if (entry.tool === "date") cardId = await dateTool.restoreEntry(entry);
@@ -1399,6 +1400,15 @@ async function boot() {
       await graphingTool.restoreEntry(entry, { recalculate, angleUnit: scientificTool.settings().angleUnit });
       if (input.capsule && !recalculate) scientificTool.showOriginal(entry);
       cardId = "card-scientific";
+    }
+    if (cardId === false) {
+      // Matrix could not preserve a draft. Expose the refusal without
+      // linking the next calculation to a row that never opened.
+      if (previousParent) pendingParentByCard.set(cardKey, previousParent);
+      else pendingParentByCard.delete(cardKey);
+      historyDock?.dismissForRestore();
+      document.getElementById("sci-matrix-full")?.focus();
+      return null;
     }
     if (cardId) {
       setCardLineageIndicator(cardId, entry);
