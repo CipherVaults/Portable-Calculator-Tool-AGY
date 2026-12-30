@@ -251,6 +251,105 @@ fn tiny_normal_inputs_retain_tail_and_scaled_interval_precision() {
 }
 
 #[test]
+fn normal_inverse_recovers_the_sign_after_nearly_cancelling_the_mean() {
+    // Independent mpmath results at 115 decimal places for the exact
+    // binary64 inputs. The second example needs the low part of z
+    // even to determine which side of zero contains the answer.
+    let ask = |mean: f64, sigma: f64, query: Value| {
+        ok(
+            "calc.stats",
+            json!({
+                "action":"distribution","family":{"kind":"normal","mean":mean,"sigma":sigma},
+                "query":query
+            }),
+        )
+    };
+    for (p, mean, sigma, expected) in [
+        (
+            0.75,
+            -0.674_489_750_196_081_7,
+            1.0,
+            3.775_551_135_505_029e-17_f64,
+        ),
+        (
+            0.9,
+            -1.281_551_565_544_600_6e100,
+            1e100,
+            1.263_691_126_642_658_8e81,
+        ),
+        (
+            0.01,
+            2.326_347_874_040_841,
+            1.0,
+            1.084_732_499_703_272_5e-16,
+        ),
+        (
+            1e-20,
+            9.262_340_089_798_407,
+            1.0,
+            -6.293_776_186_647_849e-16,
+        ),
+    ] {
+        let a = ask(mean, sigma, json!({"kind":"inverse","p":p}));
+        let b = ask(-mean, sigma, json!({"kind":"inverseSurvival","p":p}));
+        close(&a["value"], expected, expected.abs() * 1e-12);
+        close(&b["value"], -expected, expected.abs() * 1e-12);
+    }
+    for kind in ["inverse", "inverseSurvival"] {
+        let median = ask(-8., 2., json!({"kind":kind,"p":0.5}));
+        close(&median["value"], -8., 0.);
+    }
+    let moderate = ask(-0.67, 1., json!({"kind":"inverse","p":0.75}));
+    close(&moderate["value"], 0.004_489_750_196_081_7, 1e-16);
+    let center = ask(
+        -1.959_963_984_540_053_8,
+        1.,
+        json!({"kind":"invNormCenter","area":0.95}),
+    );
+    close(&center["high"], 2.821_657_963_445_305e-17, 3e-29);
+    close(&center["low"], -3.919_927_969_080_107_6, 5e-15);
+}
+
+#[test]
+fn normal_sign_guard_is_limited_to_unresolved_coordinates() {
+    // Integer locations and scales bracketing the 1e-29 relative
+    // boundary. At this limit only the sign and leading digits survive.
+    let ask = |mean: f64, sigma: f64| {
+        call(
+            "calc.stats",
+            json!({
+                "action":"distribution","family":{"kind":"normal","mean":mean,"sigma":sigma},
+                "query":{"kind":"inverse","p":0.75}
+            }),
+        )
+    };
+    for (mean, sigma) in [
+        (-5_700_961_239_283_008., 8_452_257_780_975_433.),
+        (-4_662_066_314_229_906., 6_911_989_860_297_493.),
+        (-4_608_204_544_461_920., 6_832_134_280_946_839.),
+    ] {
+        let result = ask(mean, sigma);
+        assert_eq!(result["error"]["code"], "precision_loss");
+        assert!(result.get("result").is_none());
+    }
+    for (mean, sigma, expected) in [
+        (
+            -2_504_880_813_109_217.,
+            3_713_741_850_607_841.,
+            -2.760_408_117_714_193_3e-14_f64,
+        ),
+        (
+            -3_592_049_493_380_329.,
+            5_325_580_547_867_599.,
+            3.958_063_003_684_439e-14,
+        ),
+    ] {
+        let result = ask(mean, sigma);
+        close(&result["result"]["value"], expected, 0.01 * expected.abs());
+    }
+}
+
+#[test]
 fn symmetric_student_median_and_explicit_zero_width_are_exact() {
     let request = |query: Value| {
         json!({

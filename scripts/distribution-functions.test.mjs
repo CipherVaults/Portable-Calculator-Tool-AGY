@@ -249,14 +249,14 @@ test("a complex answer never counts as 0", { skip }, async () => {
   assert.equal((await reduce("NormPD(0)+0*List Ans", { complexAns: true })).expression, "(0.3989422804014327)+0*List Ans");
 });
 
-function checkInverse(family, kind, p, pairs) {
+function checkInverse(family, kind, p, pairs, tolerance = 5e-14) {
   const query = kind === "invNormCenter" ? { kind, area: p } : { kind, p };
   const response = call("calc.stats", { action: "distribution", family, query });
   const label = JSON.stringify(family) + " " + kind + " p=" + p;
   assert.equal(response.ok, "true", label);
   for (const [key, expected] of Object.entries(pairs)) {
     const got = response.result[key];
-    assert(Number.isFinite(got) && Math.abs(got - expected) <= 5e-14 * Math.abs(expected),
+    assert(Number.isFinite(got) && Math.abs(got - expected) <= tolerance * Math.abs(expected),
       label + " " + key + ": " + got + " instead of " + expected);
   }
 }
@@ -290,6 +290,24 @@ test("the smallest binary64 probability keeps its tail and scaled Normal limits"
   assert(Math.abs(Number(outputs.x1InvN) / high + 1) < 1e-14);
   assert(Math.abs(Number(outputs.x2InvN) / high - 1) < 1e-14);
   await refused("InvNormCD(0,5e-324,1,1)", "sci.spreadLimit");
+});
+
+test("Normal limits keep their signs when the location nearly cancels the offset", { skip }, async () => {
+  assert.equal(normalInverse.cancellation.length, 27);
+  for (const [center, p, sigma, mean, expected] of normalInverse.cancellation) {
+    const family = { kind: "normal", mean, sigma };
+    const reflected = { ...family, mean: -mean };
+    if (center) {
+      checkInverse(family, "invNormCenter", p, { high: expected }, 1e-12);
+      checkInverse(reflected, "inverseCenter", p, { lower: -expected }, 1e-12);
+    } else {
+      checkInverse(family, "inverse", p, { value: expected }, 1e-12);
+      checkInverse(reflected, "inverseSurvival", p, { value: -expected }, 1e-12);
+    }
+  }
+  const { outputs } = await reduce("InvNormCD(0.75,-0.6744897501960817,1)");
+  assert(Math.abs(Number(outputs.x1InvN) / 3.7755511355050287e-17 - 1) < 1e-12);
+  await refused("InvNormCD(0.75,-5700961239283008,8452257780975433)", "sci.spreadLimit");
 });
 
 test("Student t preserves small central areas and both sides of the median", { skip }, async () => {
@@ -568,6 +586,11 @@ test("restored worksheet marks only describe distribution results", () => {
   const row = { source: "5", value: "5", prior: "0", seed: 1, nextSeed: 1, display: "5", special: "", unit: "deg", bindings: {}, exact: null };
   const check = patch => isInstrumentSessionDocument({ ...session, worksheet: [{ ...row, ...patch }] });
   assert(check({}));
+  // Loading a previous build's worksheet must accept the recorded answer.
+  // Only an explicit recalculation should replace it with the refined one.
+  const previous = "-1.1102230246251565e-16";
+  assert(check({ source: "InvNormCD(0.75,-0.6744897501960817,1)", value: previous, display: previous,
+    written: { x1InvN: previous, x2InvN: "" } }));
   const { written } = sheet([{ p: ["0.01", "0.02"], x1InvN: "3.25", x2InvN: null }]).saved[0];
   assert(check({ written, outside: written }));
   for (const bad of [null, [], { p: ["5"] }, { tLow: null }, { q: "1" }, { xInv: "5i" }, { p: "{1000:abc}" }]) {

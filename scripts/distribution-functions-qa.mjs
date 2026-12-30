@@ -166,6 +166,16 @@ export const distributionCases = {
     shows(await s.run("InvTCD[0.5|1]"), 0);
     return s;
   },
+  async normalCancellation(open) {
+    const s = await open();
+    const line = "InvNormCD[0.75,-0.6744897501960817,1]";
+    shows(await s.decimal(line + "*1E17"), 3.775551136);
+    refused(s, await s.run("InvNormCD[0.75,-5700961239283008,8452257780975433]"), "sci.spreadLimit");
+    // The unresolved sign must leave the last reliable x1InvN available.
+    await s.press("ac catalog 9 0 3 times 1 exp10 1 7 shift exe");
+    shows(await s.seen(), 3.775551136);
+    return s;
+  },
   async wrongArguments(open) {
     const s = await open();
     refused(s, await s.run("NormCD[1|1,0]"), "sci.callUse", { syntax: "NormCD(Lower,Upper[,μ,σ])" });

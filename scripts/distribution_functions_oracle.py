@@ -481,7 +481,21 @@ def inverse_normal_reference():
             rows.append([prob, inv(2 * x - 1), inv(x)])
         for area in (1e-300, 1e-200, 1e-70, 1e-24, 1e-19, 1e-18):
             rows.append([area, None, inv(mp.mpf(area))])
-    return {"digits": digits, "seed": seed, "rows": rows}
+        # Choose a location opposite the rounded offset. The expected
+        # coordinate retains the unrounded offset at these exact inputs.
+        cancellation = []
+        for center, probabilities in (
+            (False, (0.75, 0.9, 0.975, 0.999, 1e-20)),
+            (True, (0.8, 0.95, 0.999, 1e-16)),
+        ):
+            for prob in probabilities:
+                x = mp.mpf(prob)
+                z = mp.sqrt(2) * mp.erfinv(x if center else 2 * x - 1)
+                for sigma in (1, 1e20, 1e100):
+                    offset = mp.mpf(sigma) * z
+                    mean = -float(offset)
+                    cancellation.append([center, prob, sigma, mean, float(mp.mpf(mean) + offset)])
+    return {"digits": digits, "seed": seed, "rows": rows, "cancellation": cancellation}
 
 
 def inverse_student_reference():

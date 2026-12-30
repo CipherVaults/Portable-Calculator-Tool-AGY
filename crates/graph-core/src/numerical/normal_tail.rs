@@ -2,7 +2,7 @@
 //! A regular f64 result is still returned for clients of the original API.
 //! Its spacing is too coarse for a relative error target near 38 sigma.
 use super::distribution::{standardized_z, Family, Query};
-use super::scaled_probability::{from_decade, ScaledProbability, HI, LIMIT, LO};
+use super::scaled_probability::{from_decade, Pair, ScaledProbability, HI, LIMIT, LO, LOG_TWO};
 
 const MIN_Z: f64 = 37.0;
 const LOG_SQRT_TAU: f64 = 0.918_938_533_204_672_8;
@@ -39,6 +39,94 @@ pub(super) fn tiny_quantile(p: f64) -> f64 {
         }
     }
     hi
+}
+
+// Keep the requested probability separate from the rounded standard
+// coordinate. For a given area we know 1 - 2 Q(z) exactly, and for a
+// one-sided inverse we know the smaller tail exactly.
+#[derive(Clone, Copy)]
+pub(super) enum Target {
+    OneSided(f64),
+    Center(f64),
+}
+
+// sqrt(pi/2) evaluated at 100 digits and split into two binary64 parts.
+const HALF_ROOT_TAU: Pair = Pair(1.253_314_137_315_500_3, -9.164_289_990_229_583e-17);
+
+// Near the origin integrate exp(-t²/2) by its Taylor series. At z <= 2
+// the first omitted term after k=44 is below 4e-44 times z.
+fn central_step(z: f64, square: Pair, area: Pair) -> f64 {
+    let mut term = Pair(z, 0.0);
+    let mut total = term;
+    for k in 1..=44 {
+        term = term.times(square).over(Pair(f64::from(-2 * k), 0.0));
+        let next = term.over(Pair(f64::from(2 * k + 1), 0.0));
+        total = total.add(next);
+        if next.0.abs() < 1e-35 * z {
+            break;
+        }
+    }
+    let residual = area.times(HALF_ROOT_TAU).add(total.scale(-1.0));
+    residual.0 * libm::exp(0.5 * square.0)
+}
+
+// The Newton step for Q(z)=p is the Mills ratio minus p/phi(z).
+// The positive continued fraction 1/(z + 1/(z + 2/(z + ...))) has
+// alternating upper and lower convergents. At this depth their relative
+// gap was below 2e-37 on a 0.01 grid from 2 through 39.
+fn tail_step(z: f64, square: Pair, p: f64) -> f64 {
+    let depth = 21 + (1920.0 / square.0) as i32;
+    let mut rest = Pair(0.0, 0.0);
+    let arg = Pair(z, 0.0);
+    for k in (1..=depth).rev() {
+        rest = Pair(f64::from(k), 0.0).over(arg.add(rest));
+    }
+    let ratio = Pair(1.0, 0.0).over(arg.add(rest));
+
+    // Fold the exponent of p into z²/2 before exponentiation. The
+    // exponential alone could overflow. Divide the argument by 16,
+    // evaluate exp on [-0.4, 0] and square four times.
+    let (fraction, exponent) = libm::frexp(p);
+    let t = square
+        .scale(0.5)
+        .add(LOG_TWO.scale(f64::from(exponent)))
+        .scale(0.0625);
+    let mut term = Pair(1.0, 0.0);
+    let mut value = term;
+    for k in 1..=23 {
+        term = term.times(t).over(Pair(f64::from(k), 0.0));
+        value = value.add(term);
+    }
+    for _ in 0..4 {
+        value = value.times(value);
+    }
+    ratio
+        .add(value.times(HALF_ROOT_TAU).scale(-2.0 * fraction))
+        .0
+}
+
+// A nearly zero coordinate may have the wrong sign even after one fused
+// multiply-add. Recover the standard quantile's low part from the CDF
+// residual before applying the location and scale a second time.
+pub(super) fn refined_limit(mean: f64, sigma: f64, z: f64, target: Target) -> f64 {
+    let x = z.abs();
+    let square = Pair(x, 0.0).scale(x);
+    let (area, tail) = match target {
+        Target::OneSided(p) => {
+            let q = p.min(1.0 - p);
+            (Pair::sum(1.0, -2.0 * q), q)
+        }
+        Target::Center(a) => (Pair(a, 0.0), 0.5 * (1.0 - a)),
+    };
+    let step = if x <= 2.0 {
+        central_step(x, square, area)
+    } else {
+        tail_step(x, square, tail)
+    };
+    // The quadratic term comes from phi'(x)/phi(x) = -x.
+    let delta = libm::fma(0.5 * x * step, step, step);
+    let Pair(hi, lo) = Pair::sum(z, if z < 0.0 { -delta } else { delta });
+    libm::fma(sigma, lo, libm::fma(sigma, hi, mean))
 }
 
 // The interval starts z standard deviations into one tail. Factor out the

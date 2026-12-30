@@ -1,5 +1,6 @@
 //! Bounded probability kernels. Compute the smaller tail directly to preserve
 //! tiny probabilities; inversion uses the same monotone tail on a finite bracket.
+use super::normal_tail::{refined_limit, Target};
 use super::{
     discrete_quantile, domain, finite, scaled_probability::ScaledProbability, student_tail, Result,
 };
@@ -1168,7 +1169,7 @@ impl Family {
             if p > 0.25 && p < 0.75 {
                 let offset = 2.0 * p - 1.0;
                 let z = normal_center_z(offset.abs())?.copysign(offset);
-                return normal_limit(mean, sigma, z);
+                return normal_limit(mean, sigma, z, Target::Center(offset.abs()));
             }
             // Bracket in standard units, even when the location dwarfs the scale.
             let z = Self::Normal {
@@ -1176,7 +1177,7 @@ impl Family {
                 sigma: 1.0,
             };
             if mean != 0.0 || sigma != 1.0 {
-                return normal_limit(mean, sigma, z.inverse(p)?);
+                return normal_limit(mean, sigma, z.inverse(p)?, Target::OneSided(p));
             }
             if p < 1e-300 {
                 return Ok(-super::normal_tail::tiny_quantile(p));
@@ -1248,7 +1249,7 @@ impl Family {
                     sigma: 1.0,
                 }
                 .inverse(p)?;
-                return normal_limit(mean, sigma, -z);
+                return normal_limit(mean, sigma, -z, Target::OneSided(p));
             }
             Self::StudentT { .. } => {
                 if p == 0.0 {
@@ -1402,23 +1403,45 @@ fn quantile_resolution_error() -> crate::GraphError {
 // Medians and explicit zero areas take their own exact paths. Every other
 // Normal limit is strictly on one side of the mean. Even a fused operation
 // can round back to it, for example 10^20 ± 1.96 with unit deviation.
-fn normal_limit(mean: f64, sigma: f64, z: f64) -> Result<f64> {
-    let x = finite(libm::fma(sigma, z, mean))?;
+fn normal_limit(mean: f64, sigma: f64, z: f64, target: Target) -> Result<f64> {
+    let mut x = finite(libm::fma(sigma, z, mean))?;
+    if mean != 0.0 && x.abs() <= 0.01 * mean.abs() {
+        x = finite(refined_limit(mean, sigma, z, target))?;
+        if sign_unresolved(mean, x) {
+            return Err(crate::GraphError::new(
+                "precision_loss",
+                None,
+                "The sign of this quantile cannot be resolved near zero. Change the location or units.",
+                None,
+            ));
+        }
+    }
     if x == mean {
         return Err(quantile_resolution_error());
     }
     Ok(x)
 }
 
+// The two-limb correction works at roughly epsilon squared. Leave
+// more than 200 times that scale for accumulated rounding. This is a
+// conservative sign check, not a guarantee on the remaining digits.
+fn sign_unresolved(mean: f64, x: f64) -> bool {
+    x.abs() <= 1e-29 * mean.abs()
+}
+
 // A subnormal area may have only one significant bit. The standard
 // quantile must round back to binary64, but a large sigma can restore
 // the full precision of the limits if we rescale before inversion.
 fn normal_center(mean: f64, sigma: f64, area: f64) -> Result<(f64, f64, f64)> {
-    let shift = if area.is_subnormal() { 512 } else { 0 };
+    // Keep the low part used for cancellation well above underflow too.
+    // Here the nonlinear correction after scaling is below 1e-190 relative.
+    let shift = if area < 1e-250 { 512 } else { 0 };
     let scale = libm::scalbn(sigma, -shift);
-    let z = normal_center_z(libm::scalbn(area, shift))?;
-    let low = normal_limit(mean, scale, -z)?;
-    let high = normal_limit(mean, scale, z)?;
+    let scaled_area = libm::scalbn(area, shift);
+    let z = normal_center_z(scaled_area)?;
+    let target = Target::Center(scaled_area);
+    let low = normal_limit(mean, scale, -z, target)?;
+    let high = normal_limit(mean, scale, z, target)?;
     Ok((libm::scalbn(z, -shift), low, high))
 }
 
@@ -1680,6 +1703,18 @@ fn evaluate_validated(f: Family, q: Query) -> Result<Probability> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn normal_sign_check_stops_at_the_documented_relative_boundary() {
+        for mean in [1.0_f64, -1e100] {
+            let edge = 1e-29 * mean.abs();
+            for sign in [-1.0, 1.0] {
+                assert!(sign_unresolved(mean, sign * edge.next_down()));
+                assert!(sign_unresolved(mean, sign * edge));
+                assert!(!sign_unresolved(mean, sign * edge.next_up()));
+            }
+        }
+    }
 
     #[test]
     fn dyadic_binomial_quantiles_distinguish_exact_jumps_from_adjacent_probabilities() {
