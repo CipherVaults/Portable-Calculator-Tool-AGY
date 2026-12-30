@@ -42,9 +42,20 @@ async function verifyOfflineEngine(page) {
   assert.deepEqual(result, {valid: true, accepted: false, restored: true});
 }
 
-// Exercise the emitted worker in a browser, with its own loopback origin.
+// A new loopback server can reuse a port from a previous check. Its service
+// worker survives the closed tab and could serve today's build before we even
+// install the previous one. Give both tabs a single, fresh browser profile.
+export async function verifyOfflineUpdate(launchBrowser) {
+  const browser = await launchBrowser();
+  try {
+    await checkUpdate(browser);
+  } finally {
+    await browser.close();
+  }
+}
+
 // A different cache name stands in for an installed version of this app.
-export async function verifyOfflineUpdate(browser) {
+async function checkUpdate(browser) {
   const web = new URL("../target/web/", import.meta.url);
   const read = name => readFileSync(new URL(name, web));
   const {cacheName, assets} = JSON.parse(read("build-manifest.json"));

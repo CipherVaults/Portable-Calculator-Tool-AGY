@@ -602,7 +602,7 @@ async function runBootTests() {
     await verifyScientificStartup(browser);
     await verifyArabicExpressions(browser);
     await verifyInstrumentSession(browser);
-    await verifyOfflineUpdate(browser);
+    await verifyOfflineUpdate(launchCdpBrowser);
     await verifyPhoneWorkspaces(browser);
 
     // Test Countdown + 42-cell mini calendar
