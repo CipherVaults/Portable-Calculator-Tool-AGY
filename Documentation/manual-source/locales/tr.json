@@ -488,6 +488,7 @@
     "title": "Elementler ve sabitler",
     "body": "HOME üzerinden veri tabanını açın. Bir element seçerek atom ağırlığını, elektron dizilimini ve kimyasal grubunu görün. Simge, ad veya atom numarasıyla arayın. Ağırlık araması girdiğiniz alt sınırdan başlar. Tabloyu + ile büyütün.",
     "tip": "Bir sabit seçildiğinde değeri, birimi ve belirsizliği gösterilir. Yıldızla kaydı kişisel çekmeceye ekleyin. Kendi değerinizi kaydedebilir veya yayımlanan değere dönebilirsiniz. Aktarmadan önce A–Z arasından değişken seçin ya da hücre adresi girin. Ekle komutu değeri hesap ekranına gönderir.",
+    "keys": "Bir elementin veya sabitin sayfasında {chooseKeys} bir düğmeyi seçer, {ok} veya {exe} ona basar. Hücre alanında {ok} yalnızca {cellStore} düğmesine geçer. Bir değeri düzenlerken {ok} kaydeder, {back} vazgeçer. Hiçbir şey seçili değilse {ok} veya {back} tabloya ya da listeye döner.",
     "details": "118 elementin tamamını tek işlemle sayfaya aktarın. Her satır atom numarasını, sembolü, elektron dizilimini ve atom ağırlığını içerir. Aktarmadan önce hedefi kontrol edin.",
     "test": "{gold} arayın. Altının atom numarası 79’dur. 79 araması aynı elemente götürmelidir. Atom ağırlığı farklı bir özelliktir.",
     "check": "Bir sabit eklemeden önce birimini ifadedeki birimlerle karşılaştırın. Kayıtlı değeri değiştirdiyseniz tekrar kullanmadan çekmecenizi kontrol edin. Sıfırlama kendi değerinizin yerini alır."

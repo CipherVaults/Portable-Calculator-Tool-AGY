@@ -488,6 +488,7 @@
     "title": "Elementi e costanti",
     "body": "Apri la banca dati da HOME. Seleziona un elemento per leggere peso atomico, configurazione elettronica e serie chimica. Cerca per simbolo, nome o numero atomico. La ricerca per peso parte dal minimo inserito. Ingrandisci con +.",
     "tip": "Ogni costante indica valore, unità e incertezza. La stella salva la scheda nel cassetto personale. Puoi salvare un valore tuo o ripristinare quello pubblicato. Scegli A–Z o digita un indirizzo di cella prima del trasferimento. Inserisci invia il valore a Calcolo.",
+    "keys": "Nella pagina di un elemento o di una costante, {chooseKeys} seleziona un pulsante e {ok} o {exe} lo preme. Nel campo della cella, {ok} passa soltanto a {cellStore}. Durante la modifica di un valore, {ok} salva e {back} annulla. Se non è selezionato nulla, {ok} o {back} torna alla tabella o all’elenco.",
     "details": "Trasferisci tutti i 118 elementi nel foglio in un solo passaggio. Ogni riga contiene numero atomico, simbolo, configurazione elettronica e peso atomico. Controlla la destinazione prima del trasferimento.",
     "test": "Cerca {gold}. Il numero atomico dell’oro è 79. Cercando 79 dovresti trovare lo stesso elemento. Il peso atomico è una proprietà diversa.",
     "check": "Prima di inserire una costante, confronta la sua unità con quelle dell’espressione. Se hai cambiato un valore salvato, controlla il cassetto prima di riusarlo. Il ripristino sostituisce il tuo valore."

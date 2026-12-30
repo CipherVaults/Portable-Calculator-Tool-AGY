@@ -6,6 +6,7 @@ import { verifyOpeningScreen } from "./instrument-start-qa.mjs";
 import { verifyInstrumentFinish } from "./instrument-finish-qa.mjs";
 import { verifyInstrumentSpeech, verifySleepingKeys } from "./instrument-speech-qa.mjs";
 import { verifyConstants } from "./constants-qa.mjs";
+import { verifyDatabaseKeys } from "./database-keys-qa.mjs";
 import { verifyCsvDownloads } from "./csv-download-qa.mjs";
 import { verifyCatalogHistory } from "./catalog-history-qa.mjs";
 import { verifyLauncherIcons } from "./launcher-icons-qa.mjs";
@@ -381,6 +382,9 @@ async function checkBrowserContexts() {
     () => verifyCatalogHistory(browser, server),
     () => verifyConstants(browser, server),
     () => verifyCsvDownloads(browser, server),
+    () => verifyDatabaseKeys(browser, server, [
+      "pending", "insert-ok", "letter-late", "cell-ok", "partial-address", "partial-value", "edit-back", "phone",
+    ]),
     () => verifyProgrammerQueue(browser, server),
     () => verifyThemeLogos(browser, server.url),
   ]);

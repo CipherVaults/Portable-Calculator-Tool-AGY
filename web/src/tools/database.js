@@ -24,6 +24,8 @@ const dbCategories = [
 ];
 const dbNumber = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d{1,3})?$/;
 const dbKeyPrefix = "pcalc:database:v1:";
+// The ×10ˣ key writes a power of ten in its own way. Store it like the other values.
+const dbPower = /(?:(?:\*10\^|ᴇ)\(([+-]?\d{1,3})\)|ᴇ([+-]?\d{1,3}))$/;
 
 function dbCaption(key) {
   return t(
@@ -41,6 +43,12 @@ function dbPosition(number) {
   else if ((row === 1 || row === 2) && column > 2) column += 10;
   else if (row >= 5 && column > 2) column -= 14;
   return [row + 1, column];
+}
+
+// A closed editor can still report boxes for what it hides.
+function dbVisible(node) {
+  return Boolean(node && !node.disabled && node.getClientRects().length &&
+    (node.tagName === "SUMMARY" || !node.closest("details:not([open])")));
 }
 
 function dbButton(label, run, attrs = {}) {
@@ -64,6 +72,9 @@ export function createDatabaseApp({
   writeTable,
   insertValue,
   changeTab,
+  changed,
+  openChoices,
+  focusDeckField,
 }) {
   const elements = [],
     constants = [],
@@ -86,6 +97,12 @@ export function createDatabaseApp({
     ready = false,
     loading = null,
     error = "";
+  // The page of one record on the calculator's own screen. OK presses the chosen control.
+  // With nothing chosen it goes back to the table (guide p.189).
+  let editing = false, // Edit value is open
+    draft = null, // what was typed there, null while it is untouched
+    box = null, // the last text box in use, because a phone key takes the focus off it
+    tapped = false;
   const pageSize = 30;
   let page = 0;
   const numberValue = (r) => overrides.get(r.key) ?? r.value;
@@ -100,7 +117,7 @@ export function createDatabaseApp({
       const value = window.localStorage.getItem(
         dbKeyPrefix + "value:" + record.key,
       );
-      if (decimal(value)) overrides.set(record.key, value);
+      if (decimal(value) && (!record.number || Number(value) > 0)) overrides.set(record.key, value);
       else overrides.delete(record.key);
       if (
         window.localStorage.getItem(dbKeyPrefix + "star:" + record.key) === "1"
@@ -112,13 +129,14 @@ export function createDatabaseApp({
     }
   }
 
-  function savePreference(kind, record, val) {
+  function savePreference(kind, record, val, done) {
     const key = dbKeyPrefix + kind + ":" + record.key;
     try {
       if (val === null) window.localStorage.removeItem(key);
       else window.localStorage.setItem(key, val);
       loadPreference(record);
-      notice = t("pct.saved");
+      done?.();
+      notice = t("action.done");
     } catch {
       notice = t("db.unavailable");
     }
@@ -186,7 +204,7 @@ export function createDatabaseApp({
     const rows = elements.map(r => [r.number, r.symbol, r.configuration, numberValue(r)]);
     confirmAction = "";
     try {
-      notice = t(await writeTable("A1", rows) ? "pct.saved" : "db.unavailable");
+      notice = t(await writeTable("A1", rows) ? "action.done" : "db.unavailable");
     } catch (err) { notice = err.message; }
     repaint();
   }
@@ -198,7 +216,7 @@ export function createDatabaseApp({
         window.localStorage.removeItem(dbKeyPrefix + "value:" + id);
         overrides.delete(id);
       }
-      notice = t("pct.saved");
+      notice = t("action.done");
     } catch { notice = t("db.unavailable"); }
     repaint();
   }
@@ -246,9 +264,22 @@ export function createDatabaseApp({
     );
   }
 
+  function closeEditor() {
+    editing = false;
+    draft = null;
+  }
+
+  function closePage() {
+    detail = false;
+    closeEditor();
+    notice = "";
+    repaint();
+  }
+
   function choose(r, details = true) {
     if (!r) return;
     selected = r.key;
+    closeEditor();
     detail = details;
     confirmAction = "";
     notice = "";
@@ -256,6 +287,7 @@ export function createDatabaseApp({
   }
 
   function searchChanged() {
+    closeEditor();
     page = 0;
     detail = false;
     notice = "";
@@ -478,19 +510,13 @@ export function createDatabaseApp({
           "aria-label": t("db.favorite"),
           "aria-pressed": String(favorites.has(r.key)),
           "data-db-favorite": "",
+          "data-db-control": "favorite",
         },
       ),
     ]);
     if (!companion)
       headingRow.append(
-        dbButton(
-          "‹",
-          () => {
-            detail = false;
-            repaint();
-          },
-          { "aria-label": t("db.back") },
-        ),
+        dbButton("‹", closePage, { "aria-label": t("db.back") }),
       );
     panel.append(
       headingRow,
@@ -532,8 +558,15 @@ export function createDatabaseApp({
       variable,
       (v) => {
         variable = v;
+        // A storage event can redraw either screen while a menu is open.
+        for (const host of views.values()) {
+          const shown = host.querySelector('[data-db-control="variable"]');
+          if (shown) shown.value = v;
+        }
+        changed();
       },
     );
+    select.dataset.dbControl = "variable";
     const address = el("input", {
       type: "text",
       value: cell,
@@ -545,12 +578,15 @@ export function createDatabaseApp({
       },
     });
     address.addEventListener("input", () => {
-      cell = normalizeAsciiDigits(address.value.trim()).toUpperCase();
+      cell = address.value;
+      const other = views.get(!companion)?.querySelector('[data-db-field="cell"]');
+      if (other) other.value = cell;
+      changed();
     });
     async function transfer(run) {
       try {
         if ((await run()) === false) throw Error(t("db.unavailable"));
-        notice = t("pct.saved");
+        notice = t("action.done");
       } catch (e) {
         notice = e.message;
       }
@@ -560,37 +596,62 @@ export function createDatabaseApp({
       select,
       dbButton(t("db.toVariable"), () =>
         transfer(() => storeVariable(variable, numberValue(r))),
+        { "data-db-control": "toVariable" },
       ),
       address,
       dbButton(t("db.toCell"), () =>
         transfer(() => {
-          if (!/^[A-Z][1-9]\d{0,2}$/.test(cell))
+          const destination = normalizeAsciiDigits(cell.trim()).toUpperCase();
+          if (!/^[A-Z][1-9]\d{0,2}$/.test(destination))
             throw Error(t("lcd.cell") + " · A1–Z999");
-          return storeCell(cell, numberValue(r));
+          return storeCell(destination, numberValue(r));
         }),
+        { "data-db-control": "toCell" },
       ),
       dbButton(t("lcd.insert"), () =>
         transfer(() => insertValue(numberValue(r))),
+        { "data-db-control": "insert" },
       ),
     );
-    const edit = el("details", {}, [el("summary", { text: t("db.edit") })]);
+    const summary = el("summary", { text: t("db.edit"), attrs: { "data-db-control": "edit" } });
+    const edit = el("details", {}, [summary]);
     const input = el("input", {
       type: "text",
-      value: numberValue(r),
+      value: (companion ? null : draft) ?? numberValue(r),
       attrs: { "aria-label": t("db.value"), dir: "ltr", maxlength: 96 },
     });
+    if (!companion) {
+      input.dataset.dbField = "value";
+      input.addEventListener("input", () => {
+        draft = input.value;
+        changed();
+      });
+      edit.open = editing;
+      summary.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        if (draft !== null && draft !== numberValue(r)) focusValue();
+        else toggleEditor();
+      });
+      panel.addEventListener("focusin", (ev) => {
+        box = ev.target.matches("input") ? ev.target : null;
+      });
+      panel.addEventListener("pointerdown", () => { tapped = true; });
+      panel.addEventListener("keydown", () => { tapped = false; });
+    }
     edit.append(
       input,
-      dbButton(t("db.save"), () => {
-        const v = normalizeAsciiDigits(input.value.trim());
+      dbButton(t("db.save"), (ev) => {
+        if (ev.detail > 1) return;
+        const v = normalizeAsciiDigits(input.value.trim()).replace(dbPower, "e$1$2");
         if (!decimal(v) || (r.number && Number(v) <= 0)) {
           notice = t("db.invalid");
           repaint();
           return;
         }
-        savePreference("value", r, v);
-      }),
-      dbButton(t("db.reset"), () => savePreference("value", r, null)),
+        savePreference("value", r, v, companion ? null : closeEditor);
+      }, { "data-db-control": "save" }),
+      dbButton(t("db.reset"), () => savePreference("value", r, null, companion ? null : closeEditor),
+        { "data-db-control": "reset" }),
     );
     panel.append(actions, edit);
     return panel;
@@ -607,6 +668,13 @@ export function createDatabaseApp({
     }
     const body = el("div", {
       className: "db-surface" + (companion ? " db-companion" : ""),
+    });
+    body.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Enter") return;
+      // One press, one action. A held Enter would press the chosen button again and again.
+      if (ev.repeat) ev.preventDefault();
+      // Edit value in the right panel opens there. It is not an EXE for the calculator.
+      if (companion && ev.target.matches("summary")) ev.stopPropagation();
     });
     const r = byKey.get(selected);
     if (companion) {
@@ -646,7 +714,7 @@ export function createDatabaseApp({
   }
 
   function repaint() {
-    const focused = document.activeElement;
+    const active = document.activeElement;
     for (const [companion, host] of views) {
       if (!host.isConnected) continue;
       // The containing workbench can reuse its host after switching apps.
@@ -655,15 +723,37 @@ export function createDatabaseApp({
         !host.querySelector(".db-surface,.db-loading")
       )
         continue;
-      const field = host.contains(focused) && focused.dataset.dbField;
-      const caret = field ? focused.selectionStart : null;
+      const focused = host.contains(active) ? active : companion ? null : phoneBox();
+      const field = focused?.dataset.dbField;
+      const range = field ? [focused.selectionStart, focused.selectionEnd] : null, length = field && focused.value.length;
+      const control = !companion && !tapped && (field === "value" ? "edit" : focused?.dataset.dbControl);
+      const scroll = host.scrollTop;
       paint(host, companion);
-      if (field) {
-        const next = host.querySelector('[data-db-field="' + field + '"]');
-        next?.focus({ preventScroll: true });
-        if (caret !== null) next?.setSelectionRange(caret, caret);
+      const next = field && host.querySelector('[data-db-field="' + field + '"]');
+      if (dbVisible(next)) {
+        if (focused !== active || focused.inputMode === "none") next.inputMode = "none";
+        next.focus({ preventScroll: true });
+        if (range[0] === 0 && range[1] === length) next.select();
+        else if (range[0] !== null) next.setSelectionRange(...range);
+      } else if (control && detail) {
+        const same = host.querySelector('[data-db-control="' + control + '"]');
+        (dbVisible(same) ? same : host.querySelector('[data-db-control="edit"]'))
+          ?.focus({ preventScroll: true });
+      }
+      if (!companion && detail) {
+        host.scrollTop = scroll;
+        if (!tapped) reveal(host.querySelector(".db-surface > [role=status]"));
+        if (host.contains(document.activeElement)) reveal(document.activeElement);
       }
     }
+  }
+  // Move only the calculator's screen, never the page around it.
+  function reveal(node) {
+    const pane = views.get(false);
+    if (!node || !pane) return;
+    const view = pane.getBoundingClientRect(), row = node.getBoundingClientRect();
+    if (row.bottom > view.bottom) pane.scrollTop += row.bottom - view.bottom;
+    else if (row.top < view.top) pane.scrollTop += row.top - view.top;
   }
   function mount(host, companion) {
     views.set(companion, host);
@@ -673,16 +763,87 @@ export function createDatabaseApp({
       load();
     }
   }
+  // Only an empty focus means that a phone key took it. A cursor elsewhere is a choice.
+  function phoneBox() {
+    return document.activeElement === document.body && box?.isConnected && views.get(false)?.contains(box)
+      ? box : null;
+  }
+  document.addEventListener("pointerdown", (ev) => {
+    // A tap beside the controls lets go of them. A calculator key does not.
+    if (ev.target.closest?.("[data-key-id]") || (box && ev.target === box)) return;
+    box = null;
+  }, true);
+  // The control that OK acts on.
+  function current() {
+    const active = document.activeElement;
+    return active !== document.body && views.get(false)?.contains(active) ? active : phoneBox();
+  }
+  function activeField() {
+    // The first input on a record is a destination address. Never send a
+    // stray digit, ALPHA or paste to it while a different control is chosen.
+    if (!ready) return null;
+    if (!detail) return views.get(false)?.querySelector('[data-db-field="search"]') ?? null;
+    const node = current();
+    return node?.matches("input") ? node : null;
+  }
+  function focusValue() {
+    const value = views.get(false).querySelector('[data-db-field="value"]');
+    focusDeckField(value);
+    value?.setSelectionRange(draft === null ? 0 : value.value.length, value.value.length);
+  }
+  function toggleEditor() {
+    editing = !editing;
+    draft = null;
+    notice = "";
+    repaint();
+    if (editing) focusValue();
+  }
+  function press() {
+    const node = current(), host = views.get(false);
+    const field = node?.dataset.dbField;
+    const page = detail && byKey.get(selected);
+    if (field === "value") {
+      // Guide p.190: OK saves an edited value. An untouched one stores nothing.
+      if (draft === null || draft === numberValue(page)) toggleEditor();
+      else host.querySelector('[data-db-control="save"]').click();
+    } else if (field === "cell") {
+      tapped = false;
+      focusDeckField(host.querySelector('[data-db-control="toCell"]'));
+    } else if (node?.tagName === "SELECT") {
+      openChoices(node);
+    } else if (node?.matches("button, summary")) {
+      tapped = false;
+      node.click();
+    } else if (page && editing) focusValue();
+    else if (page) closePage();
+    else choose(byKey.get(selected));
+    return true;
+  }
+  function back() {
+    if (!ready) return false;
+    if (detail && byKey.has(selected)) {
+      if (editing) toggleEditor();
+      else closePage();
+    } else if (confirmAction) {
+      confirmAction = "";
+      repaint();
+    } else return false;
+    return true;
+  }
   function move(key) {
     if (!ready) return false;
-    if (key === "ok" || key === "exe") {
-      detail = !detail;
-      repaint();
-      return true;
-    }
-    if (key === "back" && detail) {
-      detail = false;
-      repaint();
+    if (key === "ok" || key === "exe") return press();
+    if (detail && byKey.has(selected)) {
+      const down = key === "down" || key === "page-down";
+      if (!down && key !== "up" && key !== "page-up") {
+        // Other keys type or move the cursor, which needs a chosen box.
+        return !current()?.matches("input");
+      }
+      tapped = false;
+      const controls = [...views.get(false).querySelectorAll("button, input, select, summary")]
+        .filter(dbVisible);
+      const index = controls.indexOf(current()) + (down ? 1 : -1);
+      focusDeckField(controls[Math.max(0, Math.min(controls.length - 1, index))]);
       return true;
     }
     if (key === "plus" || key === "minus") {
@@ -690,7 +851,7 @@ export function createDatabaseApp({
       repaint();
       return true;
     }
-    if (!["left", "right", "up", "down"].includes(key) || detail) return false;
+    if (!["left", "right", "up", "down"].includes(key)) return false;
     const entries = results();
     const cur = byKey.get(selected);
     if (view === "elements" && !query && cur) {
@@ -727,6 +888,7 @@ export function createDatabaseApp({
         query = "";
         group = "";
         detail = false;
+        closeEditor();
         page = 0;
         notice = "";
         selected =
@@ -742,6 +904,9 @@ export function createDatabaseApp({
       mount(host, true);
     },
     move,
+    back,
+    current,
+    activeField,
     calculate() {
       return move("exe");
     },
@@ -755,6 +920,7 @@ export function createDatabaseApp({
           searchBy,
           zoom: String(zoom),
           detail: String(detail),
+          ...(detail && editing && draft !== null ? { pendingValue: draft } : {}),
           variable,
           cell,
         },
@@ -773,9 +939,16 @@ export function createDatabaseApp({
         ? f.searchBy
         : "any";
       zoom = f.zoom === "true";
+      closeEditor();
       detail = f.detail === "true";
       variable = /^[A-Z]$/.test(f.variable) ? f.variable : "A";
-      cell = /^[A-Z][1-9]\d{0,2}$/.test(f.cell) ? f.cell : "A1";
+      // Keep a partial or invalid address visible. Restoring it as A1
+      // would turn an unfinished edit into a valid, unintended write.
+      cell = typeof f.cell === "string" ? (f.cell.length <= 4 ? f.cell : "") : "A1";
+      if (detail && typeof f.pendingValue === "string" && f.pendingValue.length <= 96) {
+        editing = true;
+        draft = f.pendingValue;
+      }
     },
   };
 }

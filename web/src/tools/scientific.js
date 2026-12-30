@@ -520,6 +520,7 @@ export function initScientificTool({
     return app === "calculate" && tab === "worksheet" && !lcdScreenStack.length;
   }
   function activeField(forKeypadEdit = false) {
+    if (app === "database") return aux.get(app)?.activeField() ?? null;
     if (app === "sheet") return aux.get(app)?.activeField(Boolean(forKeypadEdit && !forKeypadEdit.erase)) ?? null;
     if (graphApp() && tab === "functions") {
       const field = graph.functionField(lastField, forKeypadEdit);
@@ -2004,6 +2005,8 @@ export function initScientificTool({
       const id = app;
       if (!aux.has(id)) {
         const hooks = {
+          openChoices,
+          focusDeckField,
           storeVariable: (name, value) => {
             symbols.set(name, String(value));
             noteManualWrite(name);
@@ -2239,10 +2242,15 @@ export function initScientificTool({
     if (app === "dynamic") graph.stop();
     if (lcdScreenStack.at(-1)?.label === label) return;
     if (!lcdScreenStack.length) {
-      const f = activeField();
+      const f = (app === "database" && aux.get(app)?.current()) || activeField();
       opener = f ? { node: f, start: f.selectionStart, end: f.selectionEnd, direction: f.selectionDirection } : null;
     }
+    // A Database letter picker can span two pages. Enter the page containing
+    // the existing letter so confirming twice cannot silently retarget a store.
+    const present = items.findIndex(item => item.present);
+    if (present >= 0) selected = present;
     if (origin !== "graph-answers" && items.length > LCD_OPTION_KEYS.length) {
+      if (present >= 20) selected = 20;
       const tail = items.slice(20);
       items = [...items.slice(0, 20), { label: tail[0].label + " …", items: tail }];
     }
@@ -3178,6 +3186,7 @@ export function initScientificTool({
         .filter((o) => !o.disabled)
         .map((o) => ({
           label: o.textContent,
+          present: control.dataset.dbControl === "variable" && o.selected,
           run: () => {
             control.value = o.value;
             control.dispatchEvent(new Event("change", { bubbles: true }));
@@ -3422,6 +3431,18 @@ export function initScientificTool({
     if (reading || (modifier && lcdScreenStack.length)) {
       if (modifier === "shift" && key === "exp10") copyScreenText();
       if (reading && key === "ac") back();
+      modifier = "";
+      drawChrome();
+      return;
+    }
+    // Only Calculate has an approximate EXE. In another app keep EXE local,
+    // including on a hardware keyboard, even if a formula is waiting in Calculate.
+    if (modifier === "shift" && key === "exe" && !canAssign()) {
+      modifier = "";
+      drawChrome();
+    }
+    if (app === "database" && !lcdScreenStack.length && (!modifier || modifier === "shift") &&
+        (key === "format" || (modifier === "shift" && key === "delete" && !activeField()))) {
       modifier = "";
       drawChrome();
       return;
