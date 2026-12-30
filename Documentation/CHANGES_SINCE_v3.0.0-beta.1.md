@@ -4,6 +4,15 @@ These changes are on the development branch. For the published build and its kno
 
 ## December 30 development checkpoint
 
+### Copying results and measuring a spread
+
+- Standard and Units protect a decimal when you copy it into a language that uses a dot to group thousands. For example, 13 ÷ 8 still shows **1.625**. Ordinary Copy puts **1.6250** on the clipboard so that pasting it as kilometres in German gives 1,625 metres. The separate canonical copy in Units keeps the original digits.
+- Statistics keeps small variations measurable when a frequency is tiny or an intermediate square is too large. A positive and a negative product can now cancel without erasing a much smaller contribution to the covariance. Results still have to fit in the calculator's numerical range.
+
+### Restoring a large backup
+
+- When a browser cannot use the background worker, the app measures the first writes and adapts the remaining writes inside the same transaction. This shortens large imports and recovery on affected browsers. A failed import still has to restore earlier notes and preserve pinned History.
+
 ### Calculate and Database
 
 - Calculate now accepts 24 distribution functions from the catalog. You can enter a single value or a list, find a probability or work backwards to a limit. History keeps both ends of an interval and the original output registers. For discrete distributions, reopening a result keeps the selected outcome even when the displayed probability rounds to a nearby step.
