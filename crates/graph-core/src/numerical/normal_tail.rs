@@ -126,7 +126,13 @@ pub(super) fn refined_limit(mean: f64, sigma: f64, z: f64, target: Target) -> f6
     // The quadratic term comes from phi'(x)/phi(x) = -x.
     let delta = libm::fma(0.5 * x * step, step, step);
     let Pair(hi, lo) = Pair::sum(z, if z < 0.0 { -delta } else { delta });
-    libm::fma(sigma, lo, libm::fma(sigma, hi, mean))
+    // Do not round the first product plus mean to subnormal spacing
+    // before incorporating the low part. In this cancellation branch
+    // |sigma * z| is close to |mean|, and tiny z was already rescaled.
+    let shift = if mean.abs() < 1e-250 { 512 } else { 0 };
+    let scale = libm::scalbn(sigma, shift);
+    let high = libm::fma(scale, hi, libm::scalbn(mean, shift));
+    libm::scalbn(libm::fma(scale, lo, high), -shift)
 }
 
 // The interval starts z standard deviations into one tail. Factor out the

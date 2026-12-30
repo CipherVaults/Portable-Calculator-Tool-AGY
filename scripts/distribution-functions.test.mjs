@@ -310,6 +310,18 @@ test("Normal limits keep their signs when the location nearly cancels the offset
   await refused("InvNormCD(0.75,-5700961239283008,8452257780975433)", "sci.spreadLimit");
 });
 
+test("Normal cancellation keeps a single subnormal step at the final scale", { skip }, () => {
+  const u = Number.MIN_VALUE, sigma = 2845518689969679 * u;
+  for (const [kind, sign] of [["inverse", 1], ["inverseSurvival", -1]]) {
+    const mean = -sign * 1919273190375930 * u;
+    const family = { kind: "normal", mean, sigma };
+    checkInverse(family, kind, 0.75, { value: sign * u });
+    const response = call("calc.stats", { action: "distribution",
+      family: { ...family, mean: mean - sign * u }, query: { kind, p: 0.75 } });
+    assert.equal(response.error?.code, "precision_loss");
+  }
+});
+
 test("Student t preserves small central areas and both sides of the median", { skip }, async () => {
   let count = 0;
   for (const [df, p, left, width] of studentInverse.rows) {

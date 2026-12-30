@@ -311,6 +311,30 @@ fn normal_inverse_recovers_the_sign_after_nearly_cancelling_the_mean() {
 }
 
 #[test]
+fn normal_cancellation_rounds_only_once_at_the_subnormal_limit() {
+    // At p=0.75 these three successive locations give signed distances
+    // +1.56133, +0.56133, -0.43867 in units of the smallest subnormal.
+    let sigma = f64::from_bits(2_845_518_689_969_679);
+    for (kind, sign) in [("inverse", 1.), ("inverseSurvival", -1.)] {
+        for units in 0..=2 {
+            let mean = -sign * f64::from_bits(1_919_273_190_375_931 - units);
+            let result = call(
+                "calc.stats",
+                json!({
+                    "action":"distribution","family":{"kind":"normal","mean":mean,"sigma":sigma},
+                    "query":{"kind":kind,"p":0.75}
+                }),
+            );
+            if units == 0 {
+                assert_eq!(result["error"]["code"], "precision_loss");
+            } else {
+                close(&result["result"]["value"], sign * f64::from_bits(units), 0.);
+            }
+        }
+    }
+}
+
+#[test]
 fn normal_sign_guard_is_limited_to_unresolved_coordinates() {
     // Integer locations and scales bracketing the 1e-29 relative
     // boundary. At this limit only the sign and leading digits survive.
