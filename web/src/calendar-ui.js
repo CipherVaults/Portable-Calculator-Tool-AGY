@@ -25,10 +25,19 @@ export function createMiniCalendar({
   let viewYear = todayParts[0] || 2026;
   let viewMonth = todayParts[1] || 1;
   let renderSeq = 0;
+  let drawn = Promise.resolve();
+  // The day that a key moves to, until it is drawn. Another redraw in between must not lose it.
+  let movingTo = null;
+  let shownDate = null;
   titleEl.setAttribute("aria-live", "polite");
 
-  async function render(requestedDate = null) {
-    const seq = ++renderSeq;
+  // The promise ends when the newest grid is on screen, also when this one was overtaken.
+  function render() {
+    drawn = draw(++renderSeq);
+    return drawn;
+  }
+
+  async function draw(seq) {
     const settings = getSettings();
     const firstDayOfWeek = settings?.dateCalendar?.firstDayOfWeek === "sunday" ? "sunday" : "monday";
     const selection = getSelection() || {};
@@ -43,7 +52,10 @@ export function createMiniCalendar({
       calendar: extractCalendarSpec(settings),
     };
     const resp = await engineCall("date.month_grid", req);
-    if (seq !== renderSeq || resp.ok !== "true") return;
+    if (seq !== renderSeq) return drawn;
+    const requestedDate = movingTo;
+    movingTo = null;
+    if (resp.ok !== "true") return;
     const grid = resp.result;
 
     const heading = t("cal.monthYear", {
@@ -138,6 +150,7 @@ export function createMiniCalendar({
       );
       if (!cell.outOfRange) {
         btn.addEventListener("click", () => {
+          shownDate = null;
           onPickDate(cell.date);
         });
       }
@@ -184,15 +197,17 @@ export function createMiniCalendar({
     if (target) return focusDate(target.dataset.date, true);
     // Ask the calendar engine for month-end clamping, leap days and dates
     // outside the 42 visible buttons. Never change the selection here.
-    const seq = renderSeq;
+    const { date } = active.dataset;
     const result = await engineCall("date.add_subtract", {
-      date: active.dataset.date,
+      date,
       operation: key === "PageUp" || days < 0 ? "subtract" : "add",
       years: "", months: days === undefined ? "1" : "", weeks: "",
       days: days === undefined ? "" : String(Math.abs(days)), businessDays: false,
       calendar: extractCalendarSpec(getSettings()),
     });
-    if (seq !== renderSeq || document.activeElement !== active || result.ok !== "true") return;
+    // A redraw replaces the button but keeps its day. Go on unless the focus went elsewhere.
+    const now = document.activeElement;
+    if (!gridEl.contains(now) || now.dataset.date !== date || result.ok !== "true") return;
     return focusDate(result.result.resultDate, true);
   }
 
@@ -205,6 +220,7 @@ export function createMiniCalendar({
   });
 
   prevBtn.addEventListener("click", () => {
+    movingTo = null;
     if (viewMonth === 1) {
       if (viewYear > 1) {
         viewYear -= 1;
@@ -217,6 +233,7 @@ export function createMiniCalendar({
   });
 
   nextBtn.addEventListener("click", () => {
+    movingTo = null;
     if (viewMonth === 12) {
       if (viewYear < 9999) {
         viewYear += 1;
@@ -229,6 +246,7 @@ export function createMiniCalendar({
   });
 
   todayBtn.addEventListener("click", () => {
+    movingTo = null;
     const parts = getTodayIso().split("-").map(Number);
     viewYear = parts[0];
     viewMonth = parts[1];
@@ -237,12 +255,20 @@ export function createMiniCalendar({
 
   function focusDate(isoDate, moveFocus = false) {
     if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return;
+    if (moveFocus) {
+      movingTo = isoDate;
+    } else {
+      // The same date once more, while the keyboard is in the calendar. Stay where the keys went.
+      if (isoDate === shownDate && gridEl.contains(document.activeElement)) return render();
+      shownDate = isoDate;
+      movingTo = null;
+    }
     const parts = isoDate.split("-").map(Number);
     if (parts[0] >= 1 && parts[0] <= 9999 && parts[1] >= 1 && parts[1] <= 12) {
       viewYear = parts[0];
       viewMonth = parts[1];
     }
-    return render(moveFocus ? isoDate : null);
+    return render();
   }
 
   return {
