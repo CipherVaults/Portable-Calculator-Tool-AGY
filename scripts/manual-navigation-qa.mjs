@@ -76,7 +76,20 @@ async function answers(page) {
     if (text === "Ans+1") assert.equal(await calculate("5"), "5");
     if (text === "List 1") await calculate("{1,2,3}→List 1");
     if (text === "Ran#1" || text === "RanList#(3,1)") await calculate("Ran#0");
-    verify(text, await calculate(text), expected);
+    // The central inverse normal prints the lower limit and saves the
+    // upper limit in x2InvN. Read it back through Calculate. The digit
+    // in the variable name is not part of either numerical answer.
+    const limits = expected.split(" · x2InvN ");
+    const central = text === 'InvNormCD("C",0.95,35,2)';
+    assert.equal(limits.length, central ? 2 : 1, expected);
+    verify(text, await calculate(text), limits[0]);
+    if (central) {
+      assert.deepEqual(limits, ["≈ 31.080072", "≈ 38.919928"]);
+      verify("x1InvN", await calculate("x1InvN"), limits[0]);
+      verify("x2InvN", await calculate("x2InvN"), limits[1]);
+      // Four times Φ⁻¹(0.975), computed independently at high precision.
+      verify("x2InvN-x1InvN", await calculate("x2InvN-x1InvN"), "≈ 7.83985594");
+    }
     ++entries;
   }
 

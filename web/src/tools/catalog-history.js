@@ -1,6 +1,7 @@
 /* Catalog history contains only built-in templates. Keep validation independent
  * of the UI, evaluator, worksheet contents and screen/clipboard history. */
 import { catalogConversionExample, isCatalogConversion } from "./catalog-units.js";
+import { DISTRIBUTION_TEMPLATES } from "./distribution-catalog.js";
 import { DISTRIBUTION_NAMES } from "./distribution-data.js";
 
 export const INTEGER_OPERATORS = ["Int÷", "Rmdr"];
@@ -28,7 +29,7 @@ export const SCIENTIFIC_CATALOG = [
   ]],
   [
     "sci.distribution",
-    ["normalPdf(0,0,1)", "normalCdf(0,0,1)", "binomialPmf(10,5,0.5)", "binomialCdf(10,5,0.5)"],
+    ["normalPdf(0,0,1)", "normalCdf(0,0,1)", "binomialPmf(10,5,0.5)", "binomialCdf(10,5,0.5)", ...DISTRIBUTION_TEMPLATES],
   ],
 ];
 
