@@ -1,9 +1,9 @@
 //! Small Student probabilities. Evaluate tiny tails in log space and
 //! integrate short intervals directly instead of subtracting rounded CDFs.
-use super::distribution::{beta_fraction, log_a_beta, log_beta};
+use super::distribution::{beta_fraction, log_a_beta, log_beta, zeta_series};
 use super::scaled_probability::{from_decade, from_log, ScaledProbability};
 use super::student_cutoff;
-use super::{finite, Result};
+use super::{domain, finite, Result};
 use core::f64::consts::LN_2;
 
 // ln(1 / B(df / 2, 1/2)). Avoid rounding the first shape to only
@@ -112,16 +112,26 @@ fn diffuse_interval(df: f64, lo: f64, hi: f64) -> f64 {
             libm::asinh(u)
         }
     };
-    let mut a = transform(lo);
-    let end = transform(hi);
+    let integral = transformed_integral(df, transform(lo), transform(hi));
+    log_scale(df) + libm::log(integral)
+}
+
+fn log_cosh(y: f64) -> f64 {
+    // Near zero, cosh(y) can round to 1 even when df * log(cosh(y)) matters.
+    let s = libm::sinh(0.5 * y);
+    libm::log1p(2.0 * s * s)
+}
+
+fn transformed_integral(df: f64, mut a: f64, end: f64) -> f64 {
     let mut integral = 0.0;
-    for _ in 0..20 {
+    for _ in 0..21 {
         if a >= end || a >= 20.0 {
             break;
         }
-        let b = end.min(20.0).min(a + 1.0);
+        // Split the first panel where the curvature changes fastest.
+        let b = end.min(20.0).min(if a < 0.5 { 0.5 } else { a + 1.0 });
         let width = b - a;
-        integral += width * average(|t| libm::exp(-df * libm::log(libm::cosh(a + t * width))));
+        integral += width * average(|t| libm::exp(-df * log_cosh(a + t * width)));
         a = b;
     }
     if end > a {
@@ -134,7 +144,54 @@ fn diffuse_interval(df: f64, lo: f64, hi: f64) -> f64 {
         };
         integral += libm::exp(-df * (a - LN_2)) * width * avg;
     }
-    log_scale(df) + libm::log(integral)
+    integral
+}
+
+// For 0 < area < 1/2 solve the symmetric mass itself. Comparing rounded
+// probabilities near 1/2 loses the displacement, sometimes all of it.
+// With x = sqrt(df) sinh(y) the integrand starts at one and decreases,
+// so Newton steps from the constant-density estimate approach from below.
+pub(super) fn center_limit(df: f64, area: f64) -> Result<f64> {
+    let root = libm::sqrt(df);
+    let twice_density = if df < 1.0 {
+        root * libm::exp(-log_a_beta(0.5 * df, 0.5))
+    } else {
+        2.0 * libm::exp(log_density(df, 0.0))
+    };
+    let start = area / twice_density;
+    let target = start / root;
+    // Both sinh(y)/y and the mean density differ from one by less than
+    // one ulp here. Avoid a tiny intermediate y rounding to zero.
+    if start.max(target) < 1e-8 {
+        return Ok(start);
+    }
+    if df < 0.1 {
+        // For large y invert the power tail directly. Gamma duplication gives
+        // log(a B(a,1/2)) = df log(2) + 2 log Gamma(1+a) - log Gamma(1+df)
+        // for a=df/2. Divide the series by df before it can underflow.
+        let y = -libm::log1p(-area) / df + df * (zeta_series(df) - 0.5 * zeta_series(df * 0.5));
+        if y >= 19.0 {
+            // sinh(y) differs from exp(y)/2 by less than exp(-38) in
+            // relative terms. The unscaled exponential could overflow.
+            let half = libm::exp(0.5 * y);
+            let x = (0.5 * root * half) * half;
+            return if x.is_finite() {
+                Ok(x)
+            } else {
+                Err(domain("Quantile exceeds the finite range."))
+            };
+        }
+    }
+    let mut y = target;
+    for _ in 0..12 {
+        let remaining = target - transformed_integral(df, 0.0, y);
+        let step = remaining * libm::exp(df * log_cosh(y));
+        y += step;
+        if step.abs() <= 8.0 * f64::EPSILON * y {
+            return finite(root * libm::sinh(y));
+        }
+    }
+    Err(domain("Student t central quantile did not converge."))
 }
 
 // Integrate short ranges in offsets from their left edge.

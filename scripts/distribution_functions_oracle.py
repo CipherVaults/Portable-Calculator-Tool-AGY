@@ -484,6 +484,42 @@ def inverse_normal_reference():
     return {"digits": digits, "seed": seed, "rows": rows}
 
 
+def inverse_student_reference():
+    """Invert central mass by the regularized incomplete beta, at binary64 inputs.
+
+    Use x^2/(df+x^2) directly. Subtracting the two CDFs would lose tiny areas
+    even at this working precision. Scale the bracket by the central density.
+    """
+    digits = 82
+    with mp.workdps(digits):
+        def width(df, area):
+            nu, p = mp.mpf(df), mp.mpf(area)
+            if not p:
+                return 0.0
+
+            def mass(x):
+                return mp.betainc(mp.mpf("0.5"), nu / 2, 0, x*x / (nu + x*x), regularized=True)
+
+            high = p / (2 * t_density(0, nu))
+            while mass(high) < p:
+                high *= 2
+            return float(solve(mass, p, 0, high))
+
+        rows = []
+        for df in (0.25, 1, 2, 3, 39.75, 40, 2_000_000):
+            for pivot in (0.25, 0.5, 0.75):
+                for prob in (math.nextafter(pivot, 0), pivot, math.nextafter(pivot, 1)):
+                    area = 2 * mp.mpf(prob) - 1
+                    value = math.copysign(width(df, abs(area)), area)
+                    rows.append([df, prob, value, width(df, prob)])
+            for area in (1e-300, 1e-20, 1e-16, 1e-9, 0.01):
+                rows.append([df, area, None, width(df, area)])
+        for df, area in ((1e-20, 1e-20), (1e-20, 3e-19), (1e-300, 1e-300)):
+            rows.append([df, area, None, width(df, area)])
+    return {"digits": digits, "rows": rows}
+
+
 json.dump({"source": "scripts/distribution_functions_oracle.py", "mpmath": mp.__version__, "digits": 60, "seed": SEED,
-           "cases": CASES, "normalInverse": inverse_normal_reference()}, sys.stdout, ensure_ascii=False, indent=0)
+           "cases": CASES, "normalInverse": inverse_normal_reference(),
+           "studentInverse": inverse_student_reference()}, sys.stdout, ensure_ascii=False, indent=0)
 print()

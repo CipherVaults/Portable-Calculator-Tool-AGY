@@ -155,6 +155,17 @@ export const distributionCases = {
     refused(s, await s.run("InvNormCD[2,0.5]"), "sci.callTail");
     return s;
   },
+  async studentMedian(open) {
+    const s = await open();
+    // With df=1, InvTCD(p,1) = tan(pi * (1/2 - p)). Magnify the
+    // two adjacent binary64 displacements so the screen can show them.
+    shows(await s.decimal("InvTCD[0.49999999999999994|1]*1E16"), 1.743934249);
+    await s.press("ac catalog 9 0 2 times 1 exp10 1 6 shift exe");
+    shows(await s.seen(), 1.743934249);
+    shows(await s.decimal("InvTCD[0.5000000000000001|1]*1E16"), -3.487868498);
+    shows(await s.run("InvTCD[0.5|1]"), 0);
+    return s;
+  },
   async wrongArguments(open) {
     const s = await open();
     refused(s, await s.run("NormCD[1|1,0]"), "sci.callUse", { syntax: "NormCD(Lower,Upper[,μ,σ])" });

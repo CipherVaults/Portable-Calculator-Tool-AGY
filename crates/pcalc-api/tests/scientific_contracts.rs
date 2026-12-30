@@ -221,11 +221,69 @@ fn symmetric_student_median_and_explicit_zero_width_are_exact() {
     let point = ok("calc.stats", request(json!({"kind":"inverseCenter","p":0})));
     close(&point["lower"], 0., 0.);
     close(&point["upper"], 0., 0.);
-    let tiny = call(
+    // The density at zero for df=3 is 2/(pi sqrt(3)). At this scale
+    // the first omitted term in the quantile is of order p cubed.
+    let width = std::f64::consts::PI * 3_f64.sqrt() * 0.25e-20;
+    for kind in ["inverseCenter", "centerInverse", "invNormCenter"] {
+        let tiny = ok("calc.stats", request(json!({"kind":kind,"p":1e-20})));
+        close(&tiny["lower"], -width, 2e-34);
+        close(&tiny["upper"], width, 2e-34);
+    }
+}
+
+#[test]
+fn student_quantiles_use_the_central_area_before_rounding() {
+    // The df=1 Student law is Cauchy, with quantile tan(pi * (p - 1/2)).
+    let before = 0.5_f64.next_down();
+    let after = 0.5_f64.next_up();
+    let batch = ok(
         "calc.stats",
-        request(json!({"kind":"inverseCenter","p":1e-20})),
+        json!({
+            "action":"distributionBatch","family":{"kind":"studentT","df":1},
+            "queries":[
+                {"kind":"inverse","p":before},
+                {"kind":"invTCD","p":before},
+                {"kind":"inverse","p":after},
+                {"kind":"inverseSurvival","p":after},
+                {"kind":"inverseCenter","p":1e-16}
+            ]
+        }),
     );
-    assert_eq!(tiny["error"]["code"], "precision_loss");
+    let rows = &batch["probabilities"];
+    let half_step = std::f64::consts::PI * (0.5 - before);
+    close(&rows[0]["value"], -half_step, 2e-30);
+    close(&rows[1]["value"], half_step, 2e-30);
+    close(&rows[2]["value"], 2.0 * half_step, 4e-30);
+    close(&rows[3]["value"], -2.0 * half_step, 4e-30);
+    let limit = std::f64::consts::FRAC_PI_2 * 1e-16;
+    close(&rows[4]["lower"], -limit, 2e-30);
+    close(&rows[4]["upper"], limit, 2e-30);
+}
+
+#[test]
+fn student_limits_can_fit_even_when_the_unscaled_exponential_overflows() {
+    // At these subnormal degrees of freedom the correction to
+    // sqrt(df) sinh(area/df) is below 1e-300 relative. Inputs are
+    // exact binary64 values, evaluated with mpmath at 100 digits.
+    let df = 1e-320;
+    let request = |ratio: f64| {
+        json!({
+            "action":"distribution","family":{"kind":"studentT","df":df},
+            "query":{"kind":"inverseCenter","p":ratio * df}
+        })
+    };
+    for (ratio, width) in [
+        (18.0, 3.282_980_182_304_626_5e-153),
+        (19.0, 8.924_065_372_749_832e-153),
+        (1000.0, 9.850_300_738_828_093e273),
+    ] {
+        let answer = ok("calc.stats", request(ratio));
+        close(&answer["lower"], -width, width * 1e-14);
+        close(&answer["upper"], width, width * 1e-14);
+    }
+    let outside = call("calc.stats", request(1200.0));
+    assert_eq!(outside["error"]["code"], "domain_error");
+    assert!(outside.get("result").is_none());
 }
 
 #[test]

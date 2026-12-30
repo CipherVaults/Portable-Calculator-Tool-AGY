@@ -264,7 +264,7 @@ fn gamma_temme(a: f64, x: f64) -> Result<(f64, f64)> {
 /// `sum_{k>=0} (-1)^k zeta(k + 2) a^k / (k + 2)`, the tail of the Maclaurin series of
 /// `ln Gamma(1 + a)` divided by `a^2`. Sixteen terms give full binary64 precision for
 /// `|a| < 0.1` (the next term is below 1e-18 of the sum). Zeta values from mpmath 1.4.1.
-fn zeta_series(a: f64) -> f64 {
+pub(super) fn zeta_series(a: f64) -> f64 {
     const ZETA: [f64; 16] = [
         1.644_934_066_848_226_4,
         1.202_056_903_159_594_2,
@@ -1135,8 +1135,14 @@ impl Family {
         if matches!(self, Self::Poisson { lambda: 0.0 }) {
             return Ok(0.0);
         }
-        if p == 0.5 && matches!(self, Self::StudentT { .. }) {
-            return Ok(0.0);
+        if let Self::StudentT { df } = self {
+            if p == 0.5 {
+                return Ok(0.0);
+            }
+            if p > 0.25 && p < 0.75 {
+                let offset = 2.0 * p - 1.0;
+                return Ok(student_tail::center_limit(df, offset.abs())?.copysign(offset));
+            }
         }
         let signed = matches!(self, Self::Normal { .. } | Self::StudentT { .. });
         if p == 0.0 {
@@ -1366,18 +1372,15 @@ impl Family {
                     normal_limit(mean, sigma, z)?,
                 ))
             }
-            Self::StudentT { .. } => {
+            Self::StudentT { df } => {
                 if p == 0.0 {
                     return Ok((0.0, 0.0));
                 }
-                let half_tail = 0.5 * (1.0 - p);
-                if half_tail == 0.5 {
-                    return Err(quantile_resolution_error());
-                }
-                let t = -self.inverse(half_tail)?;
-                if t <= 0.0 {
-                    return Err(quantile_resolution_error());
-                }
+                let t = if p < 0.5 {
+                    student_tail::center_limit(df, p)?
+                } else {
+                    -self.inverse(0.5 * (1.0 - p))?
+                };
                 Ok((finite(-t)?, finite(t)?))
             }
             _ => Err(domain(

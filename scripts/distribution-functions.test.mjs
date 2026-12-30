@@ -33,7 +33,7 @@ const answers = expression => listed(expression) ?? [expression.replace(/^\((.*)
 const refused = (line, key, vars, more) =>
   assert.rejects(reduce(line, more), error => { assert.equal(error.message, t(key, vars), line); return true; });
 
-const { cases, normalInverse } = JSON.parse(readFileSync(new URL("fixtures/distribution-functions.json", import.meta.url)));
+const { cases, normalInverse, studentInverse } = JSON.parse(readFileSync(new URL("fixtures/distribution-functions.json", import.meta.url)));
 const discrete = /^Inv(Binomial|Poisson|Geo|Hypergeo)CD/;
 
 test("every function agrees with the independent values", { skip }, async () => {
@@ -249,19 +249,24 @@ test("a complex answer never counts as 0", { skip }, async () => {
   assert.equal((await reduce("NormPD(0)+0*List Ans", { complexAns: true })).expression, "(0.3989422804014327)+0*List Ans");
 });
 
+function checkInverse(family, kind, p, pairs) {
+  const query = kind === "invNormCenter" ? { kind, area: p } : { kind, p };
+  const response = call("calc.stats", { action: "distribution", family, query });
+  const label = JSON.stringify(family) + " " + kind + " p=" + p;
+  assert.equal(response.ok, "true", label);
+  for (const [key, expected] of Object.entries(pairs)) {
+    const got = response.result[key];
+    assert(Number.isFinite(got) && Math.abs(got - expected) <= 5e-14 * Math.abs(expected),
+      label + " " + key + ": " + got + " instead of " + expected);
+  }
+}
+
 test("normal inverse limits preserve small offsets at the median and across method changes", { skip }, () => {
   const family = { kind: "normal", mean: 0, sigma: 1 };
   let count = 0;
   for (const [p, left, width] of normalInverse.rows) {
     const verify = (kind, pairs) => {
-      const query = kind === "invNormCenter" ? { kind, area: p } : { kind, p };
-      const response = call("calc.stats", { action: "distribution", family, query });
-      assert.equal(response.ok, "true", kind + " " + p);
-      for (const [key, expected] of Object.entries(pairs)) {
-        const got = response.result[key];
-        assert(Number.isFinite(got) && Math.abs(got - expected) <= 5e-14 * Math.abs(expected),
-          kind + " " + p + " " + key + ": " + got + " instead of " + expected);
-      }
+      checkInverse(family, kind, p, pairs);
       count++;
     };
     if (left !== null) {
@@ -272,6 +277,27 @@ test("normal inverse limits preserve small offsets at the median and across meth
     verify("inverseCenter", { lower: -width, upper: width });
   }
   assert.equal(count, 620);
+});
+
+test("Student t preserves small central areas and both sides of the median", { skip }, async () => {
+  let count = 0;
+  for (const [df, p, left, width] of studentInverse.rows) {
+    const family = { kind: "studentT", df };
+    const verify = (kind, pairs) => {
+      checkInverse(family, kind, p, pairs);
+      count++;
+    };
+    if (left !== null) {
+      verify("inverse", { value: left });
+      verify("inverseSurvival", { value: -left });
+    }
+    verify("inverseCenter", { lower: -width, upper: width });
+  }
+  assert.equal(count, 227);
+  const { outputs } = await reduce("InvTCD({0.49999999999999994,0.5,0.5000000000000001},1)");
+  for (const [i, want] of [Math.PI * 2 ** -54, 0, -Math.PI * 2 ** -53].entries())
+    assert(Math.abs(Number(outputs.xInv[i]) - want) <= 1e-14 * Math.abs(want));
+  await refused("InvTCD(0.49999999999999994,1e-20)", "sci.spreadLimit");
 });
 
 test("a positive interval cannot publish the mean as an endpoint", { skip }, async () => {
