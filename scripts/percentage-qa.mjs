@@ -90,7 +90,82 @@ async function checkPhoneForms(page, lang) {
   }
 }
 
+// Reopening a saved calculation must neither duplicate that row nor relabel
+// another edit that is waiting for the per-form History timer.
+export async function verifyPercentageTimers(browser, server) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 844 } });
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const select = id => page.locator('[data-pct-mode="' + id + '"]').click();
+  const links = id => page.locator("#card-" + id + " .card-lineage-banner");
+  const waitRows = n => page.waitForFunction(count =>
+    document.querySelectorAll("#historyList [data-entry-id]").length >= count, n);
+  try {
+    await page.goto(server.url + "/?view=percent&lang=en");
+    await page.locator('html[data-engine-ready=true]').waitFor({ state: "attached" });
+    await page.evaluate(items => {
+      for (const [mode, left, right] of items) {
+        document.getElementById(left).value = "5";
+        document.getElementById(right).value = "10";
+        document.getElementById("calc" + mode[0].toUpperCase() + mode.slice(1) + "Btn").click();
+      }
+    }, cards);
+    await waitRows(cards.length);
+    const originals = await page.evaluate(historyRows);
+    assert.equal(originals.length, cards.length);
+    const original = mode => originals.find(row => row.calculator === mode);
+    const reopen = async mode => {
+      await page.locator('[data-entry-id="' + original(mode).id + '"] .hcard-replay-btn').evaluate(button => button.click());
+      await links(mode).waitFor();
+    };
+    for (const [mode] of cards) if (mode !== "percent") await reopen(mode);
+
+    // Queue 60%, reopen the 50% row and let the timers for other forms run.
+    await select("percent");
+    await page.fill("#isWhatX", "6");
+    await page.waitForFunction(() => document.getElementById("percentResult").textContent.includes("60"));
+    await reopen("percent");
+    assert.equal(await page.inputValue("#isWhatX"), "5");
+    await select("discount");
+    await page.fill("#discountPercent", "20");
+    await page.waitForFunction(() => document.getElementById("discountResult").textContent.includes("4.00"));
+    await page.fill("#discountPercent", "");
+    await select("what");
+    await page.fill("#whatX", "10");
+    await page.fill("#whatY", "15");
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll("#historyList .history-result")].some(item => item.textContent === "1.50"));
+    const rows = await page.evaluate(historyRows);
+    assert.equal(rows.length, cards.length + 2, "only the two completed edits are new");
+    const edits = rows.filter(row => row.savedBy === "auto");
+    assert.equal(edits.find(e => e.calculator === "percent").result, "60.00%");
+    assert.equal(edits.find(e => e.calculator === "percent").parentId, null);
+    assert.equal(edits.find(e => e.calculator === "what").parentId, original("what").id);
+
+    // The next edit still belongs to the reopened question. Cancelling the
+    // link on a different form should let that form start afresh.
+    await select("percent");
+    await links("percent").waitFor();
+    await page.fill("#isWhatX", "7");
+    await waitRows(cards.length + 3);
+    await links("percent").waitFor({ state: "detached" });
+    await select("tax");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await links("tax").waitFor();
+    assert.ok(await links("tax").evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+    await links("tax").locator(".link-btn").click();
+    await page.fill("#taxAmount", "12");
+    await waitRows(cards.length + 4);
+    const final = await page.evaluate(historyRows);
+    assert.equal(final.length, cards.length + 4);
+    assert.equal(final.find(e => e.parentId === original("percent").id).result, "70.00%");
+    assert.equal(final.find(e => e.calculator === "tax" && e.savedBy === "auto").parentId, null);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+}
+
 export async function verifyPercentageLocales(browser, server) {
+  await verifyPercentageTimers(browser, server);
   const page = await browser.newPage({ viewport: { width: 1366, height: 860 } });
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
