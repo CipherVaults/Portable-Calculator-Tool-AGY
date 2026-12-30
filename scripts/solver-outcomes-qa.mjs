@@ -101,6 +101,11 @@ export async function verifySolverOutcomes(browser, server, locales = ["en", "ar
       let previous;
       await history.locator(".hcard-replay-btn").last().click();
       await edit.waitFor();
+      // Scientific opens a drawer at both widths. Recalculate writes a
+      // child row before returning control to the solver.
+      await page.locator("#dockDrawerBackdrop").waitFor({ state: "hidden" });
+      assert.equal(await page.locator("#rightHistoryDock").getAttribute("data-dock-open"), "false");
+      assert.equal(await history.locator(".history-lineage-badge").count(), 1);
       await edit.click();
       assert.equal(await field("equation").inputValue(), "X^2=1");
       assert.equal(await field("lower").evaluate(node => node === document.activeElement), true);

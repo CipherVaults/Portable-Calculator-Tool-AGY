@@ -869,6 +869,7 @@ async function boot() {
   let historyVisibleLimit = HISTORY_PAGE_SIZE;
   const expandedWorkingIds = new Set();
   const pendingParentByCard = new Map();
+  let latestRestore = 0;
   const autoSaveTimers = new Map();
   let pendingUndo = null;
   let undoHideTimer = null;
@@ -1385,6 +1386,7 @@ async function boot() {
   // Shared by the History row "restore" button and the Find palette.
   async function restoreHistoryEntry(entry, recalculate = false) {
     if (!canRestoreHistoryEntry(entry)) return null;
+    const request = ++latestRestore;
     if (entry.tool !== activeTool) {
       setActiveTool(entry.tool, true);
     }
@@ -1413,13 +1415,16 @@ async function boot() {
       // linking the next calculation to a row that never opened.
       if (previousParent) pendingParentByCard.set(cardKey, previousParent);
       else pendingParentByCard.delete(cardKey);
-      historyDock?.dismissForRestore();
-      document.getElementById("sci-matrix-full")?.focus();
+      if (request === latestRestore) {
+        historyDock?.dismissForRestore();
+        document.getElementById("sci-matrix-full")?.focus();
+      }
       return null;
     }
-    // A second reopen may have replaced this link while the Date engine was working.
-    if (cardId && pendingParentByCard.get(cardKey) === link) {
-      setCardLineageIndicator(cardId, entry);
+    // Recalculate can save the answer and consume its parent before returning.
+    // Only a newer restore should take over the drawer and keyboard focus.
+    if (cardId && request === latestRestore) {
+      if (pendingParentByCard.get(cardKey) === link) setCardLineageIndicator(cardId, entry);
       const card = byId(cardId);
       // A drawer can cover the entire workspace. Only dismiss it once
       // the restored card exists and its tool is still the visible one.
