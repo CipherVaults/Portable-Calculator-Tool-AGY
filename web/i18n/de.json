@@ -1118,6 +1118,7 @@
   "lcd.sheetSyntaxHelp": "Prüfen Sie Rechenzeichen, Klammern und Zellbezüge.",
   "lcd.sheetValueHelp": "Kein Ergebnis. Prüfen Sie die Funktion und ihre Eingaben.",
   "lcd.sheetZeroHelp": "Der Divisor ist null. Prüfen Sie die Zahl oder die Zelle, durch die Sie teilen.",
+  "lcd.sheetAddressLimit": "Zellen und verschobene Formelbezüge müssen im Bereich A1:Z999 liegen.",
   "lcd.sheetRefHelp": "Beheben Sie zuerst den Fehler in {{cell}}. Die Formel braucht diesen Wert.",
   "lcd.sheetTextHelp": "{{cell}} enthält Text. Geben Sie dort eine Zahl ein oder wählen Sie eine andere Zelle.",
   "lcd.sheetHighHelp": "Das Ergebnis ist zu groß. Wählen Sie einen kleineren Maßstab.",

@@ -1118,6 +1118,7 @@
   "lcd.sheetSyntaxHelp": "Revisa los operadores, los paréntesis y los nombres de las celdas.",
   "lcd.sheetValueHelp": "No se puede calcular el valor. Revisa la función y sus datos.",
   "lcd.sheetZeroHelp": "El divisor es cero. Revisa el número o la celda por la que divides.",
+  "lcd.sheetAddressLimit": "Las celdas y las referencias de las fórmulas deben quedar dentro de A1:Z999 al desplazarse.",
   "lcd.sheetRefHelp": "Corrige primero el error de {{cell}}. Esta fórmula usa su resultado.",
   "lcd.sheetTextHelp": "{{cell}} contiene texto. Introduce un número o elige otra celda.",
   "lcd.sheetHighHelp": "El resultado es demasiado grande. Prueba con una escala menor.",

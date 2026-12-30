@@ -1,6 +1,6 @@
 import { bindDecimalInput, el, downloadTextFile, updateDraftText, trackDraftComposition } from "../dom.js";
 import { worksheetCsvText, worksheetReadCsv, worksheetRangePoints, worksheetPlot, worksheetBounds,
-  worksheetAddress, worksheetWalk, worksheetRewrite, worksheetSortedTags } from "./worksheet-graphs.js";
+  worksheetAddress, worksheetAddressMessage, worksheetWalk, worksheetRewrite, worksheetSortedTags } from "./worksheet-graphs.js";
 import { engineCall } from "../engine.js";
 import { evaluateBaseEntry } from "./base-entry.js";
 import { coefficientListParts, parseCoefficient, resolveCoefficient, translateCoefficient } from "./scientific-coefficients.js";
@@ -693,6 +693,19 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       changeTab("cells");
     }
   }
+  function showSheetError(message, control) {
+    // Keep the live alert next to the relevant control and reveal it within
+    // the LCD. Leave the document scroll position and the draft alone.
+    const row = control.closest("details, .lcd-field") ?? control;
+    if (row.parentElement === inputs) row.after(error);
+    error.dir = "auto";
+    error.textContent = message;
+    const pane = error.closest(".lcd-content");
+    if (!pane) return;
+    const box = error.getBoundingClientRect(), frame = pane.getBoundingClientRect();
+    if (box.bottom > frame.bottom) pane.scrollTop += Math.ceil(box.bottom - frame.bottom);
+    else if (box.top < frame.top) pane.scrollTop += Math.floor(box.top - frame.top);
+  }
   function storeEntry(down = 0) {
     if (entering && !value("source")) return cancelEntry();
     const address = value("address").toUpperCase();
@@ -701,9 +714,11 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     // A plain first entry starts an empty sheet instead of joining the sample.
     // A formula that reads a cell uses the sample, so it keeps it.
     const replace = plainStart && untouchedSample() && !/^=.*[A-Z]\$?[1-9]/i.test(source);
-    if (!sheetAddress.test(address) || new TextEncoder().encode(source).length > 1024 ||
+    const badAddress = !sheetAddress.test(address);
+    if (badAddress || new TextEncoder().encode(source).length > 1024 ||
         (source && !replace && !sources.has(address) && sources.size >= 2048)) {
-      entryError.textContent = error.textContent = t("sci.invalid");
+      entryError.textContent = badAddress ? worksheetAddressMessage(address) : t("sci.invalid");
+      showSheetError(entryError.textContent, fields.get(badAddress ? "address" : "source"));
       return false;
     }
     entryError.textContent = error.textContent = "";
@@ -865,9 +880,20 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
   // Paste, Fill and the sequence on the Formula tab. An empty place needs no
   // question. Otherwise the grid asks as it does for TOOLS.
   function startButton(kind, from, head, filled) {
-    if (edited && value("source") && !storeEntry()) return;
     const address = value("address").toUpperCase();
-    if (!sheetAddress.test(address) || (kind === "paste" && !clip)) throw Error(t("sci.invalid"));
+    if (!sheetAddress.test(address)) throw Error(worksheetAddressMessage(address));
+    if (kind === "paste" && !clip) throw Error(t("sci.invalid"));
+    const draft = edited && value("source");
+    if (draft && kind === "fill" && !filled) {
+      // Each relative coordinate moves monotonically across a rectangle.
+      // Check both extremes before committing the formula on the entry line.
+      const origin = worksheetBounds(address);
+      for (const corner of [from, head]) {
+        const { col, row } = worksheetBounds(corner);
+        movedSource(draft, col - origin.col, row - origin.row);
+      }
+    }
+    if (draft && !storeEntry()) return;
     if (address !== selected) sheetSelect(address);
     aim = { kind, from, head, filled, button: true };
     confirmAim();
@@ -1180,6 +1206,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     if (id === "sheet") {
       const address = value("address").toUpperCase();
       sheetDraft = readSheet || fill ? null : { address, sourceOrNull: value("source") || null };
+      if (sheetDraft && !sheetAddress.test(address)) throw Error(worksheetAddressMessage(address));
       return [
         "calc.sheet.recalculate",
         {
@@ -1238,7 +1265,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       }
       if (id === "sheet" && value("recalc") === "manual" && save && sheetDraft) {
         const {address, sourceOrNull} = sheetDraft;
-        if (!sheetAddress.test(address) || (sourceOrNull?.length ?? 0) > 1024 ||
+        if ((sourceOrNull?.length ?? 0) > 1024 ||
           (sourceOrNull && !sources.has(address) && sources.size >= 2048)) throw Error(t("sci.invalid"));
         if (sourceOrNull) sources.set(address, sourceOrNull); else sources.delete(address);
         selected = address;
@@ -1273,7 +1300,9 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       }
     } catch (e) {
       if (ticket === generation) {
-        error.textContent = e.message;
+        if (id === "sheet" && sheetDraft && !sheetAddress.test(sheetDraft.address))
+          showSheetError(e.message, fields.get("address"));
+        else error.textContent = e.message;
         if (unanswered.length) recalculateEntries();
       }
       return false;
@@ -1305,7 +1334,10 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     gridNote = el("div", { className: "sheet-context", attrs: { dir: "auto", hidden: "" } });
     inputs.append(formulaNote);
     formula.addEventListener("input", updateSheetFeedback);
-    fields.get("address").addEventListener("input", updateSheetFeedback);
+    fields.get("address").addEventListener("input", () => {
+      entryError.textContent = "";
+      updateSheetFeedback();
+    });
     function sheetButton(parent, caption, run) {
       const button = Array.isArray(caption)
         ? el("button", { type: "button" }, [el("span", caption[0]), " · ", el("span", caption[1])])
@@ -1313,7 +1345,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       parent.append(button);
       button.addEventListener("click",async()=>{
         try {error.textContent="";await run();}
-        catch(e){error.textContent=e.message;if(unanswered.length)recalculateEntries();}
+        catch(e){showSheetError(e.message, button);if(unanswered.length)recalculateEntries();}
       });
       return button;
     }
@@ -1460,7 +1492,7 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
     function workbookButton(key, run) {
       return sheetButton(actions, translated(key), () => {
         if (pendingGrid === generation) {
-          error.textContent = t("sci.sheetUpdating");
+          showSheetError(t("sci.sheetUpdating"), actions);
           return;
         }
         return run();
@@ -1532,7 +1564,10 @@ export function createLcdApp(id, { angle, changeTab, record, publishVariable, st
       startButton("fill", worksheetAddress(col, row), worksheetAddress(col + width - 1, row + height - 1));
     });
     fields.get("address").addEventListener("change", () => {
-      sheetSelect(value("address").toUpperCase());
+      const address = value("address").toUpperCase();
+      // Correcting an invalid address back to the current cell is not a
+      // request to discard the formula that is still being edited.
+      if (address !== selected || !edited) sheetSelect(address);
       syncCompanion();
     });
   } else if (id === "recursion") {

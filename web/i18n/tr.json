@@ -1118,6 +1118,7 @@
   "lcd.sheetSyntaxHelp": "İşlem işaretlerini, parantezleri ve hücre adlarını kontrol edin.",
   "lcd.sheetValueHelp": "Sonuç hesaplanamıyor. İşlevi ve girdilerini kontrol edin.",
   "lcd.sheetZeroHelp": "Bölen sıfır. Bölen olarak kullandığınız sayıyı veya hücreyi kontrol edin.",
+  "lcd.sheetAddressLimit": "Kaydırma sonrasında hücreler ve formüllerdeki başvurular A1:Z999 aralığında kalmalıdır.",
   "lcd.sheetRefHelp": "Önce {{cell}} hücresindeki hatayı düzeltin. Formül bu sonucu kullanıyor.",
   "lcd.sheetTextHelp": "{{cell}} hücresinde metin var. Bir sayı girin veya başka bir hücre seçin.",
   "lcd.sheetHighHelp": "Sonuç çok büyük. Daha küçük bir ölçek deneyin.",

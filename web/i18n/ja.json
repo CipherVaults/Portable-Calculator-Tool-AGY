@@ -1114,6 +1114,7 @@
   "lcd.sheetSyntaxHelp": "演算子、かっこ、セルの番地を確認してください。",
   "lcd.sheetValueHelp": "値を計算できません。関数と引数を確認してください。",
   "lcd.sheetZeroHelp": "割る数が 0 です。割る数や参照先のセルを確認してください。",
+  "lcd.sheetAddressLimit": "移動後のセルと数式の参照先が A1:Z999 の範囲内に収まるようにしてください。",
   "lcd.sheetRefHelp": "この式は {{cell}} の結果を使います。先にそのセルのエラーを直してください。",
   "lcd.sheetTextHelp": "{{cell}} には文字が入っています。数値を入力するか、別のセルを選んでください。",
   "lcd.sheetHighHelp": "結果が大きすぎます。値の桁を小さくして計算してください。",

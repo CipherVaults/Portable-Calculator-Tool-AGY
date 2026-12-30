@@ -357,7 +357,7 @@ export const sheetToolsCases = {
     await s.press("down");
     await tools(s, "Copy selection");
     await s.press("down exe up exe");
-    assert.ok((await note(s).locator("[role=alert]").innerText()).trim());
+    assert.match(await note(s).locator("[role=alert]").innerText(), /A1:Z999/);
     assert.deepEqual(await kept(s), before);
     // Another place still works.
     await s.press("right down exe back");
@@ -1815,7 +1815,7 @@ export const sheetToolsCases = {
     const before = await sheetOf(s);
     await s.cell("A1").click();
     await fillButton(s, "Y998:Z999");
-    assert.ok(await alertText(s));
+    assert.match(await alertText(s), /A1:Z999/);
     assert.deepEqual(await sheetOf(s), before);
     await fillButton(s, "Y998:Z998");
     await s.settle();
@@ -1831,6 +1831,59 @@ export const sheetToolsCases = {
     await tools(s, "Undo Y998:Z998");
     await s.settle();
     assert.deepEqual(await sheetOf(s), before);
+    return s;
+  },
+  async filldraftlimit(open) {
+    // A failure at the far corner must leave the formula on the entry line
+    // and the previous committed cell, colors and saved copy untouched.
+    const s = await open({ saved: shelf(plan, { tags: { A1: 2, Z998: 1 } }) });
+    const before = await sheetOf(s);
+    await s.cell("A1").click();
+    await s.source.fill("=A2+$A2+A$2+$A$2");
+    await fillButton(s, "Y998:Z999");
+    await s.settle();
+    assert.deepEqual(await sheetOf(s), before);
+    assert.equal(await tabOf(s), "formula");
+    assert.equal(await s.source.inputValue(), "=A2+$A2+A$2+$A$2");
+    const { I18N_CATALOGS } = await import("../web/src/i18n-catalogs.js");
+    for (const [code, catalog] of Object.entries(I18N_CATALOGS)) {
+      await setLanguage(s, code);
+      await fillButton(s, "Y998:Z999");
+      const warning = await alertText(s);
+      assert.match(warning, /A1:Z999/);
+      assert.equal(warning, catalog["lcd.sheetAddressLimit"], code);
+      const alert = s.lcd.locator("form > [role=alert]").filter({ hasText: "A1:Z999" });
+      assert.ok(await alert.evaluate(node => {
+        const frame = node.closest("#sciLcdViewport").getBoundingClientRect(), box = node.getBoundingClientRect();
+        return box.top >= frame.top - 1 && box.bottom <= frame.bottom + 1 && node.scrollWidth <= node.clientWidth + 1;
+      }), code + " address warning must be readable in the LCD");
+      assert.equal(await s.source.inputValue(), "=A2+$A2+A$2+$A$2");
+    }
+    await setLanguage(s, "en");
+    for (const range of ["A0", "AA1", "B1:A1000"]) {
+      await fillButton(s, range);
+      assert.match(await alertText(s), /A1:Z999/);
+    }
+    // Syntax and area limits have different causes.
+    for (const range of ["oops", "A1:Z999"]) {
+      await fillButton(s, range);
+      assert.equal(await alertText(s), I18N_CATALOGS.en["sci.invalid"]);
+    }
+    await place(s, "AA1");
+    await s.press("exe");
+    assert.equal(await alertText(s), I18N_CATALOGS.en["lcd.sheetAddressLimit"]);
+    await place(s, "A1");
+    await s.tab("cells");
+    assert.doesNotMatch(await alertText(s), /A1:Z999/);
+    await s.tab("formula");
+    assert.equal(await s.source.inputValue(), "=A2+$A2+A$2+$A$2");
+    assert.deepEqual(await sheetOf(s), before);
+    // Repair the destination, without having to retype the formula.
+    await fillButton(s, "Y998:Z998");
+    await s.settle();
+    assert.deepEqual((await sheetOf(s)).cells, {
+      ...plan, A1: "=A2+$A2+A$2+$A$2", Y998: "=Y999+$A999+Y$2+$A$2", Z998: "=Z999+$A999+Z$2+$A$2",
+    });
     return s;
   },
   async cuttwice(open) {
@@ -1850,7 +1903,7 @@ export const sheetToolsCases = {
     await cut("A1:B1");
     const before = await sheetOf(s);
     await paste("Z999");
-    assert.ok(await alertText(s));
+    assert.match(await alertText(s), /A1:Z999/);
     assert.deepEqual(await sheetOf(s), before);
     await paste("C2");
     const once = await sheetOf(s);

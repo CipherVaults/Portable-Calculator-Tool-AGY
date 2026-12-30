@@ -1118,6 +1118,7 @@
   "lcd.sheetSyntaxHelp": "Controlla gli operatori, le parentesi e i nomi delle celle.",
   "lcd.sheetValueHelp": "Calcolo impossibile. Controlla la funzione e i dati inseriti.",
   "lcd.sheetZeroHelp": "Il divisore è zero. Controlla il numero o la cella per cui dividi.",
+  "lcd.sheetAddressLimit": "Le celle e i riferimenti delle formule devono restare nell’intervallo A1:Z999 dopo lo spostamento.",
   "lcd.sheetRefHelp": "Correggi prima l’errore in {{cell}}. La formula ne usa il risultato.",
   "lcd.sheetTextHelp": "{{cell}} contiene testo. Inserisci un numero o scegli un’altra cella.",
   "lcd.sheetHighHelp": "Il risultato è troppo grande. Prova una scala minore.",

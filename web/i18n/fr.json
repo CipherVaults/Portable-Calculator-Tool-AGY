@@ -1118,6 +1118,7 @@
   "lcd.sheetSyntaxHelp": "Vérifiez les opérateurs, les parenthèses et les noms des cellules.",
   "lcd.sheetValueHelp": "Calcul impossible. Vérifiez la fonction et ses arguments.",
   "lcd.sheetZeroHelp": "Le diviseur est nul. Vérifiez le nombre ou la cellule qui sert de diviseur.",
+  "lcd.sheetAddressLimit": "Les cellules et les références des formules doivent rester dans la plage A1:Z999 après le décalage.",
   "lcd.sheetRefHelp": "Corrigez d’abord l’erreur en {{cell}}. La formule utilise son résultat.",
   "lcd.sheetTextHelp": "{{cell}} contient du texte. Entrez un nombre ou choisissez une autre cellule.",
   "lcd.sheetHighHelp": "Le résultat est trop grand. Essayez une échelle plus petite.",

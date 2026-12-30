@@ -1114,6 +1114,7 @@
   "lcd.sheetSyntaxHelp": "请检查运算符、括号和单元格地址。",
   "lcd.sheetValueHelp": "无法算出结果。请检查函数和输入值。",
   "lcd.sheetZeroHelp": "除数为零。请检查作除数的数字或单元格。",
+  "lcd.sheetAddressLimit": "请确保移动后的单元格和公式引用都在 A1:Z999 范围内。",
   "lcd.sheetRefHelp": "此公式使用了 {{cell}} 的结果。请先修正该单元格中的错误。",
   "lcd.sheetTextHelp": "{{cell}} 中有文本。请输入数字或选择其他单元格。",
   "lcd.sheetHighHelp": "结果过大。请尝试缩小数值的量级。",

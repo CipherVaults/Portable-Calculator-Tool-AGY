@@ -76,16 +76,25 @@ export function worksheetReadCsv(csv, angleUnit) {
   const cells = worksheetCsvCells(header ? csv.slice(header[0].length) : csv, header?.[2] === "formula");
   return { cells, angleUnit: header?.[1] ?? angleUnit };
 }
+// Distinguish a well-formed cell beyond the grid from malformed input. The
+// separate area, byte and dependency budgets are not address errors.
+export function worksheetAddressMessage(value) {
+  const cells = value.trim().toUpperCase().split(":").map(cell => /^([A-Z]+)(\d+)$/.exec(cell));
+  if (cells.length <= 2 && cells.every(Boolean) &&
+      cells.some(([, col, row]) => col.length > 1 || Number(row) < 1 || Number(row) > 999))
+    return t("lcd.sheetAddressLimit");
+  return t("sci.invalid");
+}
 export function worksheetBounds(range, maxArea = 2048) {
   const match = /^([A-Z])([1-9]\d{0,2})(?::([A-Z])([1-9]\d{0,2}))?$/.exec(range.trim().toUpperCase());
-  if (!match) throw Error(t("sci.invalid"));
+  if (!match) throw Error(worksheetAddressMessage(range));
   const c0 = match[1].charCodeAt(0) - 65, c1 = (match[3] ?? match[1]).charCodeAt(0) - 65;
   const r0 = Number(match[2]), r1 = Number(match[4] ?? match[2]);
   if ((1 + Math.abs(c1 - c0)) * (1 + Math.abs(r1 - r0)) > maxArea) throw Error(t("sci.invalid"));
   return { col: Math.min(c0, c1), row: Math.min(r0, r1), width: 1 + Math.abs(c1 - c0), height: 1 + Math.abs(r1 - r0) };
 }
 export function worksheetAddress(col, row) {
-  if (col < 0 || col > 25 || row < 1 || row > 999) throw Error(t("sci.invalid"));
+  if (col < 0 || col > 25 || row < 1 || row > 999) throw Error(t("lcd.sheetAddressLimit"));
   return String.fromCharCode(65 + col) + row;
 }
 export function worksheetWalk(rect, visit) {
