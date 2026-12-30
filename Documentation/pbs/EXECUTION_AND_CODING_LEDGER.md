@@ -1485,3 +1485,14 @@ The first group on 30 December covers CSV downloads (`e1e6689`), test order (`b0
 - The seven-day week checks passed 46 of 46 cases. Calendar navigation passed all 45 Chromium cases, including 22 that failed before the fix. A separate delayed-reply check exercised the order of weekend changes on all three browser engines.
 
 These are local results on the respective changes. Review [current hosted jobs](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions) by commit. Recheck Matrix, Date history, large imports and numerical edge cases on their own revisions.
+
+## E-167 · Verify recall, recalculation and offline updates
+
+The second group covers Date responses (`82193de`), Matrix drafts and navigation (`d30c45d`, `a096ae5`), Calculate distribution functions (`813d34a`, `5d8cd88`), saved text and distinct questions (`9e50683`, `ffa6216`), Percentage recall (`4b3f2e3`) and transfer to Spreadsheet (`7e236e5`).
+
+- The distribution check on tree `7dd00c4` covered 525 reference examples and 2,106 comparisons around 702 discrete jumps. The combined run through the first Spreadsheet transfer change passed 282 Node tests with the engine required. These counts cover different checks.
+- [Both hosted jobs on 7e236e5](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/52758663285) stopped at Equation replay. The new answer was saved, consuming its parent link. The drawer then remained over Edit. Commit `a553ba4` gives the latest restore its own identity. Chromium and WebKit passed the solver and History checks in English, Arabic and Japanese, including a visible, usable Edit control and a linked child row.
+- The offline simulation on a parallel branch sometimes inherited an installed worker from a previous test. Forcing a new server to reuse the same port reproduced this. The same exercise passed after `a8aa0e9` isolated the browser profile, with two tabs, incomplete updates, cache repair, offline reopening and a preserved draft. This is test isolation. It does not establish an upgrade on a physical phone.
+- All 43 Settings groups passed on the local web build with the corrected drawer. The manual in `b10de96` explains saved result previews in all 12 editions. Generation and a separate rebuild check matched across 44 chapters. Assess translation quality separately.
+
+Check [the hosted rerun](https://github.com/CipherVaults/Portable-Calculator-Tool-AGY/actions/runs/52848818584) before drawing conclusions about either platform. The 52 review questions and 68 keypad scenarios retain their own evidence and scope.

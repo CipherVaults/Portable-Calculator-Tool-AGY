@@ -6,13 +6,24 @@ These changes are on the development branch. For the published build and its kno
 
 ### Calculate and Database
 
+- Calculate now accepts 24 distribution functions from the catalog. You can enter a single value or a list, find a probability or work backwards to a limit. History keeps both ends of an interval and the original output registers. For discrete distributions, reopening a result keeps the selected outcome even when the displayed probability rounds to a nearby step.
 - With three fixed decimal places, displaying 10 ÷ 3 as 3.333 still lets you multiply the original answer by 3 to get 10. Choose Rnd to use the displayed precision in the next calculation and get 9.999 instead. RndFix lets you specify the places explicitly. Saved calculations retain the rounding choice.
 - In Database, OK and EXE act on the selected control. Unfinished edits survive redraws and reloads. BACK cancels an edit before leaving. SHIFT + EXE no longer runs a calculation hidden behind another app.
+
+### Saving and reusing work
+
+- Opening a saved matrix or vector now keeps unfinished work, including hidden cells, operation choices and pasted row-reduction data. When five drafts are waiting, you can choose one to discard or press BACK to cancel the recall.
+- Use the arrow keys to reach Matrix controls from the grid. OK opens the register list and BACK closes it. The first cell still accepts typing immediately.
+- Sending a table to Spreadsheet preserves an unfinished cell outside the incoming range. You can also keep typing while the transfer finishes.
+- Different questions with the same answer can now appear separately in History. Reopening a Percentage question in any of its eight forms no longer saves an unwanted extra copy. Cancel the link to the original row to start an independent calculation.
+- Long saved answers can include an exponent or more probabilities than the preview can show. Row Copy and the CSV result column use the full saved text. The twelve manuals explain the ellipsis and the limits of older records.
+- After recalculating a saved equation, History closes so you can reach Edit. A late reply from another restore cannot take focus away from the newer one.
 
 ### Calendar and files
 
 - You can choose a seven-day working week by clearing every weekend day. Rapid changes keep your last choice even if a previous check finishes late.
 - Moving from a date field into the calendar keeps the selected month and keyboard focus when a delayed result arrives.
+- A late Date result stays with its original inputs and calendar. It cannot overwrite a more recent answer or put a cleared entry back in History. Copy waits for the result that matches the fields on screen.
 - Downloaded CSV files include a UTF-8 signature to help spreadsheet readers recognize multilingual names, notes and symbols. Use JSON for a restorable backup.
 
 ## December 27 development checkpoint
