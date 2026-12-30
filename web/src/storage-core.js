@@ -2,6 +2,7 @@
  * Zero DOM dependencies so both browser runtime and Node safety-eval can verify identically.
  */
 
+import { fullHistoryResult } from "./engine.js";
 import { planInstrumentSession } from "./tools/instrument-session.js";
 
 export const CURRENT_SCHEMA_VERSION = 1;
@@ -253,7 +254,7 @@ export function buildHistoryCsv(entries, notesById, snapshotField) {
         e.tool || "",
         e.calculator || "",
         e.expression || "",
-        e[snapshotField]?.result || e.result || "",
+        e[snapshotField]?.result ?? fullHistoryResult(e) ?? "",
         e.pinned ? "true" : "false",
         e.mark || "",
         e.savedBy || "manual",
